@@ -35,7 +35,7 @@ import { grilleHoraire, fusionQLM, SOURCE_HORAIRES, LIEN_HORAIRES, TOTAL_HEBDO }
 import { initInstallation, estInstallee, contenuInstallation, lancerInstallation, plateforme } from "./installer.js";
 import { picto } from "./pictos.js";
 
-export const VERSION = "0.45";
+export const VERSION = "0.46";
 
 // ---------- état ----------
 let state = {};
@@ -1354,7 +1354,14 @@ function viewOutil(id) {
       </header>
       <div class="board-body" id="tool"></div>
     </section>`;
-  const finOutil = o.mount($("#tool"), { eleves: state.eleves, esc, decks: state.decks, saveDecks: () => save("decks"), cahier: state.cahier, saveCahier: () => save("cahier"), fluence: state.fluence, saveFluence: () => save("fluence") }) || null;
+  // imprimer(générateur, réglages) : ouvre une fiche « À imprimer » préremplie ; sa flèche retour ramène à l'outil.
+  const imprimer = (gen, reglages) => {
+    state.reglages.imprimer ??= {};
+    state.reglages.imprimer[gen] = { ...state.reglages.imprimer[gen], ...reglages }; save("reglages");
+    retourOutil = { cible: `#/imprimer/${gen}`, hash: location.hash };
+    location.hash = `#/imprimer/${gen}`;
+  };
+  const finOutil = o.mount($("#tool"), { imprimer, eleves: state.eleves, esc, decks: state.decks, saveDecks: () => save("decks"), cahier: state.cahier, saveCahier: () => save("cahier"), fluence: state.fluence, saveFluence: () => save("fluence") }) || null;
   const finAnnot = installerAnnotation($("#board")), finTap = tapFiable($("#board")), finBarre = installerBarre($("#board"), ctxBarre);
   toolCleanup = () => { finBarre(); finAnnot(); finTap(); finOutil?.(); };
   surveiller();
@@ -1391,14 +1398,15 @@ async function viewGenerateur(id) {
   state.reglages.imprimer ??= {};
   const saved = state.reglages.imprimer[id] ?? {};
   const p = Object.fromEntries(g.params.map((x) => [x.key, saved[x.key] ?? (Array.isArray(x.def) ? [...x.def] : x.def)]));
+  g.change?.(p); // réglages qui dépendent d'un autre (ex. mots du thème choisi)
   let seed = saved._seed ?? Math.floor(Math.random() * 1e9);
   const persist = () => { state.reglages.imprimer[id] = { ...p, _seed: seed }; save("reglages"); };
   const field = (x) => {
-    const v = p[x.key];
+    const v = p[x.key], opts = typeof x.options === "function" ? x.options(p) : x.options;
     if (x.type === "seg") return `<div class="field"><span class="field-label">${esc(x.label)}</span><div class="seg wrap">${x.options.map(([val, lab]) => `<button type="button" data-k="${x.key}" data-v="${esc(val)}" class="${String(v) === val ? "on" : ""}">${esc(lab)}</button>`).join("")}</div></div>`;
-    if (x.type === "multi") return `<div class="field"><span class="field-label">${esc(x.label)}</span><div class="seg wrap">${x.options.map(([val, lab]) => `<button type="button" data-multi="${x.key}" data-v="${val}" class="${v.includes(val) ? "on" : ""}">${esc(lab)}</button>`).join("")}</div></div>`;
+    if (x.type === "multi") return `<div class="field"><span class="field-label">${esc(x.label)}${x.toutRien ? ` <span class="gen-tout"><button type="button" class="link" data-tout="${x.key}">Tous</button> · <button type="button" class="link" data-rien="${x.key}">Aucun</button></span>` : ""}</span><div class="seg wrap">${opts.map(([val, lab]) => `<button type="button" data-multi="${x.key}" data-v="${esc(val)}" class="${v.includes(val) ? "on" : ""}">${esc(lab)}</button>`).join("")}</div></div>`;
     if (x.type === "toggle") return `<label class="switch"><input type="checkbox" data-k="${x.key}" ${v ? "checked" : ""}><span class="switch-ui"></span>${esc(x.label)}</label>`;
-    if (x.type === "select") return `<label>${esc(x.label)}<select data-k="${x.key}">${x.options.map(([val, lab]) => `<option value="${esc(val)}" ${String(v) === val ? "selected" : ""}>${esc(lab)}</option>`).join("")}</select></label>`;
+    if (x.type === "select") return `<label>${esc(x.label)}<select data-k="${x.key}">${opts.map(([val, lab]) => `<option value="${esc(val)}" ${String(v) === val ? "selected" : ""}>${esc(lab)}</option>`).join("")}</select></label>`;
     if (x.type === "textarea") return `<label>${esc(x.label)}<textarea data-k="${x.key}" rows="4">${esc(v)}</textarea></label>`;
     return `<label>${esc(x.label)}<input data-k="${x.key}" value="${esc(v)}"></label>`;
   };
@@ -1438,12 +1446,15 @@ async function viewGenerateur(id) {
     const t = e.target; const k = t.dataset.k;
     if (!k || t.tagName === "BUTTON") return;
     p[k] = t.type === "checkbox" ? t.checked : t.value;
+    if (g.change?.(p, k)) drawFields();
     persist(); draw();
   };
   app.oninput = onField; app.onchange = onField;
   app.onclick = (e) => {
     const t = e.target.closest("button"); if (!t) return;
     if (t.dataset.k) { p[t.dataset.k] = t.dataset.v; persist(); drawFields(); draw(); }
+    if (t.dataset.tout) { const x = g.params.find((y) => y.key === t.dataset.tout); p[x.key] = (typeof x.options === "function" ? x.options(p) : x.options).map(([v]) => v); persist(); drawFields(); draw(); }
+    if (t.dataset.rien) { p[t.dataset.rien] = []; persist(); drawFields(); draw(); }
     if (t.dataset.multi) { const arr = p[t.dataset.multi]; const i = arr.indexOf(t.dataset.v); i >= 0 ? arr.splice(i, 1) : arr.push(t.dataset.v); persist(); drawFields(); draw(); }
     if (t.id === "reroll") { seed = Math.floor(Math.random() * 1e9); persist(); draw(); }
     if (t.id === "print") window.print();
