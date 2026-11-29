@@ -5,6 +5,7 @@
 import { enLettres } from "./imprimer.js";
 import { pieceHTML } from "./jeux.js";
 import { MOTS } from "./data/mots.js";
+import { glisser } from "./glisser.js";
 
 const hasard = (n) => Math.floor(Math.random() * n);
 const entre = (a, b) => a + hasard(b - a + 1);
@@ -501,7 +502,7 @@ export function dateDuJour(el) {
   const CLE = "bagaschool-date";
   const cfg = Object.assign({ langue: "fr", mode: "construire", annee: true }, JSON.parse(localStorage.getItem(CLE) || "{}"));
   const sauver = () => localStorage.setItem(CLE, JSON.stringify(cfg));
-  let decal = 0, caches = new Set(), choix = {}, verifie = false, ignorerClic = false;
+  let decal = 0, caches = new Set(), choix = {}, verifie = false;
   const fr = () => cfg.langue !== "en", en = () => cfg.langue !== "fr";
   const cases = () => CASES_DATE.filter(([k]) => cfg.annee || k !== "annee");
   const jourJ = () => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + decal); return d; };
@@ -567,7 +568,6 @@ export function dateDuJour(el) {
   };
   const poser = (k, val) => { choix[k] = val; verifie = false; };
   el.onclick = (e) => {
-    if (ignorerClic) { ignorerClic = false; return; }
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.lang) { cfg.langue = b.dataset.lang; sauver(); }
     if (b.dataset.dmode) { cfg.mode = b.dataset.dmode; sauver(); verifie = false; }
@@ -580,42 +580,14 @@ export function dateDuJour(el) {
     if (b.id === "dtEff") { choix = {}; verifie = false; }
     render();
   };
-  // Glisser une étiquette (doigt, stylet de TBI ou souris) jusqu'à sa case.
-  let glisse = null;
-  el.onpointerdown = (e) => {
-    const b = e.target.closest(".dt-opt"); if (!b) return;
-    glisse = { b, x: e.clientX, y: e.clientY, fant: null, id: e.pointerId };
-  };
-  const bouge = (e) => {
-    if (!glisse || e.pointerId !== glisse.id) return;
-    const dx = e.clientX - glisse.x, dy = e.clientY - glisse.y;
-    if (!glisse.fant && Math.hypot(dx, dy) < 10) return;
-    if (!glisse.fant) {
-      const r = glisse.b.getBoundingClientRect(), f = glisse.b.cloneNode(true);
-      f.classList.add("dt-fantome"); Object.assign(f.style, { width: r.width + "px", height: r.height + "px" });
-      document.body.appendChild(f); glisse.fant = f; glisse.dx = glisse.x - r.left; glisse.dy = glisse.y - r.top;
-    }
-    glisse.fant.style.transform = `translate(${e.clientX - glisse.dx}px, ${e.clientY - glisse.dy}px)`;
-    const sous = document.elementFromPoint(e.clientX, e.clientY)?.closest(".dt-tile");
-    el.querySelectorAll(".dt-tile.survol").forEach((t) => t !== sous && t.classList.remove("survol"));
-    if (sous && sous.dataset.tile === glisse.b.dataset.k) sous.classList.add("survol");
-    e.preventDefault();
-  };
-  const lache = (e) => {
-    if (!glisse || e.pointerId !== glisse.id) return;
-    const g = glisse; glisse = null;
-    if (!g.fant) return; // simple toucher : le clic s'en charge
-    g.fant.remove(); ignorerClic = true; setTimeout(() => { ignorerClic = false; }, 0);
-    const sous = document.elementFromPoint(e.clientX, e.clientY)?.closest(".dt-tile");
-    if (sous && sous.dataset.tile === g.b.dataset.k) poser(g.b.dataset.k, +g.b.dataset.opt);
-    render();
-  };
-  window.addEventListener("pointermove", bouge, { passive: false });
-  window.addEventListener("pointerup", lache);
-  window.addEventListener("pointercancel", lache);
+  // Glisser une étiquette (doigt, stylet de TBI ou souris) jusqu'à sa case : seule sa propre case l'accepte.
+  const finGlisse = glisser(el, {
+    source: ".dt-opt", cible: ".dt-tile", accepte: (b, c) => c.dataset.tile === b.dataset.k,
+    deposer: (k, c, b) => { if (c) poser(k, +b.dataset.opt); render(); },
+  });
   render();
   const tm = setInterval(() => { const h = el.querySelector("#dtH"); if (h) h.textContent = `${p2(new Date().getHours())}:${p2(new Date().getMinutes())}`; }, 15000);
-  return () => { clearInterval(tm); window.removeEventListener("pointermove", bouge); window.removeEventListener("pointerup", lache); window.removeEventListener("pointercancel", lache); document.querySelectorAll(".dt-fantome").forEach((f) => f.remove()); };
+  return () => { clearInterval(tm); finGlisse(); };
 }
 
 // =====================================================================

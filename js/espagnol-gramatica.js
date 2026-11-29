@@ -4,6 +4,7 @@
 //  - Ordena    : remettre les mots d'une phrase dans l'ordre (mécanique des Mots baladeurs).
 //  - Clasifica : ranger des étiquettes en colonnes (mécanique des Mots baladeurs).
 // Niveau, voix et notes de programme partagés avec js/espagnol.js.
+import { glisser } from "./glisser.js";
 import { NIVEAUX_ES, niveauEspagnol, choisirNiveauES, segNiveauES, noteNiveau, direES } from "./espagnol.js";
 
 const hasard = (n) => Math.floor(Math.random() * n);
@@ -311,29 +312,17 @@ function gramatica(el) {
   const toutPreparer = () => { defautCual(); nouvelleSerie(); oListe = []; oPreparer(true); cIdx = 0; cPreparer(); };
 
   // Glisser-déposer (doigt, stylet, souris) pour Ordena et Clasifica ; le « toucher puis toucher » reste possible.
-  let drag = null, dragFini = false;
-  const down = (e) => { const b = e.target.closest("[data-k]"); if (!b || mode === "cual") return; drag = { k: +b.dataset.k, x: e.clientX, y: e.clientY, ghost: null, src: b }; };
-  const move = (e) => {
-    if (!drag) return;
-    if (!drag.ghost && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) {
-      drag.ghost = drag.src.cloneNode(true); drag.ghost.classList.add("etq-ghost"); drag.ghost.classList.remove("on"); document.body.appendChild(drag.ghost); drag.src.style.opacity = ".3";
-    }
-    if (drag.ghost) { e.preventDefault(); drag.ghost.style.left = e.clientX + "px"; drag.ghost.style.top = e.clientY + "px"; }
-  };
-  const up = (e) => {
-    if (!drag) return;
-    const d = drag; drag = null; if (!d.ghost) return;
-    d.ghost.remove(); d.src.style.opacity = "";
-    const c = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-slot],[data-col],.etq-banque");
-    dragFini = true; setTimeout(() => { dragFini = false; }, 0);
-    if (mode === "ordena" && !oSol) { if (c?.dataset.slot != null) oPoser(d.k, +c.dataset.slot); else if (c?.classList.contains("etq-banque")) { const i = oPlace.indexOf(d.k); if (i >= 0) oPlace[i] = null; oVerif = false; } }
-    if (mode === "clasifica") { if (c?.dataset.col != null) cPlace[d.k] = +c.dataset.col; else if (c?.classList.contains("etq-banque")) delete cPlace[d.k]; cVerif = false; }
-    render();
-  };
-  el.addEventListener("pointerdown", down); el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+  const finGlisse = glisser(el, {
+    source: "[data-k]", cible: "[data-slot],[data-col],.etq-banque", actif: () => mode !== "cual",
+    deposer: (k, c) => {
+      k = +k;
+      if (mode === "ordena" && !oSol) { if (c?.dataset.slot != null) oPoser(k, +c.dataset.slot); else if (c?.classList.contains("etq-banque")) { const i = oPlace.indexOf(k); if (i >= 0) oPlace[i] = null; oVerif = false; } }
+      if (mode === "clasifica") { if (c?.dataset.col != null) cPlace[k] = +c.dataset.col; else if (c?.classList.contains("etq-banque")) delete cPlace[k]; cVerif = false; }
+      render();
+    },
+  });
 
   el.onclick = (e) => {
-    if (dragFini) { dragFini = false; return; }
     const pris = e.target.closest("[data-pris]");
     if (pris && mode === "clasifica") { const k = +pris.dataset.k; if (cSel != null) { cPlace[cSel] = cPlace[k]; cSel = null; } else delete cPlace[k]; cVerif = false; return render(); }
     const b = e.target.closest("button"); if (!b) return;
@@ -373,8 +362,7 @@ function gramatica(el) {
   el.onchange = (e) => { if (e.target.id === "cact") { cIdx = +e.target.value; cPreparer(); render(); } };
   toutPreparer(); render();
   return () => {
-    el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up);
-    drag?.ghost?.remove(); el.onclick = null; el.onchange = null; couper();
+    finGlisse(); el.onclick = null; el.onchange = null; couper();
   };
 }
 

@@ -2,6 +2,7 @@
 // Deux outils : « Conjugación express » (La bonne forme, ¿Quién?, Écrire, En contexto) et « Tabla de conjugación » (étiquettes).
 // La grammaire (ser / estar, apocope, enclise…) est dans js/espagnol-gramatica.js.
 // Modèle : js/conjugaison.js (français), avec un moteur propre à l'espagnol.
+import { glisser } from "./glisser.js";
 
 const hasard = (n) => Math.floor(Math.random() * n);
 const melange = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = hasard(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -449,7 +450,7 @@ function express(el) {
 }
 
 // =====================================================================
-// OUTIL 2 : TABLA DE CONJUGACIÓN (étiquettes à placer : toucher une étiquette puis une case)
+// OUTIL 2 : TABLA DE CONJUGACIÓN (étiquettes à placer : glisser, ou toucher une étiquette puis une case)
 // =====================================================================
 function tableau(el) {
   let niv = niveauEspagnol(), inf = "hablar", t = "pres", cache = "tout", intrus = false;
@@ -504,9 +505,13 @@ function tableau(el) {
         <div class="cj-banque">${banque.map((b, j) => (b.pris || sol ? "" : `<button class="cj-etq ${sel === j ? "sel" : ""}" data-e="${j}">${esc(b.txt)}</button>`)).join("") || (sol ? "" : `<span class="hint">Toutes les étiquettes sont placées.</span>`)}</div>
         ${verif && !sol ? `<div class="banner ${justes === tous.length ? "ok" : "ko"}">${justes === tous.length ? "¡Muy bien! Le tableau est juste 🎉" : `${justes} / ${tous.length} : regarde les cases en rouge.`}</div>` : ""}
         <div class="pills rc-keep"><button class="pill" id="verif">✅ Vérifier</button><button class="pill" id="sol">👀 Solution</button><button class="pill" id="ecoute">🔊 Écouter</button><button class="pill" id="eff">↺ Recommencer</button></div>
-        <p class="hint">Touche une étiquette puis une case.</p>
+        <p class="hint">Touche une étiquette puis une case, ou fais-la glisser.</p>
       </div>`;
   };
+  const finGlisse = glisser(el, {
+    source: ".cj-etq", cible: ".cj-case", cle: (b) => +b.dataset.e, actif: () => !sol,
+    deposer: (k, c) => { if (c) place(k, +c.dataset.c); render(); },
+  });
   el.onchange = (e) => { if (e.target.id === "tv") { inf = e.target.value; preparer(); render(); } };
   el.onclick = (e) => {
     const b = e.target.closest("button"); if (!b) return;
@@ -525,7 +530,7 @@ function tableau(el) {
     render();
   };
   preparer(); render();
-  return () => { el.onclick = null; el.onchange = null; couper(); };
+  return () => { finGlisse(); el.onclick = null; el.onchange = null; couper(); };
 }
 
 export const ESPAGNOL = [

@@ -75,8 +75,6 @@
 .cj-banque{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;min-height:64px;align-items:center;width:min(1000px,100%);padding:10px;border-radius:18px;background:#f4f1fb}
 .cj-etq{font-size:clamp(20px,3.6vmin,36px);font-weight:900;padding:.2em .7em;border-radius:16px;background:#fff;color:var(--ink);box-shadow:0 4px 0 #cfc8f2;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
 .cj-etq.sel{background:var(--primary);color:#fff;box-shadow:0 4px 0 #5a4cd0;transform:translateY(-3px)}
-.cj-etq.cj-parti{opacity:.35}
-.cj-fantome{position:fixed;z-index:1000;pointer-events:none;margin:0;transform:rotate(-3deg) scale(1.06);box-shadow:0 12px 26px #3b335540!important;cursor:grabbing}
 
 @media (max-width:640px){
   .cj-options,.cj-options.n3{grid-template-columns:1fr;gap:10px}

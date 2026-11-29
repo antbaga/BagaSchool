@@ -4,6 +4,7 @@
 // Attention : geo.js importe ce fichier (import circulaire). On ne touche à _geo que dans les fonctions, jamais au chargement.
 import { segNiveau, surNiveau, niveauJeux, rang } from "./niveau.js";
 import { _geo } from "./geo.js";
+import { glisser } from "./glisser.js";
 
 const hasard = (n) => Math.floor(Math.random() * n);
 const choix = (a) => a[hasard(a.length)];
@@ -359,38 +360,10 @@ function legende(el) {
       </div>`;
   };
   // Glisser une étiquette vers une case (souris, doigt, stylet) : même geste que le Tableau de conjugaison.
-  let drag = null, ignoreClic = false;
-  const bouge = (e) => {
-    if (!drag) return;
-    if (!drag.fant && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) {
-      const g = drag.src.cloneNode(true); g.classList.add("gl-fantome"); g.classList.remove("sel");
-      const r = drag.src.getBoundingClientRect(); drag.ox = drag.x - r.left; drag.oy = drag.y - r.top;
-      document.body.appendChild(g); drag.fant = g; drag.src.classList.add("gl-parti");
-    }
-    if (drag.fant) {
-      drag.fant.style.left = e.clientX - drag.ox + "px"; drag.fant.style.top = e.clientY - drag.oy + "px";
-      el.querySelectorAll(".gl-case.survol").forEach((x) => x.classList.remove("survol"));
-      const s = document.elementFromPoint(e.clientX, e.clientY)?.closest(".gl-case"); if (s && el.contains(s)) s.classList.add("survol");
-    }
-  };
-  const lache = (e) => {
-    const d = drag; arreter(); if (!d || !d.fant) return;
-    ignoreClic = true; setTimeout(() => { ignoreClic = false; }, 60);
-    const s = document.elementFromPoint(e.clientX, e.clientY)?.closest(".gl-case");
-    if (s && el.contains(s)) place(d.e, +s.dataset.c);
-    render();
-  };
-  const arreter = () => {
-    if (drag?.fant) drag.fant.remove();
-    drag = null;
-    window.removeEventListener("pointermove", bouge); window.removeEventListener("pointerup", lache); window.removeEventListener("pointercancel", arreter);
-  };
-  const appui = (e) => {
-    const b = e.target.closest(".gl-etq"); if (!b || sol) return;
-    drag = { e: +b.dataset.e, x: e.clientX, y: e.clientY, src: b, fant: null };
-    window.addEventListener("pointermove", bouge); window.addEventListener("pointerup", lache); window.addEventListener("pointercancel", arreter);
-  };
-  el.addEventListener("pointerdown", appui);
+  const finGlisse = glisser(el, {
+    source: ".gl-etq", cible: ".gl-case", cle: (b) => +b.dataset.e, actif: () => !sol,
+    deposer: (k, c) => { if (c) place(k, +c.dataset.c); render(); },
+  });
   // Saisie : on retient le texte sans redessiner (le clavier reste ouvert) ; la case perd sa couleur dès qu'on la modifie.
   el.oninput = (e) => {
     const i = e.target.closest(".gl-saisie"); if (!i) return;
@@ -403,7 +376,6 @@ function legende(el) {
     if (suiv) suiv.focus(); else { i.blur(); verif = true; render(); }
   };
   el.onclick = (e) => {
-    if (ignoreClic) { ignoreClic = false; return; }
     if (surNiveau(e, (n) => { niv = n; fabriquer(); render(); })) return;
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.e != null) { sel = sel === +b.dataset.e ? null : +b.dataset.e; return render(); }
@@ -419,7 +391,7 @@ function legende(el) {
     render();
   };
   fabriquer(); render();
-  return () => { arreter(); el.removeEventListener("pointerdown", appui); el.onclick = null; el.oninput = null; el.onkeydown = null; };
+  return () => { finGlisse(); el.onclick = null; el.oninput = null; el.onkeydown = null; };
 }
 
 export const GEO_ETIQUETTES = [

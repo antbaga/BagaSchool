@@ -53,8 +53,6 @@
 .gl-banque{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;min-height:60px;align-items:center;width:min(1100px,100%);padding:8px;border-radius:18px;background:#f4f1fb}
 .gl-etq{font-size:clamp(17px,3vmin,32px);font-weight:900;padding:.2em .7em;border-radius:16px;background:#fff;color:var(--ink);box-shadow:0 4px 0 #cfc8f2;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
 .gl-etq.sel{background:var(--primary);color:#fff;box-shadow:0 4px 0 #5a4cd0;transform:translateY(-3px)}
-.gl-etq.gl-parti{opacity:.35}
-.gl-fantome{position:fixed;z-index:1000;pointer-events:none;margin:0;transform:rotate(-3deg) scale(1.06);box-shadow:0 12px 26px #3b335540!important;cursor:grabbing}
 
 @media (max-width:760px){
   .gl-grille,.gl-grille.n5,.gl-grille.n6{grid-template-columns:repeat(2,minmax(0,1fr))}

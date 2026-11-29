@@ -5,41 +5,13 @@ import { niveauJeux, segNiveau, surNiveau, rang, NIVEAUX_JEUX } from "./niveau.j
 import { CONJUGAISON } from "./conjugaison.js";
 import { VOCABULAIRE } from "./vocabulaire.js";
 import { SONS_LETTRES } from "./sons.js";
+import { glisser } from "./glisser.js";
 
 const hasard = (n) => Math.floor(Math.random() * n);
 const melange = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = hasard(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const uidF = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const escF = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const majuscule = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-
-// Glisser-déposer au doigt, au stylet ou à la souris. Le « toucher puis toucher » reste possible.
-// source : sélecteur des éléments à glisser (data-k), cible : sélecteur des zones de dépôt.
-function glisser(el, { source, cible, deposer }) {
-  let drag = null;
-  el.addEventListener("pointerdown", (e) => {
-    const b = e.target.closest(source); if (!b) return;
-    drag = { k: b.dataset.k, x: e.clientX, y: e.clientY, ghost: null, src: b };
-  });
-  el.addEventListener("pointermove", (e) => {
-    if (!drag) return;
-    if (!drag.ghost && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) {
-      drag.ghost = drag.src.cloneNode(true); drag.ghost.classList.add("etq-ghost"); drag.ghost.classList.remove("on"); document.body.appendChild(drag.ghost);
-      drag.src.style.opacity = ".3";
-    }
-    if (drag.ghost) { e.preventDefault(); drag.ghost.style.left = e.clientX + "px"; drag.ghost.style.top = e.clientY + "px"; }
-  });
-  const fin = (e) => {
-    if (!drag) return;
-    const d = drag; drag = null;
-    if (!d.ghost) return;
-    d.ghost.remove(); d.src.style.opacity = "";
-    const c = document.elementFromPoint(e.clientX, e.clientY)?.closest(cible);
-    el._dragFini = true; setTimeout(() => { el._dragFini = false; }, 0);
-    deposer(d.k, c);
-  };
-  el.addEventListener("pointerup", fin); el.addEventListener("pointercancel", fin);
-  return () => { drag?.ghost?.remove(); };
-}
 
 // =====================================================================
 // MOTS BALADEURS (anciennement « Étiquettes à déplacer »)
@@ -202,7 +174,6 @@ function mots(el) {
     },
   });
   el.onclick = (e) => {
-    if (el._dragFini) { el._dragFini = false; return; }
     if (surNiveau(e, (n) => { niv = n; cle = "n0"; preparer(); render(); })) return;
     const tri = S()?.mode === "tri";
     const pris = e.target.closest("[data-pris]");
