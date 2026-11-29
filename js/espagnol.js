@@ -1,5 +1,6 @@
 // Espagnol au collège (6e à 3e) : conjugaison au tableau.
-// Deux outils : « Conjugación express » (La bonne forme, ¿Quién?, Écrire) et « Tabla de conjugación » (étiquettes).
+// Deux outils : « Conjugación express » (La bonne forme, ¿Quién?, Écrire, En contexto) et « Tabla de conjugación » (étiquettes).
+// La grammaire (ser / estar, apocope, enclise…) est dans js/espagnol-gramatica.js.
 // Modèle : js/conjugaison.js (français), avec un moteur propre à l'espagnol.
 
 const hasard = (n) => Math.floor(Math.random() * n);
@@ -12,11 +13,11 @@ export const sansAccent = (s) => String(s).normalize("NFD").replace(/[̀́̈]/g,
 export const NIVEAUX_ES = ["6e", "5e", "4e", "3e"];
 export const CLE_NIV_ES = "bagaschool-niveau-espagnol";
 export const niveauEspagnol = () => { const n = localStorage.getItem(CLE_NIV_ES); return NIVEAUX_ES.includes(n) ? n : "6e"; };
-const choisirNiveauES = (n) => { if (NIVEAUX_ES.includes(n)) localStorage.setItem(CLE_NIV_ES, n); };
-const segNiveauES = (courant) => `<div class="seg niv-seg" role="group" aria-label="Classe">${NIVEAUX_ES.map((n) => `<button type="button" data-nives="${n}" class="${n === courant ? "on" : ""}">${n}</button>`).join("")}</div>`;
+export const choisirNiveauES = (n) => { if (NIVEAUX_ES.includes(n)) localStorage.setItem(CLE_NIV_ES, n); };
+export const segNiveauES = (courant) => `<div class="seg niv-seg" role="group" aria-label="Classe">${NIVEAUX_ES.map((n) => `<button type="button" data-nives="${n}" class="${n === courant ? "on" : ""}">${n}</button>`).join("")}</div>`;
 // Options : vosotros affiché (usage en France), accents stricts (« está » et « esta » sont deux mots).
 const CLE_OPT = "bagaschool-espagnol-options";
-const lireOpt = () => { try { return { vosotros: true, tolere: false, ...JSON.parse(localStorage.getItem(CLE_OPT)) }; } catch { return { vosotros: true, tolere: false }; } };
+const lireOpt = () => { try { return { vosotros: true, tolere: false, ecrireCtx: false, ...JSON.parse(localStorage.getItem(CLE_OPT)) }; } catch { return { vosotros: true, tolere: false, ecrireCtx: false }; } };
 const ecrireOpt = (o) => { try { localStorage.setItem(CLE_OPT, JSON.stringify(o)); } catch {} };
 
 // =====================================================================
@@ -200,7 +201,103 @@ export const direES = (txt) => {
 const couper = () => { if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel(); };
 
 const ACCENTS_ES = ["á", "é", "í", "ó", "ú", "ñ", "ü", "¿", "¡"];
-const noteNiveau = (niv) => (PROGRAMME_ES[niv].lu ? "" : `<p class="hint cj-note">Programme de ${niv} pas encore relu dans le texte officiel : on révise les contenus de 5e.</p>`);
+export const noteNiveau = (niv) => (PROGRAMME_ES[niv].lu ? "" : `<p class="hint cj-note">Programme de ${niv} pas encore relu dans le texte officiel : on révise les contenus de 5e.</p>`);
+
+// =====================================================================
+// PHRASES EN CONTEXTE (jeu « En contexto ») : « temps|personne|infinitif|phrase », le trou est « _ ».
+// Personne : 0 yo · 1 tú · 2 él, ella · 3 nosotros · 4 vosotros · 5 ellos ; « 2u » / « 5u » = usted / ustedes
+// (proposées à partir de la 5e). Le sujet ou un indice (mi hermano, nosotros…) est toujours dans la phrase.
+// Une phrase n'est proposée que si son verbe est au programme de la classe choisie.
+// =====================================================================
+const PH = (s) => s.trim().split("\n").map((l) => { const [t, p, inf, phrase] = l.trim().split("|"); return { t, i: parseInt(p, 10), usted: p.endsWith("u"), inf, phrase }; });
+export const PHRASES_ES = PH(`
+pres|2|tener|Mi hermano _ doce años.
+pres|0|tener|Yo _ dos hermanas y un hermano.
+pres|0|vivir|Yo _ en un piso pequeño en Lyon.
+pres|3|comer|Los domingos, nosotros _ en casa de los abuelos.
+pres|1|jugar|¿Tú _ al fútbol con tus amigos?
+pres|5|estudiar|Mis primos _ inglés en el colegio.
+pres|2|estar|Madrid _ en el centro de España.
+pres|1|estar|¿Cómo _ tú hoy?
+pres|2|ser|Mi madre _ profesora de música.
+pres|3|ser|Nosotros _ de Marsella.
+pres|0|ir|Todos los días, yo _ al colegio en autobús.
+pres|4|hablar|¿Vosotros _ francés en casa?
+pres|0|poder|Lo siento, yo no _ salir esta tarde.
+pres|2|querer|Mi hermana _ un perro para su cumpleaños.
+pres|3|empezar|Nosotros _ las clases a las ocho.
+pres|5|volver|Mis padres _ del trabajo a las siete.
+pres|1|dormir|¿Cuántas horas _ tú por la noche?
+pres|2|pedir|En el restaurante, mi padre _ una paella.
+pres|0|hacer|Yo _ los deberes después de la merienda.
+pres|2|decir|Cada mañana, el profesor _ «¡Buenos días!».
+pres|2|escribir|Ana _ una carta a su abuela.
+pres|5|beber|Los niños _ zumo de naranja.
+pres|0|escuchar|Yo _ música en mi habitación.
+pres|2|trabajar|Mi tío _ en un hospital.
+pres|3|aprender|Nosotros _ una canción en español.
+pres|1|repetir|Tú _ la frase en voz alta.
+pres|5|bailar|En la fiesta, mis amigas _ flamenco.
+pres|2|mirar|El gato _ por la ventana.
+pres|3|cantar|En clase, nosotros _ una canción mexicana.
+pres|0|salir|Yo _ de casa a las ocho menos cuarto.
+pres|0|venir|Yo _ de una ciudad pequeña del norte.
+pres|3|preferir|Nosotros _ la playa a la montaña.
+pres|2|pensar|Mi amiga _ que el español es fácil.
+pres|0|ver|Por la noche, yo _ la tele con mi hermano.
+pres|5|leer|Mis amigos _ cómics en el recreo.
+pres|2|cerrar|La tienda _ a las nueve.
+pres|1|entender|¿Tú _ la pregunta?
+pres|2|contar|El abuelo _ historias divertidas.
+pres|0|desayunar|Yo _ cereales con leche.
+pres|5|viajar|En verano, mis padres _ a México.
+pres|2|servir|El camarero _ la comida.
+pres|0|comprar|Yo _ el pan en la panadería.
+pres|3|compartir|Mi hermano y yo _ la habitación.
+pres|2|recibir|Lucía _ muchos regalos para su cumpleaños.
+pres|5|correr|Los perros _ en el parque.
+pres|2|abrir|El profesor _ la ventana.
+pres|2u|vivir|Señora, ¿usted _ en Madrid?
+pres|2u|querer|Señor García, ¿usted _ un café?
+pres|5u|ser|Señores, ¿ustedes _ de Barcelona?
+prox|0|ver|Esta noche, yo _ una película.
+prox|3|viajar|El verano que viene, nosotros _ a Andalucía.
+prox|5|jugar|Mañana, mis amigos _ al baloncesto.
+prox|1|comer|¿Qué _ tú esta noche?
+prox|2|estudiar|Mañana, Pablo _ para el examen.
+prox|0|hacer|Esta tarde, yo _ los deberes.
+prox|4|bailar|¿Vosotros _ en la fiesta del sábado?
+prox|3|cantar|En la fiesta, nosotros _ una canción.
+prox|2|escribir|Mañana, mi hermana _ un correo a su amiga.
+prox|0|trabajar|El sábado, yo _ en el jardín con mi padre.
+prox|5|salir|Esta noche, mis padres _ al cine.
+prox|2|venir|El domingo, mi abuela _ a comer a casa.
+ger|2|hablar|Ahora mismo, la profesora _ con un alumno.
+ger|0|escuchar|En este momento, yo _ música.
+ger|5|jugar|Mira, los niños _ en el patio.
+ger|3|comer|En este momento, nosotros _ en el comedor.
+ger|1|hacer|¿Qué _ tú ahora?
+ger|2|dormir|¡Silencio! El bebé _.
+ger|0|leer|En este momento, yo _ un libro muy bueno.
+ger|2|escribir|Marta _ un mensaje a su madre.
+ger|5|ver|Mis padres _ las noticias en la tele.
+ger|2|pedir|En el restaurante, el cliente _ la cuenta.
+ger|4|estudiar|¿Vosotros _ para el examen de mañana?
+imp|0|vivir|Cuando era pequeño, yo _ en Sevilla.
+imp|3|jugar|De niños, nosotros _ en la calle.
+imp|2|ser|Antes, mi abuela _ maestra.
+imp|5|tener|Antes, mis padres _ un gato.
+imp|2|ir|Todos los veranos, mi familia _ a la playa.
+imp|0|ver|Cuando era niña, yo _ dibujos animados por la mañana.
+imp|1|estudiar|Antes, ¿tú _ alemán?
+imp|2|trabajar|Antes, mi abuelo _ en el campo.
+imp|3|vivir|Antes, nosotros _ en un piso pequeño.
+imp|5|comer|Antes, mis abuelos _ en casa todos los días.
+imp|2|estar|El cielo _ gris y hacía frío.
+imp|0|querer|De pequeño, yo _ ser futbolista.
+imp|2|escuchar|Antes, mi padre siempre _ la radio.
+imp|4|hablar|De pequeños, ¿vosotros _ español en casa?
+`);
 
 // =====================================================================
 // OUTIL 1 : CONJUGACIÓN EXPRESS
@@ -209,6 +306,7 @@ const JEUX_ES = [
   { id: "forme", nom: "La bonne forme", icone: "🎯" },
   { id: "qui", nom: "¿Quién?", icone: "🗣️" },
   { id: "ecrire", nom: "Écrire", icone: "⌨️" },
+  { id: "contexto", nom: "En contexto", icone: "📝" },
 ];
 
 function express(el) {
@@ -216,7 +314,17 @@ function express(el) {
   const opt = lireOpt();
   const P = () => PROGRAMME_ES[niv];
   const defaut = () => { temps = new Set(P().defaut); familles = new Set(famillesDuES(niv)); };
+  // Saisie au clavier : jeu « Écrire », ou « En contexto » avec l'option « Écrire la réponse ».
+  const tape = () => jeu === "ecrire" || (jeu === "contexto" && opt.ecrireCtx);
   const nouvelleSerie = () => {
+    if (jeu === "contexto") {
+      const tps = P().temps.filter((x) => temps.has(x) || x === "pres");
+      serie = melange(PHRASES_ES.filter((p) => temps.has(p.t) && P().verbes.includes(p.inf) && familles.has(VERBES_ES[p.inf].g)
+        && (opt.vosotros || p.i !== 4) && (!p.usted || P().usted))).slice(0, 10)
+        .map((p) => ({ ...questionFormeES(p.inf, p.t, p.i, tps), phrase: p.phrase }));
+      k = 0; score = 0; rep = null; aide = false; fini = false; err = [];
+      return;
+    }
     let cand = [];
     P().temps.filter((t) => temps.has(t)).forEach((t) => verbesDuES(niv, t, familles).forEach((inf) => personnesES(opt.vosotros).forEach((i) => cand.push({ inf, t, i }))));
     cand = melange(cand);
@@ -237,13 +345,14 @@ function express(el) {
     k = 0; score = 0; rep = null; aide = false; fini = false; err = [];
   };
   const Q = () => serie[k];
-  const reponseLue = (q) => (jeu === "qui" ? `${sujetsDe(q.justes[0], P().usted)[0]} ${q.f}` : `${q.sujet} ${q.bonne}`);
+  const reponseLue = (q) => (jeu === "qui" ? `${sujetsDe(q.justes[0], P().usted)[0]} ${q.f}` : q.phrase ? q.phrase.replace("_", q.bonne) : `${q.sujet} ${q.bonne}`);
   const trou = (q) => (!rep ? `<span class="cj-trou">?</span>` : rep.ok ? `<span class="cj-mot good">${esc(q.bonne)}</span>` : `<span class="cj-mot bad">${rep.choix ? `<s>${esc(rep.choix)}</s> ` : ""}${esc(q.bonne)}</span>`);
   const carte = (q) => {
     if (jeu === "qui") {
       const r = !rep ? `<span class="cj-trou">?</span>` : `<span class="cj-mot ${rep.ok ? "good" : "bad"}">${rep.ok ? "" : `<s>${esc(libelle(rep.choix, P().usted))}</s> `}${esc(q.justes.map((j) => libelle(j, P().usted)).join(" · "))}</span>`;
       return `<p class="cj-phrase">${r} <b class="cj-verbe">${esc(q.f)}</b></p>`;
     }
+    if (q.phrase) { const [av, ap] = q.phrase.split("_"); return `<p class="cj-phrase cj-ctx">${esc(av)}${trou(q)} <span class="cj-inf">(${esc(q.inf)})</span>${esc(ap)}</p>`; }
     return `<p class="cj-phrase"><b class="cj-pronom">${esc(q.sujet)}</b> ${trou(q)} <span class="cj-inf">(${esc(q.inf)})</span></p>`;
   };
   const consigne = (q) => (jeu === "qui" ? "¿Quién? Qui fait l'action ? Choisis le bon sujet."
@@ -260,12 +369,13 @@ function express(el) {
       <span class="cj-lab">Temps</span>${P().temps.map((t) => `<button class="pill ${temps.has(t) ? "on" : ""}" data-t="${t}">${TEMPS_ES[t]}</button>`).join("")}
       <span class="cj-lab">Verbes</span>${fd.map((g) => `<button class="pill ${familles.has(g) ? "on" : ""}" data-g="${g}">${FAMILLES_ES[g]}</button>`).join("")}
       <button class="pill ${opt.vosotros ? "on" : ""}" id="vos">vosotros</button>
-      ${jeu === "ecrire" ? `<button class="pill ${opt.tolere ? "on" : ""}" id="tol">Accents tolérés</button>` : ""}
+      ${jeu === "contexto" ? `<button class="pill ${opt.ecrireCtx ? "on" : ""}" id="ectx">⌨️ Écrire la réponse</button>` : ""}
+      ${tape() ? `<button class="pill ${opt.tolere ? "on" : ""}" id="tol">Accents tolérés</button>` : ""}
       <button class="pill" id="go">🔀 Nouvelle série</button></div>`;
   };
   const render = () => {
     const tete = `<div class="tool-top wrap">${segNiveauES(niv)}<div class="seg cj-jeux">${JEUX_ES.map((j) => `<button data-jeu="${j.id}" class="${jeu === j.id ? "on" : ""}">${j.icone} ${j.nom}</button>`).join("")}</div></div>${filtres()}${noteNiveau(niv)}`;
-    if (!serie.length) { el.innerHTML = tete + `<div class="tool-center"><p class="cj-vide">Choisis au moins un temps et une famille de verbes.</p></div>`; return; }
+    if (!serie.length) { el.innerHTML = tete + `<div class="tool-center"><p class="cj-vide">${jeu === "contexto" && temps.size && familles.size ? "Pas de phrase pour ces temps et ces verbes : coche d'autres filtres." : "Choisis au moins un temps et une famille de verbes."}</p></div>`; return; }
     if (fini) {
       el.innerHTML = tete + `<div class="tool-center rc-board cj-zone">
         <div class="cj-score">⭐ ${score} / ${serie.length}</div>
@@ -274,7 +384,7 @@ function express(el) {
       return;
     }
     const q = Q();
-    const zoneRep = jeu === "ecrire"
+    const zoneRep = tape()
       ? (!rep ? `<div class="cj-c-ecrire"><input class="cj-saisie" type="text" lang="es" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Le verbe conjugué" data-mv-ignore>
           <button type="button" class="big-btn" id="valide" data-garde>✔</button></div>
           <div class="cj-accents" role="group" aria-label="Accents">${ACCENTS_ES.map((a) => `<button type="button" data-acc="${a}" data-garde>${a}</button>`).join("")}<button type="button" class="cj-c-passe" id="passe" data-garde>Je ne sais pas</button></div>` : "")
@@ -290,12 +400,13 @@ function express(el) {
         ${(aide && !rep) || (rep && !rep.ok) ? `<div class="cj-aide">${explic(q).map((x) => `<p>💡 ${esc(x)}</p>`).join("")}</div>` : ""}
         <p class="hint">${k + 1} / ${serie.length} · ⭐ ${score}</p>
       </div>`;
-    if (jeu === "ecrire" && !rep) el.querySelector(".cj-saisie")?.focus({ preventScroll: true });
+    if (tape() && !rep) el.querySelector(".cj-saisie")?.focus({ preventScroll: true });
   };
   const noter = (ok, choix) => {
     const q = Q(); rep = { ok, choix };
     if (ok) score++;
-    else err.push(jeu === "qui" ? `<b>${esc(q.justes.map((j) => libelle(j, P().usted)).join(" · "))}</b> ${esc(q.f)}` : `${esc(q.inf)}, ${TEMPS_ES[q.t]} : ${esc(q.sujet)} <b>${esc(q.bonne)}</b>`);
+    else err.push(jeu === "qui" ? `<b>${esc(q.justes.map((j) => libelle(j, P().usted)).join(" · "))}</b> ${esc(q.f)}`
+      : q.phrase ? q.phrase.split("_").map(esc).join(`<b>${esc(q.bonne)}</b>`) : `${esc(q.inf)}, ${TEMPS_ES[q.t]} : ${esc(q.sujet)} <b>${esc(q.bonne)}</b>`);
     render();
   };
   const ecrire = (passe) => {
@@ -320,6 +431,7 @@ function express(el) {
     if (b.dataset.g) { familles.has(b.dataset.g) ? familles.delete(b.dataset.g) : familles.add(b.dataset.g); nouvelleSerie(); return render(); }
     if (b.id === "vos") { opt.vosotros = !opt.vosotros; ecrireOpt(opt); nouvelleSerie(); return render(); }
     if (b.id === "tol") { opt.tolere = !opt.tolere; ecrireOpt(opt); return render(); }
+    if (b.id === "ectx") { opt.ecrireCtx = !opt.ecrireCtx; ecrireOpt(opt); rep = null; return render(); }
     if (b.id === "go") { nouvelleSerie(); return render(); }
     if (b.dataset.acc) return accent(b.dataset.acc);
     if (b.id === "valide") return ecrire(false);
@@ -417,6 +529,6 @@ function tableau(el) {
 }
 
 export const ESPAGNOL = [
-  { id: "es-conjugacion", nom: "Conjugación express", icone: "🇪🇸", couleur: "#ffe3a3", desc: "Espagnol, 6e à 3e : bonne forme, ¿Quién?, écrire avec les accents", mount: express },
+  { id: "es-conjugacion", nom: "Conjugación express", icone: "🇪🇸", couleur: "#ffe3a3", desc: "Espagnol, 6e à 3e : bonne forme, ¿Quién?, écrire, phrases en contexte", mount: express },
   { id: "es-tabla", nom: "Tabla de conjugación", icone: "📋", couleur: "#ffd0dc", desc: "Espagnol : compléter le tableau avec des étiquettes", mount: tableau },
 ];

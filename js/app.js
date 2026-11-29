@@ -10,7 +10,9 @@ import { FRANCAIS } from "./francais.js";
 import { FLUENCE } from "./fluence.js";
 import { MESURES } from "./mesures.js";
 import { GEO } from "./geo.js";
-import { ESPAGNOL, NIVEAUX_ES, CLE_NIV_ES } from "./espagnol.js";
+import { ESPAGNOL as ES_CONJUGAISON, NIVEAUX_ES, CLE_NIV_ES } from "./espagnol.js";
+import { GRAMATICA } from "./espagnol-gramatica.js";
+const ESPAGNOL = [...ES_CONJUGAISON, ...GRAMATICA];
 import { choisirNiveau, niveauJeux } from "./niveau.js";
 const OUTILS = [...OUTILS_CLASSE, ...OUTILS2, ...FRANCAIS, ...FLUENCE, ...MESURES, ...GEO, ...ANGLAIS, ...ESPAGNOL, ...DECOUVRIR, ...DECOUVRIR_PLUS, ...JEUX];
 import { GENERATEURS, seeded } from "./imprimer.js";
@@ -32,7 +34,7 @@ import { grilleHoraire, fusionQLM, SOURCE_HORAIRES, LIEN_HORAIRES, TOTAL_HEBDO }
 import { initInstallation, estInstallee, contenuInstallation, lancerInstallation, plateforme } from "./installer.js";
 import { picto } from "./pictos.js";
 
-export const VERSION = "0.42";
+export const VERSION = "0.43";
 
 // ---------- état ----------
 let state = {};
