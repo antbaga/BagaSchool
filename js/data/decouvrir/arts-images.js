@@ -379,12 +379,12 @@ export const IMAGES_OEUVRES = {
 "src": "img/arts/exekias.webp",
 "w": 1280,
 "h": 1347,
-"fichier": "Dionysos_Oinopion_BM_B210.jpg",
+"fichier": "Dionysos Oinopion BM B210.jpg",
 "page": "https://commons.wikimedia.org/wiki/File:Dionysos_Oinopion_BM_B210.jpg",
 "licence": "CC BY 2.5",
 "licenceUrl": "https://creativecommons.org/licenses/by/2.5",
 "photo": "Exekias",
-"article": "en:Exekias"
+"article": "Dionysos Oinopion BM B210.jpg"
 },
 "mont-saint-michel": {
 "src": "img/arts/mont-saint-michel.webp",

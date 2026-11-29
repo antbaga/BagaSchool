@@ -38,7 +38,7 @@
 | maison-carree | Maison carrée | Maison_carrée_01.jpg | CC BY-SA 4.0 · Rémih | 1280×960, 142 Ko |
 | vix | Cratère de Vix | Chatillon-sur-Seine_-_Musée_du_Pays_chatillonnais_-_Cratère_de_Vix_-_012_(cropped).jpg | CC BY-SA 4.0 · Unknown author Unknown author | 1280×1507, 160 Ko |
 | ishtar | Porte d'Ishtar | Pergamonmuseum_Ishtartor_05.jpg | CC SA 1.0 · User:Hahaha | 1280×1707, 461 Ko |
-| exekias | en:Exekias | Dionysos_Oinopion_BM_B210.jpg | CC BY 2.5 · Exekias | 1280×1347, 229 Ko |
+| exekias | Dionysos Oinopion BM B210.jpg | Dionysos Oinopion BM B210.jpg | CC BY 2.5 · Exekias | 1280×1347, 229 Ko |
 | mont-saint-michel | Le Mont-Saint-Michel | Mont_St_Michel_in_the_afternoon.jpg | CC BY-SA 4.0 · Lynx1211 | 1280×853, 154 Ko |
 | licorne | La Dame à la licorne | (Toulouse)_Mon_seul_désir_(La_Dame_à_la_licorne)_-_Musée_de_Cluny_Paris_-_la_Dame.jpg | Public domain · anonymous | 1280×1920, 1034 Ko |
 | sainte-chapelle | Sainte-Chapelle | Sainte-Chapelle_de_Paris_vue_du_Palais_de_justice.JPG | CC BY-SA 4.0 · Tiraden | 995×2400, 193 Ko |
@@ -69,7 +69,7 @@
 | bain | en:The Child's Bath | Mary_Cassatt_-_The_Child's_Bath_-_Google_Art_Project.jpg | Public domain · Mary Cassatt | 1280×1953, 382 Ko |
 | labourage | Labourage nivernais | Rosa_Bonheur_-_Ploughing_in_Nevers_-_Google_Art_Project.jpg | Public domain · Rosa Bonheur | 1280×655, 119 Ko |
 | valse | La Valse (Camille Claudel) | La_Valse_de_Camille_Claudel_(Musée_Rodin,_Paris)_(51246445543).jpg | CC BY 2.0 · Jean-Pierre Dalbéra | 1280×1919, 288 Ko |
-| af-klint | introuvable (en:The Ten Largest (Hilma af Klint) / file:Hilma af Klint - Group IV, The Ten Largest, No. 7, Adulthood (13947).jpg / file:Hilma af Klint, 1907, Adulthood, No. 7, The Ten Largest, Group IV.jpg / file:Hilma af Klint - Group IV, No. 7. The Ten Largest, Adulthood (13947).jpg) | | | |
+| af-klint | introuvable (file:Hilma af Klint - The Ten Largest, No. 7, Adulthood - Google Art Project.jpg / file:Hilma af Klint - 1907 - The Ten Largest, No. 7, Adulthood.jpg / file:The Ten Largest, No. 7, Adulthood.jpg / en:The Ten Largest) | | | |
 | grande-jatte | Un dimanche après-midi à l'île de la Grande Jatte | A_Sunday_on_La_Grande_Jatte,_Georges_Seurat,_1884.jpg | Public domain · Georges Seurat | 1280×852, 421 Ko |
 | moulin-galette | Bal du moulin de la Galette (Renoir) | Renoir,_Pierre-Auguste_-_Dance_at_Le_Moulin_de_la_Galette,_1876.jpg | Public domain · Pierre-Auguste Renoir | 1280×951, 297 Ko |
 | classe-danse | La Classe de danse (Degas, Paris) | Edgar_Degas_-_La_Classe_de_danse.jpg | Public domain · Edgar Degas | 1280×1469, 557 Ko |
