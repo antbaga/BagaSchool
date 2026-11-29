@@ -34,7 +34,7 @@ import { grilleHoraire, fusionQLM, SOURCE_HORAIRES, LIEN_HORAIRES, TOTAL_HEBDO }
 import { initInstallation, estInstallee, contenuInstallation, lancerInstallation, plateforme } from "./installer.js";
 import { picto } from "./pictos.js";
 
-export const VERSION = "0.43";
+export const VERSION = "0.44";
 
 // ---------- état ----------
 let state = {};
