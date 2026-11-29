@@ -2488,7 +2488,7 @@ async function viewBienvenue(codePre) {
         <li><span>${ico("sec-eleves")}</span><div><b>Mes élèves</b> : évaluations, résultats, APC. Ces données restent sur tes appareils.</div></li>
         <li><span>${ico("aide")}</span><div><b>Ordinateur et téléphone</b> : tes préparations te suivent, et le téléphone sert de télécommande.</div></li>
       </ul>
-      <p class="hint">C'est une version de test : il peut rester des bugs. Le bouton <b>💬 Donner mon avis</b> (dans Moi) est là pour tout nous dire.</p>
+      <p class="hint">C'est une version de test : il peut rester des bugs. Le bouton <b>${picto("message-circle")} Donner mon avis</b> (dans Moi) est là pour tout nous dire.</p>
       ${nav("C'est parti", false)}`,
     compte: () => {
       if (!compte.configure()) return `<h2>Ton compte</h2><p>Les comptes ne sont pas disponibles sur cette version. Tout fonctionne sur cet appareil.</p>${nav()}`;
@@ -2536,7 +2536,7 @@ async function viewBienvenue(codePre) {
         <a href="#/imprimer" data-bv="go"><span>${ico("imprimer")}</span><b>Imprimer une fiche</b><small>Calcul, lecture, écriture…</small></a>
         <a href="#/aide" data-bv="go"><span>${ico("aide")}</span><b>Projeter au tableau</b><small>Brancher le vidéoprojecteur, pas à pas.</small></a>
       </div>
-      <p class="hint">Une idée, un bug, un outil qui manque ? <b>Moi › 💬 Donner mon avis</b>.</p>
+      <p class="hint">Une idée, un bug, un outil qui manque ? <b>Moi › ${picto("message-circle")} Donner mon avis</b>.</p>
       <div class="bv-nav"><button class="ghost" data-bv="prec">Retour</button><button class="primary big" data-bv="fin">Commencer</button></div>`,
   };
 
@@ -2614,7 +2614,7 @@ async function viewAdmin() {
       <table class="adm-t"><thead><tr><th>E-mail</th><th>Inscrit</th><th>Dernière visite</th><th>Version</th><th></th></tr></thead><tbody>
         ${profils.map((p) => `<tr><td>${esc(p.email)}</td><td>${date(p.cree_le)}</td><td>${date(p.vu_le)}</td><td>${esc(p.version_app ?? "")}</td><td><button class="mini" data-mdp="${p.user_id}" data-email="${esc(p.email)}">Mot de passe provisoire</button></td></tr>`).join("")}
       </tbody></table></div>
-    <div class="sheet"><h2>💬 Avis (${avis.filter((a) => !a.traite).length} à lire)</h2>
+    <div class="sheet"><h2>${picto("message-circle")} Avis (${avis.filter((a) => !a.traite).length} à lire)</h2>
       ${avis.map((a) => `<div class="avis ${a.traite ? "traite" : ""}"><div class="avis-tete"><b>${esc(a.email || "anonyme")}</b> · ${date(a.cree_le)} · ${esc(a.page ?? "")} · v${esc(a.version_app ?? "")}
         <label class="inline"><input type="checkbox" data-avis="${a.id}" ${a.traite ? "checked" : ""}> traité</label></div><p>${esc(a.message).replace(/\n/g, "<br>")}</p></div>`).join("") || `<p class="hint">Aucun avis pour l'instant.</p>`}
     </div></div>`;
@@ -2645,7 +2645,7 @@ function ouvrirAvis() {
   document.body.classList.remove("nav-open");
   if (!compte.configure()) { alert("L'envoi d'avis sera disponible avec les comptes."); return; }
   const page = location.hash || "#/accueil";
-  openModal(`<h2>💬 Donner mon avis</h2>
+  openModal(`<h2>${picto("message-circle")} Donner mon avis</h2>
     <form id="fa"><label>Qu'est-ce qui marche bien, qui manque, qui ne marche pas ?<textarea name="m" rows="6" required maxlength="5000" placeholder="Un bug, une idée, un outil qui manque…"></textarea></label>
     <label>Ton e-mail pour qu'on te réponde (facultatif)<input name="email" type="email" id="faMail"></label>
     <p class="hint">Merci de ne pas écrire de nom d'élève. On joint automatiquement la page où tu étais (${esc(page)}), la version de l'app et le type d'appareil.</p>

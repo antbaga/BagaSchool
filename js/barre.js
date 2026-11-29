@@ -190,7 +190,7 @@ function des(el) {
   const r = (lance = false) => {
     el.innerHTML = `<button class="qt-des ${lance ? "rolling" : ""}" data-a="go" aria-label="Lancer les dés">${vals.map(dieHTML).join("")}</button>
       ${vals.length > 1 ? `<div class="qt-aide">Total : <b>${vals.reduce((a, b) => a + b, 0)}</b></div>` : ""}
-      <div class="qt-ligne"><button class="qt-pt" data-a="moins" aria-label="Un dé de moins">−</button><span>${vals.length} dé${vals.length > 1 ? "s" : ""}</span><button class="qt-pt" data-a="plus" aria-label="Un dé de plus">+</button><button class="qt-go" data-a="go">🎲 Lancer</button></div>`;
+      <div class="qt-ligne"><button class="qt-pt" data-a="moins" aria-label="Un dé de moins">−</button><span>${vals.length} dé${vals.length > 1 ? "s" : ""}</span><button class="qt-pt" data-a="plus" aria-label="Un dé de plus">+</button><button class="qt-go" data-a="go">${picto("dices")} Lancer</button></div>`;
   };
   el.onclick = (e) => {
     const a = e.target.closest("button")?.dataset.a; if (!a) return;
