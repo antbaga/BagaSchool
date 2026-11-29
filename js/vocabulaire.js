@@ -1,4 +1,4 @@
-// Français : « Vocabulaire » (familles de mots, sons et lettres, genre, préfixes et suffixes,
+// Français : « Vocabulaire » (familles de mots, genre, préfixes et suffixes,
 // synonymes et contraires) et « Mots flash » (mots invariables montrés quelques secondes).
 // Même format que outils.js : { id, nom, icone, couleur, desc, mount(el, ctx) -> cleanup }.
 // Tous les contenus sont dans les tableaux ci-dessous, par niveau, pour être relus et complétés.
@@ -58,92 +58,8 @@ export const FAMILLES = [
   F("CM2", "eau", "aquatique, aquarium, aqueduc", "l'eau"),
 ];
 
-// ---------- LES SONS ET LES LETTRES ----------
-// Une ligne = une colonne : « graphie | titre affiché : mot, mot… ». Un emoji après le mot = image (surtout au CP).
-// « mot>indice » : l'indice est montré à la correction (lettres muettes : grand>grande).
-// Règle suivie : chaque mot ne contient qu'une seule écriture du son travaillé.
-const S = (niv, id, son, cols, aide = "") => ({ niv, id, son, aide, cols: cols.trim().split("\n").map((l) => { const [t, m] = l.split(":"); const [g, titre = g] = t.split("|").map((x) => x.trim()); return { g, titre, mots: liste(m) }; }) });
-export const SONS = [
-  S("CP-CE1", "o", "[o] comme dans « vélo »", `
-    o : vélo 🚲, moto 🏍️, robot 🤖, piano 🎹
-    au : chaussure 👟, jaune 🟡, dauphin 🐬, sauterelle 🦗
-    eau : bateau ⛵, gâteau 🎂, cadeau 🎁, chapeau 🎩`),
-  S("CP-CE1", "an", "[ɑ̃] comme dans « maman »", `
-    an : maman 👩, éléphant 🐘, orange 🍊, pantalon 👖
-    en : dent 🦷, tente ⛺, serpent 🐍, vent 🌬️
-    am : lampe 💡, jambe 🦵, champignon 🍄, framboise
-    em : tempête ⛈️, décembre, trembler`, "On écrit « am » ou « em » devant m, b, p."),
-  S("CP", "in", "[ɛ̃] comme dans « lapin »", `
-    in : lapin 🐰, sapin 🎄, requin 🦈, moulin
-    ain : pain 🍞, main ✋, bain 🛁, train 🚆
-    ein : peinture 🎨, ceinture, frein, plein`),
-  S("CP", "k", "[k] comme dans « koala »", `
-    c : carotte 🥕, canard 🦆, cactus 🌵, cochon 🐷
-    k : kangourou 🦘, koala 🐨, kiwi 🥝, kayak 🛶
-    qu : moustique 🦟, masque 🎭, perroquet 🦜, bouquet 💐`),
-  S("CE1", "in", "[ɛ̃] comme dans « lapin »", `
-    in : lapin, sapin, requin, jardin
-    im : timbre, simple, grimper, imprimer
-    ain : pain, main, train, bain
-    ein : peinture, ceinture, frein, plein`, "On écrit « im » devant m, b, p."),
-  S("CE1", "s", "[s] comme dans « sac »", `
-    s : sac, salade, soleil, sirop
-    ss : poisson, tasse, trousse, chaussette
-    c|c (devant e, i) : citron, cinéma, ciel, pouce
-    ç|ç (devant a, o, u) : garçon, leçon, glaçon, maçon`, "Entre deux voyelles, on double le s : poisson. Devant a, o, u, le c prend une cédille : garçon."),
-  S("CE1-CE2", "j", "[ʒ] comme dans « girafe »", `
-    j : jardin, jupe, joue, bijou
-    g|g (devant e, i) : girafe, gilet, genou, magie
-    ge|ge (devant a, o) : pigeon, plongeon, bourgeon, orangeade`, "Devant a et o, on ajoute un e après le g : pigeon."),
-  S("CE1", "è", "[ɛ] comme dans « mère »", `
-    è : mère, flèche, chèvre, rivière
-    ê : tête, fête, forêt, fenêtre
-    ai : lait, balai, fraise, chaise
-    ei : neige, baleine, reine, seize
-    et : jouet, poulet, bonnet, carnet`),
-  S("CE2", "s", "[s] comme dans « sac »", `
-    s : sac, salade, soleil, sirop
-    ss : poisson, tasse, trousse, brosse
-    c|c (devant e, i) : citron, cinéma, ciel, pouce
-    ç|ç (devant a, o, u) : garçon, leçon, glaçon, reçu
-    t|t (dans -tion) : attention, addition, récréation, opération`),
-  S("CE2-CM1", "é", "[e] comme dans « bébé »", `
-    é : bébé, école, café, épée
-    er : boulanger, panier, rocher, premier
-    ez : nez, chez, assez`),
-  S("CE2-CM2", "è", "[ɛ] comme dans « mère »", `
-    è : mère, flèche, chèvre, rivière
-    ê : tête, fête, forêt, fenêtre
-    ai : lait, balai, fraise, chaise
-    ei : neige, baleine, reine, seize
-    et : jouet, poulet, bonnet, carnet
-    e|e (devant deux consonnes) : terre, perle, veste, merci`, "Le e se prononce [ɛ] devant deux consonnes : terre, veste."),
-  S("CE2", "g", "[g] comme dans « gare »", `
-    g : gare, gomme, glace, grenouille
-    gu|gu (devant e, i) : guitare, guêpe, bague, langue`, "Devant e et i, on ajoute un u après le g : guêpe."),
-  S("CE2-CM2", "muettes", "Les lettres muettes à la fin du mot", `
-    d : bavard>bavarder, grand>grande, chaud>chaude, froid>froide
-    t : petit>petite, chat>chaton, lit>literie, fort>forte
-    s : gros>grosse, gris>grise, bras>brassard, mauvais>mauvaise
-    g : long>longue, rang>ranger, sang>sanguin
-    p : drap>draper, galop>galoper, coup>couper`, "Pour trouver la lettre muette, on cherche un mot de la même famille ou le féminin."),
-  S("CM1-CM2", "s", "[s] comme dans « sac »", `
-    s : sac, salade, soleil, sirop
-    ss : poisson, tasse, trousse, brosse
-    c|c (devant e, i) : citron, cinéma, ciel, pouce
-    ç|ç (devant a, o, u) : garçon, leçon, glaçon, reçu
-    t|t (dans -tion) : attention, addition, récréation, opération
-    sc : piscine, descendre, scie, scène`),
-  S("CM1-CM2", "f", "[f] comme dans « fusée »", `
-    f : fusée, café, fourmi, girafe
-    ff : coffre, chiffre, effort, souffle
-    ph : phare, photo, éléphant, dauphin`),
-  S("CM1-CM2", "an", "[ɑ̃] comme dans « maman »", `
-    an : orange, pantalon, chanson, géant
-    en : serpent, dent, ventre, cent
-    am : lampe, jambe, champion, tambour
-    em : tempête, décembre, embrasser, septembre`, "On écrit « am » ou « em » devant m, b, p."),
-];
+// « Sons et lettres » est devenu un outil à part entière : js/sons.js (v0.44).
+
 
 // ---------- LE GENRE DES NOMS ----------
 // m : noms masculins (un) · f : noms féminins (une). Au CE2 et au cours moyen : des noms « pièges ».
@@ -300,7 +216,6 @@ function glisser(el, { source, cible, deposer }) {
 // =====================================================================
 const JEUX = [
   { id: "familles", nom: "Familles de mots", ico: "🌳", des: "CP" },
-  { id: "sons", nom: "Sons et lettres", ico: "👂", des: "CP" },
   { id: "genre", nom: "Le genre", ico: "⚖️", des: "CP" },
   { id: "affixes", nom: "Préfixes et suffixes", ico: "🧩", des: "CE2" },
   { id: "synonymes", nom: "Synonymes et contraires", ico: "↔️", des: "CP" },
@@ -308,7 +223,6 @@ const JEUX = [
 // Modes de chaque jeu, selon le niveau.
 const modesDe = (jeu, niv) => {
   if (jeu === "familles") return [["ranger", "Ranger par famille"], ["intrus", "Trouver l'intrus"]];
-  if (jeu === "sons") return SONS.filter((s) => dans(niv, s.niv)).map((s) => [s.id, s.id === "muettes" ? "Lettres muettes" : s.son.replace(/ comme dans « (.+) »$/, " $1")]);
   if (jeu === "genre") return rang(niv) >= 1 ? [["unune", "Un ou une ?"], ["feminin", "Masculin → féminin"]] : [["unune", "Un ou une ?"]];
   if (jeu === "affixes") return [["construire", "Construire des mots"], ...SENS_AFFIXES.filter((s) => dans(niv, s.niv)).map((s, i) => ["sens" + SENS_AFFIXES.indexOf(s), s.nom])];
   if (jeu === "synonymes") return rang(niv) >= 2 ? [["contraires", "Contraires"], ["synonymes", "Synonymes"]] : [["contraires", "Contraires"]];
@@ -333,14 +247,6 @@ function fabriquer(jeu, mode, niv) {
       return { mots, bon: f.intrus, expl: `« ${f.intrus} » ressemble à « ${f.tete} », mais n'a rien à voir avec ${f.sens}${f.pourquoi ? ` : ${f.pourquoi}` : ""}. Les autres mots sont de la famille de « ${f.tete} ».` };
     });
     return { kind: "intrus", consigne: "Touche le mot qui n'est pas de la même famille que les autres.", qs };
-  }
-  if (jeu === "sons") {
-    const g = SONS.find((s) => s.id === mode && dans(niv, s.niv)) || SONS.find((s) => dans(niv, s.niv));
-    const n = g.cols.length >= 5 ? 3 : g.cols.length === 2 ? 5 : 4;
-    const cols = g.cols.map((c) => ({ titre: c.g, sous: c.titre !== c.g ? c.titre.slice(c.g.length).trim() : "", aide: `« ${c.g} » : ${c.mots.map((m) => lireMot(m).txt).join(", ")}` }));
-    const items = g.cols.flatMap((c, ci) => melange(c.mots).slice(0, n).map((m) => ({ ...lireMot(m), ci })));
-    const muettes = g.id === "muettes";
-    return { kind: "tri", consigne: muettes ? "Quelle lettre muette termine chaque mot ? Pense au féminin ou à un mot de la même famille, puis range-le." : `${g.son} : range chaque mot selon l'écriture du son.`, cols, items, regle: g.aide, titre: g.son };
   }
   if (jeu === "genre" && mode === "feminin") {
     const p = FEMININS.find((x) => dans(niv, x.niv)) || FEMININS[0];
@@ -430,7 +336,7 @@ function vocabulaire(el) {
       const fautes = B.items.filter((it) => place[it.k] !== it.ci);
       if (sol || !fautes.length) {
         B.cols.forEach((c) => { if (c.aide) lignes.push(c.aide); });
-        if (jeu === "genre" || B.items.some((it) => it.note && jeu === "sons")) lignes.push(B.items.filter((it) => it.note).map((it) => jeu === "sons" ? `${it.txt} → ${it.note}` : it.note).join(" · "));
+        if (jeu === "genre") lignes.push(B.items.filter((it) => it.note).map((it) => it.note).join(" · "));
       } else fautes.forEach((it) => lignes.push(jeu === "genre" ? `On dit « ${it.note} ».` : `« ${it.txt} » va dans la colonne « ${B.cols[it.ci].titre} »${it.note ? ` (${it.txt} → ${it.note})` : ""}.`));
       if (B.regle) lignes.push("💡 " + B.regle);
     } else {
@@ -660,6 +566,6 @@ function motsFlash(el) {
 }
 
 export const VOCABULAIRE = [
-  { id: "vocabulaire", nom: "Vocabulaire", icone: "🌳", couleur: "#d6f2dc", desc: "Familles de mots, sons, genre, préfixes et suffixes, synonymes", mount: vocabulaire },
+  { id: "vocabulaire", nom: "Vocabulaire", icone: "🌳", couleur: "#d6f2dc", desc: "Familles de mots, genre, préfixes et suffixes, synonymes", mount: vocabulaire },
   { id: "mots-flash", nom: "Mots flash", icone: "⚡", couleur: "#fff0b3", desc: "Mots invariables : le mot s'affiche 2 secondes, on l'écrit", mount: motsFlash },
 ];
