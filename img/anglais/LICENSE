@@ -1,2 +1,3 @@
 d/*.svg : illustrations dessinées pour BagaSchool (tools/anglais_dessins.mjs), sans source externe.
 shape-*.svg : formes dessinées pour BagaSchool.
+ia/*.webp : illustrations générées pour BagaSchool avec Google Gemini (gemini-3.1-flash-image), prompts écrits pour l'appli ; aucune image source.

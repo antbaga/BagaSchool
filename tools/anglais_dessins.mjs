@@ -157,8 +157,7 @@ function famille(cible) {
 
 // ---------- Écriture ----------
 const fichiers = {};
-for (const [mot, [e, fond, expr]] of Object.entries(FEELINGS)) fichiers[`feelings-${mot}`] = svg(personne({ ...ENFANTS[e], ...expr }), fond);
-for (const [mot, s] of Object.entries(CLOTHES)) fichiers[`clothes-${mot}`] = s;
+// Feelings et Clothes : remplacés par les illustrations générées (img/anglais/ia/) en v0.38 ; FEELINGS et CLOTHES restent ici pour mémoire.
 // Famille proche : portrait sur fond coloré (comme les émotions) ; aunt, uncle, cousin : arbre (la relation ne se voit pas sur un visage seul).
 const FONDS_FAMILLE = { mum: "#ffc4d6", dad: "#a9c8f5", sister: "#e2c6f2", brother: "#ffd0a8", grandma: "#d9c8f0", grandpa: "#cfe3b8" };
 for (const [r, fond] of Object.entries(FONDS_FAMILLE)) fichiers[`family-${r}`] = svg(personne({ ...MEMBRES[r][0], yeux: "rieurs", bouche: "rire" }), fond);
