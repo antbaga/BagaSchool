@@ -2,7 +2,10 @@
 // Textes rédigés pour l'école (faits établis ; en cas de doute, l'information n'est pas donnée).
 // wiki : titres d'articles de fr.wikipedia.org (essayés dans l'ordre) pour charger l'image principale au moment de l'affichage.
 // niv : niveau à partir duquel l'œuvre apparaît. auteur/verbe : pour le quiz « Qui a fait quoi ? » (null = pas de question d'auteur).
+// Les œuvres ajoutées en v0.35 sont dans arts-oeuvres-plus.js (ajoutées à la fin de OEUVRES).
 // qcm : question propre à l'œuvre (réponse r, mauvaises réponses faux). ratio : largeur / hauteur de l'œuvre (peintures).
+
+import { OEUVRES_PLUS } from "./arts-oeuvres-plus.js";
 
 export const PERIODES = [
   { id: "prehistoire", nom: "Préhistoire", court: "Préhistoire", dates: "jusqu'à 3000 av. J.-C.", c: "#e9cfa8", fonce: "#8a6232" },
@@ -19,6 +22,9 @@ export const TYPES = {
   architecture: { nom: "un monument (architecture)", ico: "🏛️" },
   deco: { nom: "un objet d'art (arts décoratifs)", ico: "🧵" },
   estampe: { nom: "une estampe (image imprimée)", ico: "🌊" },
+  enluminure: { nom: "une enluminure (peinture dans un livre)", ico: "📜" },
+  photo: { nom: "une photographie", ico: "📷" },
+  cinema: { nom: "un film (cinéma)", ico: "🎬" },
 };
 
 export const OEUVRES = [
@@ -239,3 +245,4 @@ export const OEUVRES = [
     indice: "Cinq personnages rouge-orangé dansent en ronde sur une colline verte.",
   },
 ];
+OEUVRES.push(...OEUVRES_PLUS);

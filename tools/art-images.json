@@ -126,6 +126,436 @@
     "La Danse (Matisse)",
     "en:Dance (Matisse)"
    ]
+  },
+  {
+   "id": "chauvet",
+   "wiki": [
+    "Grotte Chauvet",
+    "Grotte Chauvet-Pont-d'Arc"
+   ]
+  },
+  {
+   "id": "brassempouy",
+   "wiki": [
+    "Dame de Brassempouy"
+   ]
+  },
+  {
+   "id": "altamira",
+   "wiki": [
+    "Grotte d'Altamira"
+   ]
+  },
+  {
+   "id": "cueva-manos",
+   "wiki": [
+    "Cueva de las Manos"
+   ]
+  },
+  {
+   "id": "carnac",
+   "wiki": [
+    "Alignements de Carnac",
+    "Site mégalithique de Carnac"
+   ]
+  },
+  {
+   "id": "toutankhamon",
+   "wiki": [
+    "Masque funéraire de Toutânkhamon",
+    "Masque de Toutânkhamon"
+   ]
+  },
+  {
+   "id": "sphinx",
+   "wiki": [
+    "Grand Sphinx de Gizeh",
+    "Sphinx de Gizeh"
+   ]
+  },
+  {
+   "id": "nefertiti",
+   "wiki": [
+    "Buste de Néfertiti"
+   ]
+  },
+  {
+   "id": "colisee",
+   "wiki": [
+    "Colisée"
+   ]
+  },
+  {
+   "id": "samothrace",
+   "wiki": [
+    "Victoire de Samothrace"
+   ]
+  },
+  {
+   "id": "terre-cuite",
+   "wiki": [
+    "Armée de terre cuite"
+   ]
+  },
+  {
+   "id": "maison-carree",
+   "wiki": [
+    "Maison carrée"
+   ]
+  },
+  {
+   "id": "vix",
+   "wiki": [
+    "Cratère de Vix",
+    "Vase de Vix"
+   ]
+  },
+  {
+   "id": "ishtar",
+   "wiki": [
+    "Porte d'Ishtar"
+   ]
+  },
+  {
+   "id": "exekias",
+   "wiki": [
+    "en:Exekias",
+    "Exékias"
+   ]
+  },
+  {
+   "id": "mont-saint-michel",
+   "wiki": [
+    "Mont-Saint-Michel"
+   ]
+  },
+  {
+   "id": "licorne",
+   "wiki": [
+    "La Dame à la licorne"
+   ]
+  },
+  {
+   "id": "sainte-chapelle",
+   "wiki": [
+    "Sainte-Chapelle"
+   ]
+  },
+  {
+   "id": "carcassonne",
+   "wiki": [
+    "Cité de Carcassonne"
+   ]
+  },
+  {
+   "id": "moai",
+   "wiki": [
+    "Moaï"
+   ]
+  },
+  {
+   "id": "alhambra",
+   "wiki": [
+    "Alhambra",
+    "Alhambra de Grenade"
+   ]
+  },
+  {
+   "id": "angkor",
+   "wiki": [
+    "Angkor Vat"
+   ]
+  },
+  {
+   "id": "tres-riches-heures",
+   "wiki": [
+    "Très Riches Heures du duc de Berry"
+   ]
+  },
+  {
+   "id": "sainte-sophie",
+   "wiki": [
+    "Sainte-Sophie (Istanbul)",
+    "Basilique Sainte-Sophie"
+   ]
+  },
+  {
+   "id": "ife",
+   "wiki": [
+    "en:Ife Head",
+    "Art d'Ife"
+   ]
+  },
+  {
+   "id": "chartres",
+   "wiki": [
+    "Cathédrale Notre-Dame de Chartres"
+   ]
+  },
+  {
+   "id": "machu-picchu",
+   "wiki": [
+    "Machu Picchu"
+   ]
+  },
+  {
+   "id": "lievre",
+   "wiki": [
+    "Le Lièvre (Dürer)",
+    "Jeune Lièvre"
+   ]
+  },
+  {
+   "id": "ete",
+   "wiki": [
+    "L'Été (Arcimboldo)",
+    "Les Quatre Saisons (Arcimboldo)"
+   ]
+  },
+  {
+   "id": "taj-mahal",
+   "wiki": [
+    "Taj Mahal"
+   ]
+  },
+  {
+   "id": "ronde-nuit",
+   "wiki": [
+    "La Ronde de nuit"
+   ]
+  },
+  {
+   "id": "menines",
+   "wiki": [
+    "Les Ménines"
+   ]
+  },
+  {
+   "id": "leyster",
+   "wiki": [
+    "en:Self-portrait (Judith Leyster)",
+    "Judith Leyster"
+   ]
+  },
+  {
+   "id": "anguissola",
+   "wiki": [
+    "La Partie d'échecs (Sofonisba Anguissola)",
+    "en:The Chess Game (Sofonisba Anguissola)"
+   ]
+  },
+  {
+   "id": "vigee",
+   "wiki": [
+    "en:Self-portrait in a Straw Hat",
+    "Élisabeth Vigée Le Brun"
+   ]
+  },
+  {
+   "id": "sixtine",
+   "wiki": [
+    "Plafond de la chapelle Sixtine"
+   ]
+  },
+  {
+   "id": "liseuse",
+   "wiki": [
+    "La Liseuse (Fragonard)"
+   ]
+  },
+  {
+   "id": "pierre-soleil",
+   "wiki": [
+    "Pierre du Soleil"
+   ]
+  },
+  {
+   "id": "idia",
+   "wiki": [
+    "en:Queen Idia mask",
+    "Masque de la reine Idia"
+   ]
+  },
+  {
+   "id": "ecole-athenes",
+   "wiki": [
+    "L'École d'Athènes"
+   ]
+  },
+  {
+   "id": "gentileschi",
+   "wiki": [
+    "Autoportrait en allégorie de la Peinture",
+    "en:Self-Portrait as the Allegory of Painting"
+   ]
+  },
+  {
+   "id": "berceau",
+   "wiki": [
+    "Le Berceau (Morisot)",
+    "Le Berceau"
+   ]
+  },
+  {
+   "id": "bain",
+   "wiki": [
+    "Le Bain (Cassatt)",
+    "en:The Child's Bath"
+   ]
+  },
+  {
+   "id": "labourage",
+   "wiki": [
+    "Labourage nivernais"
+   ]
+  },
+  {
+   "id": "valse",
+   "wiki": [
+    "La Valse (Camille Claudel)",
+    "La Valse (Claudel)"
+   ]
+  },
+  {
+   "id": "af-klint",
+   "wiki": [
+    "en:The Ten Largest",
+    "Hilma af Klint"
+   ]
+  },
+  {
+   "id": "grande-jatte",
+   "wiki": [
+    "Un dimanche après-midi à l'Île de la Grande Jatte"
+   ]
+  },
+  {
+   "id": "moulin-galette",
+   "wiki": [
+    "Bal du moulin de la Galette"
+   ]
+  },
+  {
+   "id": "classe-danse",
+   "wiki": [
+    "La Classe de danse (Degas, musée d'Orsay)",
+    "La Classe de danse"
+   ]
+  },
+  {
+   "id": "surpris",
+   "wiki": [
+    "Surpris !",
+    "Surpris ! (Henri Rousseau)"
+   ]
+  },
+  {
+   "id": "baiser",
+   "wiki": [
+    "Le Baiser (Klimt)"
+   ]
+  },
+  {
+   "id": "cri",
+   "wiki": [
+    "Le Cri"
+   ]
+  },
+  {
+   "id": "kandinsky",
+   "wiki": [
+    "Jaune-rouge-bleu"
+   ]
+  },
+  {
+   "id": "klee",
+   "wiki": [
+    "Château et soleil",
+    "en:Castle and Sun"
+   ]
+  },
+  {
+   "id": "hiroshige",
+   "wiki": [
+    "Averse soudaine sur le pont Shin-Ōhashi et à Atake",
+    "en:Sudden Shower over Shin-Ōhashi Bridge and Atake"
+   ]
+  },
+  {
+   "id": "statue-liberte",
+   "wiki": [
+    "Statue de la Liberté"
+   ]
+  },
+  {
+   "id": "arc-triomphe",
+   "wiki": [
+    "Arc de triomphe de l'Étoile"
+   ]
+  },
+  {
+   "id": "sagrada",
+   "wiki": [
+    "Sagrada Família"
+   ]
+  },
+  {
+   "id": "niepce",
+   "wiki": [
+    "Point de vue du Gras"
+   ]
+  },
+  {
+   "id": "melies",
+   "wiki": [
+    "Le Voyage dans la Lune"
+   ]
+  },
+  {
+   "id": "lumiere",
+   "wiki": [
+    "L'Arrivée d'un train en gare de La Ciotat"
+   ]
+  },
+  {
+   "id": "pompon",
+   "wiki": [
+    "Ours blanc (Pompon)",
+    "Ours blanc (François Pompon)"
+   ]
+  },
+  {
+   "id": "nympheas",
+   "wiki": [
+    "Les Nymphéas (musée de l'Orangerie)",
+    "Les Nymphéas"
+   ]
+  },
+  {
+   "id": "mondrian",
+   "wiki": [
+    "Composition en rouge, jaune, bleu et noir",
+    "Composition avec grand plan rouge, jaune, noir, gris et bleu"
+   ]
+  },
+  {
+   "id": "raboteurs",
+   "wiki": [
+    "Les Raboteurs de parquet"
+   ]
+  },
+  {
+   "id": "garnier",
+   "wiki": [
+    "Opéra Garnier",
+    "Palais Garnier"
+   ]
+  },
+  {
+   "id": "djenne",
+   "wiki": [
+    "Grande Mosquée de Djenné"
+   ]
   }
  ],
  "mots": [
