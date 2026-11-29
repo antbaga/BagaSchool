@@ -14,6 +14,8 @@ import { ESPAGNOL, NIVEAUX_ES, CLE_NIV_ES } from "./espagnol.js";
 import { choisirNiveau, niveauJeux } from "./niveau.js";
 const OUTILS = [...OUTILS_CLASSE, ...OUTILS2, ...FRANCAIS, ...FLUENCE, ...MESURES, ...GEO, ...ANGLAIS, ...ESPAGNOL, ...DECOUVRIR, ...DECOUVRIR_PLUS, ...JEUX];
 import { GENERATEURS, seeded } from "./imprimer.js";
+import { ico, appliquerIcones } from "./icones.js";
+appliquerIcones(OUTILS, GENERATEURS);
 import { CALENDRIERS, ZONES, joursFeries } from "./data/calendrier.js";
 import { sync, initSync, marquer, demarrer, arreter, oublier, appareil, actif as syncActif, appareilsConnectes } from "./sync.js";
 import * as compte from "./compte.js";
@@ -29,7 +31,7 @@ import { viewPartager, viewVoir } from "./partage.js";
 import { grilleHoraire, fusionQLM, SOURCE_HORAIRES, LIEN_HORAIRES, TOTAL_HEBDO } from "./data/horaires.js";
 import { initInstallation, estInstallee, contenuInstallation, lancerInstallation, plateforme } from "./installer.js";
 
-export const VERSION = "0.40";
+export const VERSION = "0.41";
 
 // ---------- état ----------
 let state = {};
@@ -284,7 +286,7 @@ function viewProgList() {
     <div class="toolbar"><button class="primary" id="add">+ Nouvelle programmation</button></div>
     ${state.programmations.length ? `<div class="cards">${state.programmations.map((p) => `
       <a class="card" href="#/programmations/${p.id}"><strong>${esc(p.discipline)}</strong><span>${esc(p.niveau)} · ${esc(p.annee)}</span>
-      <span class="hint">${p.periodes.flat().length} séquence(s)</span></a>`).join("")}</div>` : vide("🗂️", "Pas encore de programmation. Commence par une discipline : tu y ranges les séquences de chaque période.")}`;
+      <span class="hint">${p.periodes.flat().length} séquence(s)</span></a>`).join("")}</div>` : vide(ico("programmations"), "Pas encore de programmation. Commence par une discipline : tu y ranges les séquences de chaque période.")}`;
   $("#add").onclick = () => openModal(`
     <h2>Nouvelle programmation</h2>
     <form id="f">
@@ -383,7 +385,7 @@ function viewProgression(p) {
       : !dates ? `<p class="hint">Le calendrier ${esc(p.annee)} n'est pas dans l'application : 7 semaines par période, sans dates.</p>` : ""}
     <div class="seg prog-pers no-print">${PERIODES.map((n, i) => `<button data-p="${i}" class="${i === pi ? "on" : ""}">${n.replace("Période ", "P")}<span class="hint"> ${semainesPeriode(p.annee, i).liste.length} sem.</span></button>`).join("")}</div>
     <h2 class="prog-titre">${PERIODES[pi]}${per ? ` <span class="hint">${fmtCourt(per.debut)} → ${fmtCourt(per.fin)} · ${W} semaines · zone ${esc(state.reglages.zone)}</span>` : ""}</h2>
-    ${!seqs.length ? `<div class="empty"><span>📋</span><p>Aucune séquence prévue en ${PERIODES[pi].toLowerCase()} dans la programmation.</p><a class="primary btn" href="#/programmations/${p.id}">Compléter la programmation</a></div>` : `
+    ${!seqs.length ? `<div class="empty"><span>${ico("programmations")}</span><p>Aucune séquence prévue en ${PERIODES[pi].toLowerCase()} dans la programmation.</p><a class="primary btn" href="#/programmations/${p.id}">Compléter la programmation</a></div>` : `
     <div class="prog-grid">
       <aside class="prog-tray no-print" data-drop="tray">
         <h3>À répartir <span class="hint">${aRepartir.length} séance(s)</span></h3>
@@ -639,7 +641,7 @@ function viewFiches() {
   const drawFiches = () => {
     const q = sansAccents(V.q.trim());
     const liste = state.fiches.filter((f) => (!V.annee || ficheAnnee(f) === V.annee) && (!q || sansAccents(`${f.titre} ${f.discipline} ${f.domaine ?? ""} ${f.sequence ?? ""} ${f.objectif ?? ""}`).includes(q)));
-    $("#l").innerHTML = !state.fiches.length ? vide("📝", "Pas encore de fiche. Crée-en une ici, ou depuis une séance d'une programmation.")
+    $("#l").innerHTML = !state.fiches.length ? vide(ico("fiches"), "Pas encore de fiche. Crée-en une ici, ou depuis une séance d'une programmation.")
       : !liste.length ? `<p class="hint">Aucune fiche ne correspond.</p>`
       : groupes(liste).map(([titre, l, sous]) => `<h3 class="fgroupe">${esc(titre)}</h3>${sous
         ? l.map(([d, ll]) => `${d || l.length > 1 ? `<h4 class="fsous">${esc(d || "Autres")}</h4>` : ""}<div class="list">${ll.map(item).join("")}</div>`).join("")
@@ -897,7 +899,7 @@ function viewEvals() {
     ${Object.entries(parD).sort((a, b) => DISCIPLINES.indexOf(a[0]) - DISCIPLINES.indexOf(b[0])).map(([d, evs]) => `<h3 class="ev-groupe">${esc(d)}</h3>
     <div class="list">${evs.map((ev) => `
       <a class="item" href="#/evaluations/${ev.id}"><strong>${esc(ev.titre)}</strong>
-      <span class="hint">${ev.niveau ? esc(ev.niveau) + " · " : ""}${ev.date ? fmtDate(ev.date) + " · " : ""}${ev.items.length} compétence(s)${saisie(ev)}</span></a>`).join("")}</div>`).join("") || vide("✅", "Pas encore d'évaluation. Choisis les compétences évaluées, puis saisis les résultats de chaque élève.")}`;
+      <span class="hint">${ev.niveau ? esc(ev.niveau) + " · " : ""}${ev.date ? fmtDate(ev.date) + " · " : ""}${ev.items.length} compétence(s)${saisie(ev)}</span></a>`).join("")}</div>`).join("") || vide(ico("evaluations"), "Pas encore d'évaluation. Choisis les compétences évaluées, puis saisis les résultats de chaque élève.")}`;
   $("#add").onclick = () => { location.hash = `#/evaluations/${newEval().id}`; };
   app.onclick = (e) => { const t = e.target.closest("[data-fd]"); if (t) { filtreEvals = t.dataset.fd; viewEvals(); } };
 }
@@ -1027,7 +1029,7 @@ function viewClasse() {
     <p class="intro">Les prénoms restent sur cet appareil. Évite les noms de famille.</p>
     <form id="f" class="row"><textarea name="noms" rows="2" placeholder="Un ou plusieurs prénoms (un par ligne)" class="grow"></textarea><button class="primary">Ajouter</button></form>
     <ul class="pupils">${state.eleves.map((e) => `<li><input data-el="${e.id}" value="${esc(e.prenom)}"><a class="pill" href="#/classe/${e.id}">Suivi</a><button class="ghost small" data-rm="${e.id}" aria-label="Retirer">×</button></li>`).join("")}</ul>
-    ${state.eleves.length ? `<p class="hint">${state.eleves.length} élève${state.eleves.length > 1 ? "s" : ""}</p>` : vide("👧🧒", "Tape les prénoms de tes élèves ci-dessus. Ils servent à l'appel, au tirage au sort et aux évaluations.")}`;
+    ${state.eleves.length ? `<p class="hint">${state.eleves.length} élève${state.eleves.length > 1 ? "s" : ""}</p>` : vide(ico("sec-eleves"), "Tape les prénoms de tes élèves ci-dessus. Ils servent à l'appel, au tirage au sort et aux évaluations.")}`;
   $("#f").onsubmit = (e) => {
     e.preventDefault();
     const noms = e.target.noms.value.split(/\n|,/).map((s) => s.trim()).filter(Boolean);
@@ -1180,8 +1182,8 @@ function viewAccueil() {
         ${slots.length ? `<ol class="today">${slots.map((s) => {
           const cls = s.fin <= hm ? "past" : s.debut <= hm ? "now" : "";
           return `<li class="${cls}" style="--c:${s.couleur}"><span class="today-time">${esc(s.debut)}</span><span class="today-what"><b>${esc(s.discipline)}</b>${s.libelle ? ` · ${esc(s.libelle)}` : ""}</span>${cls === "now" ? `<span class="badge">en cours</span>` : ""}</li>`;
-        }).join("")}</ol>` : `<div class="empty"><span>🌤️</span><p>${state.edt.length ? `Pas de cours prévu ce ${jour.toLowerCase()}.` : "Ton emploi du temps est vide."}</p>${state.edt.length ? "" : `<a class="primary btn" href="#/edt">Remplir mon emploi du temps</a>`}</div>`}
-        <div class="quick" style="margin-top:12px"><a class="quick-btn" href="#/journal"><span>📒</span>Cahier journal</a><a class="quick-btn" href="#/partager/${localISO(now)}"><span>👥</span>Partager ma journée</a>${state.eleves.length ? `<a class="quick-btn" href="#/appel"><span>🙋</span>${state.appel[localISO(now)] ? "Appel fait ✓" : "Faire l'appel"}</a>` : ""}${state.reglages.remplacant ? `<a class="quick-btn" href="#/remplacements"><span>🚗</span>Mes remplacements</a>` : ""}</div>
+        }).join("")}</ol>` : `<div class="empty"><span>${ico("edt")}</span><p>${state.edt.length ? `Pas de cours prévu ce ${jour.toLowerCase()}.` : "Ton emploi du temps est vide."}</p>${state.edt.length ? "" : `<a class="primary btn" href="#/edt">Remplir mon emploi du temps</a>`}</div>`}
+        <div class="quick" style="margin-top:12px"><a class="quick-btn" href="#/journal"><span>${ico("journal")}</span>Cahier journal</a><a class="quick-btn" href="#/partager/${localISO(now)}"><span>${ico("partager")}</span>Partager ma journée</a>${state.eleves.length ? `<a class="quick-btn" href="#/appel"><span>${ico("appel")}</span>${state.appel[localISO(now)] ? "Appel fait ✓" : "Faire l'appel"}</a>` : ""}${state.reglages.remplacant ? `<a class="quick-btn" href="#/remplacements"><span>${ico("remplacements")}</span>Mes remplacements</a>` : ""}</div>
         ${(() => { const t = localISO(now), L = evenements().filter((e) => e.date >= t && e.date <= addDays(t, 14)).slice(0, 4);
           return L.length ? `<h4>Bientôt</h4>${L.map((e) => `<a class="item" href="#/calendrier">${evtPuce(e, e.date !== t)}${e.date === t ? ` <span class="badge">aujourd'hui</span>` : ""}</a>`).join("")}` : ""; })()}
         ${fiches.length ? `<h4>Fiches prévues aujourd'hui</h4>${fiches.map((f) => `<a class="item" href="#/fiches/${f.id}">📝 ${esc(f.titre)}</a>`).join("")}` : ""}
@@ -1193,10 +1195,10 @@ function viewAccueil() {
       <section class="panel">
         <div class="panel-head"><h3>Préparer</h3></div>
         <div class="quick">
-          <a class="quick-btn" href="#/fiches/modele"><span>📝</span>Nouvelle fiche</a>
-          <a class="quick-btn" href="#/evaluations/new"><span>✅</span>Nouvelle évaluation</a>
-          <a class="quick-btn" href="#/imprimer"><span>🖨️</span>À imprimer</a>
-          ${syncActif() && matchMedia("(pointer:coarse)").matches ? `<a class="quick-btn" href="#/telecommande"><span>📱</span>Télécommande</a>` : ""}
+          <a class="quick-btn" href="#/fiches/modele"><span>${ico("fiches")}</span>Nouvelle fiche</a>
+          <a class="quick-btn" href="#/evaluations/new"><span>${ico("evaluations")}</span>Nouvelle évaluation</a>
+          <a class="quick-btn" href="#/imprimer"><span>${ico("imprimer")}</span>À imprimer</a>
+          ${syncActif() && matchMedia("(pointer:coarse)").matches ? `<a class="quick-btn" href="#/telecommande"><span>${ico("telecommande")}</span>Télécommande</a>` : ""}
         </div>
         ${recent.length ? `<h4>Dernières fiches</h4>${recent.map((f) => `<a class="item" href="#/fiches/${f.id}">${esc(f.titre)}<span class="hint">${esc(f.discipline)}</span></a>`).join("")}` : ""}
       </section>
@@ -1219,8 +1221,8 @@ async function carteCompte() {
 let toolCleanup = null;
 // Catégories d'outils. Un outil sans catégorie connue (ajouté plus tard) tombe dans celle de sa liste, sinon dans « Autres ».
 const CATS_OUTILS = [
-  ["gestion", "🧑‍🏫", "Gérer la classe"], ["rituels", "☀️", "Rituels et tableau"], ["francais", "✏️", "Français"], ["maths", "🔢", "Maths"],
-  ["anglais", "🇬🇧", "Anglais"], ["espagnol", "🇪🇸", "Espagnol"], ["decouvrir", "🌍", "Découvrir le monde"], ["jeux", "🎲", "Jeux"], ["autres", "🧰", "Autres"],
+  ["gestion", ico("cat-gestion"), "Gérer la classe"], ["rituels", ico("cat-rituels"), "Rituels et tableau"], ["francais", ico("cat-francais"), "Français"], ["maths", ico("cat-maths"), "Maths"],
+  ["anglais", ico("cat-anglais"), "Anglais"], ["espagnol", ico("cat-espagnol"), "Espagnol"], ["decouvrir", ico("cat-decouvrir"), "Découvrir le monde"], ["jeux", ico("cat-jeux"), "Jeux"], ["autres", ico("cat-autres"), "Autres"],
 ];
 const CAT_PAR_ID = {
   minuteur: "gestion", tirage: "gestion", groupes: "gestion", voix: "gestion", feu: "gestion",
@@ -1492,11 +1494,11 @@ function prochainesVacances(dateISO) {
 }
 // ---------- calendrier de classe : sorties, photos, spectacles, conseils, rencontres parents, intervenants ----------
 // Rangé dans reglages.evenements (synchronisé avec le compte). { id, date, heure?, type, titre, note? }
-const TYPES_EVT = { sortie: ["🚌", "Sortie"], photos: ["📸", "Photos de classe"], spectacle: ["🎭", "Spectacle"], conseil: ["🏫", "Conseil"], parents: ["👪", "Rencontre parents"], intervenant: ["🧑‍🔬", "Intervenant"], autre: ["📌", "Autre"] };
+const TYPES_EVT = { sortie: [ico("evt-sortie"), "Sortie"], photos: [ico("evt-photos"), "Photos de classe"], spectacle: [ico("evt-spectacle"), "Spectacle"], conseil: [ico("evt-conseil"), "Conseil"], parents: [ico("evt-parents"), "Rencontre parents"], intervenant: [ico("evt-intervenant"), "Intervenant"], autre: [ico("evt-autre"), "Autre"] };
 const evenements = () => (state.reglages.evenements ?? []).slice().sort((a, b) => (a.date + (a.heure || "")).localeCompare(b.date + (b.heure || "")));
 const evenementsDu = (date) => evenements().filter((e) => e.date === date);
 const evtTitre = (e) => e.titre || TYPES_EVT[e.type]?.[1] || "Événement";
-const evtPuce = (e, avecDate = false) => `<span class="evt-ico">${TYPES_EVT[e.type]?.[0] ?? "📌"}</span> ${avecDate ? `<b>${esc(fmtCourt(e.date))}</b> · ` : ""}${esc(evtTitre(e))}${e.heure ? ` · ${+e.heure.slice(0, 2)} h${e.heure.slice(3) !== "00" ? " " + esc(e.heure.slice(3)) : ""}` : ""}`;
+const evtPuce = (e, avecDate = false) => `<span class="evt-ico">${TYPES_EVT[e.type]?.[0] ?? ico("evt-autre")}</span> ${avecDate ? `<b>${esc(fmtCourt(e.date))}</b> · ` : ""}${esc(evtTitre(e))}${e.heure ? ` · ${+e.heure.slice(0, 2)} h${e.heure.slice(3) !== "00" ? " " + esc(e.heure.slice(3)) : ""}` : ""}`;
 function editEvenement(e, apres) {
   const isNew = !e.id;
   e = { type: "sortie", date: isoLocal(new Date()), ...e };
@@ -1723,7 +1725,7 @@ function decalerSeance(date, slot) {
   return occ[0].date;
 }
 // ---------- mode imprévu : absence, sortie, école fermée ----------
-const IMPREVUS = { absent: ["🤒", "Je suis absent·e"], sortie: ["🚌", "Sortie ou événement"], ferme: ["⛈️", "École fermée (météo, grève…)"] };
+const IMPREVUS = { absent: [ico("ip-absent"), "Je suis absent·e"], sortie: [ico("evt-sortie"), "Sortie ou événement"], ferme: [ico("ip-ferme"), "École fermée (météo, grève…)"] };
 function modeImprevu(date, slots, apres) {
   const J = (state.journal[date] ??= { creneaux: {}, notes: "" });
   let type = "absent";
@@ -1836,7 +1838,7 @@ function viewJournal(dateISO) {
               ${statut === "reporter" ? `<div class="jt-report no-print">${c.reporteVers ? `↪ Reportée au <a href="#/journal/${c.reporteVers}">${fmtLong(c.reporteVers)}</a>` : contenuVide(c) ? "↪ À reporter" : `↪ À reporter <button class="pill" data-decaler="${s.id}">Décaler au prochain cours de ${esc(s.discipline)}</button>`}</div>` : ""}
               ${c.reporteDe ? `<div class="hint jt-report">↩ Reportée du <a href="#/journal/${c.reporteDe}">${fmtLong(c.reporteDe)}</a></div>` : ""}</td>
             <td class="no-print jt-done"><div class="jt-statut">${STATUTS.map(([k, ico, t]) => `<button type="button" data-st="${k}" class="${statut === k ? "on" : ""}" title="${t}" aria-label="${t}" aria-pressed="${statut === k}">${ico}</button>`).join("")}</div></td></tr>`; }).join("")}
-        </tbody></table>` : `<div class="empty"><span>📅</span><p>${st?.type === "weekend" && !perso ? "C'est le week-end !" : `Aucun créneau ${perso ? "pour ce jour" : `le ${jour.toLowerCase()} dans ton emploi du temps`}.`}</p>${st?.type === "weekend" || perso ? "" : `<a class="primary btn" href="#/edt">Compléter l'emploi du temps</a>`}</div>`}
+        </tbody></table>` : `<div class="empty"><span>${ico("calendrier")}</span><p>${st?.type === "weekend" && !perso ? "C'est le week-end !" : `Aucun créneau ${perso ? "pour ce jour" : `le ${jour.toLowerCase()} dans ton emploi du temps`}.`}</p>${st?.type === "weekend" || perso ? "" : `<a class="primary btn" href="#/edt">Compléter l'emploi du temps</a>`}</div>`}
       ${perso || (!slots.length && st?.type !== "weekend") ? `<button class="ghost small no-print" id="addslot">+ Créneau pour ce jour seulement</button>` : ""}
       ${fichesDuJour.length ? `<p class="hint">Fiches datées de ce jour : ${fichesDuJour.map((f) => `<a href="#/fiches/${f.id}">${esc(f.titre)}</a>`).join(", ")}</p>` : ""}
       <div class="devoirs-box"><div class="label-row"><span>📚 Devoirs à donner pour le ${fmtCourt(prochainJourClasse(date))}</span><a class="link no-print" href="#/devoirs">Tous les devoirs</a></div>
@@ -1950,7 +1952,7 @@ function semaineHTML(date) {
 function viewAppel(dateISO) {
   const date = dateISO || isoLocal(new Date());
   if (!dateISO) { location.replace(`#/appel/${date}`); return; }
-  if (!state.eleves.length) { app.innerHTML = `<div class="empty"><span>👧🧒</span><p>Ajoute d'abord tes élèves.</p><a class="primary btn" href="#/classe">Mes élèves</a></div>`; return; }
+  if (!state.eleves.length) { app.innerHTML = `<div class="empty"><span>${ico("sec-eleves")}</span><p>Ajoute d'abord tes élèves.</p><a class="primary btn" href="#/classe">Mes élèves</a></div>`; return; }
   let demi = new Date().getHours() >= 12 && date === isoLocal(new Date()) ? "aprem" : "matin";
   const A = () => (state.appel[date] ??= { matin: {}, aprem: {}, cantine: {} });
   const draw = () => {
@@ -2474,20 +2476,20 @@ async function viewBienvenue(codePre) {
     <div class="row">${passer ? `<button class="ghost" data-bv="passer">Passer</button>` : ""}<button class="primary big" data-bv="suiv">${suivant}</button></div></div>`;
 
   const ecrans = {
-    salut: () => `<div class="bv-hero">🍎</div><h2>Bienvenue dans BagaSchool !</h2>
+    salut: () => `<div class="bv-hero">${ico("bienvenue")}</div><h2>Bienvenue dans BagaSchool !</h2>
       <p class="bv-lead">Tu fais partie des tout premiers profs à tester l'app. Merci 💜</p>
       <ul class="bv-liste">
-        <li><span>🏠</span><div><b>Aujourd'hui</b> : ta journée, le cahier journal, l'appel, les devoirs.</div></li>
-        <li><span>🧑‍🏫</span><div><b>Au tableau</b> : des outils à projeter (minuteur, rituels, calcul posé, jeux…).</div></li>
-        <li><span>🗓️</span><div><b>Préparer</b> : programmations, emploi du temps, fiches, exercices à imprimer.</div></li>
-        <li><span>👧</span><div><b>Mes élèves</b> : évaluations, résultats, APC. Ces données restent sur tes appareils.</div></li>
-        <li><span>📱</span><div><b>Ordinateur et téléphone</b> : tes préparations te suivent, et le téléphone sert de télécommande.</div></li>
+        <li><span>${ico("sec-aujourdhui")}</span><div><b>Aujourd'hui</b> : ta journée, le cahier journal, l'appel, les devoirs.</div></li>
+        <li><span>${ico("sec-tableau")}</span><div><b>Au tableau</b> : des outils à projeter (minuteur, rituels, calcul posé, jeux…).</div></li>
+        <li><span>${ico("sec-preparer")}</span><div><b>Préparer</b> : programmations, emploi du temps, fiches, exercices à imprimer.</div></li>
+        <li><span>${ico("sec-eleves")}</span><div><b>Mes élèves</b> : évaluations, résultats, APC. Ces données restent sur tes appareils.</div></li>
+        <li><span>${ico("aide")}</span><div><b>Ordinateur et téléphone</b> : tes préparations te suivent, et le téléphone sert de télécommande.</div></li>
       </ul>
       <p class="hint">C'est une version de test : il peut rester des bugs. Le bouton <b>💬 Donner mon avis</b> (dans Moi) est là pour tout nous dire.</p>
       ${nav("C'est parti", false)}`,
     compte: () => {
       if (!compte.configure()) return `<h2>Ton compte</h2><p>Les comptes ne sont pas disponibles sur cette version. Tout fonctionne sur cet appareil.</p>${nav()}`;
-      if (compteFait) return `<div class="bv-hero">✅</div><h2>Ton compte est prêt</h2><p>Tes préparations seront enregistrées dans ton compte et synchronisées sur tes appareils.</p>${nav()}`;
+      if (compteFait) return `<div class="bv-hero">${ico("pret")}</div><h2>Ton compte est prêt</h2><p>Tes préparations seront enregistrées dans ton compte et synchronisées sur tes appareils.</p>${nav()}`;
       return `<h2>Crée ton compte</h2>
         <p class="bv-lead">Il te servira à retrouver tes préparations sur ton ordinateur et ton téléphone.</p>
         ${code ? (codeOk === false ? `<p class="err">Ce lien d'invitation n'est plus valable (déjà utilisé ou expiré). Demande un nouveau lien à la personne qui te l'a envoyé.</p>` : `<p class="bv-code">🎟️ Invitation <b>${esc(code)}</b></p>`) : ""}
@@ -2523,13 +2525,13 @@ async function viewBienvenue(codePre) {
       ${p.os === "ios" && compteFait ? `<p class="hint">Sur iPhone et iPad, l'app installée ne partage pas la connexion de Safari : à la première ouverture, touche <b>Me connecter</b> et tape ton e-mail et ton mot de passe.</p>` : ""}
       <p class="hint">Pense aussi à ton ${p.os === "pc" ? "téléphone" : "ordinateur"} : connecte-toi avec le même e-mail sur <b>${esc(location.host + location.pathname)}</b>.</p>
       ${nav()}`,
-    tour: () => `<div class="bv-hero">🎉</div><h2>C'est prêt !</h2>
+    tour: () => `<div class="bv-hero">${ico("fete")}</div><h2>C'est prêt !</h2>
       <p class="bv-lead">Par où commencer :</p>
       <div class="bv-tour">
-        <a href="#/edt" data-bv="go"><span>🗓️</span><b>Remplir mon emploi du temps</b><small>La page Aujourd'hui affiche ensuite ta journée.</small></a>
-        <a href="#/outils" data-bv="go"><span>🧑‍🏫</span><b>Essayer un outil au tableau</b><small>Bouton ⛶ pour le plein écran.</small></a>
-        <a href="#/imprimer" data-bv="go"><span>🖨️</span><b>Imprimer une fiche</b><small>Calcul, lecture, écriture…</small></a>
-        <a href="#/aide" data-bv="go"><span>📽️</span><b>Projeter au tableau</b><small>Brancher le vidéoprojecteur, pas à pas.</small></a>
+        <a href="#/edt" data-bv="go"><span>${ico("edt")}</span><b>Remplir mon emploi du temps</b><small>La page Aujourd'hui affiche ensuite ta journée.</small></a>
+        <a href="#/outils" data-bv="go"><span>${ico("sec-tableau")}</span><b>Essayer un outil au tableau</b><small>Bouton ⛶ pour le plein écran.</small></a>
+        <a href="#/imprimer" data-bv="go"><span>${ico("imprimer")}</span><b>Imprimer une fiche</b><small>Calcul, lecture, écriture…</small></a>
+        <a href="#/aide" data-bv="go"><span>${ico("aide")}</span><b>Projeter au tableau</b><small>Brancher le vidéoprojecteur, pas à pas.</small></a>
       </div>
       <p class="hint">Une idée, un bug, un outil qui manque ? <b>Moi › 💬 Donner mon avis</b>.</p>
       <div class="bv-nav"><button class="ghost" data-bv="prec">Retour</button><button class="primary big" data-bv="fin">Commencer</button></div>`,
@@ -2767,7 +2769,7 @@ function viewComportement(dateArg) {
   const today = isoLocal(new Date());
   const date = /^\d{4}-\d{2}-\d{2}$/.test(dateArg || "") ? dateArg : today;
   const go = (d) => { location.hash = `#/comportement/${d}`; };
-  if (!state.eleves.length) { app.innerHTML = vide("👧🧒", "Ajoute d'abord tes élèves.", `<a class="primary btn" href="#/classe">Mes élèves</a>`); return; }
+  if (!state.eleves.length) { app.innerHTML = vide(ico("sec-eleves"), "Ajoute d'abord tes élèves.", `<a class="primary btn" href="#/classe">Mes élèves</a>`); return; }
   const lundi = lundiDe(date), jours = [0, 1, 2, 3, 4].map((i) => addDays(lundi, i));
   const chip = (c) => `<button class="cp-chip ${c.signe === "+" ? "pos" : "neg"}" data-rmc="${c.id}" title="${esc(c.note || "")} (toucher pour supprimer)">${c.signe === "+" ? "👍" : "👎"} ${esc(c.cat || "Autre")}${c.note ? " ✎" : ""}</button>`;
   const compte = (l) => { const p = l.filter((c) => c.signe === "+").length, n = l.length - p; return `${p ? `<span class="cp-p">+${p}</span>` : ""}${n ? `<span class="cp-n">−${n}</span>` : ""}`; };
@@ -2842,7 +2844,7 @@ function viewApcList() {
     <div class="list">${liste.map((a) => `
       <a class="item" href="#/apc/${a.id}"><strong>${a.date ? capit(fmtLong(a.date)) : "Date à préciser"} <span class="hint">· ${minutesTxt(+a.duree || 0)}</span></strong>
       <span>${esc(a.objectif || "Objectif à préciser")}</span>
-      <span class="hint">${a.eleves.map(nom).filter(Boolean).map(esc).join(", ") || "Aucun élève"}${a.supports.length ? ` · 📎 ${a.supports.length} support(s)` : ""}</span></a>`).join("") || `<div class="empty"><span>🤝</span><p>Aucune séance d'APC pour l'instant.</p></div>`}</div>`;
+      <span class="hint">${a.eleves.map(nom).filter(Boolean).map(esc).join(", ") || "Aucun élève"}${a.supports.length ? ` · 📎 ${a.supports.length} support(s)` : ""}</span></a>`).join("") || `<div class="empty"><span>${ico("apc")}</span><p>Aucune séance d'APC pour l'instant.</p></div>`}</div>`;
   $("#add").onclick = () => { location.hash = `#/apc/${newApc().id}`; };
 }
 function viewApc(id) {
@@ -2951,7 +2953,7 @@ function viewSuivi(disc) {
       <tbody>${state.eleves.map((el) => { const vals = comps.map((c) => c.res[el.id]); const ok = vals.filter((v) => v && (v.code === "A" || v.code === "D")).length, n = vals.filter(Boolean).length;
         return `<tr><th><a href="#/classe/${el.id}">${esc(el.prenom)}</a></th>${vals.map((v) => `<td>${v ? `<a class="res r-${v.code}" href="#/evaluations/${v.ev.id}" title="${esc(v.ev.titre)}">${v.code}</a>` : ""}</td>`).join("")}<td class="suivi-tot">${n ? `${ok}/${n}` : ""}</td></tr>`; }).join("")}</tbody></table></div>
       <ol class="suivi-legend">${comps.map((c) => `<li>${esc(c.texte)}</li>`).join("")}</ol>
-      <p class="hint">${CODES.slice(1).map((c) => `<span class="legend-dot r-${c.code}"></span> ${c.code} : ${c.label}`).join(" &nbsp; ")}. « Acquis » = atteint ou dépassé.</p>` : d ? `<p class="hint">Aucun résultat saisi en ${esc(d)}.</p>` : vide("📊", "Les résultats apparaissent ici dès qu'une évaluation a des résultats saisis.")}`;
+      <p class="hint">${CODES.slice(1).map((c) => `<span class="legend-dot r-${c.code}"></span> ${c.code} : ${c.label}`).join(" &nbsp; ")}. « Acquis » = atteint ou dépassé.</p>` : d ? `<p class="hint">Aucun résultat saisi en ${esc(d)}.</p>` : vide(ico("resultats"), "Les résultats apparaissent ici dès qu'une évaluation a des résultats saisis.")}`;
 }
 
 // ---------- AIDE : INSTALLER ET PROJETER ----------
@@ -3236,7 +3238,7 @@ async function viewRessources() {
         <a class="rs-vig" href="#/ressources/${f.id}">${vignette(f)}</a>
         <div class="rs-info"><a href="#/ressources/${f.id}" class="rs-nom">${esc(f.nom)}</a><span class="hint">${esc(f.dossier || "Sans dossier")} · ${res.taille(f.taille || f.blob?.size || 0)}</span></div>
         <div class="rs-act"><button class="mini" data-ren="${f.id}">Renommer</button><button class="mini" data-dep="${f.id}">Dossier</button><button class="mini" data-sup="${f.id}">Supprimer</button></div>
-      </div>`).join("") || `<div class="empty"><span>📂</span><p>${liste.length ? "Aucun fichier dans ce dossier." : "Aucun fichier pour l'instant. Ajoute tes PDF, images ou vidéos de classe."}</p></div>`}</div>`;
+      </div>`).join("") || `<div class="empty"><span>${ico("documents")}</span><p>${liste.length ? "Aucun fichier dans ce dossier." : "Aucun fichier pour l'instant. Ajoute tes PDF, images ou vidéos de classe."}</p></div>`}</div>`;
   const ajouter = async (files) => {
     const dossier = ($("#rsDos")?.value || "").trim();
     let n = 0;
@@ -3368,11 +3370,11 @@ function brancherDemarrage() {
 // Chaque page appartient à une section. Le menu (PC) et la barre du bas (téléphone) n'affichent que les sections ;
 // les pages de la section active apparaissent dessous (PC) et en onglets en haut de page.
 const SECTIONS = [
-  { id: "aujourdhui", ico: "🏠", nom: "Aujourd'hui", accueil: "accueil", pages: [["accueil", "Ma journée"], ["journal", "Cahier journal"], ["appel", "Appel"], ["devoirs", "Devoirs"]], aussi: ["partager"] },
-  { id: "tableau", ico: "🧑‍🏫", nom: "Au tableau", accueil: "outils", pages: [["outils", "Outils"], ["ressources", "Mes documents"], ["telecommande", "Télécommande"]] },
-  { id: "preparer", ico: "🗓️", nom: "Préparer", accueil: "preparer", pages: [["programmations", "Programmations"], ["edt", "Emploi du temps"], ["fiches", "Fiches de prép"], ["imprimer", "À imprimer"]] },
-  { id: "eleves", ico: "👧", nom: "Mes élèves", accueil: "classe", pages: [["classe", "Élèves"], ["evaluations", "Évaluations"], ["suivi", "Résultats"], ["comportement", "Comportement"], ["apc", "APC"]] },
-  { id: "moi", ico: "👤", nom: "Moi", accueil: "moi", pages: [["remplacements", "Mes remplacements"], ["calendrier", "Calendrier"], ["competences", "Compétences"], ["reglages", "Réglages et compte"], ["aide", "Installer et projeter"]], aussi: ["connexion", "admin"] },
+  { id: "aujourdhui", ico: ico("sec-aujourdhui"), nom: "Aujourd'hui", accueil: "accueil", pages: [["accueil", "Ma journée"], ["journal", "Cahier journal"], ["appel", "Appel"], ["devoirs", "Devoirs"]], aussi: ["partager"] },
+  { id: "tableau", ico: ico("sec-tableau"), nom: "Au tableau", accueil: "outils", pages: [["outils", "Outils"], ["ressources", "Mes documents"], ["telecommande", "Télécommande"]] },
+  { id: "preparer", ico: ico("sec-preparer"), nom: "Préparer", accueil: "preparer", pages: [["programmations", "Programmations"], ["edt", "Emploi du temps"], ["fiches", "Fiches de prép"], ["imprimer", "À imprimer"]] },
+  { id: "eleves", ico: ico("sec-eleves"), nom: "Mes élèves", accueil: "classe", pages: [["classe", "Élèves"], ["evaluations", "Évaluations"], ["suivi", "Résultats"], ["comportement", "Comportement"], ["apc", "APC"]] },
+  { id: "moi", ico: ico("sec-moi"), nom: "Moi", accueil: "moi", pages: [["remplacements", "Mes remplacements"], ["calendrier", "Calendrier"], ["competences", "Compétences"], ["reglages", "Réglages et compte"], ["aide", "Installer et projeter"]], aussi: ["connexion", "admin"] },
 ];
 const sectionDe = (page) => SECTIONS.find((s) => s.accueil === page || s.pages.some(([p]) => p === page) || s.aussi?.includes(page));
 // Pages dont l'identifiant est une date ou un filtre : on garde les onglets de section.
@@ -3398,20 +3400,20 @@ const bigCard = (href, ico, nom, desc, couleur, n) => `<a class="big-card" href=
 function viewPreparer() {
   app.innerHTML = `<p class="intro">De l'année à la séance : ta programmation devient une progression semaine par semaine, puis des fiches de préparation.</p>
     <div class="big-cards">
-      ${bigCard("#/programmations", "🗂️", "Programmations", "L'année, période par période", "#fff0c2", state.programmations.length)}
-      ${bigCard("#/edt", "📅", "Emploi du temps", "Ta semaine type", "#dff1ff")}
-      ${bigCard("#/fiches", "📝", "Fiches de prép", "Séances, objectifs, compétences", "#ffe3ec", state.fiches.length)}
-      ${bigCard("#/imprimer", "🖨️", "À imprimer", "Des exercices prêts en un clic", "#e6f7e3")}
+      ${bigCard("#/programmations", ico("programmations"), "Programmations", "L'année, période par période", "#fff0c2", state.programmations.length)}
+      ${bigCard("#/edt", ico("edt"), "Emploi du temps", "Ta semaine type", "#dff1ff")}
+      ${bigCard("#/fiches", ico("fiches"), "Fiches de prép", "Séances, objectifs, compétences", "#ffe3ec", state.fiches.length)}
+      ${bigCard("#/imprimer", ico("imprimer"), "À imprimer", "Des exercices prêts en un clic", "#e6f7e3")}
     </div>`;
 }
 function viewMoi() {
   app.innerHTML = `<div class="big-cards">
-      ${bigCard("#/remplacements", "🚗", "Mes remplacements", "Écoles, kilomètres, ISSR", "#ffe3ec")}
-      ${bigCard("#/calendrier", "📆", "Calendrier", "Sorties, réunions, photos, vacances", "#dff1ff")}
-      ${bigCard("#/competences", "🎯", "Compétences", "Les programmes officiels", "#f4f1fb")}
-      ${bigCard("#/reglages", "⚙️", "Réglages et compte", "Compte, synchro, sauvegarde, zone", "#e6f7e3")}
-      ${bigCard("#/aide", "📲", "Installer et projeter", "Ordinateur, téléphone, TBI", "#fff0c2")}
-      ${compte.configure() ? `<button type="button" class="big-card" id="moiAvis" style="--tile:#ffe3c7"><span class="ic">💬</span><span><b>Donner mon avis</b><span class="d">Un bug, une idée, une question</span></span></button>` : ""}
+      ${bigCard("#/remplacements", ico("remplacements"), "Mes remplacements", "Écoles, kilomètres, ISSR", "#ffe3ec")}
+      ${bigCard("#/calendrier", ico("calendrier"), "Calendrier", "Sorties, réunions, photos, vacances", "#dff1ff")}
+      ${bigCard("#/competences", ico("competences"), "Compétences", "Les programmes officiels", "#f4f1fb")}
+      ${bigCard("#/reglages", ico("reglages"), "Réglages et compte", "Compte, synchro, sauvegarde, zone", "#e6f7e3")}
+      ${bigCard("#/aide", ico("aide"), "Installer et projeter", "Ordinateur, téléphone, TBI", "#fff0c2")}
+      ${compte.configure() ? `<button type="button" class="big-card" id="moiAvis" style="--tile:#ffe3c7"><span class="ic">${ico("avis")}</span><span><b>Donner mon avis</b><span class="d">Un bug, une idée, une question</span></span></button>` : ""}
     </div>`;
   $("#moiAvis")?.addEventListener("click", ouvrirAvis);
 }

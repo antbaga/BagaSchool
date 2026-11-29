@@ -4,6 +4,7 @@
 // au doigt ou à la souris. Elles restent ouvertes (et le minuteur continue) quand on change d'outil.
 import { bip, dieHTML, VOIX } from "./outils.js";
 import { tableauMini } from "./mesures.js";
+import { ico } from "./icones.js";
 
 const CLE = "bagaschool-barre";
 const hasard = (n) => Math.floor(Math.random() * n);
@@ -218,15 +219,15 @@ function heure(el) {
 }
 
 export const OUTILS_BARRE = [
-  { id: "feu", nom: "Feu tricolore", ico: "🚦", mount: feu },
-  { id: "minuteur", nom: "Minuteur", ico: "⏳", mount: minuteur },
-  { id: "chrono", nom: "Chronomètre", ico: "⏱️", mount: chrono },
-  { id: "bruit", nom: "Bruit de la classe", ico: "👂", mount: bruit },
-  { id: "voix", nom: "Niveau de voix", ico: "🔊", mount: voix },
-  { id: "tirage", nom: "Tirage au sort", ico: "🎯", mount: tirage },
-  { id: "des", nom: "Dés", ico: "🎲", mount: des },
-  { id: "heure", nom: "Heure", ico: "🕒", mount: heure },
-  { id: "conversion", nom: "Tableau de conversion", ico: "📏", mount: tableauMini },
+  { id: "feu", nom: "Feu tricolore", ico: ico("feu"), mount: feu },
+  { id: "minuteur", nom: "Minuteur", ico: ico("minuteur"), mount: minuteur },
+  { id: "chrono", nom: "Chronomètre", ico: ico("chrono"), mount: chrono },
+  { id: "bruit", nom: "Bruit de la classe", ico: ico("bruit"), mount: bruit },
+  { id: "voix", nom: "Niveau de voix", ico: ico("voix"), mount: voix },
+  { id: "tirage", nom: "Tirage au sort", ico: ico("tirage"), mount: tirage },
+  { id: "des", nom: "Dés", ico: ico("des"), mount: des },
+  { id: "heure", nom: "Heure", ico: ico("horloge"), mount: heure },
+  { id: "conversion", nom: "Tableau de conversion", ico: ico("tableau-conversion"), mount: tableauMini },
 ];
 
 // ---------- fenêtres flottantes ----------
