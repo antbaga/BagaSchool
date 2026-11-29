@@ -1,2 +1,2 @@
-family-*.webp : arbres de famille composés par tools/anglais_images.py à partir de Microsoft Fluent Emoji 3D (MIT, https://github.com/microsoft/fluentui-emoji).
+d/*.svg : illustrations dessinées pour BagaSchool (tools/anglais_dessins.mjs), sans source externe.
 shape-*.svg : formes dessinées pour BagaSchool.
