@@ -4,6 +4,7 @@
 // Toutes les dimensions des pages sont en millimètres.
 
 import { grilleMotsMeles } from "./motsmeles.js";
+import { THEMES, imageHTML } from "./anglais.js";
 
 const pad = (n) => String(n).padStart(2, "0");
 const ri = (rnd, a, b) => a + Math.floor(rnd() * (b - a + 1)); // entier dans [a, b]
@@ -492,6 +493,39 @@ export const GENERATEURS = [
         <div class="ws-mm" style="--n:${n}">${grille.map((row, r) => row.map((l, c) => `<span class="${sol.has(`${r},${c}`) ? "on" : ""}">${l}</span>`).join("")).join("")}</div>
         <ul class="ws-mm-list">${places.map((x) => `<li>☐ ${esc(x.mot)}</li>`).join("")}</ul>
         ${rejetes.length ? `<p class="ws-empty no-print">Non placés (trop longs pour la grille ?) : ${rejetes.map(esc).join(", ")}</p>` : ""}`)];
+    },
+  },
+  {
+    // Les mêmes images que les flashcards d'English games, pour avoir les mêmes sur papier.
+    id: "anglais-cartes", nom: "Cartes d'anglais", icone: "🃏", couleur: "#cfe6ff", desc: "Les images des flashcards, à afficher ou à découper", aleatoire: false,
+    params: [
+      { key: "theme", label: "Thème", type: "select", options: Object.entries(THEMES).map(([k, v]) => [k, v.nom]), def: "animals" },
+      { key: "mots", label: "Mots", type: "multi", options: (p) => THEMES[p.theme].items.map(([m]) => [m, m]), def: [], toutRien: true },
+      { key: "taille", label: "Taille des cartes (feuille A4)", type: "seg", options: [["1", "Affiche (1 par page)"], ["2", "Grande (2)"], ["4", "Moyenne (4)"], ["9", "Petite (9)"], ["16", "Mini (16)"]], def: "4" },
+      { key: "texte", label: "Le mot anglais", type: "seg", options: [["dessous", "Sous l'image"], ["sans", "Sans le mot"], ["etiquettes", "Sans, et étiquettes-mots à part"]], def: "dessous" },
+      { key: "coupe", label: "Pointillés pour découper", type: "toggle", def: true },
+    ],
+    // Thème changé (ou réglages anciens) : on repart de tous les mots du thème.
+    change(p, k) {
+      if (!THEMES[p.theme]) p.theme = "animals";
+      const ws = THEMES[p.theme].items.map(([m]) => m);
+      if (k === "theme" || !Array.isArray(p.mots) || !p.mots.some((m) => ws.includes(m))) { p.mots = ws; return true; }
+      if (!k) p.mots = p.mots.filter((m) => ws.includes(m));
+      return false;
+    },
+    render(p, { esc }) {
+      const th = THEMES[p.theme] ?? THEMES.animals;
+      const its = th.items.filter(([m]) => p.mots.includes(m));
+      if (!its.length) return [page(`<div class="ws-empty">Aucun mot choisi. Touche les mots à imprimer, ou « Tous ».</div>`)];
+      const n = +p.taille, cls = `ws-en n${n} ${p.coupe ? "coupe" : ""}`;
+      const carte = (it, motSeul = false) => motSeul
+        ? `<div class="ws-en-c seul"><div class="ws-en-mot">${esc(it[0])}</div></div>`
+        : `<div class="ws-en-c"><div class="ws-en-img">${imageHTML(it, "", false)}</div>${p.texte === "dessous" ? `<div class="ws-en-mot">${esc(it[0])}</div>` : ""}</div>`;
+      const pages = [];
+      const remplir = (motSeul) => { for (let i = 0; i < its.length; i += n) pages.push(page(`<div class="${cls}">${its.slice(i, i + n).map((it) => carte(it, motSeul)).join("")}</div>`, "en-cartes")); };
+      remplir(false);
+      if (p.texte === "etiquettes") remplir(true);
+      return pages;
     },
   },
 ];

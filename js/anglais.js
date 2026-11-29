@@ -1,6 +1,8 @@
 // Anglais au tableau : thèmes (images + son en anglais britannique), et jeux :
 // flashcards, memory, morpion par équipes, « What's missing? », « Guess who? », mot au hasard.
 // CP à CE2 : images et son seulement. CM1-CM2 : le mot écrit est affiché.
+import { picto } from "./pictos.js";
+
 const hasard = (n) => Math.floor(Math.random() * n);
 const melange = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = hasard(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -48,12 +50,13 @@ export const dire = (txt) => {
 export const emojiSrc = (g) => `img/emoji/${[...g].map((c) => c.codePointAt(0)).filter((c) => c !== 0xfe0f).map((c) => c.toString(16)).join("-")}.webp`;
 // Nombres : le chiffre + des « boîtes de dix » (2 rangées de 5 points), comme en classe.
 const boites = (n) => Array.from({ length: Math.ceil(n / 10) }, (_, b) => `<span class="en-boite">${Array.from({ length: 10 }, (_, k) => `<i class="${b * 10 + k < n ? "on" : ""}"></i>`).join("")}</span>`).join("");
-const imageHTML = ([mot, img], taille = "") => {
+export const imageHTML = ([mot, img], taille = "", lazy = true) => {
+  const charge = lazy ? `loading="lazy" ` : "";
   if (img.startsWith("#")) return `<span class="en-sw ${taille}" style="background:${img}" aria-label="${esc(mot)}"></span>`;
   if (img.startsWith("n:")) { const n = +img.slice(2); return `<span class="en-num ${taille}">${n}<span class="en-boites">${boites(n)}</span></span>`; }
   if (img.startsWith("fr:")) return `<span class="en-fr ${taille}">${esc(img.slice(3))}</span>`;
-  if (img.startsWith("i:")) return `<span class="en-emo ${taille}"><img class="en-img" src="img/anglais/${esc(img.slice(2))}" alt="${esc(mot)}" loading="lazy" decoding="async" draggable="false"></span>`;
-  return `<span class="en-emo ${taille}"><img class="en-img" src="${emojiSrc(img)}" alt="${esc(mot)}" loading="lazy" decoding="async" draggable="false" data-emo="${esc(img)}"></span>`;
+  if (img.startsWith("i:")) return `<span class="en-emo ${taille}"><img class="en-img" src="img/anglais/${esc(img.slice(2))}" alt="${esc(mot)}" ${charge}decoding="async" draggable="false"></span>`;
+  return `<span class="en-emo ${taille}"><img class="en-img" src="${emojiSrc(img)}" alt="${esc(mot)}" ${charge}decoding="async" draggable="false" data-emo="${esc(img)}"></span>`;
 };
 // Repli : image absente (hors ligne sans cache, fichier manquant) -> emoji texte.
 const replier = (e) => { const i = e.target; if (i.tagName !== "IMG" || !i.dataset.emo) return; const s = document.createElement("span"); s.className = "en-emo-txt"; s.textContent = i.dataset.emo; s.setAttribute("aria-label", i.alt); i.replaceWith(s); };
@@ -93,18 +96,30 @@ const QUESTIONS_GW = [
   ["Has your person got glasses?", (p) => p.gl], ["Has your person got a hat?", (p) => p.hat],
 ];
 
-function anglais(el) {
+// Mots choisis par thème (on introduit les mots par petits groupes) : { thème: [mots] }, absent = tout le thème.
+// Mémorisé sur l'appareil ; vaut pour tous les jeux du thème (flashcards, memory, morpion, What's missing, mot au hasard).
+const CLE_CHOIX = "bagaschool-en-choix";
+const lireChoix = () => { try { return JSON.parse(localStorage.getItem(CLE_CHOIX)) || {}; } catch { return {}; } };
+
+function anglais(el, ctx = {}) {
   let theme = localStorage.getItem("bagaschool-en-theme") || "colours", jeu = "flash";
   let mots = localStorage.getItem("bagaschool-en-mots") === "1"; // afficher les mots écrits (CM)
-  let st = {};
-  const items = () => THEMES[theme].items;
+  let st = {}, choisir = false, choix = lireChoix();
+  if (!THEMES[theme]) theme = "colours";
+  const tous = () => THEMES[theme].items;
+  const items = () => { const c = choix[theme], f = c ? tous().filter((it) => c.includes(it[0])) : []; return f.length ? f : tous(); };
+  const nbChoisis = () => (choix[theme] ? items().length : tous().length);
+  const majChoix = (mots) => { // mots = liste à garder ; vide ou tout le thème = pas de sélection
+    if (!mots.length || mots.length === tous().length) delete choix[theme]; else choix[theme] = mots;
+    localStorage.setItem(CLE_CHOIX, JSON.stringify(choix));
+  };
   const motHTML = (it, force = false) => (mots || force) ? `<span class="en-mot">${esc(it[0])}</span>` : "";
   const init = () => {
     const its = items();
     its.forEach(([, g]) => { if (g.startsWith("i:")) new Image().src = "img/anglais/" + g.slice(2); else if (!/^(#|n:|fr:)/.test(g)) new Image().src = emojiSrc(g); }); // précharge le thème (memory, morpion…)
     if (jeu === "flash") st = { ordre: melange(its.map((_, k) => k)), i: 0, voir: mots };
     if (jeu === "memory") { const pick = melange(its).slice(0, Math.min(8, its.length)); st = { cartes: melange(pick.flatMap((it, k) => [{ k, it, face: "img" }, { k, it, face: mots ? "mot" : "img" }])), ouv: [], trouve: new Set(), bloc: false, coups: 0 }; }
-    if (jeu === "morpion") st = { cases: melange(its).slice(0, 9).map((it) => ({ it, eq: null })), tour: 0, sel: null, gagne: null };
+    if (jeu === "morpion") { const base = melange(its); st = { cases: melange(Array.from({ length: 9 }, (_, k) => base[k % base.length])).map((it) => ({ it, eq: null })), tour: 0, sel: null, gagne: null }; } // moins de 9 mots choisis : ils reviennent plusieurs fois
     if (jeu === "kim") { const n = Math.min(6, its.length); st = { vis: melange(its).slice(0, n), cache: null, phase: "voir" }; }
     if (jeu === "gw") { const ps = persos(); st = { ps, secret: hasard(ps.length), bas: new Set(), rep: null, auto: true, revele: false }; }
     if (jeu === "tirage") st = { it: null, voir: mots, deja: [] };
@@ -115,7 +130,7 @@ function anglais(el) {
     if (jeu === "flash") {
       const it = its[st.ordre[st.i]];
       return `<div class="en-flash">${imageHTML(it, "xl")}${st.voir ? `<span class="en-mot xl">${esc(it[0])}</span>` : ""}</div>
-        <div class="pills"><button class="big-btn soft" id="prev">‹</button><button class="big-btn" id="say">🔊 Écouter</button><button class="big-btn soft" id="voir">${st.voir ? "Cacher" : "Montrer"} le mot</button><button class="big-btn soft" id="next">›</button></div>
+        <div class="pills"><button class="big-btn soft" id="prev">‹</button><button class="big-btn" id="say">${picto("volume-2")} Écouter</button><button class="big-btn soft" id="voir">${st.voir ? "Cacher" : "Montrer"} le mot</button><button class="big-btn soft" id="next">›</button></div>
         <p class="muted center">${st.i + 1} / ${its.length}</p>`;
     }
     if (jeu === "memory") {
@@ -127,12 +142,20 @@ function anglais(el) {
       const eqs = ["❌", "⭕"];
       return `<p class="center en-tour" ${st.gagne && st.gagne !== "nul" ? "data-fete" : ""}>${st.gagne ? (st.gagne === "nul" ? "Match nul !" : `L'équipe ${eqs[st.gagne - 1]} a gagné !`) : `À l'équipe ${eqs[st.tour]} de choisir une case et de dire le mot.`}</p>
         <div class="en-morpion">${st.cases.map((c, k) => `<button class="en-case ${st.sel === k ? "sel" : ""} ${c.eq != null ? "eq" + c.eq : ""}" data-m="${k}" ${c.eq != null || st.gagne ? "disabled" : ""}>${c.eq != null ? `<span class="en-pion">${eqs[c.eq]}</span>` : ""}${imageHTML(c.it)}${motHTML(c.it)}</button>`).join("")}</div>
-        ${st.sel != null && !st.gagne ? `<div class="pills"><button class="big-btn soft" id="msay">🔊 Écouter</button><button class="big-btn" id="mok">✔ Bonne réponse</button><button class="big-btn soft" id="mko">✘ Raté, équipe suivante</button></div>` : ""}`;
+        ${st.sel != null && !st.gagne ? `<div class="pills"><button class="big-btn soft" id="msay">${picto("volume-2")} Écouter</button><button class="big-btn" id="mok">✔ Bonne réponse</button><button class="big-btn soft" id="mko">✘ Raté, équipe suivante</button></div>` : ""}`;
     }
     if (jeu === "kim") {
-      const liste = st.phase === "voir" ? st.vis : st.vis.filter((it) => it !== st.cache);
-      return `<div class="en-kim">${liste.map((it) => `<div class="en-kim-it">${imageHTML(it)}${motHTML(it)}</div>`).join("")}${st.phase !== "voir" ? `<div class="en-kim-it trou">${st.phase === "rep" ? imageHTML(st.cache) + motHTML(st.cache, true) : "?"}</div>` : ""}</div>
-        <div class="pills">${st.phase === "voir" ? `<button class="big-btn" id="kcache">🙈 Fermez les yeux… (cacher une image)</button>` : st.phase === "q" ? `<p class="en-tour">What's missing?</p><button class="big-btn" id="krep">Montrer la réponse</button>` : `<button class="big-btn soft" id="ksay">🔊 Écouter</button><button class="big-btn" id="krejouer">Rejouer</button>`}</div>`;
+      // phase : voir (les élèves regardent) → choix (l'enseignant touche l'image à cacher, yeux fermés) → q → rep
+      const avant = st.phase === "voir" || st.phase === "choix";
+      const liste = avant ? st.vis : st.vis.filter((it) => it !== st.cache);
+      // En mode choix, les images sont des boutons (rc-keep : visibles au tableau et aussi proposés sur le téléphone-télécommande).
+      const tuile = (it, k) => st.phase === "choix" ? `<button class="en-kim-it choix rc-keep" data-kc="${k}" aria-label="Cacher : ${esc(it[0])}">${imageHTML(it)}${motHTML(it)}</button>` : `<div class="en-kim-it">${imageHTML(it)}${motHTML(it)}</div>`;
+      return `${st.phase === "choix" ? `<p class="en-tour">Touchez l'image à cacher.</p>` : ""}
+        <div class="en-kim">${liste.map(tuile).join("")}${!avant ? `<div class="en-kim-it trou">${st.phase === "rep" ? imageHTML(st.cache) + motHTML(st.cache, true) : "?"}</div>` : ""}</div>
+        <div class="pills">${st.phase === "voir" ? `<button class="big-btn" id="kchoix">${picto("hand")} Je choisis l'image à cacher</button><button class="big-btn soft" id="kcache">${picto("shuffle")} Au hasard</button>`
+          : st.phase === "choix" ? `<button class="big-btn soft" id="kannule">Annuler</button>`
+          : st.phase === "q" ? `<p class="en-tour">What's missing?</p><button class="big-btn" id="krep">Montrer la réponse</button>` : `<button class="big-btn soft" id="ksay">${picto("volume-2")} Écouter</button><button class="big-btn" id="krejouer">Rejouer</button>`}</div>
+        ${st.phase === "voir" ? `<p class="muted center">Faites fermer les yeux aux élèves, puis cachez une image : vous la choisissez, ou le hasard choisit.</p>` : ""}`;
     }
     if (jeu === "gw") {
       return `<div class="en-gw rc-board">${st.ps.map((p, k) => `<button class="gwho ${st.bas.has(k) ? "bas" : ""} ${st.revele && k === st.secret ? "secret" : ""}" data-p="${k}">${visageSVG(p)}<span>${p.nom}</span></button>`).join("")}</div>
@@ -142,25 +165,45 @@ function anglais(el) {
     }
     if (jeu === "tirage") {
       return `<div class="en-flash">${st.it ? imageHTML(st.it, "xl") + (st.voir ? `<span class="en-mot xl">${esc(st.it[0])}</span>` : "") : `<span class="muted">Touche « Tirer un mot ».</span>`}</div>
-        <div class="pills"><button class="big-btn" id="tirer">🎲 Tirer un mot</button>${st.it ? `<button class="big-btn soft" id="tsay">🔊 Écouter</button><button class="big-btn soft" id="tvoir">${st.voir ? "Cacher" : "Montrer"} le mot</button>` : ""}</div>
+        <div class="pills"><button class="big-btn" id="tirer">🎲 Tirer un mot</button>${st.it ? `<button class="big-btn soft" id="tsay">${picto("volume-2")} Écouter</button><button class="big-btn soft" id="tvoir">${st.voir ? "Cacher" : "Montrer"} le mot</button>` : ""}</div>
         <p class="muted center">${st.deja.length} / ${items().length} mots tirés${st.deja.length === items().length ? " : on recommence au prochain tirage" : ""}.</p>`;
     }
     return "";
   };
+  const vueChoix = () => {
+    const c = new Set(items().map((it) => it[0])), n = nbChoisis(), N = tous().length;
+    return `<p class="center en-choix-aide">${n === N ? `Tout le thème : ${N} mots.` : `<b>${n}</b> mot${n > 1 ? "s" : ""} choisi${n > 1 ? "s" : ""} sur ${N}.`} Touchez les images pour choisir les mots à travailler. Tous les jeux de ce thème n'utiliseront que ceux-là.</p>
+      <div class="pills">${n < N ? `<button class="big-btn soft" id="ctous">Tout le thème</button>` : ""}<button class="big-btn" id="cok">${n < N ? `Jouer avec ces ${n} mots` : "Jouer avec tout le thème"}</button></div>
+      <div class="en-choix ${n < N ? "partiel" : ""}">${tous().map((it) => `<button class="en-choix-it rc-keep ${n < N && c.has(it[0]) ? "on" : ""}" data-w="${esc(it[0])}" aria-label="${esc(it[0])}" aria-pressed="${n < N && c.has(it[0])}">${imageHTML(it)}<span class="en-mot">${esc(it[0])}</span></button>`).join("")}</div>`;
+  };
   const render = () => {
+    const n = nbChoisis(), N = tous().length;
     el.innerHTML = `
       <div class="tool-top wrap">
         <select id="theme">${Object.entries(THEMES).map(([k, v]) => `<option value="${k}" ${k === theme ? "selected" : ""}>${v.nom}</option>`).join("")}</select>
         <div class="seg"><button data-mots="0" class="${mots ? "" : "on"}">CP-CE2 : images + son</button><button data-mots="1" class="${mots ? "on" : ""}">CM : avec les mots</button></div>
+        ${jeu !== "gw" ? `<button class="pill ${choisir ? "on" : ""}" id="choisir" aria-pressed="${choisir}">${picto("image")} ${n < N ? `Mots choisis : ${n} / ${N}` : "Choisir les mots"}</button>` : ""}
+        ${ctx.imprimer ? `<button class="pill" id="imprimer" title="Imprimer les images de ce thème">${picto("printer")} Imprimer</button>` : ""}
       </div>
       <div class="tool-top wrap"><div class="seg">${[["flash", "🃏 Flashcards"], ["memory", "🧠 Memory"], ["morpion", "⭕ Morpion"], ["kim", "🙈 What's missing?"], ["gw", "🕵️ Guess who?"], ["tirage", "🎲 Mot au hasard"]].map(([k, v]) => `<button data-jeu="${k}" class="${jeu === k ? "on" : ""}">${v}</button>`).join("")}</div></div>
-      <div class="en-jeu en-th-${theme}">${vue()}</div>
+      <div class="en-jeu en-th-${theme}">${choisir && jeu !== "gw" ? vueChoix() : vue()}</div>
       ${items().some(([, g]) => !/^(#|n:|fr:|i:)/.test(g)) ? `<p class="en-credit">Illustrations : Microsoft Fluent Emoji (MIT)</p>` : ""}`;
   };
   el.onclick = (e) => {
     const t = e.target.closest("button"); if (!t) return;
     const its = items();
-    if (t.dataset.jeu) { jeu = t.dataset.jeu; init(); }
+    if (t.dataset.jeu) { jeu = t.dataset.jeu; choisir = false; init(); }
+    // choix des mots du thème
+    if (t.id === "choisir") { choisir = !choisir; if (!choisir) init(); }
+    if (t.dataset.w != null) {
+      const N = tous().length, avant = nbChoisis() < N ? items().map((it) => it[0]) : []; // « tout le thème » : on part de zéro
+      const w = t.dataset.w, sel = avant.includes(w) ? avant.filter((x) => x !== w) : [...avant, w];
+      majChoix(tous().map((it) => it[0]).filter((x) => sel.includes(x))); // garde l'ordre du thème
+      if (avant.length === 0 || !avant.includes(w)) dire(w);
+    }
+    if (t.id === "ctous") majChoix([]);
+    if (t.id === "cok") { choisir = false; init(); }
+    if (t.id === "imprimer") { ctx.imprimer("anglais-cartes", { theme, mots: items().map((it) => it[0]) }); return; }
     if (t.dataset.mots) { mots = t.dataset.mots === "1"; localStorage.setItem("bagaschool-en-mots", mots ? "1" : "0"); init(); }
     // flashcards
     if (t.id === "next") { st.i = (st.i + 1) % its.length; st.voir = mots; dire(its[st.ordre[st.i]][0]); }
@@ -192,6 +235,9 @@ function anglais(el) {
     }
     // kim
     if (t.id === "kcache") { st.cache = st.vis[hasard(st.vis.length)]; st.vis = melange(st.vis); st.phase = "q"; }
+    if (t.id === "kchoix") st.phase = "choix";
+    if (t.id === "kannule") st.phase = "voir";
+    if (t.dataset.kc != null) { st.cache = st.vis[+t.dataset.kc]; st.vis = melange(st.vis); st.phase = "q"; }
     if (t.id === "krep") { st.phase = "rep"; dire(st.cache[0]); }
     if (t.id === "ksay") dire(st.cache[0]);
     if (t.id === "krejouer") init();
@@ -214,7 +260,7 @@ function anglais(el) {
     render();
   };
   el.onchange = (e) => {
-    if (e.target.id === "theme") { theme = e.target.value; localStorage.setItem("bagaschool-en-theme", theme); init(); render(); }
+    if (e.target.id === "theme") { theme = e.target.value; localStorage.setItem("bagaschool-en-theme", theme); init(); render(); } // reste en mode choix si on y était
     if (e.target.id === "gwauto") st.auto = e.target.checked;
   };
   el.addEventListener("error", replier, true);
