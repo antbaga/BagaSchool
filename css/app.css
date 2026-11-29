@@ -15,6 +15,8 @@ h2,h3,h4{font-weight:800;line-height:1.2}
 .brand{display:flex;align-items:center;gap:8px;font-weight:900;font-size:20px;color:var(--ink);text-decoration:none;width:calc(var(--nav) - 18px)}
 .brand-logo{display:grid;place-items:center;width:36px;height:36px;border-radius:12px;background:#ffe1e8;font-size:20px}
 .topbar-title{font-weight:800;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Logos de l'interface (js/icones.js) : taille relative au font-size de l'ancien emoji. */
+.ico{width:1.3em;height:1.3em;object-fit:contain;vertical-align:-.28em;display:inline-block;user-select:none}
 /* ----- navigation ----- */
 .sidebar{position:fixed;top:calc(var(--top) + env(safe-area-inset-top));bottom:0;left:0;width:var(--nav);padding:6px 12px 20px;overflow:auto;z-index:30;background:var(--bg)}
 .sidebar a{display:flex;align-items:center;gap:10px;padding:10px 12px;margin:2px 0;border-radius:14px;text-decoration:none;color:var(--ink);font-weight:700}
