@@ -85,6 +85,11 @@ manifest.webmanifest  installation PWA
 - **v0.3** : section « À imprimer », générateurs de fiches A4 (aperçu, nouvelle série, corrigé, impression / PDF) :
   calcul posé (code couleur u/d/c), calcul en ligne, lire l'heure, droite graduée, modèle d'écriture cursive
   sur Seyès (police Google « Playwrite FR Trad »), graphisme, tableaux de conjugaison vierges, étiquettes prénoms.
+- **v0.35** : banques de contenus élargies pour éviter les répétitions en classe : histoire des arts 20 → 87 œuvres
+  (artistes femmes, tous continents, photo, cinéma ; données en js/data/decouvrir/arts-oeuvres-plus.js), enquête
+  grammaticale 14 → 75 phrases avec niveau minimal, transformations 19 → 64, mot du jour 40 → 80 par niveau, homophones
+  11 → 17 séries, accords 46 → 104, 20 paquets de flashcards, mots mêlés tirés au hasard, pendu « mot au hasard »,
+  English games 21 thèmes, 4 textes de fluence par niveau. Liste à relire : project files bagaschool/contenus-v035/a-relire.md.
 
 ## Limites connues du prototype
 - **Référentiel partiel** : 386 objectifs recopiés mot pour mot (français cycle 3 presque complet ; français cycle 2 :

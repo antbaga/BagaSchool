@@ -75,6 +75,7 @@ function cartesNombre(n, niv) {
 // Enquête grammaticale : « mot/NATURE » ; groupes = fonctions (indices de mots, ponctuation exclue).
 // Natures : N nom, D déterminant, V verbe, A adjectif, P pronom, Adv adverbe, Prep préposition, C conjonction.
 // Fonctions : S sujet, V verbe, CV complément du verbe (COD / COI), CP complément de phrase.
+// 3e valeur facultative : niveau à partir duquel la phrase est proposée (sinon dès le CP).
 const PHRASES_G = [
   ["Le/D petit/A chat/N boit/V du/D lait/N .", "S:0-2 V:3 CV:4-5:COD"],
   ["Les/D élèves/N chantent/V dans/Prep la/D cour/N .", "S:0-1 V:2 CP:3-5"],
@@ -90,6 +91,70 @@ const PHRASES_G = [
   ["Le/D soir/N ,/ la/D maîtresse/N corrige/V nos/D cahiers/N .", "CP:0-1 S:2-3 V:4 CV:5-6:COD"],
   ["Nous/P mangeons/V à/Prep la/D cantine/N .", "S:0 V:1 CP:2-4"],
   ["La/D petite/A fille/N caresse/V un/D chien/N noir/A .", "S:0-2 V:3 CV:4-6:COD"],
+  // v0.35 : phrases simples (tous niveaux)
+  ["Le/D lapin/N grignote/V une/D carotte/N .", "S:0-1 V:2 CV:3-4:COD"],
+  ["Lucie/N dessine/V un/D bateau/N .", "S:0 V:1 CV:2-3:COD"],
+  ["Les/D poules/N picorent/V des/D graines/N .", "S:0-1 V:2 CV:3-4:COD"],
+  ["Papa/N lave/V la/D voiture/N .", "S:0 V:1 CV:2-3:COD"],
+  ["Le/D bébé/N dort/V dans/Prep son/D lit/N .", "S:0-1 V:2 CP:3-5"],
+  ["Mon/D chat/N attrape/V une/D souris/N .", "S:0-1 V:2 CV:3-4:COD"],
+  ["Les/D enfants/N construisent/V un/D château/N de/Prep sable/N .", "S:0-1 V:2 CV:3-6:COD"],
+  ["La/D maîtresse/N lit/V une/D histoire/N .", "S:0-1 V:2 CV:3-4:COD"],
+  ["Tom/N pousse/V la/D brouette/N .", "S:0 V:1 CV:2-3:COD"],
+  ["Le/D soleil/N brille/V .", "S:0-1 V:2"],
+  ["Les/D grenouilles/N sautent/V dans/Prep la/D mare/N .", "S:0-1 V:2 CP:3-5"],
+  ["Inès/N boit/V un/D verre/N de/Prep lait/N .", "S:0 V:1 CV:2-5:COD"],
+  ["Le/D boulanger/N vend/V des/D croissants/N .", "S:0-1 V:2 CV:3-4:COD"],
+  ["Une/D abeille/N butine/V les/D fleurs/N .", "S:0-1 V:2 CV:3-4:COD"],
+  ["Grand-mère/N tricote/V une/D écharpe/N rouge/A .", "S:0 V:1 CV:2-4:COD"],
+  ["Les/D élèves/N rangent/V leurs/D cahiers/N .", "S:0-1 V:2 CV:3-4:COD"],
+  ["Le/D facteur/N apporte/V une/D lettre/N .", "S:0-1 V:2 CV:3-4:COD"],
+  ["Hugo/N et/C Nina/N regardent/V un/D film/N .", "S:0-2 V:3 CV:4-5:COD"],
+  ["Le/D cheval/N galope/V dans/Prep le/D pré/N .", "S:0-1 V:2 CP:3-5"],
+  ["Le/D petit/A singe/N mange/V une/D banane/N .", "S:0-2 V:3 CV:4-5:COD"],
+  // à partir du CE2 (pronoms, compléments de phrase)
+  ["Ce/D matin/N ,/ Léa/N promène/V son/D chien/N .", "CP:0-1 S:2 V:3 CV:4-5:COD", "CE2"],
+  ["Ils/P cueillent/V des/D pommes/N rouges/A dans/Prep le/D verger/N .", "S:0 V:1 CV:2-4:COD CP:5-7", "CE2"],
+  ["Nous/P préparons/V une/D surprise/N pour/Prep maman/N .", "S:0 V:1 CV:2-3:COD CP:4-5", "CE2"],
+  ["Pendant/Prep la/D nuit/N ,/ la/D chouette/N chasse/V les/D souris/N .", "CP:0-2 S:3-4 V:5 CV:6-7:COD", "CE2"],
+  ["Vous/P écrivez/V une/D carte/N à/Prep vos/D grands-parents/N .", "S:0 V:1 CV:2-3:COD CV:4-6:COI", "CE2"],
+  ["En/Prep hiver/N ,/ les/D ours/N dorment/V dans/Prep leur/D tanière/N .", "CP:0-1 S:2-3 V:4 CP:5-7", "CE2"],
+  ["Tu/P racontes/V une/D blague/N à/Prep tes/D copains/N .", "S:0 V:1 CV:2-3:COD CV:4-6:COI", "CE2"],
+  ["Les/D pompiers/N éteignent/V le/D feu/N rapidement/Adv .", "S:0-1 V:2 CV:3-4:COD CP:5", "CE2"],
+  ["Mes/D cousins/N arriveront/V demain/Adv .", "S:0-1 V:2 CP:3", "CE2"],
+  ["Le/D lion/N rugissait/V dans/Prep la/D savane/N .", "S:0-1 V:2 CP:3-5", "CE2"],
+  ["Elles/P dansent/V sur/Prep la/D scène/N .", "S:0 V:1 CP:2-4", "CE2"],
+  ["Sous/Prep la/D pluie/N ,/ les/D escargots/N sortent/V .", "CP:0-2 S:3-4 V:5", "CE2"],
+  ["Le/D pâtissier/N décore/V un/D gâteau/N avec/Prep des/D fraises/N .", "S:0-1 V:2 CV:3-4:COD CP:5-7", "CE2"],
+  ["Je/P regarde/V les/D nuages/N par/Prep la/D fenêtre/N .", "S:0 V:1 CV:2-3:COD CP:4-6", "CE2"],
+  ["Les/D marins/N hissent/V les/D voiles/N blanches/A .", "S:0-1 V:2 CV:3-5:COD", "CE2"],
+  ["Le/D train/N part/V à/Prep huit/D heures/N .", "S:0-1 V:2 CP:3-5", "CE2"],
+  ["Mon/D oncle/N répare/V la/D vieille/A horloge/N .", "S:0-1 V:2 CV:3-5:COD", "CE2"],
+  ["Ce/D soir/N ,/ papa/N cuisinera/V une/D omelette/N .", "CP:0-1 S:2 V:3 CV:4-5:COD", "CE2"],
+  ["Le/D chat/N de/Prep ma/D voisine/N dort/V sur/Prep le/D toit/N .", "S:0-4 V:5 CP:6-8", "CE2"],
+  ["Avant/Prep le/D repas/N ,/ nous/P lavons/V nos/D mains/N .", "CP:0-2 S:3 V:4 CV:5-6:COD", "CE2"],
+  // à partir du CM1 (adverbes, conjonctions, COI, passé simple)
+  ["Autrefois/Adv ,/ les/D paysans/N cultivaient/V le/D blé/N avec/Prep des/D bœufs/N .", "CP:0 S:1-2 V:3 CV:4-5:COD CP:6-8", "CM1"],
+  ["Soudain/Adv ,/ un/D orage/N éclata/V .", "CP:0 S:1-2 V:3", "CM1"],
+  ["Les/D astronautes/N observent/V la/D Terre/N depuis/Prep la/D station/N spatiale/A .", "S:0-1 V:2 CV:3-4:COD CP:5-8", "CM1"],
+  ["Nous/P parlons/V souvent/Adv de/Prep nos/D vacances/N .", "S:0 V:1 CP:2 CV:3-5:COI", "CM1"],
+  ["Le/D roi/N offrit/V un/D cheval/N blanc/A à/Prep sa/D fille/N .", "S:0-1 V:2 CV:3-5:COD CV:6-8:COI", "CM1"],
+  ["Mon/D voisin/N ressemble/V à/Prep un/D acteur/N célèbre/A .", "S:0-1 V:2 CV:3-6:COI", "CM1"],
+  ["Lentement/Adv ,/ la/D tortue/N traverse/V la/D route/N .", "CP:0 S:1-2 V:3 CV:4-5:COD", "CM1"],
+  ["Mes/D parents/N et/C moi/P visiterons/V le/D château/N de/Prep Chambord/N .", "S:0-3 V:4 CV:5-8:COD", "CM1"],
+  ["Pendant/Prep les/D vacances/N ,/ Lina/N écrivait/V à/Prep sa/D correspondante/N anglaise/A .", "CP:0-2 S:3 V:4 CV:5-8:COI", "CM1"],
+  ["Les/D abeilles/N fabriquent/V le/D miel/N dans/Prep la/D ruche/N .", "S:0-1 V:2 CV:3-4:COD CP:5-7", "CM1"],
+  ["Le/D maire/N inaugurera/V la/D nouvelle/A bibliothèque/N demain/Adv .", "S:0-1 V:2 CV:3-5:COD CP:6", "CM1"],
+  ["Le/D vieux/A pêcheur/N raconte/V des/D histoires/N extraordinaires/A .", "S:0-2 V:3 CV:4-6:COD", "CM1"],
+  ["Tu/P obéis/V à/Prep tes/D parents/N .", "S:0 V:1 CV:2-4:COI", "CM1"],
+  ["Elle/P pense/V à/Prep son/D anniversaire/N .", "S:0 V:1 CV:2-4:COI", "CM1"],
+  ["Ce/D matin/N ,/ le/D brouillard/N cachait/V les/D montagnes/N .", "CP:0-1 S:2-3 V:4 CV:5-6:COD", "CM1"],
+  ["Le/D chien/N et/C le/D chat/N partagent/V une/D grande/A gamelle/N .", "S:0-4 V:5 CV:6-8:COD", "CM1"],
+  ["Demain/Adv ,/ vous/P choisirez/V un/D livre/N à/Prep la/D bibliothèque/N .", "CP:0 S:1 V:2 CV:3-4:COD CP:5-7", "CM1"],
+  ["Les/D Romains/N construisirent/V des/D routes/N en/Prep Gaule/N .", "S:0-1 V:2 CV:3-4:COD CP:5-6", "CM1"],
+  ["La/D fusée/N décolla/V lentement/Adv vers/Prep le/D ciel/N .", "S:0-1 V:2 CP:3 CP:4-6", "CM1"],
+  ["Ma/D grand-mère/N téléphone/V souvent/Adv à/Prep ses/D amies/N .", "S:0-1 V:2 CP:3 CV:4-6:COI", "CM1"],
+  ["Dans/Prep la/D forêt/N ,/ un/D loup/N hurlait/V .", "CP:0-2 S:3-4 V:5", "CM1"],
 ];
 const NATURES = { N: ["Nom", "#2f7d32"], D: ["Déterminant", "#8a6d00"], V: ["Verbe", "#d0342c"], A: ["Adjectif", "#b8457e"], P: ["Pronom", "#2448b8"], Adv: ["Adverbe", "#6a4fb3"], Prep: ["Préposition", "#00838f"], C: ["Conjonction", "#5d6b78"] };
 const NAT_NIV = { CP: ["N", "V"], CE1: ["N", "V", "D", "A"], CE2: ["N", "V", "D", "A", "P"], CM1: Object.keys(NATURES), CM2: Object.keys(NATURES) };
@@ -114,6 +179,28 @@ const TRANSFOS = {
     ["Il fait un dessin.", [["Mets à la forme négative.", "Il ne fait pas de dessin."], ["Remplace « Il » par « Ils ».", "Ils font un dessin."], ["Écris la phrase au futur.", "Il fera un dessin."]]],
     ["Vous chantez une chanson.", [["Mets à la forme négative.", "Vous ne chantez pas de chanson."], ["Remplace « Vous » par « Tu ».", "Tu chantes une chanson."], ["Écris la phrase à l'imparfait.", "Vous chantiez une chanson."]]],
     ["Le chien court dans le jardin.", [["Mets à la forme négative.", "Le chien ne court pas dans le jardin."], ["Remplace « Le chien » par « Les chiens ».", "Les chiens courent dans le jardin."], ["Écris la phrase à l'imparfait.", "Le chien courait dans le jardin."]]],
+    ["La maîtresse ouvre la fenêtre.", [["Mets à la forme négative.", "La maîtresse n'ouvre pas la fenêtre."], ["Remplace « La maîtresse » par « Les maîtresses ».", "Les maîtresses ouvrent la fenêtre."], ["Écris la phrase au futur.", "La maîtresse ouvrira la fenêtre."]]],
+    ["Nous regardons un dessin animé.", [["Mets à la forme négative.", "Nous ne regardons pas de dessin animé."], ["Remplace « Nous » par « Je ».", "Je regarde un dessin animé."], ["Écris la phrase à l'imparfait.", "Nous regardions un dessin animé."]]],
+    ["Les oiseaux chantent dans l'arbre.", [["Mets à la forme négative.", "Les oiseaux ne chantent pas dans l'arbre."], ["Remplace « Les oiseaux » par « L'oiseau ».", "L'oiseau chante dans l'arbre."], ["Écris la phrase au futur.", "Les oiseaux chanteront dans l'arbre."]]],
+    ["Tu finis ton dessin.", [["Mets à la forme négative.", "Tu ne finis pas ton dessin."], ["Écris la phrase au futur.", "Tu finiras ton dessin."], ["Écris la phrase à l'imparfait.", "Tu finissais ton dessin."]]],
+    ["Je suis dans la cour.", [["Mets à la forme négative.", "Je ne suis pas dans la cour."], ["Remplace « Je » par « Nous ».", "Nous sommes dans la cour."], ["Écris la phrase au futur.", "Je serai dans la cour."]]],
+    ["Elles ont froid.", [["Mets à la forme négative.", "Elles n'ont pas froid."], ["Remplace « Elles » par « Elle ».", "Elle a froid."], ["Écris la phrase à l'imparfait.", "Elles avaient froid."]]],
+    ["Mon frère lave la vaisselle.", [["Mets à la forme négative.", "Mon frère ne lave pas la vaisselle."], ["Remplace « Mon frère » par « Mes frères ».", "Mes frères lavent la vaisselle."], ["Écris la phrase au futur.", "Mon frère lavera la vaisselle."]]],
+    ["Vous allez au marché.", [["Mets à la forme négative.", "Vous n'allez pas au marché."], ["Remplace « Vous » par « Je ».", "Je vais au marché."], ["Écris la phrase au futur.", "Vous irez au marché."]]],
+    ["On fait du vélo.", [["Mets à la forme négative.", "On ne fait pas de vélo."], ["Remplace « On » par « Nous ».", "Nous faisons du vélo."], ["Écris la phrase à l'imparfait.", "On faisait du vélo."]]],
+    ["La neige tombe sur le village.", [["Mets à la forme négative.", "La neige ne tombe pas sur le village."], ["Écris la phrase au futur.", "La neige tombera sur le village."], ["Écris la phrase à l'imparfait.", "La neige tombait sur le village."]]],
+    ["Léo et Sami dessinent un dragon.", [["Mets à la forme négative.", "Léo et Sami ne dessinent pas de dragon."], ["Remplace « Léo et Sami » par « Léo ».", "Léo dessine un dragon."], ["Écris la phrase au futur.", "Léo et Sami dessineront un dragon."]]],
+    ["Je lis une bande dessinée.", [["Mets à la forme négative.", "Je ne lis pas de bande dessinée."], ["Remplace « Je » par « Elles ».", "Elles lisent une bande dessinée."], ["Écris la phrase au futur.", "Je lirai une bande dessinée."]]],
+    ["Le bébé pleure.", [["Mets à la forme négative.", "Le bébé ne pleure pas."], ["Remplace « Le bébé » par « Les bébés ».", "Les bébés pleurent."], ["Écris la phrase à l'imparfait.", "Le bébé pleurait."]]],
+    ["Nous avons un poisson rouge.", [["Mets à la forme négative.", "Nous n'avons pas de poisson rouge."], ["Remplace « Nous » par « Tu ».", "Tu as un poisson rouge."], ["Écris la phrase au futur.", "Nous aurons un poisson rouge."]]],
+    ["Les élèves écoutent la musique.", [["Mets à la forme négative.", "Les élèves n'écoutent pas la musique."], ["Remplace « Les élèves » par « L'élève ».", "L'élève écoute la musique."], ["Écris la phrase à l'imparfait.", "Les élèves écoutaient la musique."]]],
+    ["Tu viens avec moi.", [["Mets à la forme négative.", "Tu ne viens pas avec moi."], ["Remplace « Tu » par « Vous ».", "Vous venez avec moi."], ["Écris la phrase au futur.", "Tu viendras avec moi."]]],
+    ["Papa coupe du pain.", [["Mets à la forme négative.", "Papa ne coupe pas de pain."], ["Écris la phrase au futur.", "Papa coupera du pain."], ["Écris la phrase à l'imparfait.", "Papa coupait du pain."]]],
+    ["Le chat est sur le toit.", [["Mets à la forme négative.", "Le chat n'est pas sur le toit."], ["Remplace « Le chat » par « Les chats ».", "Les chats sont sur le toit."], ["Écris la phrase à l'imparfait.", "Le chat était sur le toit."]]],
+    ["Elle choisit une glace à la fraise.", [["Mets à la forme négative.", "Elle ne choisit pas de glace à la fraise."], ["Remplace « Elle » par « Elles ».", "Elles choisissent une glace à la fraise."], ["Écris la phrase au futur.", "Elle choisira une glace à la fraise."]]],
+    ["Je dis bonjour à la dame.", [["Mets à la forme négative.", "Je ne dis pas bonjour à la dame."], ["Remplace « Je » par « Vous ».", "Vous dites bonjour à la dame."], ["Écris la phrase au futur.", "Je dirai bonjour à la dame."]]],
+    ["Ils peuvent jouer dehors.", [["Mets à la forme négative.", "Ils ne peuvent pas jouer dehors."], ["Remplace « Ils » par « Il ».", "Il peut jouer dehors."], ["Écris la phrase à l'imparfait.", "Ils pouvaient jouer dehors."]]],
+    ["Le maçon construit un mur.", [["Mets à la forme négative.", "Le maçon ne construit pas de mur."], ["Remplace « Le maçon » par « Les maçons ».", "Les maçons construisent un mur."], ["Écris la phrase au futur.", "Le maçon construira un mur."]]],
   ],
   c3: [
     ["Le maître corrige les cahiers.", [["Écris la phrase au passé composé.", "Le maître a corrigé les cahiers."], ["Mets à la forme négative.", "Le maître ne corrige pas les cahiers."], ["Remplace « Le maître » par « Les maîtresses ».", "Les maîtresses corrigent les cahiers."]]],
@@ -126,6 +213,29 @@ const TRANSFOS = {
     ["Il pleut encore.", [["Mets à la forme négative avec « ne… plus ».", "Il ne pleut plus."], ["Écris la phrase à l'imparfait.", "Il pleuvait encore."]]],
     ["Je mange toujours à la cantine.", [["Mets à la forme négative avec « ne… jamais ».", "Je ne mange jamais à la cantine."], ["Remplace « Je » par « Vous ».", "Vous mangez toujours à la cantine."], ["Écris la phrase au futur.", "Je mangerai toujours à la cantine."]]],
     ["Les élèves écrivent une lettre.", [["Écris la phrase au passé composé.", "Les élèves ont écrit une lettre."], ["Écris la phrase à l'imparfait.", "Les élèves écrivaient une lettre."], ["Remplace « Les élèves » par « Léa ».", "Léa écrit une lettre."]]],
+    ["Les enfants vont au cinéma.", [["Écris la phrase au passé composé.", "Les enfants sont allés au cinéma."], ["Écris la phrase au futur.", "Les enfants iront au cinéma."], ["Mets à la forme négative avec « ne… jamais ».", "Les enfants ne vont jamais au cinéma."]]],
+    ["Ma sœur arrive à l'heure.", [["Écris la phrase au passé composé.", "Ma sœur est arrivée à l'heure."], ["Mets à la forme négative.", "Ma sœur n'arrive pas à l'heure."], ["Remplace « Ma sœur » par « Mes sœurs ».", "Mes sœurs arrivent à l'heure."]]],
+    ["Nous voyons un arc-en-ciel.", [["Écris la phrase au passé composé.", "Nous avons vu un arc-en-ciel."], ["Mets à la forme négative.", "Nous ne voyons pas d'arc-en-ciel."], ["Écris la phrase à l'imparfait.", "Nous voyions un arc-en-ciel."]]],
+    ["Le chevalier combat le dragon.", [["Écris la phrase au passé simple.", "Le chevalier combattit le dragon."], ["Remplace « Le chevalier » par « Les chevaliers ».", "Les chevaliers combattent le dragon."], ["Remplace « le dragon » par un pronom.", "Le chevalier le combat."]]],
+    ["Vous faites vos devoirs.", [["Écris la phrase au passé composé.", "Vous avez fait vos devoirs."], ["Écris la phrase au futur.", "Vous ferez vos devoirs."], ["Mets à la forme négative.", "Vous ne faites pas vos devoirs."]]],
+    ["Tu mets ton manteau.", [["Écris la phrase au passé composé.", "Tu as mis ton manteau."], ["Remplace « ton manteau » par un pronom.", "Tu le mets."], ["Mets à la forme négative.", "Tu ne mets pas ton manteau."]]],
+    ["Les filles partent en classe de découverte.", [["Écris la phrase au passé composé.", "Les filles sont parties en classe de découverte."], ["Écris la phrase au futur.", "Les filles partiront en classe de découverte."], ["Mets à la forme négative.", "Les filles ne partent pas en classe de découverte."]]],
+    ["Il entend un bruit.", [["Transforme en phrase interrogative avec « est-ce que ».", "Est-ce qu'il entend un bruit ?"], ["Mets à la forme négative avec « ne… rien ».", "Il n'entend rien."], ["Écris la phrase au passé composé.", "Il a entendu un bruit."]]],
+    ["Je rencontre quelqu'un.", [["Mets à la forme négative avec « ne… personne ».", "Je ne rencontre personne."], ["Écris la phrase au passé composé.", "J'ai rencontré quelqu'un."], ["Écris la phrase au futur.", "Je rencontrerai quelqu'un."]]],
+    ["Le roi donne un ordre.", [["Écris la phrase au passé simple.", "Le roi donna un ordre."], ["Remplace « Le roi » par « Les rois ».", "Les rois donnent un ordre."], ["Écris la phrase à l'imparfait.", "Le roi donnait un ordre."]]],
+    ["Nous sommes contents.", [["Écris la phrase au passé composé.", "Nous avons été contents."], ["Écris la phrase au futur.", "Nous serons contents."], ["Mets à la forme négative.", "Nous ne sommes pas contents."]]],
+    ["Elle a beaucoup de courage.", [["Écris la phrase à l'imparfait.", "Elle avait beaucoup de courage."], ["Écris la phrase au futur.", "Elle aura beaucoup de courage."], ["Mets à la forme négative.", "Elle n'a pas beaucoup de courage."]]],
+    ["Les explorateurs découvrent une grotte.", [["Écris la phrase au passé composé.", "Les explorateurs ont découvert une grotte."], ["Écris la phrase au passé simple.", "Les explorateurs découvrirent une grotte."], ["Mets à la forme négative.", "Les explorateurs ne découvrent pas de grotte."]]],
+    ["Tu prends le train.", [["Transforme en phrase interrogative en inversant le sujet.", "Prends-tu le train ?"], ["Écris la phrase au passé composé.", "Tu as pris le train."], ["Écris la phrase au futur.", "Tu prendras le train."]]],
+    ["Mes amis viennent me voir.", [["Écris la phrase au passé composé.", "Mes amis sont venus me voir."], ["Écris la phrase au futur.", "Mes amis viendront me voir."], ["Mets à la forme négative.", "Mes amis ne viennent pas me voir."]]],
+    ["On peint la clôture.", [["Écris la phrase au passé composé.", "On a peint la clôture."], ["Remplace « On » par « Nous ».", "Nous peignons la clôture."], ["Écris la phrase au futur.", "On peindra la clôture."]]],
+    ["La sorcière prépare une potion.", [["Écris la phrase au passé simple.", "La sorcière prépara une potion."], ["Remplace « une potion » par un pronom.", "La sorcière en prépare une."], ["Mets à la forme négative.", "La sorcière ne prépare pas de potion."]]],
+    ["Les touristes visitent le musée.", [["Remplace « le musée » par un pronom.", "Les touristes le visitent."], ["Écris la phrase au passé composé.", "Les touristes ont visité le musée."], ["Transforme en phrase interrogative avec « est-ce que ».", "Est-ce que les touristes visitent le musée ?"]]],
+    ["Je réussis mon exercice.", [["Écris la phrase au passé composé.", "J'ai réussi mon exercice."], ["Écris la phrase au futur.", "Je réussirai mon exercice."], ["Mets à la forme négative.", "Je ne réussis pas mon exercice."]]],
+    ["Il dit la vérité.", [["Écris la phrase au passé composé.", "Il a dit la vérité."], ["Mets à la forme négative avec « ne… jamais ».", "Il ne dit jamais la vérité."], ["Écris la phrase au futur.", "Il dira la vérité."]]],
+    ["Le vent souffle encore.", [["Mets à la forme négative avec « ne… plus ».", "Le vent ne souffle plus."], ["Écris la phrase à l'imparfait.", "Le vent soufflait encore."], ["Écris la phrase au futur.", "Le vent soufflera encore."]]],
+    ["Elles écrivent un poème.", [["Écris la phrase au passé composé.", "Elles ont écrit un poème."], ["Écris la phrase au passé simple.", "Elles écrivirent un poème."], ["Mets à la forme négative.", "Elles n'écrivent pas de poème."]]],
+    ["Les marins aperçoivent une île.", [["Écris la phrase au passé composé.", "Les marins ont aperçu une île."], ["Écris la phrase au passé simple.", "Les marins aperçurent une île."], ["Écris la phrase à l'imparfait.", "Les marins apercevaient une île."]]],
   ],
 };
 
@@ -600,7 +710,8 @@ export function rituels(el) {
   let gi = 0, montreF = new Set(), montreN = new Set(), marques = {}, phrasePerso = "";
   let ti = 0, montreT = new Set();
   const tirerNb = () => { const m = MAX_NB[niv]; n = entre(niv === "CP" ? 1 : Math.ceil(m / 20), m); vus.clear(); };
-  const ordreG = melange(PHRASES_G.map((_, k) => k));
+  const phrasesNiv = () => melange(PHRASES_G.map((_, k) => k).filter((k) => NIVEAUX_R.indexOf(PHRASES_G[k][2] || "CP") <= NIVEAUX_R.indexOf(niv)));
+  let ordreG = phrasesNiv();
   const listeT = () => TRANSFOS[["CM1", "CM2"].includes(niv) ? "c3" : "c2"];
   const cartesVisibles = () => cartesNombre(n, niv).filter(([k]) => !off.has(k));
   tirerNb(); ti = hasard(listeT().length);
@@ -673,7 +784,7 @@ export function rituels(el) {
   tete.onclick = (e) => {
     const t = e.target.closest("button"); if (!t) return;
     if (t.dataset.ong) { onglet = t.dataset.ong; localStorage.setItem("bagaschool-rituel-onglet", onglet); }
-    if (t.dataset.niv) { niv = t.dataset.niv; localStorage.setItem("bagaschool-rituel-niv", niv); tirerNb(); montreF.clear(); montreN.clear(); ti = hasard(listeT().length); montreT.clear(); }
+    if (t.dataset.niv) { niv = t.dataset.niv; localStorage.setItem("bagaschool-rituel-niv", niv); tirerNb(); montreF.clear(); montreN.clear(); ordreG = phrasesNiv(); gi = 0; marques = {}; ti = hasard(listeT().length); montreT.clear(); }
     if (t.dataset.ong || t.dataset.niv) monter();
   };
   const clicClassique = (e) => {

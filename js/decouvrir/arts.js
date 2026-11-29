@@ -493,7 +493,7 @@ function quiz(el) {
 
   // --- Quiz ---
   const NBQ = { CE1: 6, CE2: 8, CM1: 10, CM2: 10 }, NBC = { CE1: 3, CE2: 4, CM1: 4, CM2: 4 };
-  const ARTISTES = new Set(["a peint", "a sculpté", "a dessiné"]);
+  const ARTISTES = new Set(["a peint", "a sculpté", "a dessiné", "a réalisé", "a conçu"]);
   const fabriquer = () => {
     const l = liste(), niv = nm.get(), nc = NBC[niv], qs = [];
     const autresTextes = (bon, pool) => shuffle([...new Set(pool.filter((t) => t && t !== bon))]).slice(0, nc - 1);
@@ -517,7 +517,9 @@ function quiz(el) {
         const faux = shuffle(l.filter((x) => x.auteur !== o.auteur)).slice(0, nc - 1);
         qs.push({ o, txt: `Laquelle de ces œuvres est de ${o.auteur} ?`, bon: o.id, choix: shuffle([o, ...faux]).map((x) => x.id), oeuvres: true });
       } else {
-        const faux = autresTextes(o.lieu, OEUVRES.filter((x) => ["peinture", "sculpture"].includes(x.type)).map((x) => x.lieu));
+        // Un même musée peut être écrit avec des précisions différentes : on compare le nom avant la virgule ou la parenthèse.
+        const cle = (t) => t.split(/[,(]/)[0].trim(), vus = new Set([cle(o.lieu)]);
+        const faux = shuffle(OEUVRES.filter((x) => ["peinture", "sculpture"].includes(x.type)).map((x) => x.lieu)).filter((t) => !vus.has(cle(t)) && vus.add(cle(t))).slice(0, nc - 1);
         qs.push({ o, txt: `Où peut-on voir « ${o.titre} » ?`, bon: o.lieu, choix: shuffle([o.lieu, ...faux]), img: true });
       }
       if (qs.length >= NBQ[niv]) break;
