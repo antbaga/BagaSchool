@@ -143,6 +143,7 @@
   {
    "id": "altamira",
    "wiki": [
+    "en:Cave of Altamira",
     "Grotte d'Altamira"
    ]
   },
@@ -219,8 +220,10 @@
   {
    "id": "exekias",
    "wiki": [
-    "en:Exekias",
-    "Exékias"
+    "file:Exekias Dice Players Vatican Museums.jpg",
+    "file:Achilles and Ajax playing dice, Exekias, 540-530 BC, Vatican Museums.jpg",
+    "en:Achilles and Ajax playing a board game",
+    "en:Exekias"
    ]
   },
   {
@@ -256,8 +259,9 @@
   {
    "id": "alhambra",
    "wiki": [
-    "Alhambra",
-    "Alhambra de Grenade"
+    "en:Court of the Lions",
+    "Cour des Lions",
+    "Alhambra (Grenade)"
    ]
   },
   {
@@ -269,6 +273,8 @@
   {
    "id": "tres-riches-heures",
    "wiki": [
+    "file:Les Très Riches Heures du duc de Berry février.jpg",
+    "file:Les Très Riches Heures du duc de Berry Janvier.jpg",
     "Très Riches Heures du duc de Berry"
    ]
   },
@@ -301,8 +307,9 @@
   {
    "id": "lievre",
    "wiki": [
-    "Le Lièvre (Dürer)",
-    "Jeune Lièvre"
+    "en:Young Hare",
+    "Lièvre (Dürer)",
+    "file:Albrecht Dürer - Hare, 1502 - Google Art Project.jpg"
    ]
   },
   {
@@ -340,8 +347,10 @@
   {
    "id": "anguissola",
    "wiki": [
-    "La Partie d'échecs (Sofonisba Anguissola)",
-    "en:The Chess Game (Sofonisba Anguissola)"
+    "en:The Chess Game (Anguissola)",
+    "en:The Game of Chess (Sofonisba Anguissola)",
+    "file:Sofonisba Anguissola - Portrait of the Artist's Sisters Playing Chess - WGA00700.jpg",
+    "file:The Chess Game (Sofonisba Anguissola).jpg"
    ]
   },
   {
@@ -372,8 +381,9 @@
   {
    "id": "idia",
    "wiki": [
-    "en:Queen Idia mask",
-    "Masque de la reine Idia"
+    "en:Idia",
+    "en:Queen Mother Idia",
+    "file:Queen Mother Pendant Mask- Iyoba MET DP231460.jpg"
    ]
   },
   {
@@ -399,8 +409,9 @@
   {
    "id": "bain",
    "wiki": [
-    "Le Bain (Cassatt)",
-    "en:The Child's Bath"
+    "en:The Child's Bath",
+    "file:Mary Cassatt - The Child's Bath - Google Art Project.jpg",
+    "Le Bain (Cassatt)"
    ]
   },
   {
@@ -419,8 +430,10 @@
   {
    "id": "af-klint",
    "wiki": [
-    "en:The Ten Largest",
-    "Hilma af Klint"
+    "en:The Ten Largest (Hilma af Klint)",
+    "file:Hilma af Klint - Group IV, The Ten Largest, No. 7, Adulthood (13947).jpg",
+    "file:Hilma af Klint, 1907, Adulthood, No. 7, The Ten Largest, Group IV.jpg",
+    "file:Hilma af Klint - Group IV, No. 7. The Ten Largest, Adulthood (13947).jpg"
    ]
   },
   {
@@ -432,7 +445,9 @@
   {
    "id": "moulin-galette",
    "wiki": [
-    "Bal du moulin de la Galette"
+    "Bal du moulin de la Galette (Renoir)",
+    "en:Bal du moulin de la Galette",
+    "file:Pierre-Auguste Renoir, Le Moulin de la Galette.jpg"
    ]
   },
   {
@@ -470,8 +485,9 @@
   {
    "id": "klee",
    "wiki": [
-    "Château et soleil",
-    "en:Castle and Sun"
+    "en:Senecio (Klee)",
+    "Senecio (Klee)",
+    "file:Paul Klee - Senecio.jpg"
    ]
   },
   {
@@ -508,13 +524,16 @@
   {
    "id": "melies",
    "wiki": [
+    "file:Le Voyage dans la lune.jpg",
     "Le Voyage dans la Lune"
    ]
   },
   {
    "id": "lumiere",
    "wiki": [
-    "L'Arrivée d'un train en gare de La Ciotat"
+    "file:L'Arrivée d'un train en gare de La Ciotat.jpg",
+    "file:Arrivee d'un train en gare de La Ciotat.jpg",
+    "en:L'Arrivée d'un train en gare de La Ciotat"
    ]
   },
   {
@@ -527,6 +546,7 @@
   {
    "id": "nympheas",
    "wiki": [
+    "en:Water Lilies (Monet series)",
     "Les Nymphéas (musée de l'Orangerie)",
     "Les Nymphéas"
    ]
