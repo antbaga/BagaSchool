@@ -245,14 +245,14 @@ export const IMAGES_OEUVRES = {
 },
 "altamira": {
 "src": "img/arts/altamira.webp",
-"w": 1280,
-"h": 647,
-"fichier": "Altamira-1880.jpg",
-"page": "https://commons.wikimedia.org/wiki/File:Altamira-1880.jpg",
-"licence": "Public domain",
-"licenceUrl": "",
-"photo": "",
-"article": "Grotte d'Altamira"
+"w": 1181,
+"h": 789,
+"fichier": "9_Bisonte_Magdaleniense_polícromo.jpg",
+"page": "https://commons.wikimedia.org/wiki/File:9_Bisonte_Magdaleniense_pol%C3%ADcromo.jpg",
+"licence": "CC BY-SA 3.0",
+"licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+"photo": "Museo de Altamira y D. Rodríguez",
+"article": "en:Cave of Altamira"
 },
 "cueva-manos": {
 "src": "img/arts/cueva-manos.webp",
@@ -444,13 +444,13 @@ export const IMAGES_OEUVRES = {
 "alhambra": {
 "src": "img/arts/alhambra.webp",
 "w": 1280,
-"h": 852,
-"fichier": "Dawn_Charles_V_Palace_Alhambra_Granada_Andalusia_Spain.jpg",
-"page": "https://commons.wikimedia.org/wiki/File:Dawn_Charles_V_Palace_Alhambra_Granada_Andalusia_Spain.jpg",
-"licence": "CC0",
-"licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-"photo": "Jebulon",
-"article": "Alhambra (Grenade)"
+"h": 1920,
+"fichier": "Fountain_in_Patio_de_los_Leones,_Alhambra,_16.08.14.jpg",
+"page": "https://commons.wikimedia.org/wiki/File:Fountain_in_Patio_de_los_Leones,_Alhambra,_16.08.14.jpg",
+"licence": "CC BY-SA 3.0",
+"licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+"photo": "Liberaler Humanist",
+"article": "en:Court of the Lions"
 },
 "angkor": {
 "src": "img/arts/angkor.webp",
@@ -465,14 +465,14 @@ export const IMAGES_OEUVRES = {
 },
 "tres-riches-heures": {
 "src": "img/arts/tres-riches-heures.webp",
-"w": 1280,
-"h": 1663,
-"fichier": "Anatomical_Man.jpg",
-"page": "https://commons.wikimedia.org/wiki/File:Anatomical_Man.jpg",
+"w": 1141,
+"h": 1899,
+"fichier": "Les Très Riches Heures du duc de Berry février.jpg",
+"page": "https://commons.wikimedia.org/wiki/File:Les_Tr%C3%A8s_Riches_Heures_du_duc_de_Berry_f%C3%A9vrier.jpg",
 "licence": "Public domain",
 "licenceUrl": "",
 "photo": "Limbourg brothers",
-"article": "Les Très Riches Heures du duc de Berry"
+"article": "Les Très Riches Heures du duc de Berry février.jpg"
 },
 "sainte-sophie": {
 "src": "img/arts/sainte-sophie.webp",
@@ -517,6 +517,17 @@ export const IMAGES_OEUVRES = {
 "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
 "photo": "icelight from Boston, MA, US",
 "article": "Machu Picchu"
+},
+"lievre": {
+"src": "img/arts/lievre.webp",
+"w": 1280,
+"h": 1414,
+"fichier": "Albrecht_Dürer_-_Hare,_1502_-_Google_Art_Project.jpg",
+"page": "https://commons.wikimedia.org/wiki/File:Albrecht_D%C3%BCrer_-_Hare,_1502_-_Google_Art_Project.jpg",
+"licence": "Public domain",
+"licenceUrl": "",
+"photo": "Albrecht Dürer",
+"article": "en:Young Hare"
 },
 "ete": {
 "src": "img/arts/ete.webp",
@@ -573,6 +584,17 @@ export const IMAGES_OEUVRES = {
 "photo": "Judith Leyster",
 "article": "Judith Leyster"
 },
+"anguissola": {
+"src": "img/arts/anguissola.webp",
+"w": 1280,
+"h": 1011,
+"fichier": "The_Chess_Game_(Sofonisba_Anguissola)_1555_(4096x3236px).jpg",
+"page": "https://commons.wikimedia.org/wiki/File:The_Chess_Game_(Sofonisba_Anguissola)_1555_(4096x3236px).jpg",
+"licence": "Public domain",
+"licenceUrl": "",
+"photo": "Sofonisba Anguissola",
+"article": "en:The Game of Chess (Sofonisba Anguissola)"
+},
 "vigee": {
 "src": "img/arts/vigee.webp",
 "w": 1280,
@@ -617,6 +639,17 @@ export const IMAGES_OEUVRES = {
 "photo": "Juan Carlos Fonseca Mata",
 "article": "Pierre du Soleil"
 },
+"idia": {
+"src": "img/arts/idia.webp",
+"w": 1280,
+"h": 1833,
+"fichier": "Memorial_bust_of_a_king's_mother_iyoba,_Nigeria,_Benin_Kingdom,_early_16th_century_AD,_gunmetal_bronze_-_Ethnological_Museum,_Berlin_-_DSC02225_(cropped).JPG",
+"page": "https://commons.wikimedia.org/wiki/File:Memorial_bust_of_a_king%27s_mother_iyoba,_Nigeria,_Benin_Kingdom,_early_16th_century_AD,_gunmetal_bronze_-_Ethnological_Museum,_Berlin_-_DSC02225_(cropped).JPG",
+"licence": "CC0",
+"licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+"photo": "Daderot",
+"article": "en:Idia"
+},
 "ecole-athenes": {
 "src": "img/arts/ecole-athenes.webp",
 "w": 1280,
@@ -653,13 +686,13 @@ export const IMAGES_OEUVRES = {
 "bain": {
 "src": "img/arts/bain.webp",
 "w": 1280,
-"h": 976,
-"fichier": "Mary_Cassatt_-_Le_bain_-_PPP742_-_Musée_des_Beaux-Arts_de_la_ville_de_Paris.jpg",
-"page": "https://commons.wikimedia.org/wiki/File:Mary_Cassatt_-_Le_bain_-_PPP742_-_Mus%C3%A9e_des_Beaux-Arts_de_la_ville_de_Paris.jpg",
+"h": 1953,
+"fichier": "Mary_Cassatt_-_The_Child's_Bath_-_Google_Art_Project.jpg",
+"page": "https://commons.wikimedia.org/wiki/File:Mary_Cassatt_-_The_Child%27s_Bath_-_Google_Art_Project.jpg",
 "licence": "Public domain",
 "licenceUrl": "",
 "photo": "Mary Cassatt",
-"article": "Le Bain (Cassatt)"
+"article": "en:The Child's Bath"
 },
 "labourage": {
 "src": "img/arts/labourage.webp",
@@ -683,17 +716,6 @@ export const IMAGES_OEUVRES = {
 "photo": "Jean-Pierre Dalbéra",
 "article": "La Valse (Camille Claudel)"
 },
-"af-klint": {
-"src": "img/arts/af-klint.webp",
-"w": 1280,
-"h": 1797,
-"fichier": "Hilma-af-Klint-uncropped.jpg",
-"page": "https://commons.wikimedia.org/wiki/File:Hilma-af-Klint-uncropped.jpg",
-"licence": "Public domain",
-"licenceUrl": "",
-"photo": "Anonymous Unknown author",
-"article": "Hilma af Klint"
-},
 "grande-jatte": {
 "src": "img/arts/grande-jatte.webp",
 "w": 1280,
@@ -704,6 +726,17 @@ export const IMAGES_OEUVRES = {
 "licenceUrl": "",
 "photo": "Georges Seurat",
 "article": "Un dimanche après-midi à l'île de la Grande Jatte"
+},
+"moulin-galette": {
+"src": "img/arts/moulin-galette.webp",
+"w": 1280,
+"h": 951,
+"fichier": "Renoir,_Pierre-Auguste_-_Dance_at_Le_Moulin_de_la_Galette,_1876.jpg",
+"page": "https://commons.wikimedia.org/wiki/File:Renoir,_Pierre-Auguste_-_Dance_at_Le_Moulin_de_la_Galette,_1876.jpg",
+"licence": "Public domain",
+"licenceUrl": "",
+"photo": "Pierre-Auguste Renoir",
+"article": "Bal du moulin de la Galette (Renoir)"
 },
 "classe-danse": {
 "src": "img/arts/classe-danse.webp",
@@ -759,6 +792,17 @@ export const IMAGES_OEUVRES = {
 "licenceUrl": "",
 "photo": "Wassily Kandinsky",
 "article": "Jaune-rouge-bleu"
+},
+"klee": {
+"src": "img/arts/klee.webp",
+"w": 1280,
+"h": 1395,
+"fichier": "Paul_Klee,_1922,_Senecio,_oil_on_gauze,_40.3_×_37.4_cm,_Kunstmuseum_Basel.jpg",
+"page": "https://commons.wikimedia.org/wiki/File:Paul_Klee,_1922,_Senecio,_oil_on_gauze,_40.3_%C3%97_37.4_cm,_Kunstmuseum_Basel.jpg",
+"licence": "Public domain",
+"licenceUrl": "",
+"photo": "Paul Klee",
+"article": "en:Senecio (Klee)"
 },
 "hiroshige": {
 "src": "img/arts/hiroshige.webp",
@@ -817,25 +861,25 @@ export const IMAGES_OEUVRES = {
 },
 "melies": {
 "src": "img/arts/melies.webp",
-"w": 800,
-"h": 599,
-"fichier": "Voyage_dans_la_lune_title_card.png",
-"page": "https://commons.wikimedia.org/wiki/File:Voyage_dans_la_lune_title_card.png",
+"w": 257,
+"h": 264,
+"fichier": "Le Voyage dans la lune.jpg",
+"page": "https://commons.wikimedia.org/wiki/File:Le_Voyage_dans_la_lune.jpg",
 "licence": "Public domain",
 "licenceUrl": "",
 "photo": "Georges Méliès",
-"article": "Le Voyage dans la Lune"
+"article": "Le Voyage dans la lune.jpg"
 },
 "lumiere": {
 "src": "img/arts/lumiere.webp",
 "w": 1280,
-"h": 1770,
-"fichier": "Cinematograph_Lumiere_advertisement_1895.jpg",
-"page": "https://commons.wikimedia.org/wiki/File:Cinematograph_Lumiere_advertisement_1895.jpg",
+"h": 842,
+"fichier": "L'Arrivée d'un train en gare de La Ciotat.jpg",
+"page": "https://commons.wikimedia.org/wiki/File:L%27Arriv%C3%A9e_d%27un_train_en_gare_de_La_Ciotat.jpg",
 "licence": "Public domain",
 "licenceUrl": "",
-"photo": "Henri Brispot",
-"article": "L'Arrivée d'un train en gare de La Ciotat"
+"photo": "w:Auguste and Louis Lumière (Louis d. 1948, Auguste d. 1954)",
+"article": "L'Arrivée d'un train en gare de La Ciotat.jpg"
 },
 "pompon": {
 "src": "img/arts/pompon.webp",
@@ -850,14 +894,14 @@ export const IMAGES_OEUVRES = {
 },
 "nympheas": {
 "src": "img/arts/nympheas.webp",
-"w": 830,
-"h": 418,
-"fichier": "Le_Bassin_aux_nymphéas_(1917-1919)_Claude_Monet_(Wildenstein_revised_cat._raisonné).jpg",
-"page": "https://commons.wikimedia.org/wiki/File:Le_Bassin_aux_nymph%C3%A9as_(1917-1919)_Claude_Monet_(Wildenstein_revised_cat._raisonn%C3%A9).jpg",
+"w": 1280,
+"h": 731,
+"fichier": "Reflections_of_Clouds_on_the_Water-Lily_Pond.jpg",
+"page": "https://commons.wikimedia.org/wiki/File:Reflections_of_Clouds_on_the_Water-Lily_Pond.jpg",
 "licence": "Public domain",
 "licenceUrl": "",
 "photo": "Claude Monet",
-"article": "Les Nymphéas"
+"article": "en:Water Lilies (Monet series)"
 },
 "mondrian": {
 "src": "img/arts/mondrian.webp",
