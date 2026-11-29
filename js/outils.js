@@ -7,6 +7,7 @@ const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { co
 const pad = (n) => String(n).padStart(2, "0");
 // Date du jour et horloge : partagées avec les rituels du matin.
 import { dateDuJour, horloge } from "./rituels.js";
+import { MOTS } from "./data/mots.js";
 
 let audio;
 export function bip(freq = 880, dur = 0.25, when = 0) {
@@ -438,16 +439,23 @@ function fractions(el) {
 
 // ---------- Pendu ----------
 function pendu(el) {
-  let word = "", found = new Set(), wrong = new Set();
+  let word = "", indice = "", voirIndice = false, found = new Set(), wrong = new Set();
   const norm = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
   const MAX = 8;
+  // Mot au hasard : pris dans les mots du jour du niveau choisi (avec leur définition comme indice).
+  const NIVS = Object.keys(MOTS);
+  let niv = NIVS.includes(localStorage.getItem("bagaschool-niveau-outils")) ? localStorage.getItem("bagaschool-niveau-outils") : "CE1";
+  const lancer = (w, d = "") => { word = w; indice = d; voirIndice = false; found.clear(); wrong.clear(); play(); };
   const setup = () => {
     el.innerHTML = `
       <div class="tool-center">
         <p>Tape le mot à faire deviner (les élèves ne le voient pas).</p>
         <form id="f" class="pills"><input type="password" id="w" class="word-input" autocomplete="off" placeholder="Mot secret" required><button class="big-btn">C'est parti</button></form>
+        <p class="muted">ou</p>
+        <div class="pills"><select id="pn" aria-label="Niveau">${NIVS.map((n) => `<option ${n === niv ? "selected" : ""}>${n}</option>`).join("")}</select><button type="button" class="pill" id="hasard">🎲 Mot au hasard</button></div>
       </div>`;
-    el.querySelector("#f").onsubmit = (e) => { e.preventDefault(); word = el.querySelector("#w").value.trim(); if (word) { found.clear(); wrong.clear(); play(); } };
+    el.querySelector("#f").onsubmit = (e) => { e.preventDefault(); const w = el.querySelector("#w").value.trim(); if (w) lancer(w); };
+    el.querySelector("#pn").onchange = (e) => { niv = e.target.value; };
   };
   const parts = [
     '<line x1="10" y1="140" x2="110" y2="140"/>', '<line x1="30" y1="140" x2="30" y2="10"/>', '<line x1="30" y1="10" x2="90" y2="10"/>',
@@ -466,7 +474,8 @@ function pendu(el) {
           <div class="slots">${[...W].map((c, i) => /[A-Z]/.test(c) ? `<span class="slot-l ${lose && !found.has(c) ? "miss" : ""}">${lose ? word[i].toUpperCase() : letters[i]}</span>` : `<span class="slot-sp">${c === " " ? "&nbsp;" : c}</span>`).join("")}</div>
           ${win ? `<div class="banner ok">Bravo ! 🎉</div>` : lose ? `<div class="banner ko">Perdu… le mot était affiché.</div>` : `<p class="muted">Erreurs : ${wrong.size} / ${MAX}</p>`}
           <div class="keys rc-keep">${"ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((k) => `<button class="key ${found.has(k) ? "good" : wrong.has(k) ? "bad" : ""}" data-k="${k}" ${found.has(k) || wrong.has(k) || win || lose ? "disabled" : ""}>${k}</button>`).join("")}</div>
-          <button class="pill" id="new">Nouveau mot</button>
+          ${indice ? (voirIndice || win || lose ? `<p class="hang-indice">💡 ${indice.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]))}</p>` : `<button class="pill" id="ind">💡 Indice</button>`) : ""}
+          <div class="pills"><button class="pill" id="new">Nouveau mot</button>${indice ? `<button class="pill" id="hasard">🎲 Autre mot au hasard</button>` : ""}</div>
         </div>
       </div>`;
   };
@@ -474,6 +483,8 @@ function pendu(el) {
     const t = e.target.closest("button"); if (!t) return;
     if (t.dataset.k) { const k = t.dataset.k; norm(word).includes(k) ? found.add(k) : wrong.add(k); play(); }
     if (t.id === "new") setup();
+    if (t.id === "ind") { voirIndice = true; play(); }
+    if (t.id === "hasard") { const l = MOTS[niv]; const m = l[rnd(l.length)]; lancer(m.mot, m.def); }
   };
   setup();
 }

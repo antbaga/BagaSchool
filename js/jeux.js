@@ -7,11 +7,28 @@ const hasard = (n) => Math.floor(Math.random() * n);
 const melange = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = hasard(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const uidJ = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
-// Paquets d'exemple (non modifiables), pour essayer sans rien saisir
+// Paquets d'exemple (non modifiables), pour essayer sans rien saisir. c("recto=verso|…") fabrique les cartes.
+const c = (txt) => txt.split("|").map((x) => { const k = x.lastIndexOf("="); return { recto: x.slice(0, k), verso: x.slice(k + 1) }; });
 const EXEMPLES = [
   { id: "ex-contraires", nom: "Les contraires", exemple: true, cartes: [["grand", "petit"], ["chaud", "froid"], ["rapide", "lent"], ["jour", "nuit"], ["ouvrir", "fermer"], ["monter", "descendre"], ["plein", "vide"], ["léger", "lourd"], ["propre", "sale"], ["gagner", "perdre"]].map(([recto, verso]) => ({ recto, verso })) },
   { id: "ex-capitales", nom: "Capitales d'Europe", exemple: true, cartes: [["France", "Paris"], ["Espagne", "Madrid"], ["Italie", "Rome"], ["Allemagne", "Berlin"], ["Portugal", "Lisbonne"], ["Belgique", "Bruxelles"], ["Royaume-Uni", "Londres"], ["Grèce", "Athènes"], ["Pays-Bas", "Amsterdam"], ["Suisse", "Berne"]].map(([recto, verso]) => ({ recto, verso })) },
-  { id: "ex-table7", nom: "Table de 7", exemple: true, cartes: Array.from({ length: 10 }, (_, i) => ({ recto: `7 × ${i + 1}`, verso: String(7 * (i + 1)) })) },
+  { id: "ex-table7", nom: "Table de 7", exemple: true, cartes: Array.from({ length: 10 }, (_, i) => ({ recto: `7 × ${i + 1}`, verso: String(7 * (i + 1)) })) },  { id: "ex-capitales-monde", nom: "Capitales du monde", exemple: true, cartes: c("Japon=Tokyo|Chine=Pékin|Inde=New Delhi|États-Unis=Washington|Canada=Ottawa|Brésil=Brasilia|Argentine=Buenos Aires|Mexique=Mexico|Égypte=Le Caire|Maroc=Rabat|Sénégal=Dakar|Kenya=Nairobi|Australie=Canberra|Russie=Moscou") },
+  { id: "ex-petits", nom: "Les animaux et leurs petits", exemple: true, cartes: c("chat=chaton|chien=chiot|vache=veau|cheval=poulain|mouton=agneau|poule=poussin|cochon=porcelet|chèvre=chevreau|lion=lionceau|canard=caneton|lapin=lapereau|ours=ourson|biche=faon|grenouille=têtard") },
+  { id: "ex-cris", nom: "Les cris des animaux", exemple: true, cartes: c("Le chien…=aboie|Le chat…=miaule|La vache…=meugle|Le cheval…=hennit|Le mouton…=bêle|Le coq…=chante|L'âne…=brait|Le lion…=rugit|Le loup…=hurle|Le cochon…=grogne|Le serpent…=siffle|L'éléphant…=barrit") },
+  { id: "ex-unites", nom: "Unités de mesure", exemple: true, cartes: c("1 m=100 cm|1 cm=10 mm|1 km=1 000 m|1 kg=1 000 g|1 t=1 000 kg|1 L=100 cL|1 L=1 000 mL|1 h=60 min|1 min=60 s|1 jour=24 h|1 semaine=7 jours|1 an=12 mois|1 siècle=100 ans") },
+  { id: "ex-doubles", nom: "Doubles et moitiés", exemple: true, cartes: c("double de 6=12|double de 8=16|double de 15=30|double de 25=50|double de 50=100|double de 12=24|moitié de 10=5|moitié de 18=9|moitié de 30=15|moitié de 50=25|moitié de 100=50|moitié de 24=12") },
+  { id: "ex-complements", nom: "Compléments à 10 et à 100", exemple: true, cartes: c("7 + … = 10=3|4 + … = 10=6|8 + … = 10=2|1 + … = 10=9|5 + … = 10=5|60 + … = 100=40|30 + … = 100=70|90 + … = 100=10|25 + … = 100=75|45 + … = 100=55|80 + … = 100=20|15 + … = 100=85") },
+  { id: "ex-tables-6-9", nom: "Tables de 6, 8 et 9", exemple: true, cartes: [6, 8, 9].flatMap((t) => Array.from({ length: 10 }, (_, k) => ({ recto: `${t} × ${k + 1}`, verso: String(t * (k + 1)) }))) },
+  { id: "ex-histoire", nom: "Dates d'histoire", exemple: true, cartes: c("52 av. J.-C.=Bataille d'Alésia|476=Chute de l'Empire romain d'Occident|800=Charlemagne couronné empereur|987=Hugues Capet devient roi|1492=Christophe Colomb arrive en Amérique|1515=Bataille de Marignan|1789=Prise de la Bastille|1848=Abolition de l'esclavage en France|1914=Début de la Première Guerre mondiale|1918=Armistice du 11 novembre|1939=Début de la Seconde Guerre mondiale|1944=Droit de vote des femmes en France|1969=Premiers pas sur la Lune") },
+  { id: "ex-planetes", nom: "Les planètes du Système solaire", exemple: true, cartes: c("1re planète depuis le Soleil=Mercure|2e planète=Vénus|3e planète=la Terre|4e planète, la « planète rouge »=Mars|5e planète, la plus grosse=Jupiter|6e planète, avec de grands anneaux=Saturne|7e planète=Uranus|8e planète, la plus lointaine=Neptune") },
+  { id: "ex-fleuves", nom: "Fleuves de France", exemple: true, cartes: c("La Loire se jette dans…=l'océan Atlantique|La Seine se jette dans…=la Manche|Le Rhône se jette dans…=la mer Méditerranée|La Garonne se jette dans…=l'océan Atlantique (par l'estuaire de la Gironde)|Le Rhin se jette dans…=la mer du Nord|Le plus long fleuve de France=la Loire") },
+  { id: "ex-continents", nom: "Pays et continents", exemple: true, cartes: c("Kenya=Afrique|Maroc=Afrique|Japon=Asie|Inde=Asie|Chine=Asie|Brésil=Amérique|Canada=Amérique|Mexique=Amérique|Australie=Océanie|Italie=Europe|Norvège=Europe|Égypte=Afrique|Pérou=Amérique|Vietnam=Asie") },
+  { id: "ex-oeuvres", nom: "Œuvres et artistes", exemple: true, cartes: c("La Joconde=Léonard de Vinci|La Nuit étoilée=Vincent van Gogh|Impression, soleil levant=Claude Monet|Le Penseur=Auguste Rodin|La Liberté guidant le peuple=Eugène Delacroix|Le Cri=Edvard Munch|Le Lièvre=Albrecht Dürer|La Valse=Camille Claudel|Le Berceau=Berthe Morisot|La Grande Vague de Kanagawa=Katsushika Hokusai|Les Ménines=Diego Velázquez|La Ronde de nuit=Rembrandt") },
+  { id: "ex-synonymes", nom: "Les synonymes", exemple: true, cartes: c("content=heureux|commencer=débuter|finir=terminer|crier=hurler|vélo=bicyclette|docteur=médecin|regarder=observer|drôle=amusant|peur=frayeur|énorme=gigantesque|cadeau=présent|bâtir=construire") },
+  { id: "ex-solides", nom: "Les solides", exemple: true, cartes: c("cube=6 faces carrées|pavé droit=6 faces rectangulaires|pyramide à base carrée=5 faces|cylindre=roule, 2 faces planes en disque|cône=roule, 1 face plane en disque|boule=roule dans tous les sens|prisme à base triangulaire=5 faces|cube : sommets=8|cube : arêtes=12") },
+  { id: "ex-en-colours", nom: "English : colours", exemple: true, cartes: c("rouge=red|bleu=blue|jaune=yellow|vert=green|orange=orange|violet=purple|rose=pink|marron=brown|noir=black|blanc=white|gris=grey") },
+  { id: "ex-en-days", nom: "English : days and months", exemple: true, cartes: c("lundi=Monday|mardi=Tuesday|mercredi=Wednesday|jeudi=Thursday|vendredi=Friday|samedi=Saturday|dimanche=Sunday|janvier=January|avril=April|juillet=July|octobre=October|décembre=December") },
+  { id: "ex-en-animals", nom: "English : animals", exemple: true, cartes: c("chien=dog|chat=cat|lapin=rabbit|oiseau=bird|poisson=fish|cheval=horse|vache=cow|cochon=pig|mouton=sheep|poule=hen|souris=mouse|grenouille=frog") },
 ];
 const tousPaquets = (ctx) => [...(ctx.decks ?? []), ...EXEMPLES];
 const parseCartes = (txt) => txt.split("\n").map((l) => l.split(/\s*(?:;|\t|=)\s*/)).filter((p) => p.length >= 2 && p[0].trim() && p[1].trim()).map(([recto, ...v]) => ({ recto: recto.trim(), verso: v.join(" ; ").trim() }));
@@ -25,9 +42,9 @@ function flashcards(el, ctx) {
     const ps = tousPaquets(ctx);
     el.innerHTML = `
       <div class="tool-top wrap"><button class="big-btn" id="new">+ Nouveau paquet</button><span class="muted">Une carte = une question au recto, la réponse au verso.</span></div>
-      <div class="deck-list">${ps.map((p) => `
+      ${[ps.filter((p) => !p.exemple), ps.filter((p) => p.exemple)].map((l, k) => l.length ? `${k && l.length < ps.length ? `<h3 class="sub-title">📚 Paquets tout prêts</h3>` : ""}<div class="deck-list">${l.map((p) => `
         <div class="deck"><button class="deck-play" data-play="${p.id}"><b>${esc(p.nom)}</b><span>${p.cartes.length} cartes${p.exemple ? " · exemple" : ""}</span></button>
-          ${p.exemple ? "" : `<button class="mini" data-edit="${p.id}" aria-label="Modifier">✏️</button>`}</div>`).join("")}</div>`;
+          ${p.exemple ? "" : `<button class="mini" data-edit="${p.id}" aria-label="Modifier">✏️</button>`}</div>`).join("")}</div>` : "").join("")}`;
   };
   const editeur = (p) => {
     edition = p; deck = null;
@@ -138,15 +155,25 @@ function memory(el, ctx) {
 }
 
 // ---------- Mots mêlés ----------
+// Thèmes de mots mêlés : à chaque choix de thème, 12 mots sont tirés au hasard dans la liste.
 const THEMES_MM = {
-  "Animaux": "chat, chien, lapin, cheval, vache, mouton, poule, canard, lion, tigre, zèbre, girafe",
-  "Fruits": "pomme, poire, banane, cerise, fraise, orange, citron, raisin, prune, kiwi, melon, pêche",
-  "L'école": "cartable, cahier, crayon, gomme, règle, trousse, stylo, classe, maître, élève, livre, colle",
-  "Le corps": "tête, bras, jambe, main, pied, nez, bouche, oreille, genou, coude, épaule, doigt",
+  "Animaux": "chat, chien, lapin, cheval, vache, mouton, poule, canard, lion, tigre, zèbre, girafe, ours, loup, renard, singe, souris, cochon, chèvre, âne, hibou, tortue, dauphin, baleine, requin, phoque, castor, hérisson, écureuil, panda",
+  "Fruits": "pomme, poire, banane, cerise, fraise, orange, citron, raisin, prune, kiwi, melon, pêche, abricot, ananas, mangue, figue, framboise, myrtille, mûre, pastèque, noix, datte, litchi, coing",
+  "Légumes": "carotte, tomate, poireau, navet, radis, salade, chou, oignon, courgette, haricot, petit pois, épinard, potiron, céleri, betterave, artichaut, concombre, poivron, brocoli, aubergine, ail, maïs",
+  "L'école": "cartable, cahier, crayon, gomme, règle, trousse, stylo, classe, maître, maîtresse, élève, livre, colle, ciseaux, tableau, craie, feutre, ardoise, compas, équerre, récréation, cantine, dictée, leçon",
+  "Le corps": "tête, bras, jambe, main, pied, nez, bouche, oreille, genou, coude, épaule, doigt, cheville, poignet, ventre, dos, cou, menton, joue, front, cheveu, orteil, œil, dent, langue, lèvre",
+  "La maison": "cuisine, salon, chambre, garage, grenier, cave, toit, porte, fenêtre, escalier, couloir, jardin, balcon, chaise, table, lit, armoire, canapé, lampe, tapis, rideau, placard, douche, évier",
+  "Les métiers": "boulanger, médecin, pompier, policier, facteur, fermier, coiffeur, cuisinier, pilote, infirmier, dentiste, plombier, maçon, peintre, jardinier, pêcheur, libraire, musicien, architecte, menuisier",
+  "Les transports": "voiture, vélo, train, avion, bateau, bus, métro, tramway, camion, moto, fusée, tracteur, ambulance, taxi, voilier, péniche, scooter",
+  "La météo": "soleil, pluie, neige, vent, nuage, orage, éclair, tonnerre, brouillard, grêle, arc-en-ciel, tempête, verglas, rosée, givre, averse, chaleur, froid, flocon, gel",
+  "Les sports": "football, tennis, judo, natation, rugby, basket, handball, vélo, ski, danse, escalade, boxe, golf, voile, karaté, athlétisme, équitation, escrime, badminton",
+  "L'espace": "Soleil, Lune, Terre, Mars, Vénus, Jupiter, Saturne, Uranus, Neptune, Mercure, étoile, comète, fusée, planète, satellite, astronaute, galaxie, orbite, cratère, télescope",
+  "Les émotions": "joie, peur, colère, tristesse, surprise, dégoût, fierté, honte, jalousie, timidité, calme, ennui, amour, espoir, inquiétude, courage",
 };
+const tirerTheme = (t) => melange(THEMES_MM[t].split(", ")).slice(0, 12).join(", ");
 function motsmeles(el, ctx) {
   const { esc } = ctx;
-  let mots = THEMES_MM["Animaux"], taille = 10, niveau = "facile", jeu = null, trouves = new Set(), debut = null, solution = false;
+  let mots = tirerTheme("Animaux"), taille = 10, niveau = "facile", jeu = null, trouves = new Set(), debut = null, solution = false;
   const setup = () => {
     el.innerHTML = `
       <div class="tool-center">
@@ -178,7 +205,7 @@ function motsmeles(el, ctx) {
   };
   el.onclick = (e) => {
     const t = e.target.closest("button"); if (!t) return;
-    if (t.dataset.theme) { mots = THEMES_MM[t.dataset.theme]; el.querySelector("#mw").value = mots; return; }
+    if (t.dataset.theme) { mots = tirerTheme(t.dataset.theme); el.querySelector("#mw").value = mots; return; }
     if (t.dataset.niv) { niveau = t.dataset.niv; mots = el.querySelector("#mw").value; return setup(); }
     if (t.id === "go") { if (el.querySelector("#mw")) mots = el.querySelector("#mw").value; return creer(); }
     if (t.id === "back") return setup();
