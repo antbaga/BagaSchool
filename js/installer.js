@@ -3,6 +3,7 @@
 // - iPhone / iPad : pas de bouton possible, petit tuto (Partager > Sur l'écran d'accueil) ;
 //   si on n'est pas dans Safari, on dit d'ouvrir le lien dans Safari.
 // Rien ne s'affiche si l'app est déjà installée. Fermer le message le cache 7 jours.
+import { picto } from "./pictos.js";
 const CLE = "bagaschool-install-ferme";
 const DELAI = 7 * 864e5;
 let invite = null; // événement beforeinstallprompt mis de côté
@@ -30,7 +31,7 @@ export function contenuInstallation() {
       <li>Touche ${ICO_PARTAGE} <b>Partager</b> (en bas de l'écran, ou dans le menu <b>•••</b> à côté de l'adresse).</li>
       <li>Fais défiler et touche ${ICO_AJOUT} <b>Sur l'écran d'accueil</b>.</li>
       <li>Touche <b>Ajouter</b>. L'icône BagaSchool apparaît avec tes autres apps.</li></ol>`;
-  if (invite) return `<p>Installe BagaSchool pour l'ouvrir comme une vraie app, en plein écran, même sans internet.</p><button class="big-btn" id="instGo">📲 Installer l'app</button>`;
+  if (invite) return `<p>Installe BagaSchool pour l'ouvrir comme une vraie app, en plein écran, même sans internet.</p><button class="big-btn" id="instGo">${picto("monitor-smartphone")} Installer l'app</button>`;
   if (p.os === "android") return `<p>Touche le menu <b>⋮</b> du navigateur, puis <b>Installer l'application</b> (ou « Ajouter à l'écran d'accueil »).</p>`;
   if (p.firefox) return `<p>Firefox ne sait pas installer les applications web sur ordinateur. Ouvre ce lien dans <b>Chrome</b> ou <b>Edge</b> : un bouton « Installer » apparaîtra.</p>`;
   if (p.safari) return `<p>Sur Mac avec Safari : menu <b>Fichier</b> puis <b>Ajouter au Dock</b>.</p>`;

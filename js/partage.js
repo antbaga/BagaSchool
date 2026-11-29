@@ -7,6 +7,7 @@
 //   il affiche « expiré » après la date choisie mais ne peut pas être supprimé.
 // - Les élèves : prénoms seulement, et seulement ceux que l'enseignant coche. Les besoins particuliers sont
 //   notés sur l'appareil (collection « eleves », jamais synchronisée).
+import { picto } from "./pictos.js";
 
 // ---------- encodage ----------
 const b64u = (buf) => { let s = ""; for (const b of new Uint8Array(buf)) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
@@ -98,7 +99,7 @@ export function viewPartager(ctx, dateISO) {
   app.innerHTML = `
     <div class="toolbar no-print"><a class="pill" href="#/journal/${date}">← Cahier journal</a></div>
     <div class="sheet partage">
-      <h2>👥 Partager ma journée</h2>
+      <h2>${picto("users")} Partager ma journée</h2>
       <p class="intro">Un lien à envoyer à la personne qui te remplace, à l'AESH ou à un collègue. Il s'ouvre dans n'importe quel navigateur, sans compte, et s'arrête tout seul.</p>
       <div class="row wrap">
         <label>Jour<input type="date" id="ptDate" value="${date}"></label>
@@ -267,20 +268,20 @@ export async function viewVoir(ctx, code) {
   const multi = (t) => esc(t).replace(/\n/g, "<br>");
   const fin = d.exp ? new Date(d.exp).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "";
   app.innerHTML = `
-    ${d.apercu ? `<div class="banner-soft no-print">👀 Aperçu : c'est ce que verra la personne. <a href="#/partager/${esc(d.date)}">Revenir au partage</a></div>` : ""}
+    ${d.apercu ? `<div class="banner-soft no-print">${picto("eye")} Aperçu : c'est ce que verra la personne. <a href="#/partager/${esc(d.date)}">Revenir au partage</a></div>` : ""}
     <div class="sheet voir">
       <p class="voir-pour">${esc(POUR[d.pour] || "")}${d.nom || d.classe ? ` · ${[d.nom, d.classe].filter(Boolean).map(esc).join(" · ")}` : ""}</p>
       <h2>${esc(capit(fmtLong(d.date)))}</h2>
-      <div class="toolbar no-print"><button class="ghost" onclick="print()">🖨️ Imprimer</button>${fin ? `<span class="hint">Lien valable jusqu'au ${esc(fin)}</span>` : ""}</div>
-      ${d.consignesJour ? `<section class="voir-bloc voir-jour"><h3>📌 Aujourd'hui</h3><p>${multi(d.consignesJour)}</p></section>` : ""}
-      ${d.consignes ? `<section class="voir-bloc"><h3>📋 Consignes de la classe</h3><p>${multi(d.consignes)}</p></section>` : ""}
-      ${d.besoins?.length ? `<section class="voir-bloc voir-besoins"><h3>💛 Élèves à besoins particuliers</h3><ul>${d.besoins.map((b) => `<li><b>${esc(b.prenom)}</b>${(b.dispositifs || []).map((x) => ` <span class="pt-dispo">${esc(x)}</span>`).join("")}${b.besoins ? ` : ${multi(b.besoins)}` : ""}</li>`).join("")}</ul></section>` : ""}
-      ${d.creneaux?.length ? `<section class="voir-bloc"><h3>🕘 Déroulé de la journée</h3><ol class="voir-edt">${d.creneaux.map((c) => `
+      <div class="toolbar no-print"><button class="ghost" onclick="print()">${picto("printer")} Imprimer</button>${fin ? `<span class="hint">Lien valable jusqu'au ${esc(fin)}</span>` : ""}</div>
+      ${d.consignesJour ? `<section class="voir-bloc voir-jour"><h3>${picto("pin")} Aujourd'hui</h3><p>${multi(d.consignesJour)}</p></section>` : ""}
+      ${d.consignes ? `<section class="voir-bloc"><h3>${picto("clipboard-list")} Consignes de la classe</h3><p>${multi(d.consignes)}</p></section>` : ""}
+      ${d.besoins?.length ? `<section class="voir-bloc voir-besoins"><h3>${picto("heart")} Élèves à besoins particuliers</h3><ul>${d.besoins.map((b) => `<li><b>${esc(b.prenom)}</b>${(b.dispositifs || []).map((x) => ` <span class="pt-dispo">${esc(x)}</span>`).join("")}${b.besoins ? ` : ${multi(b.besoins)}` : ""}</li>`).join("")}</ul></section>` : ""}
+      ${d.creneaux?.length ? `<section class="voir-bloc"><h3>${picto("clock-9")} Déroulé de la journée</h3><ol class="voir-edt">${d.creneaux.map((c) => `
         <li style="--c:${/^#[0-9a-f]{3,8}$/i.test(c.couleur) ? c.couleur : "#e5e5e5"}">
           <span class="voir-h">${esc(c.debut)}<br><span class="hint">${esc(c.fin)}</span></span>
           <div><b>${esc(c.discipline)}</b>${c.libelle ? ` · ${esc(c.libelle)}` : ""}
             ${c.fiche ? `<div class="voir-fiche"><b>${esc(c.fiche.titre)}</b>${c.fiche.objectif && !c.objectif ? `<br>Objectif : ${multi(c.fiche.objectif)}` : ""}</div>` : ""}
-            ${c.objectif ? `<p>🎯 <b>Objectif :</b> ${multi(c.objectif)}</p>` : ""}
+            ${c.objectif ? `<p>${picto("target")} <b>Objectif :</b> ${multi(c.objectif)}</p>` : ""}
             ${c.competences?.length ? `<ul class="voir-comp">${c.competences.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
             ${c.differenciation ? `<p><b>Différenciation :</b> ${multi(c.differenciation)}</p>` : ""}
             ${c.notes ? `<p>${multi(c.notes)}</p>` : ""}
@@ -290,8 +291,8 @@ export async function viewVoir(ctx, code) {
               ${c.fiche.differenciation ? `<p><b>Différenciation :</b> ${multi(c.fiche.differenciation)}</p>` : ""}
             </details>` : ""}
           </div></li>`).join("")}</ol></section>` : ""}
-      ${d.devoirs?.liste?.length ? `<section class="voir-bloc"><h3>📚 Devoirs à donner pour le ${esc(fmtCourt(d.devoirs.pour))}</h3><ul>${d.devoirs.liste.map((x) => `<li>${x.discipline ? `<b>${esc(x.discipline)}</b> : ` : ""}${esc(x.texte)}</li>`).join("")}</ul></section>` : ""}
-      ${d.eleves?.length ? `<section class="voir-bloc"><h3>👧 La classe (${d.eleves.length})</h3><p class="voir-classe">${d.eleves.map(esc).join(" · ")}</p></section>` : ""}
+      ${d.devoirs?.liste?.length ? `<section class="voir-bloc"><h3>${picto("library")} Devoirs à donner pour le ${esc(fmtCourt(d.devoirs.pour))}</h3><ul>${d.devoirs.liste.map((x) => `<li>${x.discipline ? `<b>${esc(x.discipline)}</b> : ` : ""}${esc(x.texte)}</li>`).join("")}</ul></section>` : ""}
+      ${d.eleves?.length ? `<section class="voir-bloc"><h3>${picto("users")} La classe (${d.eleves.length})</h3><p class="voir-classe">${d.eleves.map(esc).join(" · ")}</p></section>` : ""}
       <p class="hint voir-pied">Partagé avec BagaSchool. Merci de ne pas transférer ce lien.</p>
     </div>`;
 }

@@ -5,6 +5,7 @@
 // Un appui sur le téléphone déclenche le vrai bouton côté PC : chaque outil fonctionne donc
 // sans code spécifique. Les zones de jeu touchées par les élèves (.rc-board) restent au tableau.
 import { envoyerRc, ecransConnectes, sync } from "./sync.js";
+import { picto } from "./pictos.js";
 
 const CONTAINERS = ".tool-top,.seg,.pills,.tables,.keys,.keypad,.bank,.tray,.mem-setup,.deck-list,.toolbar,.row";
 const rcEsc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -109,7 +110,7 @@ async function garderEcranAllume() { try { tel.lock = await navigator.wakeLock?.
 export function viewTelecommande(app, { outils, actif }) {
   tel.app = app; tel.outils = outils;
   if (!actif) {
-    app.innerHTML = `<div class="sheet"><h2>📱 Télécommande</h2><p>Pour piloter le tableau depuis ton téléphone, connecte ce téléphone et l'ordinateur au même compte : sur l'ordinateur, Réglages > Mon compte > Connecter un autre appareil, puis scanne le QR code avec ce téléphone.</p><a class="primary btn" href="#/reglages">Réglages</a></div>`;
+    app.innerHTML = `<div class="sheet"><h2>${picto("smartphone")} Télécommande</h2><p>Pour piloter le tableau depuis ton téléphone, connecte ce téléphone et l'ordinateur au même compte : sur l'ordinateur, Réglages > Mon compte > Connecter un autre appareil, puis scanne le QR code avec ce téléphone.</p><a class="primary btn" href="#/reglages">Réglages</a></div>`;
     return () => {};
   }
   document.body.classList.add("remote-mode");

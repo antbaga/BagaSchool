@@ -1,6 +1,7 @@
 // « Mes ressources » : PDF, images, vidéos, diapos importés dans l'app, rangés par dossier.
 // Les fichiers restent sur cet appareil (IndexedDB, base séparée « bagaschool-fichiers ») :
 // ils ne sont ni synchronisés ni inclus dans la sauvegarde JSON.
+import { picto } from "./pictos.js";
 const DB = "bagaschool-fichiers", ST = "fichiers";
 let dbp;
 const ouvrirDB = () => (dbp ??= new Promise((ok, ko) => {
@@ -25,7 +26,7 @@ export function genre(f) {
   if (/\.(docx?|odt|xlsx?|ods|rtf)$/.test(n)) return "bureautique";
   return "autre";
 }
-export const ICONES = { pdf: "📄", image: "🖼️", video: "🎬", audio: "🎵", diapo: "📊", bureautique: "📝", autre: "📁" };
+export const ICONES = { pdf: picto("file-text"), image: picto("image"), video: picto("film"), audio: picto("music"), diapo: picto("chart-column"), bureautique: picto("square-pen"), autre: picto("folder") };
 export const taille = (o) => o < 1e6 ? `${Math.max(1, Math.round(o / 1e3))} Ko` : `${(o / 1e6).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mo`;
 export async function place() {
   try { const e = await navigator.storage?.estimate?.(); return e ? { utilise: e.usage || 0, dispo: e.quota || 0 } : null; } catch { return null; }

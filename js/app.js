@@ -30,8 +30,9 @@ import * as res from "./ressources.js";
 import { viewPartager, viewVoir } from "./partage.js";
 import { grilleHoraire, fusionQLM, SOURCE_HORAIRES, LIEN_HORAIRES, TOTAL_HEBDO } from "./data/horaires.js";
 import { initInstallation, estInstallee, contenuInstallation, lancerInstallation, plateforme } from "./installer.js";
+import { picto } from "./pictos.js";
 
-export const VERSION = "0.41";
+export const VERSION = "0.42";
 
 // ---------- état ----------
 let state = {};
@@ -318,10 +319,10 @@ function semainesPeriode(annee, pi) {
   }
   return { dates: true, liste, per };
 }
-const progTabs = (p, vue) => `<div class="seg prog-tabs"><a href="#/programmations/${p.id}" class="btn ${vue === "annee" ? "on" : ""}">📋 Programmation <span class="hint">l'année</span></a><a href="#/programmations/${p.id}/progression" class="btn ${vue === "semaines" ? "on" : ""}">🗓️ Progression <span class="hint">semaine par semaine</span></a></div>`;
+const progTabs = (p, vue) => `<div class="seg prog-tabs"><a href="#/programmations/${p.id}" class="btn ${vue === "annee" ? "on" : ""}">${picto("clipboard-list")} Programmation <span class="hint">l'année</span></a><a href="#/programmations/${p.id}/progression" class="btn ${vue === "semaines" ? "on" : ""}">${picto("calendar-days")} Progression <span class="hint">semaine par semaine</span></a></div>`;
 const progHead = (p) => `<div class="toolbar no-print"><a href="#/programmations" class="ghost btn">← Programmations</a>
       <span class="grow"><strong>${esc(p.discipline)}</strong> · ${esc(p.niveau)} · ${esc(p.annee)}</span>
-      <button class="ghost" id="dupp">Dupliquer</button><button class="ghost" id="printp">🖨️ Imprimer</button><button class="danger" id="delp">Supprimer</button></div>
+      <button class="ghost" id="dupp">Dupliquer</button><button class="ghost" id="printp">${picto("printer")} Imprimer</button><button class="danger" id="delp">Supprimer</button></div>
     <h2 class="print-only prog-print-t">${esc(p.discipline)} · ${esc(p.niveau)} · ${esc(p.annee)}</h2>`;
 function progActionsCommunes(p, e) {
   if (e.target.id === "dupp") { dupliquerProgrammation(p); return true; }
@@ -346,7 +347,7 @@ function viewProg(id, sub) {
         ${seqs.map((s) => `<button class="seq" data-seq="${i}:${s.id}"><strong>${esc(s.titre)}</strong>
           <span class="hint">${s.seances.length} séance(s) · ${s.competences.length} compétence(s)</span></button>`).join("")}
         <button class="ghost small" data-addseq="${i}">+ Séquence</button>
-        ${seqs.length ? `<a class="link small no-print" href="#/programmations/${p.id}/progression" data-per="${i}">🗓️ Répartir en semaines${placees(seqs) ? ` · ${placees(seqs)}/${seqs.flatMap((s) => s.seances).length} placée(s)` : ""}</a>` : ""}</section>`).join("")}</div>`;
+        ${seqs.length ? `<a class="link small no-print" href="#/programmations/${p.id}/progression" data-per="${i}">${picto("calendar-days")} Répartir en semaines${placees(seqs) ? ` · ${placees(seqs)}/${seqs.flatMap((s) => s.seances).length} placée(s)` : ""}</a>` : ""}</section>`).join("")}</div>`;
   app.onclick = (e) => {
     const a = e.target.closest("[data-addseq]");
     if (a) { const s = { id: uid(), titre: "Nouvelle séquence", competences: [], seances: [] }; p.periodes[+a.dataset.addseq].push(s); save("programmations"); return editSeq(p, +a.dataset.addseq, s); }
@@ -393,7 +394,7 @@ function viewProgression(p) {
         ${seqs.map((s) => { const rest = aRepartir.filter((x) => x.s === s);
           return `<div class="tray-seq" style="--c:${couleur(s)}"><button class="tray-seq-t${sel(s.id)}" data-pickseq="${s.id}" draggable="true" data-seqdrag="${s.id}" title="Choisir la séquence, puis touche une semaine pour y ajouter une séance">${esc(s.titre)} <span class="hint">${s.seances.length - rest.length}/${s.seances.length} placée(s)</span></button>
             <div class="chips">${rest.map(chip).join("") || `<span class="hint">${s.seances.length ? "Tout est placé ✓" : "Pas encore de séance."}</span>`}</div></div>`; }).join("")}
-        <div class="row"><button class="ghost small" id="auto">⚡ Répartir automatiquement</button><button class="ghost small" id="vider">Tout remettre à répartir</button></div>
+        <div class="row"><button class="ghost small" id="auto">${picto("zap")} Répartir automatiquement</button><button class="ghost small" id="vider">Tout remettre à répartir</button></div>
       </aside>
       <ol class="prog-weeks">${semaines.map((w, wi) => {
         const ici = toutes.filter(({ se }) => se.semaine === wi);
@@ -401,7 +402,7 @@ function viewProgression(p) {
         return `<li class="pweek${enCours ? " now" : ""}${progSel ? " cible" : ""}" data-drop="${wi}">
           <div class="pweek-h"><b>Semaine ${wi + 1}</b> <span class="hint">${nomSem(w)}</span>
             ${w.off?.length ? `<span class="badge-off">${w.off.map((f) => `${esc(f.nom)} ${fmtCourt(f.date)}`).join(" · ")}</span>` : ""}
-            <span class="grow"></span>${dates ? `<a class="link small no-print" href="#/journal/${w.du}">📒 Cahier journal</a>` : ""}</div>
+            <span class="grow"></span>${dates ? `<a class="link small no-print" href="#/journal/${w.du}">${picto("notebook-pen")} Cahier journal</a>` : ""}</div>
           <div class="chips">${ici.map(chip).join("") || `<span class="hint">Rien de prévu.</span>`}</div>
           <textarea data-wnote="${wi}" rows="1" placeholder="Développer la semaine : contenus, supports, évaluation…">${esc(p.semNotes?.[`${pi}:${wi}`] ?? "")}</textarea>
         </li>`; }).join("")}</ol>
@@ -534,9 +535,9 @@ const DOMAINES_BASE = {
   "Mathématiques": ["Nombres et calcul", "Calcul mental", "Résolution de problèmes", "Grandeurs et mesures", "Espace et géométrie", "Organisation et gestion de données"],
 };
 const CHAMPS_PHASE = [
-  ["criteresReussite", "✅", "Critères de réussite", "« J'ai réussi si… »"],
-  ["criteresRealisation", "🧭", "Critères de réalisation", "« Pour réussir, je dois… »"],
-  ["differenciation", "🧩", "Différenciation", "Pour les élèves qui ont besoin d'aide… Pour les élèves plus à l'aise…"],
+  ["criteresReussite", picto("circle-check"), "Critères de réussite", "« J'ai réussi si… »"],
+  ["criteresRealisation", picto("compass"), "Critères de réalisation", "« Pour réussir, je dois… »"],
+  ["differenciation", picto("puzzle"), "Différenciation", "Pour les élèves qui ont besoin d'aide… Pour les élèves plus à l'aise…"],
 ];
 const phaseType = (t) => PHASE_TYPES.find((x) => x.nom === t);
 const phaseNom = (ph) => [ph.type, ph.titre].filter(Boolean).join(" : ");
@@ -577,7 +578,7 @@ const CAT_DISC = { "Français": "francais", "Mathématiques": "maths", "Langues 
 function choisirOutil(disc, onPick) {
   const cat = CAT_DISC[disc];
   const tous = [...OUTILS.map((o) => ({ ref: "o:" + o.id, o, sugg: cat && catOutil(o) === cat })), ...GENERATEURS.map((o) => ({ ref: "g:" + o.id, o, gen: true }))];
-  openModal(`<h2>🧰 Outil à ouvrir pendant la phase</h2>
+  openModal(`<h2>${picto("toolbox")} Outil à ouvrir pendant la phase</h2>
     <p class="hint">Pendant la séance, un bouton sur la fiche l'ouvre en un clic.</p>
     <input type="search" id="oq" placeholder="Chercher : calcul, conjugaison, minuteur…">
     <div class="model-list outil-pick" id="ol"></div>
@@ -611,7 +612,7 @@ function viewFiches() {
   const annees = [...new Set(state.fiches.map(ficheAnnee))].sort().reverse();
   if (V.annee && !annees.includes(V.annee)) V.annee = "";
   app.innerHTML = `
-    <div class="toolbar"><div class="seg" id="vues"><button data-vue="fiches" class="${V.vue === "fiches" ? "on" : ""}">📝 Mes fiches</button><button data-vue="modeles" class="${V.vue === "modeles" ? "on" : ""}">⭐ Modèles</button></div>
+    <div class="toolbar"><div class="seg" id="vues"><button data-vue="fiches" class="${V.vue === "fiches" ? "on" : ""}">${picto("square-pen")} Mes fiches</button><button data-vue="modeles" class="${V.vue === "modeles" ? "on" : ""}">${picto("star")} Modèles</button></div>
       <span class="grow"></span><button class="primary" id="add">+ Nouvelle fiche</button></div>
     <div id="fz"></div>`;
   const tri = () => state.reglages.fichesTri ?? "periode";
@@ -649,10 +650,10 @@ function viewFiches() {
   };
   const drawModeles = () => {
     $("#fz").innerHTML = `<p class="intro">Pars d'un modèle pour gagner du temps. Tes modèles se modifient comme une fiche. Ceux de BagaSchool se copient dans les tiens pour être adaptés.</p>
-      <h3 class="fgroupe">⭐ Mes modèles</h3>
+      <h3 class="fgroupe">${picto("star")} Mes modèles</h3>
       ${state.modeles.length ? `<div class="list">${state.modeles.map((m) => `<div class="item fitem frow" style="--dc:${discCoul(m.discipline)}"><a href="#/fiches/${m.id}"><strong>${esc(m.titre)}</strong><span class="hint">${[m.discipline, m.domaine, m.niveau].filter(Boolean).map(esc).join(" · ") || "Modèle"}</span>${phasesPuces(m.phases ?? [])}</a><button class="ghost small" data-use="${m.id}">Utiliser</button></div>`).join("")}</div>`
-        : vide("⭐", "Pas encore de modèle à toi. Dans une fiche, « Enregistrer comme modèle » la range ici, prête à resservir l'année prochaine.")}
-      <h3 class="fgroupe">📚 Modèles BagaSchool</h3>
+        : vide(picto("star"), "Pas encore de modèle à toi. Dans une fiche, « Enregistrer comme modèle » la range ici, prête à resservir l'année prochaine.")}
+      <h3 class="fgroupe">${picto("library")} Modèles BagaSchool</h3>
       <div class="list">${MODELES_BASE.map((b, i) => `<div class="item fitem frow"><div><strong>${esc(b.nom)}</strong><span class="hint">${b.phases.map((p) => esc(phaseNom(p))).join(" → ")}</span></div><button class="ghost small" data-copy="${i}" title="L'ajouter à mes modèles pour l'adapter">Copier dans les miens</button><button class="ghost small" data-usebase="${i}">Utiliser</button></div>`).join("")}</div>`;
   };
   const draw = () => {
@@ -715,10 +716,10 @@ function viewFiche(id) {
     const tot = totalPhases(f), an = ficheAnnee(f);
     const ancien = ["criteresReussite", "criteresRealisation", "differenciation"].filter((c) => f[c]?.trim());
     app.innerHTML = `
-      <div class="toolbar no-print"><a href="#/fiches" class="ghost btn">← ${modele ? "Modèles" : "Fiches"}</a><span class="grow hint">${modele ? "⭐ Modèle · " : ""}Enregistrement automatique</span>
-        ${modele ? `<button class="primary" id="use">Utiliser ce modèle</button>` : `<button class="ghost" id="dup">Dupliquer</button><button class="ghost" id="mod">⭐ Enregistrer comme modèle</button>`}
-        <button class="ghost" id="imp">🖨️ Imprimer / PDF</button><button class="danger" id="del">Supprimer</button></div>
-      ${!modele && an !== anneeScolaire() ? `<p class="notice no-print">Fiche de l'année ${esc(an)}. <button class="ghost small" id="reuse">♻️ La réutiliser cette année</button> <span class="hint">(copie sans la date ni le bilan)</span></p>` : ""}
+      <div class="toolbar no-print"><a href="#/fiches" class="ghost btn">← ${modele ? "Modèles" : "Fiches"}</a><span class="grow hint">${modele ? "" + picto("star") + " Modèle · " : ""}Enregistrement automatique</span>
+        ${modele ? `<button class="primary" id="use">Utiliser ce modèle</button>` : `<button class="ghost" id="dup">Dupliquer</button><button class="ghost" id="mod">${picto("star")} Enregistrer comme modèle</button>`}
+        <button class="ghost" id="imp">${picto("printer")} Imprimer / PDF</button><button class="danger" id="del">Supprimer</button></div>
+      ${!modele && an !== anneeScolaire() ? `<p class="notice no-print">Fiche de l'année ${esc(an)}. <button class="ghost small" id="reuse">${picto("recycle")} La réutiliser cette année</button> <span class="hint">(copie sans la date ni le bilan)</span></p>` : ""}
       <form class="sheet fiche no-print" id="f" autocomplete="off" style="--dc:${discCoul(f.discipline)}">
         <input class="title-input" name="titre" value="${esc(f.titre)}" aria-label="Titre de la séance" placeholder="Titre de la séance">
         <div class="grid4">
@@ -735,14 +736,14 @@ function viewFiche(id) {
           ${modele ? "" : `<label>Date<input type="date" name="date" value="${esc(f.date)}"></label>`}
           <label>Durée<input name="duree" value="${esc(f.duree)}"></label>
         </div>
-        <label>🎯 Objectif de la séance<textarea name="objectif" rows="2" placeholder="Ce que les élèves vont apprendre">${esc(f.objectif)}</textarea></label>
+        <label>${picto("target")} Objectif de la séance<textarea name="objectif" rows="2" placeholder="Ce que les élèves vont apprendre">${esc(f.objectif)}</textarea></label>
         <div class="label-row"><span>Compétences des programmes officiels</span><button type="button" class="ghost small" id="addc">+ Insérer</button></div>
         <div class="chips">${compChips(f.competences, true) || `<span class="hint">Aucune.</span>`}</div>
-        <label>🧺 Matériel<textarea name="materiel" rows="2" placeholder="Pour l'enseignant·e, pour les élèves">${esc(f.materiel)}</textarea></label>
+        <label>${picto("shopping-basket")} Matériel<textarea name="materiel" rows="2" placeholder="Pour l'enseignant·e, pour les élèves">${esc(f.materiel)}</textarea></label>
         <div class="label-row"><span>Déroulement${tot ? ` · <span id="tot">${minutesTxt(tot)}</span> au total` : ""}</span></div>
         <div class="fphases">${f.phases.map(phaseHTML).join("")}</div>
         <button type="button" class="ghost" id="addph">+ Ajouter une phase</button>
-        <label class="fx-trace">📒 Trace écrite<textarea name="traceEcrite" rows="3" placeholder="Ce que les élèves gardent dans le cahier : leçon, affiche, exemple…">${esc(f.traceEcrite ?? "")}</textarea></label>
+        <label class="fx-trace">${picto("notebook-pen")} Trace écrite<textarea name="traceEcrite" rows="3" placeholder="Ce que les élèves gardent dans le cahier : leçon, affiche, exemple…">${esc(f.traceEcrite ?? "")}</textarea></label>
         ${ancien.length ? `<div class="label-row"><span>Pour toute la séance <span class="hint">(ancienne présentation : tu peux déplacer ces textes dans les phases)</span></span></div>
           <div class="grid2">${ancien.map((c) => { const x = CHAMPS_PHASE.find(([k]) => k === c); return `<label>${x[1]} ${x[2]}<textarea name="${c}" rows="2">${esc(f[c])}</textarea></label>`; }).join("")}</div>` : ""}
         <label>Bilan / remarques<textarea name="bilan" rows="2" placeholder="Après la séance : ce qui a marché, à reprendre…">${esc(f.bilan ?? "")}</textarea></label>
@@ -816,17 +817,17 @@ function ficheImprimable(f, { o }) {
     ["Objectif", multi(f.objectif)],
     ["Matériel", multi(f.materiel)],
   ].filter(([, v]) => v);
-  const meta = [["⏱️ Durée", f.duree || (tot ? minutesTxt(tot) : "")], ["🧩 Phases", f.phases.length || ""], ["🎒 Niveau", f.niveau], ["📅 Date", f.date ? fmtDate(f.date) : ""], ["🗂️ Période", f.periode]].filter(([, v]) => v);
-  const tags = (ph) => [ph.duree && `⏱️ ${esc(ph.duree)}`, ph.modalite && `👥 ${esc(ph.modalite)}`, ph.forme && `${ph.forme === "Oral" ? "🗣️" : "✍️"} ${esc(ph.forme)}`].filter(Boolean).join("<span class=\"fp-dot\">·</span>");
+  const meta = [["" + picto("timer") + " Durée", f.duree || (tot ? minutesTxt(tot) : "")], ["" + picto("puzzle") + " Phases", f.phases.length || ""], ["" + picto("backpack") + " Niveau", f.niveau], ["" + picto("calendar") + " Date", f.date ? fmtDate(f.date) : ""], ["" + picto("folder-kanban") + " Période", f.periode]].filter(([, v]) => v);
+  const tags = (ph) => [ph.duree && `${picto("timer")} ${esc(ph.duree)}`, ph.modalite && `${picto("users")} ${esc(ph.modalite)}`, ph.forme && `${ph.forme === "Oral" ? picto("message-circle") : picto("pen-line")} ${esc(ph.forme)}`].filter(Boolean).join("<span class=\"fp-dot\">·</span>");
   const boites = (ph) => CHAMPS_PHASE.filter(([c]) => ph[c]?.trim()).map(([c, ico, lab]) => `<div class="fp-box fp-${c}"><b>${ico} ${lab}</b><div>${multi(ph[c])}</div></div>`).join("");
-  const outil = (ph) => { const x = outilDe(ph.outil); return x ? `<p class="fp-outil">🧰 Outil BagaSchool : ${x.icone} ${esc(x.nom)}</p>` : ""; };
+  const outil = (ph) => { const x = outilDe(ph.outil); return x ? `<p class="fp-outil">${picto("toolbox")} Outil BagaSchool : ${x.icone} ${esc(x.nom)}</p>` : ""; };
   const couleurs = (ph) => { const T = phaseType(ph.type); return `--pc:${T?.fond ?? "#f3f1f8"};--pt:${T?.trait ?? "#9a92b8"}`; };
   const titrePh = (ph, k) => `<span class="fp-n">Phase ${k + 1}</span> ${esc(phaseNom(ph) || "")}`;
   const phases = o === "paysage"
     ? `<table class="fp-tab"><thead><tr><th>Phase</th><th>Déroulement</th><th>Critères</th><th>Différenciation</th></tr></thead><tbody>${f.phases.map((ph, k) => `<tr style="${couleurs(ph)}">
         <td class="fp-tph"><b>${titrePh(ph, k)}</b><div class="fp-tags">${tags(ph)}</div></td>
         <td>${multi(ph.deroulement)}${outil(ph)}</td>
-        <td>${ph.criteresReussite?.trim() ? `<b>✅ Réussite</b><br>${multi(ph.criteresReussite)}` : ""}${ph.criteresRealisation?.trim() ? `${ph.criteresReussite?.trim() ? "<br>" : ""}<b>🧭 Réalisation</b><br>${multi(ph.criteresRealisation)}` : ""}</td>
+        <td>${ph.criteresReussite?.trim() ? `<b>${picto("circle-check")} Réussite</b><br>${multi(ph.criteresReussite)}` : ""}${ph.criteresRealisation?.trim() ? `${ph.criteresReussite?.trim() ? "<br>" : ""}<b>${picto("compass")} Réalisation</b><br>${multi(ph.criteresRealisation)}` : ""}</td>
         <td>${multi(ph.differenciation)}</td></tr>`).join("")}</tbody></table>`
     : f.phases.map((ph, k) => `<section class="fp-ph" style="${couleurs(ph)}"><header><h3>${titrePh(ph, k)}</h3><span class="fp-tags">${tags(ph)}</span></header>
         ${ph.deroulement?.trim() ? `<div class="fp-der">${multi(ph.deroulement)}</div>` : ""}${boites(ph)}${outil(ph)}</section>`).join("");
@@ -837,7 +838,7 @@ function ficheImprimable(f, { o }) {
     ${infos.length ? `<table class="fp-infos"><tbody>${infos.map(([k, v]) => `<tr><th><span>${k}</span></th><td>${v}</td></tr>`).join("")}</tbody></table>` : ""}
     <div class="fp-phases">${phases}</div>
     ${ancien}
-    ${f.traceEcrite?.trim() ? `<section class="fp-trace"><h3>📒 Trace écrite</h3><div>${multi(f.traceEcrite)}</div></section>` : ""}
+    ${f.traceEcrite?.trim() ? `<section class="fp-trace"><h3>${picto("notebook-pen")} Trace écrite</h3><div>${multi(f.traceEcrite)}</div></section>` : ""}
     ${f.bilan?.trim() ? `<section class="fp-bilan"><h3>Bilan</h3><div>${multi(f.bilan)}</div></section>` : ""}
   </article>`;
 }
@@ -851,12 +852,12 @@ function imprimerAvec(kind, prepare, portee = null) {
   const r = (state.reglages.impression ??= {});
   const c = { ...IMP_DEF[kind], ...r[kind], p: portee?.[0][0] };
   const seg = (g, liste) => `<div class="seg imp-seg" data-g="${g}">${liste.map(([v, l]) => `<button type="button" data-v="${v}" class="${c[g] === v ? "on" : ""}">${l}</button>`).join("")}</div>`;
-  openModal(`<h2>🖨️ Imprimer</h2>
+  openModal(`<h2>${picto("printer")} Imprimer</h2>
     ${portee ? `<div class="field"><span class="field-label">Quoi ?</span>${seg("p", portee)}</div>` : ""}
     <div class="field"><span class="field-label">Sens de la page</span>${seg("o", [["portrait", `<i class="imp-page"></i>Portrait`], ["paysage", `<i class="imp-page large"></i>Paysage`]])}</div>
-    <div class="field"><span class="field-label">Style</span>${seg("s", [["couleur", "🎨 En couleurs"], ["sobre", "⚫ Sobre, moins d'encre"]])}</div>
+    <div class="field"><span class="field-label">Style</span>${seg("s", [["couleur", "" + picto("palette") + " En couleurs"], ["sobre", "" + picto("circle") + " Sobre, moins d'encre"]])}</div>
     <p class="hint">Pour un PDF, choisis « Enregistrer au format PDF » à la place de l'imprimante. Si les couleurs n'apparaissent pas, coche « Graphiques d'arrière-plan » dans les options d'impression.</p>
-    <div class="actions"><button data-close class="ghost">Annuler</button><button class="primary" id="go">🖨️ Imprimer</button></div>`, (m) => {
+    <div class="actions"><button data-close class="ghost">Annuler</button><button class="primary" id="go">${picto("printer")} Imprimer</button></div>`, (m) => {
     m.onclick = (e) => {
       const b = e.target.closest("[data-v]");
       if (b) { c[b.parentNode.dataset.g] = b.dataset.v; $$("button", b.parentNode).forEach((x) => x.classList.toggle("on", x === b)); }
@@ -892,7 +893,7 @@ function viewEvals() {
   const vus = state.evaluations.filter((e) => !filtreEvals || (e.discipline || "Autre") === filtreEvals);
   const parD = {};
   for (const ev of [...vus].sort((a, b) => (b.date || "9999").localeCompare(a.date || "9999"))) (parD[ev.discipline || "Autre"] ??= []).push(ev);
-  const saisie = (ev) => { const tot = ev.items.length * state.eleves.length; if (!tot) return ""; let n = 0; for (const el of state.eleves) for (let k = 0; k < ev.items.length; k++) if (ev.resultats[el.id]?.[k]) n++; return n === tot ? " · ✅ résultats saisis" : n ? ` · résultats ${Math.round((n / tot) * 100)} %` : " · résultats à saisir"; };
+  const saisie = (ev) => { const tot = ev.items.length * state.eleves.length; if (!tot) return ""; let n = 0; for (const el of state.eleves) for (let k = 0; k < ev.items.length; k++) if (ev.resultats[el.id]?.[k]) n++; return n === tot ? " · " + picto("circle-check") + " résultats saisis" : n ? ` · résultats ${Math.round((n / tot) * 100)} %` : " · résultats à saisir"; };
   app.innerHTML = `
     <div class="toolbar"><button class="primary" id="add">+ Nouvelle évaluation</button></div>
     ${discs.length > 1 ? `<div class="seg wrap ev-filtres"><button data-fd="" class="${!filtreEvals ? "on" : ""}">Toutes (${state.evaluations.length})</button>${discs.map((d) => `<button data-fd="${esc(d)}" class="${filtreEvals === d ? "on" : ""}">${esc(d)} (${state.evaluations.filter((e) => (e.discipline || "Autre") === d).length})</button>`).join("")}</div>` : ""}
@@ -1096,10 +1097,10 @@ async function viewReglages() {
       <p class="hint">L'import remplace toutes les données actuelles de cet appareil. Le fichier de sauvegarde contient aussi tes élèves et leurs fiches (difficultés, bilans) : garde-le en lieu sûr et ne le partage pas.</p>
       <h3>Sauvegarde automatique</h3>
       ${canAutoFile() ? `<p>Sur cet ordinateur, BagaSchool peut écrire tout seul une copie de tes données dans un fichier (par exemple dans ton dossier Google Drive, OneDrive ou Dropbox), à chaque modification.</p>
-        <p class="hint">État : ${backup.etat === "on" ? `✅ activée${backup.handle?.name ? ` (fichier « ${esc(backup.handle.name)} »)` : ""}` : backup.etat === "pause" ? "⏸️ en pause : le navigateur demande ton accord après un redémarrage" : "désactivée"}.</p>
+        <p class="hint">État : ${backup.etat === "on" ? `${picto("circle-check")} activée${backup.handle?.name ? ` (fichier « ${esc(backup.handle.name)} »)` : ""}` : backup.etat === "pause" ? "" + picto("pause") + " en pause : le navigateur demande ton accord après un redémarrage" : "désactivée"}.</p>
         <div class="row">${backup.etat === "pause" ? `<button class="primary" id="bres">Reprendre</button>` : ""}<button class="ghost" id="bpick">${backup.handle ? "Changer de fichier" : "Choisir le fichier de sauvegarde"}</button></div>`
       : `<p>Sur ce navigateur, la sauvegarde ne peut pas être automatique. ${navigator.canShare ? "Le bouton « Envoyer » ci-dessous permet de l'envoyer par mail, dans Drive ou sur ton ordinateur en deux gestes." : "Exporte régulièrement un fichier."}</p>
-        ${navigator.canShare ? `<div class="row"><button class="primary" id="bshare">📤 Envoyer une sauvegarde</button></div>` : ""}`}
+        ${navigator.canShare ? `<div class="row"><button class="primary" id="bshare">${picto("share")} Envoyer une sauvegarde</button></div>` : ""}`}
       <p class="hint">Dernière sauvegarde : ${state.reglages._lastBackup ? new Date(state.reglages._lastBackup).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" }) : "jamais"}.</p>
       <h3>Passer du téléphone à l'ordinateur (ou l'inverse)</h3>
       <p class="hint">Sur le premier appareil : « Exporter » (ou « Envoyer »). Sur l'autre : « Importer » et choisis le fichier. L'import remplace tout ce qu'il y a sur l'appareil qui reçoit.</p>
@@ -1175,7 +1176,7 @@ function viewAccueil() {
   app.innerHTML = `
     ${rappelSauvegarde()}
     ${carteDemarrage() || `<div id="accCompte"></div>`}
-    <section class="hello"><h2>Bonjour ! 👋</h2><p>Nous sommes ${esc(dateTxt)}.${(() => { const st = statutJour(localISO(now)); if (st && st.type !== "weekend") return ` ${esc(st.nom)} 🏖️`; const v = prochainesVacances(localISO(now)); return v ? ` Vacances ${v.nom} dans ${v.jours} jour${v.jours > 1 ? "s" : ""}.` : ""; })()}</p></section>
+    <section class="hello"><h2>Bonjour !</h2><p>Nous sommes ${esc(dateTxt)}.${(() => { const st = statutJour(localISO(now)); if (st && st.type !== "weekend") return ` ${esc(st.nom)} ${picto("palmtree")}`; const v = prochainesVacances(localISO(now)); return v ? ` Vacances ${v.nom} dans ${v.jours} jour${v.jours > 1 ? "s" : ""}.` : ""; })()}</p></section>
     <div class="home-grid">
       <section class="panel">
         <div class="panel-head"><h3>Ma journée</h3></div>
@@ -1186,7 +1187,7 @@ function viewAccueil() {
         <div class="quick" style="margin-top:12px"><a class="quick-btn" href="#/journal"><span>${ico("journal")}</span>Cahier journal</a><a class="quick-btn" href="#/partager/${localISO(now)}"><span>${ico("partager")}</span>Partager ma journée</a>${state.eleves.length ? `<a class="quick-btn" href="#/appel"><span>${ico("appel")}</span>${state.appel[localISO(now)] ? "Appel fait ✓" : "Faire l'appel"}</a>` : ""}${state.reglages.remplacant ? `<a class="quick-btn" href="#/remplacements"><span>${ico("remplacements")}</span>Mes remplacements</a>` : ""}</div>
         ${(() => { const t = localISO(now), L = evenements().filter((e) => e.date >= t && e.date <= addDays(t, 14)).slice(0, 4);
           return L.length ? `<h4>Bientôt</h4>${L.map((e) => `<a class="item" href="#/calendrier">${evtPuce(e, e.date !== t)}${e.date === t ? ` <span class="badge">aujourd'hui</span>` : ""}</a>`).join("")}` : ""; })()}
-        ${fiches.length ? `<h4>Fiches prévues aujourd'hui</h4>${fiches.map((f) => `<a class="item" href="#/fiches/${f.id}">📝 ${esc(f.titre)}</a>`).join("")}` : ""}
+        ${fiches.length ? `<h4>Fiches prévues aujourd'hui</h4>${fiches.map((f) => `<a class="item" href="#/fiches/${f.id}">${picto("square-pen")} ${esc(f.titre)}</a>`).join("")}` : ""}
       </section>
       <section class="panel">
         <div class="panel-head"><h3>Au tableau</h3><a href="#/outils" class="link">${favOutils().length ? "Tous les outils" : "Choisir mes outils"}</a></div>
@@ -1211,8 +1212,8 @@ async function carteCompte() {
   if (!compte.configure() || localStorage.getItem("bagaschool-carte-compte")) return;
   const s = await compte.session().catch(() => null);
   const box = $("#accCompte"); if (s || !box) return;
-  if (box.closest(".demarrage")) { box.innerHTML = `<a href="#/connexion">🔑 J'ai déjà un compte</a>`; return; }
-  box.innerHTML = `<div class="aide-card acc-compte">🔑 <span><b>Tu as un compte ?</b> Connecte-toi pour retrouver tes préparations sur cet appareil.</span>
+  if (box.closest(".demarrage")) { box.innerHTML = `<a href="#/connexion">${picto("key-round")} J'ai déjà un compte</a>`; return; }
+  box.innerHTML = `<div class="aide-card acc-compte">${picto("key-round")} <span><b>Tu as un compte ?</b> Connecte-toi pour retrouver tes préparations sur cet appareil.</span>
     <a class="btn primary" href="#/connexion">Me connecter</a><button class="inst-x" aria-label="Masquer" id="accX">✕</button></div>`;
   $("#accX").onclick = () => { localStorage.setItem("bagaschool-carte-compte", "1"); box.innerHTML = ""; };
 }
@@ -1237,7 +1238,7 @@ const catOutil = (() => {
   return (o) => CAT_PAR_ID[o.id] ?? parListe.get(o.id) ?? "autres";
 })();
 // Sous-titres dans « Découvrir le monde » : sciences de base puis les thèmes (géographie, histoire…).
-const SOUS_DECOUVRIR = [["🔭 Sciences et Terre", DECOUVRIR], ...DECOUVRIR_THEMES.map(([t, , l]) => [t, l])];
+const SOUS_DECOUVRIR = [["" + picto("telescope") + " Sciences et Terre", DECOUVRIR], ...DECOUVRIR_THEMES.map(([t, , l]) => [t, l])];
 const sansAccents = (t) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const CLE_NIV_OUTILS = "bagaschool-niveau-outils";
 const filtreOutils = { cat: null, q: "" };
@@ -1275,17 +1276,17 @@ function viewOutils() {
     const visibles = OUTILS.filter(pourNiveau);
     const presentes = new Set(visibles.map(catOutil));
     if (!["fav", "tout"].includes(filtreOutils.cat) && !presentes.has(filtreOutils.cat)) filtreOutils.cat = "tout";
-    $("#outilsCats").innerHTML = `<button type="button" data-cat="fav">⭐ Mes outils</button><button type="button" data-cat="tout">Tout</button>
+    $("#outilsCats").innerHTML = `<button type="button" data-cat="fav">${picto("star")} Mes outils</button><button type="button" data-cat="tout">Tout</button>
       ${CATS_OUTILS.filter(([c]) => presentes.has(c)).map(([c, ico, nom]) => `<button type="button" data-cat="${c}">${ico} ${nom}</button>`).join("")}
-      <a href="#/ressources">📂 Mes documents</a>`;
+      <a href="#/ressources">${picto("folder-open")} Mes documents</a>`;
     let html;
     if (q) {
       const r = OUTILS.filter((o) => sansAccents(`${o.nom} ${o.desc ?? ""}`).includes(q));
-      html = r.length ? section(`🔎 ${r.length} outil${r.length > 1 ? "s" : ""}`, r) : `<div class="empty"><span>🔎</span><p>Aucun outil ne correspond à « ${esc(filtreOutils.q.trim())} ».</p></div>`;
+      html = r.length ? section(`${picto("search")} ${r.length} outil${r.length > 1 ? "s" : ""}`, r) : `<div class="empty"><span>${picto("search")}</span><p>Aucun outil ne correspond à « ${esc(filtreOutils.q.trim())} ».</p></div>`;
     } else if (filtreOutils.cat === "fav") {
       const favs = favOutils().map((id) => OUTILS.find((o) => o.id === id)).filter(Boolean);
-      html = favs.length ? section("⭐ Mes outils", favs, "Tes outils préférés, aussi sur l'accueil. Touche l'étoile d'un outil pour l'ajouter ou le retirer.")
-        : `<div class="empty"><span>⭐</span><p>Touche l'étoile ☆ d'un outil pour le retrouver ici et sur l'accueil.</p><button class="primary" data-cat="tout">Voir tous les outils</button></div>`;
+      html = favs.length ? section("" + picto("star") + " Mes outils", favs, "Tes outils préférés, aussi sur l'accueil. Touche l'étoile d'un outil pour l'ajouter ou le retirer.")
+        : `<div class="empty"><span>${picto("star")}</span><p>Touche l'étoile ☆ d'un outil pour le retrouver ici et sur l'accueil.</p><button class="primary" data-cat="tout">Voir tous les outils</button></div>`;
     } else if (filtreOutils.cat === "tout") {
       html = CATS_OUTILS.map(([c, ico, nom]) => { const l = visibles.filter((o) => catOutil(o) === c); return l.length ? `<h2 class="section-title">${ico} ${nom}</h2>${c === "decouvrir" ? SOUS_DECOUVRIR.map(([t, ll]) => { const x = ll.filter((o) => l.includes(o)); return x.length ? `<h3 class="sub-title">${t}</h3>${grille(x)}` : ""; }).join("") : grille(l)}` : ""; }).join("");
     } else {
@@ -1305,7 +1306,7 @@ function viewOutils() {
     : `${NIVEAUX_CLASSE.map((n) => `<button type="button" data-n="${n}">${n}</button>`).join("")}<button type="button" data-n="">Tous</button>`;
   app.innerHTML = `
     <div class="outils-filtres">
-      <input type="search" id="outilsQ" placeholder="🔎 Chercher un outil : minuteur, frise, conjugaison…" value="${esc(filtreOutils.q)}" autocomplete="off">
+      <input type="search" id="outilsQ" placeholder="Chercher un outil : minuteur, frise, conjugaison…" value="${esc(filtreOutils.q)}" autocomplete="off">
       <div class="seg" id="outilsNiv" role="group" aria-label="Niveau">${boutonsNiv}</div>
       <button type="button" class="link" id="outilsProfil">${profil ? "Changer mes niveaux" : "Choisir mes niveaux"}</button>
     </div>
@@ -1402,8 +1403,8 @@ async function viewGenerateur(id) {
         <div class="gen-title"><a href="${retourDepuis(`#/imprimer/${id}`, "#/imprimer")}" class="round-btn" aria-label="Retour">←</a><span class="tile-ico" style="--tile:${g.couleur}">${g.icone}</span><h2>${esc(g.nom)}</h2></div>
         <div id="fields"></div>
         <div class="gen-actions">
-          ${g.aleatoire ? `<button class="big-btn soft" id="reroll">🔀 Nouvelle série</button>` : ""}
-          <button class="big-btn" id="print">🖨️ Imprimer</button>
+          ${g.aleatoire ? `<button class="big-btn soft" id="reroll">${picto("shuffle")} Nouvelle série</button>` : ""}
+          <button class="big-btn" id="print">${picto("printer")} Imprimer</button>
         </div>
         <p class="hint">Pour un PDF : choisis « Enregistrer en PDF » dans la fenêtre d'impression.</p>
       </aside>
@@ -1549,7 +1550,7 @@ function viewCalendrier() {
           <div class="pcal-n">Période ${p.n}</div>
           <div class="pcal-dates">${fmtCourt(p.debut)} → ${fmtCourt(p.fin)}</div>
           <div class="pcal-w">${p.semaines} semaines</div>
-        </div>${c.vac[i] ? `<div class="vcal">🏖️ ${NOMS_VAC[c.vac[i].nom] ?? c.vac[i].nom}<span>${fmtCourt(c.vac[i].debut)} → reprise ${fmtCourt(c.vac[i].reprise)}</span></div>` : `<div class="vcal">☀️ Été<span>à partir du ${fmtCourt(c.ete)}</span></div>`}`).join("")}</div>
+        </div>${c.vac[i] ? `<div class="vcal">${picto("palmtree")} ${NOMS_VAC[c.vac[i].nom] ?? c.vac[i].nom}<span>${fmtCourt(c.vac[i].debut)} → reprise ${fmtCourt(c.vac[i].reprise)}</span></div>` : `<div class="vcal">${picto("sun")} Été<span>à partir du ${fmtCourt(c.ete)}</span></div>`}`).join("")}</div>
       <div class="sheet" style="margin-top:16px"><h3>Jours sans classe</h3>
         <ul class="feries">${[...c.feries.filter((f) => f.date >= c.rentree && f.date < c.ete && ![0, 6].includes(new Date(f.date + "T12:00").getDay()) && !c.vac.some((v) => f.date >= v.debut && f.date < v.reprise)), ...c.pontsOfficiels].sort((a, b) => a.date.localeCompare(b.date)).map((f) => `<li><b>${capit(fmtLong(f.date))}</b> · ${esc(f.nom)}</li>`).join("")}</ul>
         <p class="hint">Source : calendrier scolaire officiel (arrêté du 22 octobre 2025), service-public.gouv.fr. Les périodes sont calculées par l'application.</p></div>`;
@@ -1625,8 +1626,8 @@ const nomLien = (u) => { try { const x = new URL(u); return x.hostname.replace(/
 function supportsHTML(c) {
   const sup = c.supports ?? [];
   return `<div class="jt-sup">${sup.map((x) => `<span class="sup">${x.type === "lien"
-      ? `<a href="${esc(x.url)}" target="_blank" rel="noopener" title="${esc(x.url)}">🔗 ${esc(x.titre || nomLien(x.url))}</a><span class="print-only">${esc(x.url)}</span>`
-      : `<a href="#/ressources/${esc(x.resId)}" title="Ouvrir">${x.genre === "image" ? `<img data-vig="${esc(x.resId)}" alt="">` : res.ICONES[x.genre] ?? "📁"} ${esc(x.nom)}</a>`}<button type="button" class="x no-print" data-rmsup="${esc(x.id)}" aria-label="Retirer" title="Retirer de la séance (le fichier reste dans Mes documents)">×</button></span>`).join("")}<button type="button" class="ghost small no-print" data-addsup>📎 Support</button></div>`;
+      ? `<a href="${esc(x.url)}" target="_blank" rel="noopener" title="${esc(x.url)}">${picto("link")} ${esc(x.titre || nomLien(x.url))}</a><span class="print-only">${esc(x.url)}</span>`
+      : `<a href="#/ressources/${esc(x.resId)}" title="Ouvrir">${x.genre === "image" ? `<img data-vig="${esc(x.resId)}" alt="">` : res.ICONES[x.genre] ?? picto("folder")} ${esc(x.nom)}</a>`}<button type="button" class="x no-print" data-rmsup="${esc(x.id)}" aria-label="Retirer" title="Retirer de la séance (le fichier reste dans Mes documents)">×</button></span>`).join("")}<button type="button" class="ghost small no-print" data-addsup>${picto("paperclip")} Support</button></div>`;
 }
 // Ajoute à une séance des fichiers (rangés dans Mes ressources), un fichier existant ou un lien.
 async function ajouterSupports(c, { files = [], url = "", titre = "", resId = "" }, dossier) {
@@ -1694,7 +1695,7 @@ function progressionSemaine(date) {
   return out;
 }
 // ---------- bilan des séances : fait / à reporter / modifié, et décalage au prochain cours ----------
-const STATUTS = [["fait", "✓", "Fait"], ["reporter", "↪", "À reporter"], ["modifie", "✏️", "Modifié"]];
+const STATUTS = [["fait", "✓", "Fait"], ["reporter", "↪", "À reporter"], ["modifie", picto("pencil"), "Modifié"]];
 const CONTENU = ["ficheId", "notes", "objectif", "competences", "differenciation", "supports", "seance"];
 const contenuDe = (c) => Object.fromEntries(CONTENU.filter((k) => c?.[k] != null).map((k) => [k, structuredClone(c[k])]));
 const contenuVide = (c) => !c || !(c.ficheId || c.notes?.trim() || c.objectif?.trim() || c.differenciation?.trim() || c.competences?.length || c.supports?.length || c.seance);
@@ -1730,7 +1731,7 @@ function modeImprevu(date, slots, apres) {
   const J = (state.journal[date] ??= { creneaux: {}, notes: "" });
   let type = "absent";
   openModal(`
-    <h2>⚡ Imprévu</h2>
+    <h2>${picto("zap")} Imprévu</h2>
     <div class="seg wrap" id="ipType">${Object.entries(IMPREVUS).map(([k, [ico, t]]) => `<button type="button" data-ip="${k}">${ico} ${t}</button>`).join("")}</div>
     <label id="ipLibL">Quoi ?<input id="ipLib" placeholder="ex. Sortie au musée, spectacle, intervenant"></label>
     <div class="field"><span class="field-label">Quand ?</span><div class="seg wrap" id="ipQuand"><button type="button" data-q="journee" class="on">Toute la journée</button><button type="button" data-q="matin">Matin</button><button type="button" data-q="aprem">Après-midi</button><button type="button" data-q="heures">Horaires</button></div></div>
@@ -1784,7 +1785,7 @@ function viewJournal(dateISO) {
   };
   const peda = (c) => {
     const rempli = c.objectif?.trim() || c.competences?.length || c.differenciation?.trim();
-    return `<details class="jt-peda${rempli ? "" : " vide"}" ${rempli ? "open" : ""}><summary>🎯 Objectif, compétences, différenciation</summary>
+    return `<details class="jt-peda${rempli ? "" : " vide"}" ${rempli ? "open" : ""}><summary>${picto("target")} Objectif, compétences, différenciation</summary>
       <label>Objectif<textarea data-p="objectif" rows="1" placeholder="À la fin de la séance, les élèves sauront…">${esc(c.objectif ?? "")}</textarea></label>
       <div class="label-row"><span>Compétences</span><button type="button" class="ghost small no-print" data-addc>+ Insérer</button></div>
       <div class="chips">${compChips(c.competences ?? [], true) || `<span class="hint no-print">Aucune.</span>`}</div>
@@ -1797,7 +1798,7 @@ function viewJournal(dateISO) {
     return prevues.find((x) => !utilisees.has(x.cle) && (discProg(x) === d || discProg(x) === (s.discipline || "").toLowerCase()) && (!s.niveau || !x.p.niveau || x.p.niveau === s.niveau)); };
   const sugg = Object.fromEntries(slots.map((s) => [s.id, contenuVide(J.creneaux[s.id]) ? suggestionPour(s) : null]).filter(([, x]) => x));
   const suggestionHTML = (s, c) => { const x = sugg[s.id]; if (!x) return "";
-    return `<div class="jt-sugg no-print">🗓️ Prévu : <b>${esc(x.s.titre || "Séquence")}</b> · ${esc(x.titre)} <button class="pill" data-utiliser="${s.id}">Utiliser</button></div>`; };
+    return `<div class="jt-sugg no-print">${picto("calendar-days")} Prévu : <b>${esc(x.s.titre || "Séquence")}</b> · ${esc(x.titre)} <button class="pill" data-utiliser="${s.id}">Utiliser</button></div>`; };
   const ip = J.imprevu;
   const imprevuTouche = (s) => ip && s.debut < ip.fin && s.fin > ip.debut;
   const cellule = (s, html) => (perso ? `<button class="jt-edit" data-slot="${s.id}" title="Modifier ce créneau pour ce jour">${html}</button>` : html);
@@ -1808,20 +1809,20 @@ function viewJournal(dateISO) {
       <a class="round-btn ghost" href="#/journal/${addDays(date, 1)}" aria-label="Jour suivant">›</a>
       <a class="pill" href="#/journal/${isoLocal(new Date())}">Aujourd'hui</a>
       <span class="grow"></span>
-      <a class="btn ghost" href="#/partager/${date}">👥 Partager la journée</a><button class="ghost" id="imprevu">⚡ Imprévu</button><button class="ghost" id="dup">📋 Dupliquer</button><button class="ghost" id="pmenu">🖨️ Imprimer</button>
+      <a class="btn ghost" href="#/partager/${date}">${picto("users")} Partager la journée</a><button class="ghost" id="imprevu">${picto("zap")} Imprévu</button><button class="ghost" id="dup">${picto("clipboard-list")} Dupliquer</button><button class="ghost" id="pmenu">${picto("printer")} Imprimer</button>
     </div>
     <div class="sheet journal">
       <h2 class="journal-date">${capit(fmtLong(date))}</h2>
-      ${st && st.type !== "weekend" ? `<div class="banner-soft">🏖️ ${esc(st.nom)}</div>` : ""}
+      ${st && st.type !== "weekend" ? `<div class="banner-soft">${picto("palmtree")} ${esc(st.nom)}</div>` : ""}
       ${evenementsDu(date).map((e) => `<a class="banner-evt" href="#/calendrier">${evtPuce(e)}${e.note ? ` <span class="hint">· ${esc(e.note)}</span>` : ""}</a>`).join("")}
-      ${ip ? `<div class="banner-ip">${IMPREVUS[ip.type]?.[0] ?? "⚡"} <b>${esc(ip.type === "sortie" ? ip.libelle || "Sortie" : ip.type === "absent" ? "Absent·e" : "École fermée")}</b> · ${ip.journee ? "toute la journée" : ip.quand === "matin" ? "le matin" : ip.quand === "aprem" ? "l'après-midi" : `${esc(ip.debut)}–${esc(ip.fin)}`}
-        ${ip.type === "absent" ? `<a class="pill" href="#/partager/${date}">👥 Lien pour le remplaçant</a>` : ""}<button class="link no-print" id="ipRm">Retirer</button></div>` : ""}
+      ${ip ? `<div class="banner-ip">${IMPREVUS[ip.type]?.[0] ?? picto("zap")} <b>${esc(ip.type === "sortie" ? ip.libelle || "Sortie" : ip.type === "absent" ? "Absent·e" : "École fermée")}</b> · ${ip.journee ? "toute la journée" : ip.quand === "matin" ? "le matin" : ip.quand === "aprem" ? "l'après-midi" : `${esc(ip.debut)}–${esc(ip.fin)}`}
+        ${ip.type === "absent" ? `<a class="pill" href="#/partager/${date}">${picto("users")} Lien pour le remplaçant</a>` : ""}<button class="link no-print" id="ipRm">Retirer</button></div>` : ""}
       ${(() => { const L = progressionSemaine(date); if (!L.length) return "";
-        return `<details class="jt-prog no-print"><summary>🗓️ Prévu cette semaine dans tes progressions (${L.filter((x) => !x.note).length})</summary><ul>${L.map((x) => `<li><a href="#/programmations/${x.p.id}/progression" data-progper="${x.p.id}:${x.pi}"><b>${esc(x.p.discipline)}</b></a> · ${x.note ? `<i>${esc(x.note)}</i>` : `${esc(x.s.titre)} — ${esc(x.titre)}`}</li>`).join("")}</ul></details>`; })()}
-      <div class="journal-meta">${state.eleves.length ? `<a href="#/appel/${date}" class="chip-link">👧 ${app_ ? `${state.eleves.length - absents.length} présent(s), ${absents.length} absent(s)${absents.length ? " : " + absents.map((e) => esc(e.prenom)).join(", ") : ""}` : "Faire l'appel"}</a>` : ""}</div>
-      ${Object.keys(sugg).length > 1 ? `<p class="hint jt-source no-print">🗓️ ${Object.keys(sugg).length} séances de tes progressions sont prévues cette semaine pour ce jour. <button class="link" id="toutRemplir">Tout remplir</button></p>` : ""}
+        return `<details class="jt-prog no-print"><summary>${picto("calendar-days")} Prévu cette semaine dans tes progressions (${L.filter((x) => !x.note).length})</summary><ul>${L.map((x) => `<li><a href="#/programmations/${x.p.id}/progression" data-progper="${x.p.id}:${x.pi}"><b>${esc(x.p.discipline)}</b></a> · ${x.note ? `<i>${esc(x.note)}</i>` : `${esc(x.s.titre)} — ${esc(x.titre)}`}</li>`).join("")}</ul></details>`; })()}
+      <div class="journal-meta">${state.eleves.length ? `<a href="#/appel/${date}" class="chip-link">${picto("users")} ${app_ ? `${state.eleves.length - absents.length} présent(s), ${absents.length} absent(s)${absents.length ? " : " + absents.map((e) => esc(e.prenom)).join(", ") : ""}` : "Faire l'appel"}</a>` : ""}</div>
+      ${Object.keys(sugg).length > 1 ? `<p class="hint jt-source no-print">${picto("calendar-days")} ${Object.keys(sugg).length} séances de tes progressions sont prévues cette semaine pour ce jour. <button class="link" id="toutRemplir">Tout remplir</button></p>` : ""}
       ${slots.length || perso ? `<p class="hint jt-source no-print">${perso
-        ? `✏️ Horaires adaptés pour ce jour seulement. Touche un horaire pour le modifier. <button class="link" id="reset">Reprendre l'emploi du temps</button>`
+        ? `${picto("pencil")} Horaires adaptés pour ce jour seulement. Touche un horaire pour le modifier. <button class="link" id="reset">Reprendre l'emploi du temps</button>`
         : `Horaires repris de ton <a href="#/edt">emploi du temps</a>. <button class="link" id="adapt">Modifier pour ce jour</button>`}</p>` : ""}
       ${slots.length ? `<table class="jtable"><thead><tr><th>Horaire</th><th>Discipline</th><th>Fiche / contenu</th><th class="no-print">Bilan</th></tr></thead><tbody>
         ${slots.map((s) => { const c = J.creneaux[s.id] ?? {}; const f = state.fiches.find((x) => x.id === c.ficheId);
@@ -1841,7 +1842,7 @@ function viewJournal(dateISO) {
         </tbody></table>` : `<div class="empty"><span>${ico("calendrier")}</span><p>${st?.type === "weekend" && !perso ? "C'est le week-end !" : `Aucun créneau ${perso ? "pour ce jour" : `le ${jour.toLowerCase()} dans ton emploi du temps`}.`}</p>${st?.type === "weekend" || perso ? "" : `<a class="primary btn" href="#/edt">Compléter l'emploi du temps</a>`}</div>`}
       ${perso || (!slots.length && st?.type !== "weekend") ? `<button class="ghost small no-print" id="addslot">+ Créneau pour ce jour seulement</button>` : ""}
       ${fichesDuJour.length ? `<p class="hint">Fiches datées de ce jour : ${fichesDuJour.map((f) => `<a href="#/fiches/${f.id}">${esc(f.titre)}</a>`).join(", ")}</p>` : ""}
-      <div class="devoirs-box"><div class="label-row"><span>📚 Devoirs à donner pour le ${fmtCourt(prochainJourClasse(date))}</span><a class="link no-print" href="#/devoirs">Tous les devoirs</a></div>
+      <div class="devoirs-box"><div class="label-row"><span>${picto("library")} Devoirs à donner pour le ${fmtCourt(prochainJourClasse(date))}</span><a class="link no-print" href="#/devoirs">Tous les devoirs</a></div>
         ${devoirsEditeur(prochainJourClasse(date))}</div>
       <label>Remarques du jour<textarea id="jn" rows="3">${esc(J.notes)}</textarea></label>
     </div>
@@ -1855,7 +1856,7 @@ function viewJournal(dateISO) {
   brancherDevoirs(app, redraw);
   // vignettes des images jointes (fichier absent sur un autre appareil : ⚠️)
   $$("img[data-vig]", app).forEach((img) => res.lire(img.dataset.vig).then((f) => {
-    if (!f) { img.closest("a")?.setAttribute("title", "Fichier absent de cet appareil"); img.replaceWith("⚠️"); return; }
+    if (!f) { img.closest("a")?.setAttribute("title", "Fichier absent de cet appareil"); img.outerHTML = picto("triangle-alert"); return; }
     const u = URL.createObjectURL(f.blob); urlsJournal.push(u); img.src = u;
   }).catch(() => {}));
   toolCleanup = () => { urlsJournal.forEach((u) => URL.revokeObjectURL(u)); urlsJournal = []; };
@@ -1944,7 +1945,7 @@ function semaineHTML(date) {
     const st = statutJour(x);
     return `<section class="pw-day"><h2>${capit(fmtLong(x))}</h2>${evenementsDu(x).map((e) => `<p>${evtPuce(e)}</p>`).join("")}${st && st.type !== "weekend" ? `<p><b>${esc(st.nom)}</b></p>` : `<table class="jtable"><tbody>${creneauxDuJour(x).map((s) => { const c = J[s.id] ?? {}; const f = state.fiches.find((y) => y.id === c.ficheId);
       const comp = (c.competences ?? []).map((id) => compById[id]?.texte).filter(Boolean);
-      return `<tr style="--c:${s.couleur ?? "#eee"}"><td class="jt-time">${esc(s.debut)}–${esc(s.fin)}</td><td class="jt-disc"><b>${esc(s.discipline)}</b> ${esc(s.libelle ?? "")}</td><td>${f ? `<b>${esc(f.titre)}</b>${f.objectif && !c.objectif?.trim() ? " — " + esc(f.objectif) : ""}<br>` : ""}${c.objectif?.trim() ? `🎯 ${esc(c.objectif)}<br>` : ""}${comp.length ? `<span class="hint">${comp.map(esc).join(" · ")}</span><br>` : ""}${esc(c.notes ?? "")}${c.differenciation?.trim() ? `<br><i>Différenciation : ${esc(c.differenciation)}</i>` : ""}${c.supports?.length ? `<br>📎 ${c.supports.map((x) => esc(x.type === "lien" ? `${x.titre ? x.titre + " : " : ""}${x.url}` : x.nom)).join(" · ")}` : ""}</td></tr>`; }).join("")}</tbody></table>`}${state.journal[x]?.notes ? `<p>${esc(state.journal[x].notes)}</p>` : ""}</section>`;
+      return `<tr style="--c:${s.couleur ?? "#eee"}"><td class="jt-time">${esc(s.debut)}–${esc(s.fin)}</td><td class="jt-disc"><b>${esc(s.discipline)}</b> ${esc(s.libelle ?? "")}</td><td>${f ? `<b>${esc(f.titre)}</b>${f.objectif && !c.objectif?.trim() ? " — " + esc(f.objectif) : ""}<br>` : ""}${c.objectif?.trim() ? `${picto("target")} ${esc(c.objectif)}<br>` : ""}${comp.length ? `<span class="hint">${comp.map(esc).join(" · ")}</span><br>` : ""}${esc(c.notes ?? "")}${c.differenciation?.trim() ? `<br><i>Différenciation : ${esc(c.differenciation)}</i>` : ""}${c.supports?.length ? `<br>${picto("paperclip")} ${c.supports.map((x) => esc(x.type === "lien" ? `${x.titre ? x.titre + " : " : ""}${x.url}` : x.nom)).join(" · ")}` : ""}</td></tr>`; }).join("")}</tbody></table>`}${state.journal[x]?.notes ? `<p>${esc(state.journal[x].notes)}</p>` : ""}</section>`;
   }).join("");
 }
 
@@ -1964,13 +1965,13 @@ function viewAppel(dateISO) {
         <a class="round-btn ghost" href="#/appel/${addDays(date, -1)}" aria-label="Jour précédent">‹</a>
         <input type="date" id="dp" value="${date}" style="width:auto">
         <a class="round-btn ghost" href="#/appel/${addDays(date, 1)}" aria-label="Jour suivant">›</a>
-        <div class="seg"><button data-demi="matin" class="${demi === "matin" ? "on" : ""}">☀️ Matin</button><button data-demi="aprem" class="${demi === "aprem" ? "on" : ""}">🌤️ Après-midi</button></div>
+        <div class="seg"><button data-demi="matin" class="${demi === "matin" ? "on" : ""}">${picto("sun")} Matin</button><button data-demi="aprem" class="${demi === "aprem" ? "on" : ""}">${picto("cloud-sun")} Après-midi</button></div>
         <a class="pill" href="#/appel/bilan">Bilan du mois</a>
       </div>
-      <div class="appel-sum"><span class="ok">✅ ${state.eleves.length - abs} présent(s)</span><span class="ko">❌ ${abs} absent(s)</span>${ret ? `<span class="late">⏰ ${ret} retard(s)</span>` : ""}<span class="cant">🍽️ ${cant} à la cantine</span></div>
-      <p class="hint">Touche un prénom pour passer de présent à absent, puis en retard. Touche 🍽️ pour la cantine.</p>
+      <div class="appel-sum"><span class="ok">${picto("circle-check")} ${state.eleves.length - abs} présent(s)</span><span class="ko">${picto("circle-x")} ${abs} absent(s)</span>${ret ? `<span class="late">${picto("alarm-clock")} ${ret} retard(s)</span>` : ""}<span class="cant">${picto("utensils")} ${cant} à la cantine</span></div>
+      <p class="hint">Touche un prénom pour passer de présent à absent, puis en retard. Touche ${picto("utensils")} pour la cantine.</p>
       <div class="appel-grid">${state.eleves.map((e) => { const v = a[demi][e.id] ?? "P";
-        return `<div class="appel-card s-${v}"><button class="appel-name" data-e="${e.id}"><span class="appel-ico">${v === "A" ? "❌" : v === "R" ? "⏰" : "✅"}</span>${esc(e.prenom)}</button><button class="appel-cant ${a.cantine[e.id] ? "on" : ""}" data-c="${e.id}" aria-label="Cantine ${esc(e.prenom)}">🍽️</button></div>`; }).join("")}</div>`;
+        return `<div class="appel-card s-${v}"><button class="appel-name" data-e="${e.id}"><span class="appel-ico">${v === "A" ? picto("circle-x") : v === "R" ? picto("alarm-clock") : picto("circle-check")}</span>${esc(e.prenom)}</button><button class="appel-cant ${a.cantine[e.id] ? "on" : ""}" data-c="${e.id}" aria-label="Cantine ${esc(e.prenom)}">${picto("utensils")}</button></div>`; }).join("")}</div>`;
     $("#dp").onchange = (ev) => { if (ev.target.value) location.hash = `#/appel/${ev.target.value}`; };
   };
   app.onclick = (e) => {
@@ -1993,7 +1994,7 @@ function viewAppelBilan() {
       return { e, a, r, c };
     });
     app.innerHTML = `
-      <div class="toolbar"><a class="pill" href="#/appel">← Appel</a><input type="month" id="mo" value="${ym}" style="width:auto"><span class="grow"></span><button class="ghost" onclick="print()">🖨️ Imprimer</button></div>
+      <div class="toolbar"><a class="pill" href="#/appel">← Appel</a><input type="month" id="mo" value="${ym}" style="width:auto"><span class="grow"></span><button class="ghost" onclick="print()">${picto("printer")} Imprimer</button></div>
       <div class="sheet"><h2>Bilan ${new Date(ym + "-15").toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}</h2>
       <p class="hint">${jours.length} jour(s) d'appel enregistrés. Les absences sont comptées en demi-journées.</p>
       <table><thead><tr><th>Élève</th><th>Demi-journées d'absence</th><th>Retards</th><th>Repas à la cantine</th></tr></thead>
@@ -2059,7 +2060,7 @@ function viewEleve(id, sub) {
   const el = state.eleves.find((x) => x.id === id);
   if (!el) return notFound();
   setTitle(el.prenom);
-  const onglets = `<div class="tabs grow"><a class="${!sub ? "on" : ""}" href="#/classe/${id}">📊 Résultats</a><a class="${sub === "comportement" ? "on" : ""}" href="#/classe/${id}/comportement">🙂 Comportement</a><a class="${sub === "fiche" ? "on" : ""}" href="#/classe/${id}/fiche">📝 Fiche élève</a></div>`;
+  const onglets = `<div class="tabs grow"><a class="${!sub ? "on" : ""}" href="#/classe/${id}">${picto("chart-column")} Résultats</a><a class="${sub === "comportement" ? "on" : ""}" href="#/classe/${id}/comportement">${picto("smile")} Comportement</a><a class="${sub === "fiche" ? "on" : ""}" href="#/classe/${id}/fiche">${picto("square-pen")} Fiche élève</a></div>`;
   if (sub === "fiche") return viewFicheEleve(el, onglets);
   if (sub === "comportement") return viewComportementEleve(el, onglets);
   const evs = state.evaluations.filter((ev) => ev.items.length && ev.resultats[id] && Object.values(ev.resultats[id]).some(Boolean));
@@ -2070,7 +2071,7 @@ function viewEleve(id, sub) {
   for (const x of Object.values(state.appel)) for (const k of ["matin", "aprem"]) { if (x[k]?.[id] === "A") absA++; if (x[k]?.[id] === "R") absR++; }
   el.observations ??= "";
   app.innerHTML = `
-    <div class="toolbar no-print"><a class="pill" href="#/classe">← Mes élèves</a>${onglets}<button class="ghost" onclick="print()">🖨️ Imprimer le bilan</button></div>
+    <div class="toolbar no-print"><a class="pill" href="#/classe">← Mes élèves</a>${onglets}<button class="ghost" onclick="print()">${picto("printer")} Imprimer le bilan</button></div>
     <div class="sheet">
       <h2>${esc(el.prenom)}</h2>
       <div class="stats"><div><b>${evs.length}</b><span>évaluation(s)</span></div><div><b>${total ? Math.round(((counts.A + counts.D) / total) * 100) + " %" : "—"}</b><span>items atteints ou dépassés</span></div><div><b>${absA}</b><span>demi-journée(s) d'absence</span></div><div><b>${absR}</b><span>retard(s)</span></div></div>
@@ -2096,8 +2097,8 @@ function viewFicheEleve(el, onglets) {
     const notes = [...f.notes].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
     const bilans = [...f.bilans].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
     app.innerHTML = `
-    <div class="toolbar no-print"><a class="pill" href="#/classe">← Mes élèves</a>${onglets}<button class="ghost" onclick="print()">🖨️ Imprimer la fiche</button></div>
-    <p class="notice no-print">🔒 <b>Informations sensibles.</b> Cette fiche reste sur cet appareil : elle n'est jamais envoyée sur le serveur ni synchronisée. Elle figure en revanche dans le fichier de sauvegarde que tu exportes : range-le en lieu sûr. Note ce qui sert en classe plutôt que des diagnostics détaillés, et évite d'afficher cette page au tableau.</p>
+    <div class="toolbar no-print"><a class="pill" href="#/classe">← Mes élèves</a>${onglets}<button class="ghost" onclick="print()">${picto("printer")} Imprimer la fiche</button></div>
+    <p class="notice no-print">${picto("lock")} <b>Informations sensibles.</b> Cette fiche reste sur cet appareil : elle n'est jamais envoyée sur le serveur ni synchronisée. Elle figure en revanche dans le fichier de sauvegarde que tu exportes : range-le en lieu sûr. Note ce qui sert en classe plutôt que des diagnostics détaillés, et évite d'afficher cette page au tableau.</p>
     <div class="sheet fiche-eleve">
       <h2>${esc(el.prenom)} <span class="hint print-only">· fiche élève, confidentiel</span></h2>
       <h3>Dispositifs</h3>
@@ -2168,12 +2169,12 @@ function choisirModele() {
   const perso = state.modeles;
   openModal(`<h2>Nouvelle fiche</h2>
     <div class="model-list">
-      <button class="model" data-m="vide"><b>📄 Fiche vierge</b></button>
-      ${state.fiches.length ? `<button class="model" data-m="reprendre"><b>♻️ Reprendre une de mes fiches</b><span class="hint">Une séance déjà préparée, cette année ou une autre</span></button>` : ""}
-      ${perso.map((m) => `<button class="model" data-perso="${m.id}"><b>⭐ ${esc(m.titre)}</b><span class="hint">Mon modèle${m.discipline ? " · " + esc(m.discipline) : ""}</span></button>`).join("")}
+      <button class="model" data-m="vide"><b>${picto("file-text")} Fiche vierge</b></button>
+      ${state.fiches.length ? `<button class="model" data-m="reprendre"><b>${picto("recycle")} Reprendre une de mes fiches</b><span class="hint">Une séance déjà préparée, cette année ou une autre</span></button>` : ""}
+      ${perso.map((m) => `<button class="model" data-perso="${m.id}"><b>${picto("star")} ${esc(m.titre)}</b><span class="hint">Mon modèle${m.discipline ? " · " + esc(m.discipline) : ""}</span></button>`).join("")}
       ${MODELES_BASE.map((m, i) => `<button class="model" data-base="${i}"><b>${esc(m.nom)}</b><span class="hint">${m.phases.map((p) => esc(phaseNom(p))).join(" → ")}</span></button>`).join("")}
     </div>
-    <p class="hint">Astuce : dans une fiche, « Enregistrer comme modèle » l'ajoute ici. L'onglet ⭐ Modèles permet de les modifier.</p>
+    <p class="hint">Astuce : dans une fiche, « Enregistrer comme modèle » l'ajoute ici. L'onglet ${picto("star")} Modèles permet de les modifier.</p>
     <div class="actions"><button data-close class="ghost">Annuler</button></div>`, (m) => {
     m.onclick = (e) => {
       const t = e.target.closest("button"); if (!t) return;
@@ -2187,7 +2188,7 @@ function choisirModele() {
   });
 }
 function reprendreFiche() {
-  openModal(`<h2>♻️ Reprendre une fiche</h2>
+  openModal(`<h2>${picto("recycle")} Reprendre une fiche</h2>
     <p class="hint">Une copie est créée pour cette année, sans la date ni le bilan. L'originale ne change pas.</p>
     <input type="search" id="rq" placeholder="Rechercher : titre, matière, séquence…">
     <div class="model-list" id="rl"></div>
@@ -2267,7 +2268,7 @@ function rappelSauvegarde() {
   const jours = last ? Math.floor((Date.now() - new Date(last)) / 864e5) : null;
   const hasData = state.fiches.length || state.edt.length || state.evaluations.length;
   if (!hasData || (jours !== null && jours < 7)) return "";
-  return `<a class="backup-nag" href="#/reglages">💾 ${backup.etat === "pause" ? "Sauvegarde automatique en pause : touche pour la reprendre." : jours === null ? "Tu n'as encore jamais sauvegardé tes données. Touche ici pour le faire." : `Dernière sauvegarde il y a ${jours} jours. Pense à sauvegarder.`}</a>`;
+  return `<a class="backup-nag" href="#/reglages">${picto("save")} ${backup.etat === "pause" ? "Sauvegarde automatique en pause : touche pour la reprendre." : jours === null ? "Tu n'as encore jamais sauvegardé tes données. Touche ici pour le faire." : `Dernière sauvegarde il y a ${jours} jours. Pense à sauvegarder.`}</a>`;
 }
 
 // ---------- RÉFÉRENTIEL PERSONNEL ----------
@@ -2326,15 +2327,15 @@ async function remplirCompte(box) {
   if (!box.isConnected) return;
   if (!u) {
     box.innerHTML = `<p>Avec un compte, tu retrouves tes préparations (emploi du temps, fiches, programmations, devoirs, remplacements…) sur ton ordinateur et ton téléphone, et ton téléphone devient la télécommande du tableau.</p>
-      <p class="hint">🔒 Les prénoms des élèves, les évaluations et l'appel ne quittent jamais cet appareil.</p>
-      <div class="row"><a class="btn primary" href="#/connexion">Se connecter</a><a class="btn ghost" href="#/inscription">J'ai un code d'invitation</a><button class="ghost" id="cScan">📷 Scanner le QR code de mon ordinateur</button></div>`;
+      <p class="hint">${picto("lock")} Les prénoms des élèves, les évaluations et l'appel ne quittent jamais cet appareil.</p>
+      <div class="row"><a class="btn primary" href="#/connexion">Se connecter</a><a class="btn ghost" href="#/inscription">J'ai un code d'invitation</a><button class="ghost" id="cScan">${picto("camera")} Scanner le QR code de mon ordinateur</button></div>`;
     return;
   }
   const admin = await compte.estAdmin();
   if (!box.isConnected) return;
   box.innerHTML = `<p>Connectée avec <b>${esc(u.email)}</b>. <span class="hint" id="syEtat">${texteEtatSync()}</span></p>
-    <div class="row"><button class="primary" id="cQR">📱 Connecter un autre appareil (QR code)</button><button class="ghost" id="cScan">📷 Scanner un QR code</button><a class="btn ghost" href="#/telecommande">Télécommande</a></div>
-    <div class="row"><button class="ghost" id="cMdp">Changer de mot de passe</button><button class="ghost" id="cOut">Se déconnecter</button>${admin ? `<a class="btn ghost" href="#/admin">🛠️ Administration</a>` : ""}</div>
+    <div class="row"><button class="primary" id="cQR">${picto("smartphone")} Connecter un autre appareil (QR code)</button><button class="ghost" id="cScan">${picto("camera")} Scanner un QR code</button><a class="btn ghost" href="#/telecommande">Télécommande</a></div>
+    <div class="row"><button class="ghost" id="cMdp">Changer de mot de passe</button><button class="ghost" id="cOut">Se déconnecter</button>${admin ? `<a class="btn ghost" href="#/admin">${picto("settings")} Administration</a>` : ""}</div>
     <p class="hint">Synchronisé : emploi du temps, programmations, fiches, modèles, cahier journal, devoirs, cahier au tableau, flashcards, remplacements, réglages. Jamais envoyé : élèves, fiches élèves, évaluations, appel, APC, comportement.</p>
     <details class="hint"><summary>Supprimer mon compte</summary><p>Supprime ton compte et toutes les données copiées sur le serveur. Les données de cet appareil restent ici.</p><button class="danger" id="cDel">Supprimer définitivement mon compte</button></details>`;
 }
@@ -2477,7 +2478,7 @@ async function viewBienvenue(codePre) {
 
   const ecrans = {
     salut: () => `<div class="bv-hero">${ico("bienvenue")}</div><h2>Bienvenue dans BagaSchool !</h2>
-      <p class="bv-lead">Tu fais partie des tout premiers profs à tester l'app. Merci 💜</p>
+      <p class="bv-lead">Tu fais partie des tout premiers profs à tester l'app. Merci ${picto("heart")}</p>
       <ul class="bv-liste">
         <li><span>${ico("sec-aujourdhui")}</span><div><b>Aujourd'hui</b> : ta journée, le cahier journal, l'appel, les devoirs.</div></li>
         <li><span>${ico("sec-tableau")}</span><div><b>Au tableau</b> : des outils à projeter (minuteur, rituels, calcul posé, jeux…).</div></li>
@@ -2492,7 +2493,7 @@ async function viewBienvenue(codePre) {
       if (compteFait) return `<div class="bv-hero">${ico("pret")}</div><h2>Ton compte est prêt</h2><p>Tes préparations seront enregistrées dans ton compte et synchronisées sur tes appareils.</p>${nav()}`;
       return `<h2>Crée ton compte</h2>
         <p class="bv-lead">Il te servira à retrouver tes préparations sur ton ordinateur et ton téléphone.</p>
-        ${code ? (codeOk === false ? `<p class="err">Ce lien d'invitation n'est plus valable (déjà utilisé ou expiré). Demande un nouveau lien à la personne qui te l'a envoyé.</p>` : `<p class="bv-code">🎟️ Invitation <b>${esc(code)}</b></p>`) : ""}
+        ${code ? (codeOk === false ? `<p class="err">Ce lien d'invitation n'est plus valable (déjà utilisé ou expiré). Demande un nouveau lien à la personne qui te l'a envoyé.</p>` : `<p class="bv-code">${picto("ticket")} Invitation <b>${esc(code)}</b></p>`) : ""}
         <form id="bvF" class="bv-form">
           ${code && codeOk !== false ? `<input type="hidden" name="code" value="${esc(code)}">` : `<label>Code d'invitation<input name="code" required autocomplete="off" autocapitalize="characters" placeholder="BAGA-XXXXXXXX"></label>`}
           <label>Adresse e-mail<input name="email" type="email" autocomplete="username" required></label>
@@ -2594,7 +2595,7 @@ async function viewAdmin() {
   const etatInv = (i) => i.revoquee ? "révoqué" : i.expire_le && new Date(i.expire_le) < new Date() ? "expiré" : i.utilisations >= i.max_utilisations ? "utilisé" : "disponible";
   const date = (d) => d ? new Date(d).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "—";
   app.innerHTML = `<div class="admin">
-    <div class="sheet"><h2>✉️ Invitations</h2>
+    <div class="sheet"><h2>${picto("mail")} Invitations</h2>
       <form id="fInv" class="row wrap">
         <label class="inline">Nombre <input name="n" type="number" min="1" max="100" value="5" style="width:70px"></label>
         <label class="inline grow">Note <input name="note" placeholder="ex. collègues de l'école"></label>
@@ -2607,7 +2608,7 @@ async function viewAdmin() {
         ${inv.map((i) => `<tr class="${etatInv(i) === "disponible" ? "" : "off"}"><td><code>${esc(i.code)}</code></td><td>${esc(i.note)}</td><td>${etatInv(i)} (${i.utilisations}/${i.max_utilisations})</td><td>${date(i.cree_le)}</td>
           <td class="nowrap">${etatInv(i) === "disponible" ? `<button class="mini" data-copy="${esc(lienInv(i.code))}">Copier le lien</button> <button class="mini" data-msg="${esc(i.code)}">${navigator.share ? "Partager" : "Copier le message"}</button> <button class="mini" data-revoke="${esc(i.code)}">Révoquer</button>` : ""}</td></tr>`).join("")}
       </tbody></table></div>
-    <div class="sheet"><h2>👩‍🏫 Comptes (${profils.length})</h2>
+    <div class="sheet"><h2>${picto("graduation-cap")} Comptes (${profils.length})</h2>
       <table class="adm-t"><thead><tr><th>E-mail</th><th>Inscrit</th><th>Dernière visite</th><th>Version</th><th></th></tr></thead><tbody>
         ${profils.map((p) => `<tr><td>${esc(p.email)}</td><td>${date(p.cree_le)}</td><td>${date(p.vu_le)}</td><td>${esc(p.version_app ?? "")}</td><td><button class="mini" data-mdp="${p.user_id}" data-email="${esc(p.email)}">Mot de passe provisoire</button></td></tr>`).join("")}
       </tbody></table></div>
@@ -2651,7 +2652,7 @@ function ouvrirAvis() {
     compte.utilisateur().then((u) => { if (u && m.querySelector("#faMail")) m.querySelector("#faMail").value = u.email; }).catch(() => {});
     m.querySelector("#fa").onsubmit = async (e) => {
       e.preventDefault(); const f = e.target, b = f.querySelector(".primary"); b.disabled = true;
-      try { await compte.envoyerAvis({ message: f.m.value.trim(), email: f.email.value.trim(), page, version: VERSION }); m.innerHTML = `<h2>Merci ! 💜</h2><p>Ton avis est bien arrivé.</p><div class="actions"><button data-close class="primary">Fermer</button></div>`; }
+      try { await compte.envoyerAvis({ message: f.m.value.trim(), email: f.email.value.trim(), page, version: VERSION }); m.innerHTML = `<h2>Merci ! ${picto("heart")}</h2><p>Ton avis est bien arrivé.</p><div class="actions"><button data-close class="primary">Fermer</button></div>`; }
       catch (err) { m.querySelector("#faErr").textContent = compte.messageErreur(err); b.disabled = false; }
     };
   });
@@ -2662,7 +2663,7 @@ function afficherMiseAJour() {
   if (document.getElementById("majBan")) return;
   const d = document.createElement("div");
   d.id = "majBan"; d.className = "maj-ban no-print";
-  d.innerHTML = `<span>✨ Une nouvelle version de BagaSchool est prête.</span><button class="primary" id="majGo">Recharger</button><button class="ghost" id="majX" aria-label="Plus tard">Plus tard</button>`;
+  d.innerHTML = `<span>${picto("sparkles")} Une nouvelle version de BagaSchool est prête.</span><button class="primary" id="majGo">Recharger</button><button class="ghost" id="majX" aria-label="Plus tard">Plus tard</button>`;
   document.body.append(d);
   d.querySelector("#majGo").onclick = () => location.reload();
   d.querySelector("#majX").onclick = () => d.remove();
@@ -2712,8 +2713,8 @@ function viewDevoirs(dateISO) {
         <a class="round-btn ghost" href="#/devoirs/${addDays(lundi, -7)}" aria-label="Semaine précédente">‹</a>
         <b>Semaine du ${fmtCourt(lundi)}</b>
         <a class="round-btn ghost" href="#/devoirs/${addDays(lundi, 7)}" aria-label="Semaine suivante">›</a>
-        <span class="grow"></span><button class="ghost" onclick="print()">🖨️ Imprimer</button>
-        <button class="primary" id="proj">📺 Afficher au tableau</button>
+        <span class="grow"></span><button class="ghost" onclick="print()">${picto("printer")} Imprimer</button>
+        <button class="primary" id="proj">${picto("tv")} Afficher au tableau</button>
       </div>
       <p class="hint no-print">Les devoirs sont rangés par jour où ils sont à faire. Tu peux aussi les saisir depuis le cahier journal.</p>
       <div class="dv-week">${dates.map((x) => `<section class="sheet dv-day ${x === today ? "now" : ""}"><h3>Pour le ${capit(fmtLong(x))}</h3>${statutJour(x) ? `<p class="hint">${esc(statutJour(x).nom)}</p>` : devoirsEditeur(x)}</section>`).join("")}</div>`;
@@ -2726,7 +2727,7 @@ function projeterDevoirs(date) {
   const L = state.devoirs[date] ?? [];
   const ov = document.createElement("div");
   ov.className = "projo";
-  ov.innerHTML = `<div class="projo-in"><h1>📚 Devoirs pour ${fmtLong(date)}</h1>${L.length ? `<ul>${L.map((d) => `<li>${d.discipline ? `<b>${esc(d.discipline)}</b> : ` : ""}${esc(d.texte)}</li>`).join("")}</ul>` : `<p>Pas de devoirs ! 🎉</p>`}<button class="round-btn" aria-label="Fermer">✕</button></div>`;
+  ov.innerHTML = `<div class="projo-in"><h1>${picto("library")} Devoirs pour ${fmtLong(date)}</h1>${L.length ? `<ul>${L.map((d) => `<li>${d.discipline ? `<b>${esc(d.discipline)}</b> : ` : ""}${esc(d.texte)}</li>`).join("")}</ul>` : `<p>Pas de devoirs ! ${picto("party-popper")}</p>`}<button class="round-btn" aria-label="Fermer">✕</button></div>`;
   document.body.append(ov);
   ov.querySelector("button").onclick = () => { ov.remove(); document.exitFullscreen?.().catch(() => {}); };
   ov.requestFullscreen?.().catch(() => {});
@@ -2753,7 +2754,7 @@ const CATS_COMPORTEMENT = {
 const compoDu = (date, el) => state.comportement.filter((c) => c.date === date && (!el || c.el === el));
 function noterComportement(el, signe, date, apres) {
   const e = state.eleves.find((x) => x.id === el);
-  openModal(`<h2>${signe === "+" ? "👍" : "👎"} ${esc(e?.prenom ?? "")}</h2>
+  openModal(`<h2>${signe === "+" ? picto("thumbs-up") : picto("thumbs-down")} ${esc(e?.prenom ?? "")}</h2>
     <label>Note (facultatif)<input id="cpNote" placeholder="${signe === "+" ? "ex. a aidé Tom en maths" : "ex. pendant la dictée"}"></label>
     <p class="hint">Touche une catégorie pour enregistrer.</p>
     <div class="cp-cats ${signe === "+" ? "pos" : "neg"}">${CATS_COMPORTEMENT[signe].map((c) => `<button type="button" data-cat="${esc(c)}">${esc(c)}</button>`).join("")}<button type="button" data-cat="">Autre</button></div>
@@ -2771,7 +2772,7 @@ function viewComportement(dateArg) {
   const go = (d) => { location.hash = `#/comportement/${d}`; };
   if (!state.eleves.length) { app.innerHTML = vide(ico("sec-eleves"), "Ajoute d'abord tes élèves.", `<a class="primary btn" href="#/classe">Mes élèves</a>`); return; }
   const lundi = lundiDe(date), jours = [0, 1, 2, 3, 4].map((i) => addDays(lundi, i));
-  const chip = (c) => `<button class="cp-chip ${c.signe === "+" ? "pos" : "neg"}" data-rmc="${c.id}" title="${esc(c.note || "")} (toucher pour supprimer)">${c.signe === "+" ? "👍" : "👎"} ${esc(c.cat || "Autre")}${c.note ? " ✎" : ""}</button>`;
+  const chip = (c) => `<button class="cp-chip ${c.signe === "+" ? "pos" : "neg"}" data-rmc="${c.id}" title="${esc(c.note || "")} (toucher pour supprimer)">${c.signe === "+" ? picto("thumbs-up") : picto("thumbs-down")} ${esc(c.cat || "Autre")}${c.note ? " ✎" : ""}</button>`;
   const compte = (l) => { const p = l.filter((c) => c.signe === "+").length, n = l.length - p; return `${p ? `<span class="cp-p">+${p}</span>` : ""}${n ? `<span class="cp-n">−${n}</span>` : ""}`; };
   app.innerHTML = `
     <p class="intro no-print">Note en un geste ce qui va bien et ce qui ne va pas. L'historique de chaque élève est dans sa page (onglet Comportement), avec un bilan à imprimer pour les parents. Tout reste sur cet appareil.</p>
@@ -2785,7 +2786,7 @@ function viewComportement(dateArg) {
     </div>
     ${vueCompo === "jour" ? `<div class="cp-grille">${state.eleves.map((e) => { const l = compoDu(date, e.id); return `
       <div class="cp-carte"><div class="cp-tete"><a href="#/classe/${e.id}/comportement">${esc(e.prenom)}</a><span>${compte(l)}</span></div>
-        <div class="cp-btns"><button class="cp-plus" data-note="${e.id}:+" aria-label="Positif">👍</button><button class="cp-moins" data-note="${e.id}:-" aria-label="À améliorer">👎</button></div>
+        <div class="cp-btns"><button class="cp-plus" data-note="${e.id}:+" aria-label="Positif">${picto("thumbs-up")}</button><button class="cp-moins" data-note="${e.id}:-" aria-label="À améliorer">${picto("thumbs-down")}</button></div>
         ${l.length ? `<div class="cp-chips">${l.map(chip).join("")}</div>` : ""}</div>`; }).join("")}</div>`
     : `<div class="suivi-wrap"><table class="suivi cp-sem"><thead><tr><th>Élève</th>${jours.map((j) => `<th><button class="ghost small" data-jour="${j}">${esc(capit(new Date(j + "T12:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" })))}</button></th>`).join("")}<th>Semaine</th></tr></thead>
       <tbody>${state.eleves.map((e) => `<tr><th><a href="#/classe/${e.id}/comportement">${esc(e.prenom)}</a></th>${jours.map((j) => `<td>${compte(compoDu(j, e.id))}</td>`).join("")}<td class="suivi-tot">${compte(state.comportement.filter((c) => c.el === e.id && c.date >= lundi && c.date <= addDays(lundi, 6)))}</td></tr>`).join("")}</tbody></table></div>`}`;
@@ -2808,16 +2809,16 @@ function viewComportementEleve(el, onglets) {
   const pos = parCat("+"), neg = parCat("-"), np = l.filter((c) => c.signe === "+").length;
   const libPeriode = { semaine: "cette semaine", mois: "ce mois-ci", annee: "depuis la rentrée", tout: "depuis le début" }[periodeCompo];
   app.innerHTML = `
-    <div class="toolbar no-print"><a class="pill" href="#/classe">← Mes élèves</a>${onglets}<button class="ghost" onclick="print()">🖨️ Bilan pour les parents</button></div>
+    <div class="toolbar no-print"><a class="pill" href="#/classe">← Mes élèves</a>${onglets}<button class="ghost" onclick="print()">${picto("printer")} Bilan pour les parents</button></div>
     <div class="sheet cp-eleve">
       <h2>${esc(el.prenom)} <span class="hint">· comportement ${libPeriode}</span></h2>
       <div class="seg no-print">${[["semaine", "Semaine"], ["mois", "Mois"], ["annee", "Année scolaire"], ["tout", "Tout"]].map(([k, n]) => `<button data-per="${k}" class="${periodeCompo === k ? "on" : ""}">${n}</button>`).join("")}</div>
       ${l.length ? `
       <div class="stats"><div><b class="cp-p">${np}</b><span>point(s) positif(s)</span></div><div><b class="cp-n">${l.length - np}</b><span>point(s) à améliorer</span></div></div>
-      <div class="grid2"><div><h3>👍 Points positifs</h3>${pos.length ? `<ul class="cp-cat-l">${pos.map(([c, n]) => `<li>${esc(c)} <b>× ${n}</b></li>`).join("")}</ul>` : `<p class="hint">—</p>`}</div>
-        <div><h3>👎 À améliorer</h3>${neg.length ? `<ul class="cp-cat-l">${neg.map(([c, n]) => `<li>${esc(c)} <b>× ${n}</b></li>`).join("")}</ul>` : `<p class="hint">—</p>`}</div></div>
+      <div class="grid2"><div><h3>${picto("thumbs-up")} Points positifs</h3>${pos.length ? `<ul class="cp-cat-l">${pos.map(([c, n]) => `<li>${esc(c)} <b>× ${n}</b></li>`).join("")}</ul>` : `<p class="hint">—</p>`}</div>
+        <div><h3>${picto("thumbs-down")} À améliorer</h3>${neg.length ? `<ul class="cp-cat-l">${neg.map(([c, n]) => `<li>${esc(c)} <b>× ${n}</b></li>`).join("")}</ul>` : `<p class="hint">—</p>`}</div></div>
       <label class="check no-print"><input type="checkbox" id="cpDet" ${viewComportementEleve.detail ? "checked" : ""}> Imprimer aussi le détail jour par jour</label>
-      <div class="${viewComportementEleve.detail ? "" : "no-print"}"><h3>Détail</h3><ul class="cp-hist">${l.map((c) => `<li><span class="hint">${fmtDate(c.date)}</span> ${c.signe === "+" ? "👍" : "👎"} <b>${esc(c.cat || "Autre")}</b>${c.note ? ` — ${esc(c.note)}` : ""}</li>`).join("")}</ul></div>`
+      <div class="${viewComportementEleve.detail ? "" : "no-print"}"><h3>Détail</h3><ul class="cp-hist">${l.map((c) => `<li><span class="hint">${fmtDate(c.date)}</span> ${c.signe === "+" ? picto("thumbs-up") : picto("thumbs-down")} <b>${esc(c.cat || "Autre")}</b>${c.note ? ` — ${esc(c.note)}` : ""}</li>`).join("")}</ul></div>`
       : `<p class="hint">Rien de noté ${libPeriode}. On note depuis <a href="#/comportement">Mes élèves › Comportement</a>.</p>`}
       <p class="print-only cp-signature">Signature des parents :</p>
     </div>`;
@@ -2840,11 +2841,11 @@ function viewApcList() {
   const nom = (id) => state.eleves.find((e) => e.id === id)?.prenom;
   app.innerHTML = `
     <p class="intro no-print">Note chaque séance d'APC : le jour, les élèves présents, l'objectif, la compétence travaillée et les supports utilisés. Tout reste sur cet appareil.</p>
-    <div class="toolbar no-print"><button class="primary" id="add">+ Nouvelle séance</button><span class="grow"></span><span class="hint">${liste.length} séance(s) · ${minutesTxt(total)} au total</span><button class="ghost" onclick="print()">🖨️ Imprimer</button></div>
+    <div class="toolbar no-print"><button class="primary" id="add">+ Nouvelle séance</button><span class="grow"></span><span class="hint">${liste.length} séance(s) · ${minutesTxt(total)} au total</span><button class="ghost" onclick="print()">${picto("printer")} Imprimer</button></div>
     <div class="list">${liste.map((a) => `
       <a class="item" href="#/apc/${a.id}"><strong>${a.date ? capit(fmtLong(a.date)) : "Date à préciser"} <span class="hint">· ${minutesTxt(+a.duree || 0)}</span></strong>
       <span>${esc(a.objectif || "Objectif à préciser")}</span>
-      <span class="hint">${a.eleves.map(nom).filter(Boolean).map(esc).join(", ") || "Aucun élève"}${a.supports.length ? ` · 📎 ${a.supports.length} support(s)` : ""}</span></a>`).join("") || `<div class="empty"><span>${ico("apc")}</span><p>Aucune séance d'APC pour l'instant.</p></div>`}</div>`;
+      <span class="hint">${a.eleves.map(nom).filter(Boolean).map(esc).join(", ") || "Aucun élève"}${a.supports.length ? ` · ${picto("paperclip")} ${a.supports.length} support(s)` : ""}</span></a>`).join("") || `<div class="empty"><span>${ico("apc")}</span><p>Aucune séance d'APC pour l'instant.</p></div>`}</div>`;
   $("#add").onclick = () => { location.hash = `#/apc/${newApc().id}`; };
 }
 function viewApc(id) {
@@ -2857,9 +2858,9 @@ function viewApc(id) {
     const parId = Object.fromEntries(fichiers.filter(Boolean).map((f) => [f.id, f]));
     urls.splice(0).forEach((u) => URL.revokeObjectURL(u));
     const support = (s, i) => {
-      if (s.type === "lien") return `<li class="apc-sup"><span class="rs-ico">🔗</span><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.titre || s.url)}</a><button class="ghost small no-print" data-rms="${i}" aria-label="Retirer">×</button></li>`;
+      if (s.type === "lien") return `<li class="apc-sup"><span class="rs-ico">${picto("link")}</span><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.titre || s.url)}</a><button class="ghost small no-print" data-rms="${i}" aria-label="Retirer">×</button></li>`;
       const f = parId[s.resId];
-      if (!f) return `<li class="apc-sup"><span class="rs-ico">⚠️</span><span>${esc(s.nom)} <span class="hint">(fichier supprimé de Mes documents)</span></span><button class="ghost small no-print" data-rms="${i}" aria-label="Retirer">×</button></li>`;
+      if (!f) return `<li class="apc-sup"><span class="rs-ico">${picto("triangle-alert")}</span><span>${esc(s.nom)} <span class="hint">(fichier supprimé de Mes documents)</span></span><button class="ghost small no-print" data-rms="${i}" aria-label="Retirer">×</button></li>`;
       const g = res.genre(f); let vig = `<span class="rs-ico">${res.ICONES[g]}</span>`;
       if (g === "image") { const u = URL.createObjectURL(f.blob); urls.push(u); vig = `<img src="${u}" alt="">`; }
       return `<li class="apc-sup"><a class="apc-vig" href="#/ressources/${f.id}">${vig}</a><a href="#/ressources/${f.id}">${esc(f.nom)}</a><button class="ghost small no-print" data-rms="${i}" aria-label="Retirer">×</button></li>`;
@@ -2947,7 +2948,7 @@ function viewSuivi(disc) {
   const comps = d ? resultatsParCompetence(d) : [];
   app.innerHTML = `
     <p class="intro no-print">Le dernier résultat de chaque élève pour chaque compétence évaluée. Pour ajouter des résultats, crée une évaluation (elle peut porter sur n'importe quelle matière) et remplis sa grille.</p>
-    <div class="toolbar no-print">${discs.length ? `<div class="seg wrap">${discs.map((x) => `<a class="${x === d ? "on" : ""} seg-link" href="#/suivi/${encodeURIComponent(x)}">${esc(x)}</a>`).join("")}</div>` : ""}<span class="grow"></span><a class="primary btn" href="#/evaluations/new">+ Évaluation</a><button class="ghost" onclick="print()">🖨️ Imprimer</button></div>
+    <div class="toolbar no-print">${discs.length ? `<div class="seg wrap">${discs.map((x) => `<a class="${x === d ? "on" : ""} seg-link" href="#/suivi/${encodeURIComponent(x)}">${esc(x)}</a>`).join("")}</div>` : ""}<span class="grow"></span><a class="primary btn" href="#/evaluations/new">+ Évaluation</a><button class="ghost" onclick="print()">${picto("printer")} Imprimer</button></div>
     ${comps.length && state.eleves.length ? carteDomaines(d) : ""}
     ${comps.length && state.eleves.length ? `<h3 class="suivi-h">Détail par compétence</h3><div class="suivi-wrap"><table class="suivi"><thead><tr><th>Élève</th>${comps.map((c, i) => `<th title="${esc(c.texte)}"><span>${i + 1}</span></th>`).join("")}<th>Acquis</th></tr></thead>
       <tbody>${state.eleves.map((el) => { const vals = comps.map((c) => c.res[el.id]); const ok = vals.filter((v) => v && (v.code === "A" || v.code === "D")).length, n = vals.filter(Boolean).length;
@@ -2961,14 +2962,14 @@ function viewAide() {
   if (!state.reglages._aideVue) { state.reglages._aideVue = true; save("reglages"); }
   const standalone = estInstallee();
   app.innerHTML = `<div class="sheet aide">
-    <h2>📲 Installer BagaSchool</h2>
-    ${standalone ? `<p class="ok-box">✅ BagaSchool est installée sur cet appareil.</p>` : `<div class="ok-box aide-ici"><h3>Sur cet appareil</h3>${contenuInstallation()}</div>`}
+    <h2>${picto("monitor-smartphone")} Installer BagaSchool</h2>
+    ${standalone ? `<p class="ok-box">${picto("circle-check")} BagaSchool est installée sur cet appareil.</p>` : `<div class="ok-box aide-ici"><h3>Sur cet appareil</h3>${contenuInstallation()}</div>`}
     <div class="aide-grid">
-      <div><h3>💻 Ordinateur (Chrome ou Edge)</h3><ol><li>Ouvre <b>${esc(location.origin + location.pathname)}</b></li><li>Clique sur l'icône <b>Installer</b> à droite de la barre d'adresse (un écran avec une flèche), ou menu <b>⋮</b> > <b>Installer BagaSchool</b>.</li><li>BagaSchool s'ouvre dans sa propre fenêtre et a son icône sur le bureau.</li></ol></div>
-      <div><h3>📱 iPhone / iPad</h3><ol><li>Ouvre le lien dans <b>Safari</b>.</li><li>Touche <b>Partager</b> (carré avec une flèche vers le haut).</li><li>Touche <b>Sur l'écran d'accueil</b>, puis <b>Ajouter</b>.</li></ol></div>
-      <div><h3>🤖 Android</h3><ol><li>Ouvre le lien dans <b>Chrome</b>.</li><li>Menu <b>⋮</b> > <b>Installer l'application</b> (ou <b>Ajouter à l'écran d'accueil</b>).</li></ol></div>
+      <div><h3>${picto("laptop")} Ordinateur (Chrome ou Edge)</h3><ol><li>Ouvre <b>${esc(location.origin + location.pathname)}</b></li><li>Clique sur l'icône <b>Installer</b> à droite de la barre d'adresse (un écran avec une flèche), ou menu <b>⋮</b> > <b>Installer BagaSchool</b>.</li><li>BagaSchool s'ouvre dans sa propre fenêtre et a son icône sur le bureau.</li></ol></div>
+      <div><h3>${picto("smartphone")} iPhone / iPad</h3><ol><li>Ouvre le lien dans <b>Safari</b>.</li><li>Touche <b>Partager</b> (carré avec une flèche vers le haut).</li><li>Touche <b>Sur l'écran d'accueil</b>, puis <b>Ajouter</b>.</li></ol></div>
+      <div><h3>${picto("bot")} Android</h3><ol><li>Ouvre le lien dans <b>Chrome</b>.</li><li>Menu <b>⋮</b> > <b>Installer l'application</b> (ou <b>Ajouter à l'écran d'accueil</b>).</li></ol></div>
     </div>
-    <h2>📺 Projeter au tableau</h2>
+    <h2>${picto("tv")} Projeter au tableau</h2>
     <p>C'est <b>l'ordinateur branché au vidéoprojecteur (ou au TBI)</b> qui affiche BagaSchool. Le téléphone ne projette pas lui-même : il peut seulement servir de télécommande.</p>
     <ol class="aide-steps">
       <li><b>Branche</b> le câble du vidéoprojecteur (HDMI) sur l'ordinateur et allume le vidéoprojecteur.</li>
@@ -2977,7 +2978,7 @@ function viewAide() {
       <li>Clique sur <b>⛶</b> en haut à droite de l'outil pour le mettre en <b>plein écran</b> (touche <kbd>Échap</kbd> pour sortir).</li>
       <li>Avec un TBI, tu peux toucher directement le tableau : les boutons sont assez gros pour ça.</li>
     </ol>
-    <h3>📱 Utiliser le téléphone comme télécommande (facultatif)</h3>
+    <h3>${picto("smartphone")} Utiliser le téléphone comme télécommande (facultatif)</h3>
     <ol class="aide-steps"><li>Connecte-toi à ton compte sur l'ordinateur, puis Moi › Réglages et compte › Mon compte › <b>Connecter un autre appareil</b> : un QR code s'affiche.</li><li>Scanne-le avec le téléphone et tape ton mot de passe.</li><li>Sur le téléphone : <b>Au tableau › Télécommande</b>. Choisis un outil : il s'ouvre au tableau en plein écran, et tous ses boutons sont sur ton téléphone.</li></ol>
   </div>`;
   $("#instGo")?.addEventListener("click", async () => { await lancerInstallation(); viewAide(); });
@@ -3032,10 +3033,10 @@ function viewRemplacements(partiel = false) {
   const html = `
     <div class="rp">
       <div class="sheet rp-ecoles">
-        <h2>🏫 Mes écoles</h2>
+        <h2>${picto("school")} Mes écoles</h2>
         <label>École de rattachement <span class="adr-box"><input id="rpRatt" data-cherche="ratt" value="${esc(r.rattachement)}" placeholder="Nom de l'école ou commune" autocomplete="off"><span class="adr-sugg" hidden></span></span></label>
         <div class="adr-box"><input data-adr="ratt" value="${esc(r.rattAdr?.label ?? "")}" placeholder="Adresse de l'école de rattachement (pour calculer les distances)" autocomplete="off"><div class="adr-sugg" hidden></div></div>
-        <p class="hint">Tape le nom de l'école ou sa commune et choisis-la dans la liste : l'adresse se remplit toute seule. Touche ensuite 📍 pour calculer la distance (aller simple) depuis ton école de rattachement. Tu peux aussi taper l'adresse ou la distance à la main.</p>
+        <p class="hint">Tape le nom de l'école ou sa commune et choisis-la dans la liste : l'adresse se remplit toute seule. Touche ensuite ${picto("map-pin")} pour calculer la distance (aller simple) depuis ton école de rattachement. Tu peux aussi taper l'adresse ou la distance à la main.</p>
         <div class="rp-liste">${r.ecoles.map((e) => `
           <div class="rp-ecole" data-ecole="${e.id}">
             <button class="rp-coul" data-coul="${e.id}" style="background:${e.couleur}" aria-label="Changer la couleur"></button>
@@ -3044,7 +3045,7 @@ function viewRemplacements(partiel = false) {
             <label class="inline rp-km"><input data-f="km" type="number" min="0" step="0.1" value="${esc(e.km ?? "")}"> km</label>
             <button class="round-btn sm" data-supprecole="${e.id}" aria-label="Supprimer l'école">✕</button>
             <div class="adr-box rp-adr"><input data-adr="${e.id}" value="${esc(e.adr?.label ?? "")}" placeholder="Adresse de l'école" autocomplete="off"><div class="adr-sugg" hidden></div></div>
-            <button class="pill rp-calc" data-calc="${e.id}" title="Calculer la distance depuis l'école de rattachement">📍 Calculer</button>
+            <button class="pill rp-calc" data-calc="${e.id}" title="Calculer la distance depuis l'école de rattachement">${picto("map-pin")} Calculer</button>
             ${+e.km > 0 ? `<span class="hint rp-tr">ISSR : tranche ${nomTrancheISSR(trancheISSR(e.km))}</span>` : ""}
           </div>`).join("") || `<p class="muted">Aucune école pour l'instant.</p>`}</div>
         <p class="hint" id="rpCalcMsg"></p>
@@ -3054,12 +3055,12 @@ function viewRemplacements(partiel = false) {
         <div class="rp-nav"><button class="round-btn" id="rpPrev" aria-label="Mois précédent">‹</button><h2>${nomMois}</h2><button class="round-btn" id="rpNext" aria-label="Mois suivant">›</button>${moisRempl !== today.slice(0, 7) ? `<button class="pill" id="rpAuj">Aujourd'hui</button>` : ""}</div>
         <div class="rp-per">${periodeRempl
           ? `<p class="rp-per-msg">${periodeRempl.debut ? `Début : <b>${fmtLong(periodeRempl.debut)}</b>. Touche maintenant le <b>dernier jour</b> (change de mois avec ‹ › si besoin).` : "Touche le <b>premier jour</b> de la période."}</p><button class="pill" id="rpPerStop">Annuler</button>`
-          : `<button class="pill" id="rpPerGo">📅 Noter une période (plusieurs jours)</button>`}</div>
+          : `<button class="pill" id="rpPerGo">${picto("calendar")} Noter une période (plusieurs jours)</button>`}</div>
         <div class="rp-grille">${["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"].map((d) => `<div class="rp-tete">${d}</div>`).join("")}${cases.join("")}</div>
         <p class="hint">Touche un jour pour noter où tu remplaces. Pour plusieurs jours ou semaines d'affilée, touche « Noter une période », puis le premier et le dernier jour.</p>
       </div>
       <div class="sheet rp-recap">
-        <h2>📊 ${nomMois}</h2>
+        <h2>${picto("chart-column")} ${nomMois}</h2>
         ${rec.parEcole.length ? `<table class="rp-table"><thead><tr><th>École</th><th>Jours</th><th>km (aller)</th><th>ISSR estimée</th></tr></thead><tbody>
           ${rec.parEcole.map((x) => `<tr><td>${esc(x.nom)}</td><td>${nb1(x.jours)}</td><td>${x.km ? `${nb1(x.km)} × ${x.presences} = ${nb1(x.km * x.presences)}` : "—"}</td><td>${x.issr ? eur(x.issr) : x.issrInconnu ? "distance ?" : "—"}</td></tr>`).join("")}
           </tbody><tfoot><tr><th>Total</th><th>${nb1(rec.jours)}</th><th>${nb1(rec.km)} km (aller-retour : ${nb1(2 * rec.km)} km)</th><th>${eur(rec.issr)}</th></tr></tfoot></table>` : `<p class="muted">Aucun remplacement noté ce mois-ci.</p>`}
@@ -3071,7 +3072,7 @@ function viewRemplacements(partiel = false) {
             <table class="rp-table rp-bareme"><thead><tr><th>Distance (aller)</th><th>Par jour</th></tr></thead><tbody>${b.t.map((v, k) => `<tr><td>${noms[k]}</td><td>${eur(v)}</td></tr>`).join("")}<tr><td>par tranche de 20 km au-delà de 80 km</td><td>+ ${eur(b.sup)}</td></tr></tbody></table>
             ${b.au ? `<p>Après le ${d(b.au)}, l'application revient au barème de base (${esc(ISSR_BAREMES[0].src)}) tant qu'aucun nouveau texte n'est paru. Chaque jour noté est calculé avec le barème de sa date.</p>` : ""}` : ""; })()}
           <p>Ce n'est pas un calcul officiel : le montant versé est celui de ton administration.</p></details>
-        <button class="pill" id="rpCsv">⬇️ Télécharger le mois (tableur)</button>
+        <button class="pill" id="rpCsv">${picto("download")} Télécharger le mois (tableur)</button>
       </div>
     </div>`;
   if (partiel && app.querySelector(".rp-ecoles")) {
@@ -3138,16 +3139,16 @@ function viewRemplacements(partiel = false) {
       }
       save("remplacements");
       if (k !== "ratt") viewRemplacements(true);
-      $("#rpCalcMsg").textContent = k === "ratt" ? "École de rattachement enregistrée avec son adresse." : `${a.nom} : touche 📍 Calculer pour la distance depuis ton école de rattachement.`;
+      $("#rpCalcMsg").innerHTML = k === "ratt" ? "École de rattachement enregistrée avec son adresse." : `${esc(a.nom)} : touche ${picto("map-pin")} Calculer pour la distance depuis ton école de rattachement.`;
       return;
     }
     if (t.dataset.calc) {
       const ec = cibleAdr(t.dataset.calc), msg = $("#rpCalcMsg");
       if (!r.rattAdr?.lon) { msg.textContent = "Choisis d'abord l'adresse de ton école de rattachement dans la liste proposée."; return; }
       if (!ec?.adr?.lon) { msg.textContent = "Choisis l'adresse de cette école dans la liste proposée (tape le début de l'adresse)."; return; }
-      t.disabled = true; t.textContent = "⏳ Calcul…";
+      t.disabled = true; t.innerHTML = picto("hourglass") + " Calcul…";
       try { ec.km = await distanceRoute(r.rattAdr, ec.adr); ec.kmAuto = true; save("remplacements"); viewRemplacements(); $("#rpCalcMsg").textContent = `${ec.nom || "École"} : ${nb1(ec.km)} km par le trajet le plus court en voiture (calcul IGN). Tu peux corriger le chiffre si ton administration retient une autre distance.`; }
-      catch { t.disabled = false; t.textContent = "📍 Calculer"; msg.innerHTML = `Calcul impossible pour l'instant (pas de connexion ou service indisponible). Tape la distance à la main, par exemple relevée sur <a href="${lienGeoportail}" target="_blank" rel="noopener">Géoportail</a>.`; }
+      catch { t.disabled = false; t.innerHTML = picto("map-pin") + " Calculer"; msg.innerHTML = `Calcul impossible pour l'instant (pas de connexion ou service indisponible). Tape la distance à la main, par exemple relevée sur <a href="${lienGeoportail}" target="_blank" rel="noopener">Géoportail</a>.`; }
       return;
     }
     if (t.id === "rpAdd") { r.ecoles.push({ id: uid(), nom: "", commune: "", km: "", couleur: COUL_ECOLES[r.ecoles.length % COUL_ECOLES.length] }); save("remplacements"); viewRemplacements(); app.querySelector(".rp-ecole:last-child input")?.focus(); return; }
@@ -3275,7 +3276,7 @@ async function viewRessource(id) {
   const contenu = g === "pdf" ? `<iframe class="rs-pdf" src="${url}#view=FitH" title="${esc(f.nom)}"></iframe><p class="hint center rs-pdf-aide">Le PDF ne s'affiche pas ? ${ouvrirAilleurs}</p>`
     : g === "image" ? `<img class="rs-img" src="${url}" alt="${esc(f.nom)}">`
     : g === "video" ? `<video class="rs-img" src="${url}" controls playsinline></video>`
-    : g === "audio" ? `<div class="tool-center"><span class="rs-ico big">🎵</span><audio src="${url}" controls></audio></div>`
+    : g === "audio" ? `<div class="tool-center"><span class="rs-ico big">${picto("music")}</span><audio src="${url}" controls></audio></div>`
     : `<div class="tool-center rs-autre"><span class="rs-ico big">${res.ICONES[g]}</span><p>${g === "diapo" ? "Le navigateur ne peut pas afficher un diaporama PowerPoint ou Keynote. Pour le projeter ici, enregistre-le en PDF (Fichier > Exporter > PDF) et ajoute le PDF. Tu peux aussi l'ouvrir avec ton logiciel :" : "Ce type de fichier ne s'affiche pas dans le navigateur. Tu peux l'ouvrir avec ton logiciel :"}</p>${ouvrirAilleurs}</div>`;
   app.innerHTML = `
     <section class="board rs-board" id="board" style="--tile:#e8e3ff">
@@ -3358,7 +3359,7 @@ function carteDemarrage() {
   return `<section class="demarrage">
     <div class="dm-tete"><h3>Pour bien démarrer <span class="hint">${faites}/${etapes.length}</span></h3><button type="button" class="link" id="dmX">Masquer</button></div>
     <ol>${etapes.map(([ok, t, d, ouvre], k) => `<li class="${ok ? "fait" : ""}">${ouvre}<b class="dm-n">${ok ? "✓" : k + 1}</b><span>${t}<small>${d}</small></span>${ouvre.startsWith("<a") ? "</a>" : "</button>"}</li>`).join("")}</ol>
-    <p class="dm-pied">${installee ? "" : `<a href="#/aide">📲 Installer l'app et projeter au tableau</a>`}<span id="accCompte"></span></p>
+    <p class="dm-pied">${installee ? "" : `<a href="#/aide">${picto("monitor-smartphone")} Installer l'app et projeter au tableau</a>`}<span id="accCompte"></span></p>
   </section>`;
 }
 function brancherDemarrage() {
