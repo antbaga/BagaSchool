@@ -2,88 +2,105 @@
 // instruments de géométrie, rituels du matin (les étiquettes sont dans francais.js).
 // Même format que outils.js : { id, nom, icone, couleur, desc, mount(el, ctx) -> cleanup }.
 import { rituels } from "./rituels.js";
+import { creerEncre, barreEncre, nettoyerHTML, POLICES } from "./encre.js";
 
 const hasard = (n) => Math.floor(Math.random() * n);
 const entre = (a, b) => a + hasard(b - a + 1);
 const melange = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = hasard(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const uidO = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const escO = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const dateLongue = (d = new Date()) => { const s = d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }); return s.charAt(0).toUpperCase() + s.slice(1); };
 const COULEURS_STYLO = [["#2448b8", "Bleu"], ["#d0342c", "Rouge"], ["#1f8a4c", "Vert"], ["#222", "Noir"]];
+const dateLongue = (d = new Date()) => { const s = d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }); return s.charAt(0).toUpperCase() + s.slice(1); };
 
 // =====================================================================
-// Cahier au tableau : une page de cahier (Seyès, petits carreaux ou blanc)
-// avec la date, un titre et du texte en cursive, plus un stylo pour écrire à la main.
+// Cahier au tableau : une page de cahier (Seyès, petits carreaux ou blanc) avec la date,
+// un titre et du texte tapé (cursive, script, capitales ; taille ; gras, souligné, barré, surligné, couleur),
+// et l'encre du tableau par-dessus (stylo, surligneur, règle, entourer, encadrer…, voir encre.js).
 // =====================================================================
+const ECRITURES = POLICES.map(([k, nom, ff]) => [k, nom, ff]);
+const TAILLES_CAHIER = [0.75, 1, 1.35, 1.75];
+const COULEURS_TEXTE = [["#1d3a8a", "Bleu"], ["#d0342c", "Rouge"], ["#1f8a4c", "Vert"], ["#1f2a44", "Noir"]];
 function cahier(el, ctx) {
   const pages = ctx.cahier;
-  if (!pages.length) pages.push({ id: uidO(), date: dateLongue(), titre: "", texte: "", papier: "seyes", ecriture: "cursive", dessin: "" });
-  let i = 0, mode = "texte", couleur = COULEURS_STYLO[0][0], gomme = false, timer = null, ro = null;
+  const vierge = (p = {}) => ({ id: uidO(), date: dateLongue(), titre: "", texte: "", papier: p.papier ?? "seyes", ecriture: p.ecriture ?? "cursive", taille: p.taille ?? 1, dessin: "", encre: null });
+  if (!pages.length) pages.push(vierge());
+  let i = 0, mode = "texte", timer = null, encre = null, barre = null, plage = null;
   const P = () => pages[i];
   const sauver = () => { clearTimeout(timer); timer = setTimeout(() => ctx.saveCahier(), 500); };
+  const champ = (p, f) => (p.html?.[f] != null ? nettoyerHTML(p.html[f]) : escO(p[f]).replace(/\n/g, "<br>"));
+  const finEncre = () => { barre?.detruire(); encre?.detruire(); barre = encre = null; };
   const render = () => {
-    const p = P();
+    finEncre();
+    const p = P(), k = TAILLES_CAHIER[p.taille ?? 1] ?? 1;
     el.innerHTML = `
       <div class="tool-top wrap">
-        <div class="seg">${[["seyes", "Seyès"], ["carreaux", "Petits carreaux"], ["blanc", "Blanc"]].map(([k, v]) => `<button data-pap="${k}" class="${p.papier === k ? "on" : ""}">${v}</button>`).join("")}</div>
-        <div class="seg">${[["cursive", "Cursive"], ["script", "Script"]].map(([k, v]) => `<button data-ecr="${k}" class="${p.ecriture === k ? "on" : ""}">${v}</button>`).join("")}</div>
-        <div class="seg"><button data-mode="texte" class="${mode === "texte" ? "on" : ""}">⌨️ Taper</button><button data-mode="stylo" class="${mode === "stylo" ? "on" : ""}">✏️ Stylo</button></div>
-        <div class="seg">${COULEURS_STYLO.map(([c, n]) => `<button data-col="${c}" class="${!gomme && couleur === c ? "on" : ""}" aria-label="${n}"><span class="dot" style="background:${c}"></span></button>`).join("")}<button data-gom="1" class="${gomme ? "on" : ""}" aria-label="Gomme">🧽</button></div>
+        <div class="seg">${[["seyes", "Seyès"], ["carreaux", "Petits carreaux"], ["blanc", "Blanc"]].map(([c, v]) => `<button data-pap="${c}" class="${p.papier === c ? "on" : ""}">${v}</button>`).join("")}</div>
+        <div class="seg"><button data-mode="texte" class="${mode === "texte" ? "on" : ""}">⌨️ Taper</button><button data-mode="stylo" class="${mode === "stylo" ? "on" : ""}">✏️ Écrire au stylet</button></div>
         <span class="grow"></span>
         <button class="pill" id="prev" ${i ? "" : "disabled"} aria-label="Page précédente">‹</button><span class="muted">Page ${i + 1} / ${pages.length}</span><button class="pill" id="next" ${i < pages.length - 1 ? "" : "disabled"} aria-label="Page suivante">›</button>
-        <button class="pill" id="new">+ Page</button><button class="pill" id="clr">Effacer le stylo</button><button class="pill" id="del">Supprimer la page</button>
+        <button class="pill" id="new">+ Page</button><button class="pill" id="del">Supprimer la page</button>
       </div>
-      <div class="cahier pap-${p.papier} ecr-${p.ecriture} ${mode === "stylo" ? "mode-stylo" : ""}" id="pg">
+      <div class="tool-top wrap">${mode === "texte" ? `
+        <div class="fmt-barre" id="fmt">
+          <div class="seg">${ECRITURES.map(([c, nom, ff]) => `<button data-ecr="${c}" class="fmt-pol ${p.ecriture === c ? "on" : ""}" style="font-family:${ff}">${nom}</button>`).join("")}</div>
+          <button data-taille="-1" aria-label="Écriture plus petite" ${p.taille > 0 ? "" : "disabled"}><small>A</small>−</button><button data-taille="1" aria-label="Écriture plus grande" ${p.taille < TAILLES_CAHIER.length - 1 ? "" : "disabled"}>A+</button>
+          <button data-cmd="bold" aria-label="Gras"><b>G</b></button><button data-cmd="underline" aria-label="Souligner"><u>S</u></button><button data-cmd="strikeThrough" aria-label="Barrer"><s>S</s></button><button data-cmd="hiliteColor" data-v="#ffe873" aria-label="Surligner">🖍️</button>
+          ${COULEURS_TEXTE.map(([c, n]) => `<button data-cmd="foreColor" data-v="${c}" aria-label="Texte en ${n.toLowerCase()}"><span class="dot" style="background:${c}"></span></button>`).join("")}
+          <button data-cmd="removeFormat" aria-label="Enlever la mise en forme" title="Enlever la mise en forme">🧹</button>
+        </div>` : `<div id="barreEncre"></div><button class="pill" id="clr">Effacer tout le stylet</button>`}
+      </div>
+      <div class="cahier pap-${p.papier} ecr-${p.ecriture} ${mode === "stylo" ? "mode-stylo" : ""}" id="pg" style="--k:${k}">
         <div class="cahier-txt">
-          <div class="cahier-date" contenteditable="true" spellcheck="false" data-f="date">${escO(p.date)}</div>
-          <div class="cahier-titre" contenteditable="true" spellcheck="false" data-f="titre" data-ph="Titre">${escO(p.titre)}</div>
-          <div class="cahier-corps" contenteditable="true" spellcheck="false" data-f="texte" data-ph="Écris ici…">${escO(p.texte).replace(/\n/g, "<br>")}</div>
+          <div class="cahier-date" contenteditable="${mode === "texte"}" spellcheck="false" data-f="date">${champ(p, "date")}</div>
+          <div class="cahier-titre" contenteditable="${mode === "texte"}" spellcheck="false" data-f="titre" data-ph="Titre">${champ(p, "titre")}</div>
+          <div class="cahier-corps" contenteditable="${mode === "texte"}" spellcheck="false" data-f="texte" data-ph="Écris ici…">${champ(p, "texte")}</div>
         </div>
-        <canvas class="cahier-cv rc-board"></canvas>
+        ${p.dessin ? `<img class="cahier-dessin" src="${escO(p.dessin)}" alt="">` : ""}
+        <div class="cahier-encre rc-board"></div>
       </div>
-      <p class="muted center">Astuce : clique sur la date ou le titre pour les modifier. Le stylo écrit par-dessus la page (doigt, stylet ou souris).</p>`;
-    const pg = el.querySelector("#pg"), cv = pg.querySelector("canvas"), g = cv.getContext("2d");
-    const fit = () => {
-      const r = pg.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
-      cv.width = r.width * dpr; cv.height = r.height * dpr; cv.style.width = r.width + "px"; cv.style.height = r.height + "px";
-      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.lineCap = g.lineJoin = "round";
-      if (P().dessin) { const im = new Image(); im.onload = () => g.drawImage(im, 0, 0, r.width, r.height); im.src = P().dessin; }
-    };
-    ro?.disconnect(); ro = new ResizeObserver(fit); ro.observe(pg);
-    let last = null;
-    const pos = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-    cv.onpointerdown = (e) => { if (mode !== "stylo") return; cv.setPointerCapture(e.pointerId); last = pos(e); };
-    cv.onpointermove = (e) => {
-      if (!last) return; if (e.pointerType === "mouse" && e.buttons === 0) { cv.onpointerup(); return; } const q = pos(e);
-      g.globalCompositeOperation = gomme ? "destination-out" : "source-over";
-      g.strokeStyle = couleur; g.lineWidth = gomme ? 24 : 3.5;
-      g.beginPath(); g.moveTo(...last); g.lineTo(...q); g.stroke(); last = q;
-    };
-    cv.onpointerup = cv.onpointercancel = cv.onlostpointercapture = () => { if (!last) return; last = null; P().dessin = cv.toDataURL("image/png"); sauver(); };
+      <p class="muted center">${mode === "texte" ? "Sélectionne des mots pour les mettre en gras, les souligner, les barrer, les surligner ou les colorier." : "Stylo, surligneur, règle pour souligner ou barrer, entourer, encadrer : choisis dans la barre, puis écris sur la page."}</p>`;
+    encre = creerEncre(el.querySelector(".cahier-encre"), { onChange: () => { P().encre = encre.donnees(); sauver(); } });
+    encre.charger(p.encre);
+    encre.activer(mode === "stylo");
+    if (mode === "stylo") { barre = barreEncre(encre); el.querySelector("#barreEncre").replaceWith(barre); }
   };
+  // On garde la sélection du texte : toucher un bouton de mise en forme ne doit pas la perdre.
+  const memoSel = () => { const s = getSelection(); if (s.rangeCount && el.querySelector(".cahier-txt")?.contains(s.anchorNode)) plage = s.getRangeAt(0).cloneRange(); };
+  document.addEventListener("selectionchange", memoSel);
+  const appliquer = (cmd, v) => {
+    if (!plage) return;
+    const s = getSelection(); s.removeAllRanges(); s.addRange(plage);
+    (plage.startContainer.parentElement?.closest("[contenteditable]") ?? el.querySelector(".cahier-corps")).focus({ preventScroll: true });
+    s.removeAllRanges(); s.addRange(plage);
+    document.execCommand("styleWithCSS", false, true);
+    if (cmd === "hiliteColor" && /255, 232, 115|ffe873/i.test(document.queryCommandValue("hiliteColor"))) v = "transparent"; // re-toucher enlève le surlignage
+    document.execCommand(cmd, false, v ?? null);
+  };
+  el.addEventListener("pointerdown", (e) => { const b = e.target.closest("#fmt [data-cmd]"); if (b) e.preventDefault(); }, true);
   el.oninput = (e) => {
-    const f = e.target.closest("[data-f]")?.dataset.f; if (!f) return;
-    const n = e.target.closest("[data-f]");
-    P()[f] = f === "texte" ? n.innerText.replace(/\n$/, "") : n.innerText.trim();
+    const n = e.target.closest?.("[data-f]"); if (!n) return;
+    const f = n.dataset.f, p = P();
+    p[f] = f === "texte" ? n.innerText.replace(/\n$/, "") : n.innerText.trim();
+    (p.html ??= {})[f] = nettoyerHTML(n.innerHTML);
     sauver();
   };
   el.onclick = (e) => {
     const t = e.target.closest("button"); if (!t) return;
     const p = P();
+    if (t.dataset.cmd) { appliquer(t.dataset.cmd, t.dataset.v); return; }
     if (t.dataset.pap) p.papier = t.dataset.pap;
     if (t.dataset.ecr) p.ecriture = t.dataset.ecr;
+    if (t.dataset.taille) p.taille = Math.max(0, Math.min(TAILLES_CAHIER.length - 1, (p.taille ?? 1) + +t.dataset.taille));
     if (t.dataset.mode) mode = t.dataset.mode;
-    if (t.dataset.col) { couleur = t.dataset.col; gomme = false; mode = "stylo"; }
-    if (t.dataset.gom) { gomme = true; mode = "stylo"; }
     if (t.id === "prev" && i > 0) i--;
     if (t.id === "next" && i < pages.length - 1) i++;
-    if (t.id === "new") { pages.push({ id: uidO(), date: dateLongue(), titre: "", texte: "", papier: p.papier, ecriture: p.ecriture, dessin: "" }); i = pages.length - 1; }
-    if (t.id === "clr") p.dessin = "";
-    if (t.id === "del" && confirm("Supprimer cette page ?")) { pages.splice(i, 1); if (!pages.length) pages.push({ id: uidO(), date: dateLongue(), titre: "", texte: "", papier: "seyes", ecriture: "cursive", dessin: "" }); i = Math.min(i, pages.length - 1); }
+    if (t.id === "new") { pages.push(vierge(p)); i = pages.length - 1; }
+    if (t.id === "clr") { if (!confirm("Effacer tout ce qui est écrit au stylet sur cette page ?")) return; p.dessin = ""; p.encre = null; }
+    if (t.id === "del" && confirm("Supprimer cette page ?")) { pages.splice(i, 1); if (!pages.length) pages.push(vierge()); i = Math.min(i, pages.length - 1); }
     sauver(); render();
   };
   render();
-  return () => { ro?.disconnect(); clearTimeout(timer); ctx.saveCahier(); };
+  return () => { finEncre(); document.removeEventListener("selectionchange", memoSel); clearTimeout(timer); ctx.saveCahier(); };
 }
 
 // =====================================================================

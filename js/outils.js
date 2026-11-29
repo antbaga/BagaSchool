@@ -1,6 +1,7 @@
 // Boîte à outils « En classe » : outils à projeter ou à utiliser en direct.
 // Chaque outil : { id, nom, icone, couleur, desc, mount(el, ctx) -> cleanup? }
 // ctx = { eleves: [{id, prenom}], esc }
+import { creerEncre, barreEncre } from "./encre.js";
 
 const rnd = (n) => Math.floor(Math.random() * n);
 const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -491,47 +492,22 @@ function pendu(el) {
 
 // ---------- Ardoise ----------
 function ardoise(el) {
-  let color = "#2b2b2b", size = 4, paper = "blanc", erase = false;
+  let paper = "blanc";
   el.innerHTML = `
     <div class="tool-top wrap">
-      <div class="seg">${["#2b2b2b", "#d64545", "#3a6fd8", "#2f9e5b", "#f0a020"].map((c) => `<button data-col="${c}" class="${c === color ? "on" : ""}"><span class="dot" style="background:${c}"></span></button>`).join("")}<button data-er="1">🧽 Gomme</button></div>
-      <div class="seg">${[2, 4, 8, 14].map((s) => `<button data-sz="${s}" class="${s === size ? "on" : ""}"><span class="dot" style="width:${s + 4}px;height:${s + 4}px;background:#555"></span></button>`).join("")}</div>
+      <div id="barreEncre"></div>
+      <span class="grow"></span>
       <div class="seg">${[["blanc", "Uni"], ["carreaux", "Carreaux"], ["seyes", "Seyès"]].map(([k, v]) => `<button data-pp="${k}" class="${k === paper ? "on" : ""}">${v}</button>`).join("")}</div>
-      <button class="pill" id="clr">Tout effacer</button>
     </div>
-    <div class="slate paper-${paper}" id="sl"><canvas id="cv"></canvas></div>`;
-  const sl = el.querySelector("#sl"), cv = el.querySelector("#cv"), g = cv.getContext("2d");
-  const fit = () => {
-    const r = sl.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
-    const img = cv.width ? g.getImageData(0, 0, cv.width, cv.height) : null;
-    cv.width = r.width * dpr; cv.height = r.height * dpr; cv.style.width = r.width + "px"; cv.style.height = r.height + "px";
-    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.lineCap = g.lineJoin = "round";
-    if (img) g.putImageData(img, 0, 0);
-  };
-  const ro = new ResizeObserver(fit); ro.observe(sl);
-  let last = null;
-  const pos = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  cv.onpointerdown = (e) => { cv.setPointerCapture(e.pointerId); last = pos(e); };
-  cv.onpointermove = (e) => {
-    if (!last) return;
-    if (e.pointerType === "mouse" && e.buttons === 0) { last = null; return; } // bouton relâché ailleurs
-    const p = pos(e);
-    g.globalCompositeOperation = erase ? "destination-out" : "source-over";
-    g.strokeStyle = color; g.lineWidth = erase ? size * 5 : size;
-    g.beginPath(); g.moveTo(...last); g.lineTo(...p); g.stroke(); last = p;
-  };
-  cv.onpointerup = cv.onpointercancel = cv.onlostpointercapture = () => { last = null; };
+    <div class="slate paper-${paper} rc-board" id="sl"></div>`;
+  const sl = el.querySelector("#sl"), encre = creerEncre(sl), barre = barreEncre(encre);
+  el.querySelector("#barreEncre").replaceWith(barre);
   el.onclick = (e) => {
-    const t = e.target.closest("button"); if (!t) return;
-    const seg = t.parentElement;
-    if (t.dataset.col) { color = t.dataset.col; erase = false; }
-    if (t.dataset.er) erase = true;
-    if (t.dataset.sz) size = +t.dataset.sz;
-    if (t.dataset.pp) { paper = t.dataset.pp; sl.className = `slate paper-${paper}`; }
-    if (t.id === "clr") g.clearRect(0, 0, cv.width, cv.height);
-    if (seg.classList.contains("seg")) { seg.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === t)); }
+    const t = e.target.closest("[data-pp]"); if (!t) return;
+    paper = t.dataset.pp; sl.className = `slate paper-${paper} rc-board`;
+    t.parentElement.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === t));
   };
-  return () => ro.disconnect();
+  return () => { barre.detruire(); encre.detruire(); };
 }
 
 export const OUTILS = [

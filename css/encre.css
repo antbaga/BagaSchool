@@ -1,0 +1,48 @@
+/* ===== Encre du tableau (js/encre.js) : stylo, surligneur, formes, texte ===== */
+.encre{position:absolute;inset:0;touch-action:none;cursor:crosshair;z-index:2}
+.encre canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.encre.inactif{pointer-events:none}
+.encre[data-outil=gomme]{cursor:cell}
+.encre[data-outil=texte]{cursor:text}
+.encre-textes{position:absolute;inset:0;pointer-events:none}
+.encre-texte{position:absolute;min-width:1.5em;line-height:1.35;white-space:pre-wrap;overflow-wrap:break-word;outline:none;padding:0 .15em;border-radius:6px}
+.encre[data-outil=texte]:not(.inactif) .encre-texte{pointer-events:auto;cursor:text}
+.encre[data-outil=texte]:not(.inactif) .encre-texte:hover{box-shadow:0 0 0 1px #7a6cf055}
+.encre-texte:focus{box-shadow:0 0 0 2px #7a6cf0aa;background:#ffffffb0}
+
+.encre-barre{position:relative;display:flex;align-items:center;gap:2px;flex-wrap:wrap;background:#fffffff2;border-radius:18px;box-shadow:0 6px 22px #3b335530;padding:5px;touch-action:none;width:max-content;max-width:100%}
+.encre-barre.vert{flex-direction:column;flex-wrap:nowrap}
+.encre-barre button{min-width:46px;min-height:46px;border-radius:14px;display:inline-grid;grid-auto-flow:column;place-items:center;gap:1px;font-size:21px;background:transparent;padding:0 4px;position:relative;touch-action:manipulation}
+.encre-barre button.on{background:var(--primary-soft);box-shadow:inset 0 0 0 2px var(--primary)}
+.encre-barre button:disabled{opacity:.3}
+.encre-barre .dot{display:inline-block;border-radius:50%;box-shadow:inset 0 0 0 1px #0002}
+.encre-plus{font-style:normal;font-size:10px;color:var(--muted);margin-left:1px}
+.encre-t{font:900 23px Georgia,serif}
+.encre-aa{font-size:20px;line-height:1}
+.encre-forme{font-size:20px;line-height:1}
+.encre-sep{width:1px;align-self:stretch;background:var(--line);margin:4px 3px}
+.encre-barre.vert .encre-sep{width:auto;height:1px;margin:3px 4px}
+.encre-panneau{position:absolute;z-index:5;background:#fff;border-radius:18px;box-shadow:0 12px 40px #3b335545;padding:10px;width:226px;display:flex;flex-direction:column;gap:6px;animation:qtIn .12s ease-out}
+.encre-p-titre{font-size:12px;font-weight:900;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;padding:2px 4px 0}
+.encre-grille{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.encre-col{display:flex;flex-direction:column;gap:3px}
+.encre-panneau button{min-height:44px;font-size:16px}
+.encre-panneau .encre-c{min-width:0;padding:0}
+.encre-panneau .encre-c .dot:not([style*=width]){width:26px;height:26px}
+.encre-panneau .encre-ligne{display:flex;justify-content:flex-start;gap:10px;padding:0 10px;font-size:17px;width:100%}
+.encre-panneau .encre-ligne span{font-size:20px;width:24px;text-align:center}
+.encre-panneau button.on{background:var(--primary-soft);box-shadow:inset 0 0 0 2px var(--primary)}
+
+/* Annotation par-dessus les outils : la barre à gauche */
+.annot .encre-barre{position:absolute;top:8px;left:8px;max-height:calc(100% - 16px);z-index:6}
+.annot.main .encre{pointer-events:none}
+.annot.main .encre-barre{pointer-events:auto}
+
+/* Texte tapé du cahier : barre de mise en forme */
+.fmt-barre{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.fmt-barre button{min-width:44px;min-height:42px;padding:0 10px;border-radius:12px;background:#f4f1fb;font-size:17px}
+.fmt-barre button.on{background:var(--primary-soft);box-shadow:inset 0 0 0 2px var(--primary)}
+.fmt-barre .fmt-pol{font-size:16px}
+.fmt-barre .dot{display:inline-block;width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1px #0002}
+.annot.main [data-a=main]{background:var(--primary-soft);box-shadow:inset 0 0 0 2px var(--primary)}
+.slate .encre{border-radius:inherit}
