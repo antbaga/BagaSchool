@@ -97,7 +97,6 @@
 .geo-carte.bad{border-color:#e0556a;background:#ffeef2}
 .geo-carte.sel{border-color:var(--primary);transform:translateY(-4px)}
 .geo-mob{width:clamp(84px,13vmin,150px);cursor:grab}
-.geo-ghost{position:fixed;z-index:100;pointer-events:none;transform:translate(-50%,-50%) rotate(-4deg);box-shadow:0 12px 26px #0003;width:clamp(84px,13vmin,150px)}
 .geo-tri{display:flex;flex-direction:column;gap:14px;width:100%}
 .geo-plateau{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;min-height:100px;padding:10px;background:#f4f1fb;border-radius:18px;align-items:center}
 .geo-boites{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:12px}

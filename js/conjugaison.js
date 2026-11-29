@@ -1,6 +1,7 @@
 // Français : jeux de conjugaison par niveau (CP à CM2).
 // Deux outils : « Conjugaison express » (3 jeux en séries de 10) et « Tableau de conjugaison » (étiquettes).
 import { segNiveau, surNiveau, niveauJeux } from "./niveau.js";
+import { glisser } from "./glisser.js";
 
 const hasard = (n) => Math.floor(Math.random() * n);
 const melange = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = hasard(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -636,43 +637,12 @@ function tableau(el) {
       </div>`;
   };
   // Glisser une étiquette vers une case (souris, doigt, stylet).
-  let drag = null, ignoreClic = false;
-  const bouge = (e) => {
-    if (!drag) return;
-    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-    if (!drag.fant && Math.hypot(dx, dy) > 8) {
-      const g = drag.src.cloneNode(true); g.classList.add("cj-fantome"); g.classList.remove("sel");
-      const r = drag.src.getBoundingClientRect(); drag.ox = drag.x - r.left; drag.oy = drag.y - r.top;
-      document.body.appendChild(g); drag.fant = g; drag.src.classList.add("cj-parti");
-    }
-    if (drag.fant) {
-      drag.fant.style.left = e.clientX - drag.ox + "px"; drag.fant.style.top = e.clientY - drag.oy + "px";
-      el.querySelectorAll(".cj-case.survol").forEach((x) => x.classList.remove("survol"));
-      const s = document.elementFromPoint(e.clientX, e.clientY)?.closest(".cj-case"); if (s && el.contains(s)) s.classList.add("survol");
-    }
-  };
-  const lache = (e) => {
-    const d = drag; arreter(); if (!d || !d.fant) return;
-    ignoreClic = true; setTimeout(() => { ignoreClic = false; }, 60); // le « click » qui suit le lâcher
-    const s = document.elementFromPoint(e.clientX, e.clientY)?.closest(".cj-case");
-    if (s && el.contains(s)) place(d.e, +s.dataset.c);
-    render();
-  };
-  const arreter = () => {
-    if (drag?.fant) drag.fant.remove();
-    drag = null;
-    window.removeEventListener("pointermove", bouge); window.removeEventListener("pointerup", lache); window.removeEventListener("pointercancel", arreter);
-  };
-  finDrag = arreter;
-  const appui = (e) => {
-    const b = e.target.closest(".cj-etq"); if (!b || sol) return;
-    drag = { e: +b.dataset.e, x: e.clientX, y: e.clientY, src: b, fant: null };
-    window.addEventListener("pointermove", bouge); window.addEventListener("pointerup", lache); window.addEventListener("pointercancel", arreter);
-  };
-  el.addEventListener("pointerdown", appui);
+  finDrag = glisser(el, {
+    source: ".cj-etq", cible: ".cj-case", cle: (b) => +b.dataset.e, actif: () => !sol,
+    deposer: (k, c) => { if (c) place(k, +c.dataset.c); render(); },
+  });
   el.onchange = (e) => { if (e.target.id === "tv") { vid = e.target.value; preparer(); render(); } };
   el.onclick = (e) => {
-    if (ignoreClic) { ignoreClic = false; return; }
     if (surNiveau(e, (n) => { niv = n; preparer(); render(); })) return;
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.e != null) { sel = sel === +b.dataset.e ? null : +b.dataset.e; return render(); }
@@ -689,7 +659,7 @@ function tableau(el) {
   };
   if (niv === "CP") vid = "chanter";
   preparer(); render();
-  return () => { finDrag?.(); el.removeEventListener("pointerdown", appui); el.onclick = null; el.onchange = null; };
+  return () => { finDrag?.(); el.onclick = null; el.onchange = null; };
 }
 
 export const CONJUGAISON = [

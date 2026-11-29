@@ -3,6 +3,7 @@
 // Les contenus par niveau sont regroupés dans des tables en haut de chaque partie pour être relus facilement.
 import { segNiveau, surNiveau, niveauJeux, rang } from "./niveau.js";
 import { GEO_ETIQUETTES } from "./geo-etiquettes.js";
+import { glisser } from "./glisser.js";
 
 const hasard = (n) => Math.floor(Math.random() * n);
 const choix = (a) => a[hasard(a.length)];
@@ -736,7 +737,6 @@ function formes(el) {
   let q = null; // nomme : { f, rep, faux:Set, ok, partiel }
   let dv = null; // devinette : { d, cartes, choisi }
   let tri = null; // { def, formes:[{f, b}], sel, verif }
-  let drag = null;
   const triDispo = () => TRIS.filter((t) => t.niv.includes(niv));
   let triId = triDispo()[0].id;
   const tirer = (types) => { let t; do { t = choix(types); if (Array.isArray(t)) t = choix(t); } while (t === dernier && types.length > 1); dernier = t; return t; };
@@ -777,22 +777,11 @@ function formes(el) {
     el.innerHTML = h;
   };
   const placer = (i, b) => { tri.formes[i].b = b; tri.sel = null; tri.verif = false; };
-  el.onpointerdown = (e) => { const b = e.target.closest("[data-tf]"); if (!b || act !== "trie") return; drag = { i: +b.dataset.tf, x: e.clientX, y: e.clientY, ghost: null, src: b }; };
-  el.onpointermove = (e) => {
-    if (!drag) return;
-    if (!drag.ghost && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) { drag.ghost = drag.src.cloneNode(true); drag.ghost.classList.add("geo-ghost"); drag.ghost.removeAttribute("data-tf"); document.body.appendChild(drag.ghost); drag.src.style.opacity = ".3"; }
-    if (drag.ghost) { e.preventDefault(); drag.ghost.style.left = e.clientX + "px"; drag.ghost.style.top = e.clientY + "px"; }
-  };
-  const finDrag = (e) => {
-    if (!drag) return; const d = drag; drag = null; if (!d.ghost) return;
-    d.ghost.remove(); d.src.style.opacity = "";
-    const cible = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-b]");
-    if (cible) placer(d.i, +cible.dataset.b);
-    el._dragFini = true; setTimeout(() => { el._dragFini = false; }, 0); render();
-  };
-  el.onpointerup = finDrag; el.onpointercancel = finDrag;
+  const finGlisse = glisser(el, {
+    source: "[data-tf]", cible: "[data-b]", cle: (b) => +b.dataset.tf, actif: () => act === "trie",
+    deposer: (i, c) => { if (c) placer(i, +c.dataset.b); render(); },
+  });
   el.onclick = (e) => {
-    if (el._dragFini) { el._dragFini = false; return; }
     if (surNiveau(e, (n) => { niv = n; if (!triDispo().some((t) => t.id === triId)) triId = triDispo()[0].id; score = total = 0; nouvelle(); render(); })) return;
     const t = e.target.closest("button, [data-b]"); if (!t) return;
     const d = t.dataset;
@@ -814,7 +803,7 @@ function formes(el) {
   };
   el.onchange = (e) => { if (e.target.id === "fo-tri") { triId = e.target.value; nouvelle(); render(); } };
   nouvelle(); render();
-  return () => { drag?.ghost?.remove(); drag = null; };
+  return () => finGlisse();
 }
 
 // =====================================================================

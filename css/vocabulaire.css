@@ -17,17 +17,15 @@
 .vo-emo{width:clamp(38px,6vmin,64px);height:clamp(38px,6vmin,64px);object-fit:contain;pointer-events:none}
 .vo-etq.pose .vo-emo{width:clamp(28px,4.4vmin,46px);height:clamp(28px,4.4vmin,46px)}
 .vo-emo-t{display:grid;place-items:center;font-size:clamp(30px,4.8vmin,50px);line-height:1}
-.vo-fantome{position:fixed;z-index:1000;pointer-events:none;margin:0;transform:translate(-50%,-50%) rotate(-3deg) scale(1.06);box-shadow:0 14px 28px #3b335540!important;cursor:grabbing}
-.vo-parti{opacity:.3}
 .vo-banque{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:center;min-height:70px;width:min(1150px,100%);padding:12px;border-radius:22px;background:repeating-linear-gradient(-45deg,#faf8ff 0 14px,#f4f1fb 14px 28px);border:2px dashed #ddd6f5}
-.vo-banque.vo-survol{border-color:var(--primary)}
+.vo-banque.survol{border-color:var(--primary)}
 
 /* Colonnes de tri */
 .vo-cols{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:clamp(8px,1.6vmin,16px);width:min(1150px,100%)}
 .vo-cols.n2{--n:2}.vo-cols.n3{--n:3}.vo-cols.n4{--n:4}.vo-cols.n5{--n:5}.vo-cols.n6{--n:6}
 .vo-col{display:flex;flex-direction:column;gap:8px;min-height:clamp(150px,24vmin,240px);padding:10px;border-radius:22px;background:color-mix(in srgb,var(--c) 45%,#fff);border:3px solid var(--c);cursor:pointer;transition:transform .15s,box-shadow .15s}
 .vo-col.attend{box-shadow:0 0 0 4px #7a6cf033}
-.vo-col.vo-survol{transform:scale(1.02);box-shadow:0 0 0 5px var(--primary)}
+.vo-col.survol{transform:scale(1.02);box-shadow:0 0 0 5px var(--primary)}
 .vo-col-t{display:flex;flex-direction:column;align-items:center;gap:0;padding:4px 6px 8px;border-bottom:3px dotted color-mix(in srgb,var(--c) 70%,#3b3355)}
 .vo-col-t b{font-size:clamp(24px,4.2vmin,46px);font-weight:900;line-height:1.1;color:#2d2648;overflow-wrap:anywhere}
 .vo-col-t small{font-size:clamp(13px,1.8vmin,18px);font-weight:800;color:#5b5378;line-height:1.2}
@@ -45,7 +43,7 @@
 .vo-case{min-width:4.4em;min-height:1.7em;padding:.05em .4em;border-radius:14px;border:3px dashed #b9b0ef;background:#f8f7ff;font:inherit;font-weight:900;color:var(--ink)}
 .vo-case.plein{border-style:solid;background:#ece9ff}
 .vo-case.attend{border-color:var(--primary);animation:vo-pulse 1.3s ease-in-out infinite}
-.vo-case.vo-survol{border-color:var(--primary);background:#e1dcff}
+.vo-case.survol{border-color:var(--primary);background:#e1dcff}
 .vo-case.good{border-color:#1f8a4c;background:#dff3e6}
 .vo-case.bad{border-color:#e0556a;background:#ffe3e7}
 @keyframes vo-pulse{50%{box-shadow:0 0 0 5px #7a6cf033}}

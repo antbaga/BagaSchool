@@ -4,6 +4,7 @@
 // Tous les contenus sont dans les tableaux ci-dessous, par niveau, pour être relus et complétés.
 import { niveauJeux, segNiveau, surNiveau, rang } from "./niveau.js";
 import { moinsAnim } from "./anim.js";
+import { glisser } from "./glisser.js";
 
 const hasard = (n) => Math.floor(Math.random() * n);
 const melange = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = hasard(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -169,7 +170,7 @@ export const MOTS_FLASH = {
 };
 
 // =====================================================================
-// Outils communs : emojis (illustrations Fluent 3D quand elles existent), glisser-déposer.
+// Outils communs : emojis (illustrations Fluent 3D quand elles existent).
 // =====================================================================
 const EMO_DISPO = new Set("1f301 1f327 1f328 1f32c 1f34a 1f34c 1f34e 1f353 1f355 1f35e 1f35f 1f366 1f36b 1f370 1f381 1f384 1f385 1f392 1f411 1f414 1f418 1f41f 1f426 1f42d 1f42e 1f430 1f431 1f434 1f435 1f436 1f437 1f438 1f441 1f442 1f443 1f444 1f452 1f453 1f455 1f456 1f457 1f45e 1f45f 1f466 1f467 1f468 1f469 1f474 1f475 1f476 1f47c 1f4aa 1f4bb 1f4cf 1f4d3 1f4d5 1f514 1f552 1f56f 1f58a 1f58d 1f600 1f60b 1f611 1f620 1f622 1f628 1f632 1f634 1f6f7 1f912 1f955 1f95a 1f95b 1f97e 1f981 1f98c 1f9b5 1f9b6 1f9b7 1f9c0 1f9dd 1f9e2 1f9e3 1f9e4 1f9e5 1f9e6 1fa73 1fa91 2600 2601 2603 26c8 2702 270b 270f 2744 2b50".split(" "));
 const codeEmo = (g) => [...g].map((c) => c.codePointAt(0)).filter((c) => c !== 0xfe0f).map((c) => c.toString(16)).join("-");
@@ -177,37 +178,6 @@ const RE_EMO = /\s+(\p{Extended_Pictographic}[\u{FE0F}\u{200D}\p{Extended_Pictog
 // « vélo 🚲 » -> { txt: "vélo", emo: "🚲" } ; « bavard>bavarder » -> { txt: "bavard", note: "bavarder" }
 export const lireMot = (s) => { let emo = ""; const m = s.match(RE_EMO); if (m) { emo = m[1]; s = s.slice(0, m.index); } const [txt, note = ""] = s.split(">"); return { txt: txt.trim(), emo, note: note.trim() }; };
 const emoHTML = (emo) => !emo ? "" : EMO_DISPO.has(codeEmo(emo)) ? `<img class="vo-emo" src="img/emoji/${codeEmo(emo)}.webp" alt="" draggable="false">` : `<span class="vo-emo vo-emo-t" aria-hidden="true">${emo}</span>`;
-
-// Glisser au doigt, au stylet ou à la souris ; le « toucher puis toucher » reste possible.
-function glisser(el, { source, cible, deposer }) {
-  let drag = null;
-  const bouge = (e) => {
-    if (!drag) return;
-    if (!drag.fant && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) {
-      const g = drag.src.cloneNode(true); g.classList.add("vo-fantome"); g.classList.remove("on");
-      document.body.appendChild(g); drag.fant = g; drag.src.classList.add("vo-parti");
-    }
-    if (drag.fant) {
-      e.preventDefault(); drag.fant.style.left = e.clientX + "px"; drag.fant.style.top = e.clientY + "px";
-      el.querySelectorAll(".vo-survol").forEach((x) => x.classList.remove("vo-survol"));
-      const c = document.elementFromPoint(e.clientX, e.clientY)?.closest(cible); if (c && el.contains(c)) c.classList.add("vo-survol");
-    }
-  };
-  const arreter = () => { drag?.fant?.remove(); drag = null; window.removeEventListener("pointermove", bouge); window.removeEventListener("pointerup", lache); window.removeEventListener("pointercancel", arreter); };
-  const lache = (e) => {
-    const d = drag; arreter(); if (!d?.fant) return;
-    el._vuGlisse = true; setTimeout(() => { el._vuGlisse = false; }, 60);
-    const c = document.elementFromPoint(e.clientX, e.clientY)?.closest(cible);
-    deposer(d.k, c && el.contains(c) ? c : null);
-  };
-  const appui = (e) => {
-    const b = e.target.closest(source); if (!b || !el.contains(b)) return;
-    drag = { k: b.dataset.k, x: e.clientX, y: e.clientY, src: b, fant: null };
-    window.addEventListener("pointermove", bouge, { passive: false }); window.addEventListener("pointerup", lache); window.addEventListener("pointercancel", arreter);
-  };
-  el.addEventListener("pointerdown", appui);
-  return () => { arreter(); el.removeEventListener("pointerdown", appui); };
-}
 
 // =====================================================================
 // OUTIL 1 : VOCABULAIRE
@@ -401,7 +371,6 @@ function vocabulaire(el) {
     },
   });
   el.onclick = (e) => {
-    if (el._vuGlisse) { el._vuGlisse = false; return; }
     if (surNiveau(e, (n) => { niv = n; nouvelle(); render(); })) return;
     const t = e.target.closest("button, [data-col]"); if (!t || !el.contains(t)) return;
     if (t.dataset.jeu) { jeu = t.dataset.jeu; mode = ""; nouvelle(); return render(); }

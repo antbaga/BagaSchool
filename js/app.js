@@ -26,6 +26,7 @@ import qrcode from "./vendor/qrcode.mjs";
 import { ISSR_BAREMES, baremeISSR, issrJour, trancheISSR, nomTrancheISSR } from "./data/issr.js";
 import { chercherAdresse, chercherEcole, distanceRoute, lienGeoportail } from "./distance.js";
 import { installerAnnotation, tapFiable } from "./annoter.js";
+import { glisser } from "./glisser.js";
 import { installerBarre } from "./barre.js";
 import { initAnimations, animReduites, setAnimReduites, entree } from "./anim.js";
 import * as res from "./ressources.js";
@@ -34,7 +35,7 @@ import { grilleHoraire, fusionQLM, SOURCE_HORAIRES, LIEN_HORAIRES, TOTAL_HEBDO }
 import { initInstallation, estInstallee, contenuInstallation, lancerInstallation, plateforme } from "./installer.js";
 import { picto } from "./pictos.js";
 
-export const VERSION = "0.44";
+export const VERSION = "0.45";
 
 // ---------- état ----------
 let state = {};
@@ -365,7 +366,8 @@ function viewProg(id, sub) {
 // Chaque séance garde l'indice de sa semaine dans la période (se.semaine, absent = « à répartir »).
 // Les notes de semaine sont dans p.semNotes["période:semaine"].
 const progPer = {};   // période affichée, par programmation
-let progSel = null;   // élément choisi pour être placé : { seq } ou { se } (tap puis tap, sans glisser)
+let progSel = null;   // élément choisi pour être placé : { seq } ou { se } (tap puis tap, ou glisser)
+let finGlisseProg = null;
 const SEQ_COUL = ["#cfe3f5", "#f9d9c4", "#d6efd2", "#efe0f7", "#fbefb8", "#f5cfd8", "#d3ece9"];
 function viewProgression(p) {
   const cal = calendrierPour(p.annee);
@@ -380,7 +382,7 @@ function viewProgression(p) {
   toutes.forEach(({ se }) => { if (Number.isInteger(se.semaine) && se.semaine >= W) se.semaine = W - 1; });
   const aRepartir = toutes.filter(({ se }) => !Number.isInteger(se.semaine));
   const sel = (x) => (progSel?.se === x || progSel?.seq === x ? " sel" : "");
-  const chip = ({ s, se, k }) => `<span class="pchip${sel(se.id)}" draggable="true" data-se="${se.id}" style="--c:${couleur(s)}"><button class="pchip-t" data-pick="${se.id}" title="Choisir pour la placer"><b>${esc(s.titre)}</b> · ${esc(se.titre || `Séance ${k + 1}`)}</button><button class="pchip-x no-print" data-open="${se.id}" title="Modifier">✎</button></span>`;
+  const chip = ({ s, se, k }) => `<span class="pchip${sel(se.id)}" data-se="${se.id}" style="--c:${couleur(s)}"><button class="pchip-t" data-pick="${se.id}" title="Choisir pour la placer"><b>${esc(s.titre)}</b> · ${esc(se.titre || `Séance ${k + 1}`)}</button><button class="pchip-x no-print" data-open="${se.id}" title="Modifier">✎</button></span>`;
   const zoneManque = CALENDRIERS[p.annee] && !state.reglages.zone;
   const nomSem = (w) => (dates ? `${fmtCourt(w.du)} → ${fmtCourt(w.au)}` : "");
   app.innerHTML = `${progHead(p)}${progTabs(p, "semaines")}
@@ -392,9 +394,9 @@ function viewProgression(p) {
     <div class="prog-grid">
       <aside class="prog-tray no-print" data-drop="tray">
         <h3>À répartir <span class="hint">${aRepartir.length} séance(s)</span></h3>
-        <p class="hint">${progSel ? "Touche maintenant une semaine pour l'y placer." : "Glisse une séance sur une semaine, ou touche-la puis touche la semaine. Touche une séquence pour ajouter une séance dans une semaine."}</p>
+        <p class="hint">${progSel ? "Touche maintenant une semaine pour l'y placer." : "Glisse une séance sur une semaine (au doigt : appui long), ou touche-la puis touche la semaine. Touche une séquence pour ajouter une séance dans une semaine."}</p>
         ${seqs.map((s) => { const rest = aRepartir.filter((x) => x.s === s);
-          return `<div class="tray-seq" style="--c:${couleur(s)}"><button class="tray-seq-t${sel(s.id)}" data-pickseq="${s.id}" draggable="true" data-seqdrag="${s.id}" title="Choisir la séquence, puis touche une semaine pour y ajouter une séance">${esc(s.titre)} <span class="hint">${s.seances.length - rest.length}/${s.seances.length} placée(s)</span></button>
+          return `<div class="tray-seq" style="--c:${couleur(s)}"><button class="tray-seq-t${sel(s.id)}" data-pickseq="${s.id}" data-seqdrag="${s.id}" title="Choisir la séquence, puis touche une semaine pour y ajouter une séance">${esc(s.titre)} <span class="hint">${s.seances.length - rest.length}/${s.seances.length} placée(s)</span></button>
             <div class="chips">${rest.map(chip).join("") || `<span class="hint">${s.seances.length ? "Tout est placé ✓" : "Pas encore de séance."}</span>`}</div></div>`; }).join("")}
         <div class="row"><button class="ghost small" id="auto">${picto("zap")} Répartir automatiquement</button><button class="ghost small" id="vider">Tout remettre à répartir</button></div>
       </aside>
@@ -440,16 +442,17 @@ function viewProgression(p) {
     if (e.target.value.trim()) p.semNotes[k] = e.target.value; else delete p.semNotes[k];
     persist();
   };
-  // Glisser-déposer (ordinateur, TBI)
-  app.ondragstart = (e) => {
-    const c = e.target.closest?.("[data-se], [data-seqdrag]"); if (!c) return;
-    progSel = c.dataset.se ? { se: c.dataset.se } : { seq: c.dataset.seqdrag };
-    e.dataTransfer.setData("text/plain", "progression"); e.dataTransfer.effectAllowed = "move";
-  };
-  app.ondragover = (e) => { const d = e.target.closest?.("[data-drop]"); if (d && progSel) { e.preventDefault(); d.classList.add("survol"); } };
-  app.ondragleave = (e) => { const d = e.target.closest?.("[data-drop]"); if (d && !d.contains(e.relatedTarget)) d.classList.remove("survol"); };
-  app.ondrop = (e) => { const d = e.target.closest?.("[data-drop]"); if (!d || !progSel) return; e.preventDefault(); placer(d.dataset.drop); };
-  app.ondragend = () => { if (progSel) { progSel = null; redraw(); } }; // lâché hors d'une semaine
+  // Glisser-déposer (souris, stylet, doigt) : au doigt, appui long pour ne pas gêner le défilement de la page.
+  finGlisseProg?.();
+  finGlisseProg = glisser(app, {
+    source: "[data-se], [data-seqdrag]", cible: "[data-drop]", appuiLong: 350,
+    accepte: (src, c) => !(src.dataset.seqdrag && c.dataset.drop === "tray"),
+    deposer: (k, c, src) => {
+      progSel = src.dataset.se ? { se: src.dataset.se } : { seq: src.dataset.seqdrag };
+      if (c) placer(c.dataset.drop); else { progSel = null; redraw(); }
+    },
+  });
+  toolCleanup = () => { finGlisseProg?.(); finGlisseProg = null; };
 }
 function editSeq(p, pi, s, retour = () => viewProg(p.id)) {
   const W = semainesPeriode(p.annee, pi).liste.length;
