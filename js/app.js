@@ -10,8 +10,9 @@ import { FRANCAIS } from "./francais.js";
 import { FLUENCE } from "./fluence.js";
 import { MESURES } from "./mesures.js";
 import { GEO } from "./geo.js";
-import { choisirNiveau } from "./niveau.js";
-const OUTILS = [...OUTILS_CLASSE, ...OUTILS2, ...FRANCAIS, ...FLUENCE, ...MESURES, ...GEO, ...ANGLAIS, ...DECOUVRIR, ...DECOUVRIR_PLUS, ...JEUX];
+import { ESPAGNOL, NIVEAUX_ES, CLE_NIV_ES } from "./espagnol.js";
+import { choisirNiveau, niveauJeux } from "./niveau.js";
+const OUTILS = [...OUTILS_CLASSE, ...OUTILS2, ...FRANCAIS, ...FLUENCE, ...MESURES, ...GEO, ...ANGLAIS, ...ESPAGNOL, ...DECOUVRIR, ...DECOUVRIR_PLUS, ...JEUX];
 import { GENERATEURS, seeded } from "./imprimer.js";
 import { CALENDRIERS, ZONES, joursFeries } from "./data/calendrier.js";
 import { sync, initSync, marquer, demarrer, arreter, oublier, appareil, actif as syncActif, appareilsConnectes } from "./sync.js";
@@ -28,7 +29,7 @@ import { viewPartager, viewVoir } from "./partage.js";
 import { grilleHoraire, fusionQLM, SOURCE_HORAIRES, LIEN_HORAIRES, TOTAL_HEBDO } from "./data/horaires.js";
 import { initInstallation, estInstallee, contenuInstallation, lancerInstallation, plateforme } from "./installer.js";
 
-export const VERSION = "0.39";
+export const VERSION = "0.40";
 
 // ---------- état ----------
 let state = {};
@@ -193,7 +194,7 @@ const hTxt = (m) => { m = Math.round(m); const h = Math.floor(Math.abs(m) / 60),
 function volumesHTML(days) {
   const nivs = niveauxClasse().filter((n) => grilleHoraire(n, anneeScolaire()));
   const tete = `<div class="label-row"><h3>Heures par matière</h3></div>`;
-  if (!state.edt.length) return "";
+  if (!state.edt.length || collegeSeul()) return ""; // grille de l'école élémentaire : sans objet au collège
   if (!nivs.length) return `<section class="sheet vol no-print">${tete}<p class="hint">Indique le niveau de ta classe pour comparer ton emploi du temps aux horaires officiels. <button class="link" id="volProfil">Choisir le niveau</button></p></section>`;
   if (!nivs.includes(volNiveau)) volNiveau = nivs[0];
   const slots = state.edt.filter((s) => days.includes(s.jour) && (!s.niveau || s.niveau === volNiveau));
@@ -1079,7 +1080,7 @@ async function viewReglages() {
   app.innerHTML = `
     <div class="sheet">
       <h2>Ma classe</h2>
-      <p>${(() => { const r = state.reglages; return [r.niveaux?.length ? r.niveaux.join(", ") : "Niveau non précisé", (r.jours ?? []).map((j) => j.slice(0, 3).toLowerCase()).join(" ") || "", r.zone ? `zone ${r.zone}` : "zone non choisie", r.remplacant ? "remplaçant·e" : ""].filter(Boolean).map(esc).join(" · "); })()}</p>
+      <p>${(() => { const r = state.reglages; const nivs = [...niveauxClasse(), ...(niveauxEspagnol().length ? [`espagnol ${niveauxEspagnol().join(", ")}`] : [])]; return [nivs.length ? nivs.join(", ") : "Niveaux non précisés", (r.jours ?? []).map((j) => j.slice(0, 3).toLowerCase()).join(" ") || "", r.zone ? `zone ${r.zone}` : "zone non choisie", r.remplacant ? "remplaçant·e" : ""].filter(Boolean).map(esc).join(" · "); })()}</p>
       <div class="row"><button class="ghost" id="pfEdit">Modifier</button><a href="#/calendrier" class="link">Voir le calendrier scolaire</a></div>
       <h2>Affichage</h2>
       <label class="check"><input type="checkbox" id="animR" ${animReduites() ? "checked" : ""}> Réduire les animations</label>
@@ -1219,7 +1220,7 @@ let toolCleanup = null;
 // Catégories d'outils. Un outil sans catégorie connue (ajouté plus tard) tombe dans celle de sa liste, sinon dans « Autres ».
 const CATS_OUTILS = [
   ["gestion", "🧑‍🏫", "Gérer la classe"], ["rituels", "☀️", "Rituels et tableau"], ["francais", "✏️", "Français"], ["maths", "🔢", "Maths"],
-  ["anglais", "🇬🇧", "Anglais"], ["decouvrir", "🌍", "Découvrir le monde"], ["jeux", "🎲", "Jeux"], ["autres", "🧰", "Autres"],
+  ["anglais", "🇬🇧", "Anglais"], ["espagnol", "🇪🇸", "Espagnol"], ["decouvrir", "🌍", "Découvrir le monde"], ["jeux", "🎲", "Jeux"], ["autres", "🧰", "Autres"],
 ];
 const CAT_PAR_ID = {
   minuteur: "gestion", tirage: "gestion", groupes: "gestion", voix: "gestion", feu: "gestion",
@@ -1229,7 +1230,7 @@ const CAT_PAR_ID = {
 };
 const catOutil = (() => {
   const parListe = new Map();
-  for (const [liste, cat] of [[FRANCAIS, "francais"], [FLUENCE, "francais"], [MESURES, "maths"], [GEO, "maths"], [ANGLAIS, "anglais"], [JEUX, "jeux"], [DECOUVRIR, "decouvrir"], [DECOUVRIR_PLUS, "decouvrir"]])
+  for (const [liste, cat] of [[FRANCAIS, "francais"], [FLUENCE, "francais"], [MESURES, "maths"], [GEO, "maths"], [ANGLAIS, "anglais"], [ESPAGNOL, "espagnol"], [JEUX, "jeux"], [DECOUVRIR, "decouvrir"], [DECOUVRIR_PLUS, "decouvrir"]])
     for (const o of liste) parListe.set(o.id, cat);
   return (o) => CAT_PAR_ID[o.id] ?? parListe.get(o.id) ?? "autres";
 })();
@@ -1245,11 +1246,23 @@ const toolTile = (o, desc = false, etoile = false) => {
   const fav = favOutils().includes(o.id);
   return `<div class="tile-wrap">${a}<button type="button" class="tile-star ${fav ? "on" : ""}" data-fav="${o.id}" aria-pressed="${fav}" aria-label="${fav ? "Retirer de mes outils" : "Ajouter à mes outils"}" title="${fav ? "Retirer de mes outils" : "Ajouter à mes outils"}">${fav ? "★" : "☆"}</button></div>`;
 };
+// Outils utiles quel que soit le niveau (affichés aussi à un prof de collège).
+const OUTILS_GENERAUX = new Set(["minuteur", "tirage", "groupes", "voix", "feu", "ardoise", "cahier"]);
 function viewOutils() {
   retourOutil = null;
-  const niv = () => localStorage.getItem(CLE_NIV_OUTILS) || "";
+  // Filtre de niveau (bagaschool-niveau-outils) : "" = mes niveaux (ou tout, sans profil), "*" = tout, "CE1" = ce niveau.
+  const prim = niveauxClasse().filter((n) => NIVEAUX_CLASSE.includes(n)), es = niveauxEspagnol(), profil = prim.length > 0 || es.length > 0;
+  const niv = () => { const v = localStorage.getItem(CLE_NIV_OUTILS) || ""; return !profil ? (v === "*" ? "" : v) : v === "*" || prim.includes(v) ? v : ""; };
   if (filtreOutils.cat === null) filtreOutils.cat = favOutils().length ? "fav" : "tout";
-  const pourNiveau = (o) => !niv() || !o.niveaux?.length || o.niveaux.includes(niv());
+  const pourNiveau = (o) => {
+    const f = niv(), c = catOutil(o);
+    if (f === "*" || (!profil && !f)) return true;
+    if (c === "espagnol") return profil && !f && es.length > 0;
+    if (!profil) return !o.niveaux?.length || o.niveaux.includes(f);
+    if (OUTILS_GENERAUX.has(o.id) || c === "gestion" || c === "autres") return true;
+    if (!prim.length) return false;
+    return !o.niveaux?.length || o.niveaux.some((n) => (f ? [f] : prim).includes(n));
+  };
   const grille = (list) => `<div class="tiles">${list.map((o) => toolTile(o, true, true)).join("")}</div>`;
   const section = (titre, list, desc = "") => list.length ? `<h2 class="section-title">${titre}</h2>${desc ? `<p class="hint section-desc">${desc}</p>` : ""}${grille(list)}` : "";
   const contenuCat = (c, list) => c === "decouvrir"
@@ -1258,6 +1271,11 @@ function viewOutils() {
   const dessiner = () => {
     const q = sansAccents(filtreOutils.q.trim());
     const visibles = OUTILS.filter(pourNiveau);
+    const presentes = new Set(visibles.map(catOutil));
+    if (!["fav", "tout"].includes(filtreOutils.cat) && !presentes.has(filtreOutils.cat)) filtreOutils.cat = "tout";
+    $("#outilsCats").innerHTML = `<button type="button" data-cat="fav">⭐ Mes outils</button><button type="button" data-cat="tout">Tout</button>
+      ${CATS_OUTILS.filter(([c]) => presentes.has(c)).map(([c, ico, nom]) => `<button type="button" data-cat="${c}">${ico} ${nom}</button>`).join("")}
+      <a href="#/ressources">📂 Mes documents</a>`;
     let html;
     if (q) {
       const r = OUTILS.filter((o) => sansAccents(`${o.nom} ${o.desc ?? ""}`).includes(q));
@@ -1273,21 +1291,23 @@ function viewOutils() {
       const l = visibles.filter((o) => catOutil(o) === c);
       html = c === "decouvrir" ? contenuCat(c, l) || `<p class="hint">Rien pour ce niveau.</p>` : section(`${ico} ${nom}`, l) || `<p class="hint">Rien pour ce niveau.</p>`;
     }
-    $("#outilsListe").innerHTML = html + (niv() && !q && filtreOutils.cat !== "fav" ? `<p class="hint">Les outils sans niveau précisé (jeux de français, de maths…) restent affichés : on choisit le niveau dans chaque outil.</p>` : "");
+    const note = q || filtreOutils.cat === "fav" ? "" : niv() && niv() !== "*" ? "Les outils sans niveau précisé (jeux de français, de maths…) restent affichés : on choisit le niveau dans chaque outil."
+      : profil && !niv() ? "Tu vois les outils de tes niveaux. « Tout » montre aussi ceux des autres niveaux ; la recherche cherche partout." : "";
+    $("#outilsListe").innerHTML = html + (note ? `<p class="hint">${note}</p>` : "");
     $$("#outilsCats [data-cat]").forEach((b) => b.classList.toggle("on", !q && b.dataset.cat === filtreOutils.cat));
     $$("#outilsNiv [data-n]").forEach((b) => b.classList.toggle("on", b.dataset.n === niv()));
   };
-  const presentes = new Set(OUTILS.map(catOutil));
+  const mesNiveaux = [...prim, ...(es.length ? ["Espagnol"] : [])].join(" · ");
+  const boutonsNiv = profil
+    ? `<button type="button" data-n="">${esc(mesNiveaux)}</button>${prim.length > 1 ? prim.map((n) => `<button type="button" data-n="${n}">${n}</button>`).join("") : ""}<button type="button" data-n="*">Tout</button>`
+    : `${NIVEAUX_CLASSE.map((n) => `<button type="button" data-n="${n}">${n}</button>`).join("")}<button type="button" data-n="">Tous</button>`;
   app.innerHTML = `
     <div class="outils-filtres">
       <input type="search" id="outilsQ" placeholder="🔎 Chercher un outil : minuteur, frise, conjugaison…" value="${esc(filtreOutils.q)}" autocomplete="off">
-      <div class="seg" id="outilsNiv" role="group" aria-label="Niveau">${["CP", "CE1", "CE2", "CM1", "CM2"].map((n) => `<button type="button" data-n="${n}">${n}</button>`).join("")}<button type="button" data-n="">Tous</button></div>
+      <div class="seg" id="outilsNiv" role="group" aria-label="Niveau">${boutonsNiv}</div>
+      <button type="button" class="link" id="outilsProfil">${profil ? "Changer mes niveaux" : "Choisir mes niveaux"}</button>
     </div>
-    <div class="cats" id="outilsCats">
-      <button type="button" data-cat="fav">⭐ Mes outils</button><button type="button" data-cat="tout">Tout</button>
-      ${CATS_OUTILS.filter(([c]) => presentes.has(c)).map(([c, ico, nom]) => `<button type="button" data-cat="${c}">${ico} ${nom}</button>`).join("")}
-      <a href="#/ressources">📂 Mes documents</a>
-    </div>
+    <div class="cats" id="outilsCats"></div>
     <div id="outilsListe"></div>`;
   $("#outilsQ").oninput = (e) => { filtreOutils.q = e.target.value; dessiner(); };
   app.onclick = (e) => {
@@ -1301,7 +1321,8 @@ function viewOutils() {
     const c = e.target.closest("[data-cat]");
     if (c) { filtreOutils.cat = c.dataset.cat; filtreOutils.q = ""; $("#outilsQ").value = ""; dessiner(); return; }
     const n = e.target.closest("[data-n]");
-    if (n) { localStorage.setItem(CLE_NIV_OUTILS, n.dataset.n); if (n.dataset.n) choisirNiveau(n.dataset.n); dessiner(); }
+    if (n) { localStorage.setItem(CLE_NIV_OUTILS, n.dataset.n); if (n.dataset.n && n.dataset.n !== "*") choisirNiveau(n.dataset.n); dessiner(); return; }
+    if (e.target.closest("#outilsProfil")) ouvrirProfil();
   };
   dessiner();
 }
@@ -3273,11 +3294,19 @@ const ctxPartage = () => ({ app, state, save, esc, $, $$, fmtLong, fmtCourt, cap
 
 // ---------- profil de classe (niveaux, jours, zone, remplaçant·e) ----------
 // Utilisé par la carte « Pour bien démarrer » de l'accueil et par le parcours d'invitation.
+// Niveaux : école (reglages.niveaux, CP à CM2) et collège (reglages.college.espagnol, 6e à 3e ; seule matière pour l'instant).
+// L'app n'affiche que ce qui correspond aux niveaux cochés (outils, APC, horaires officiels). Rien coché = tout affiché.
 const NIVEAUX_CLASSE = ["CP", "CE1", "CE2", "CM1", "CM2"];
+const niveauxEspagnol = () => (state.reglages.college?.espagnol ?? []).filter((n) => NIVEAUX_ES.includes(n));
+const aDesNiveaux = () => niveauxClasse().length > 0 || niveauxEspagnol().length > 0;
+const collegeSeul = () => !niveauxClasse().length && niveauxEspagnol().length > 0;
 function champsProfil() {
-  const r = state.reglages, jours = r.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"], niv = r.niveaux ?? [];
-  return `<h4>Mon niveau de classe</h4>
-    <div class="days-pick niv-pick">${NIVEAUX_CLASSE.map((n) => `<label><input type="checkbox" value="${n}" ${niv.includes(n) ? "checked" : ""}> ${n}</label>`).join("")}</div>
+  const r = state.reglages, jours = r.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"], niv = r.niveaux ?? [], es = niveauxEspagnol();
+  const cases = (liste, coches) => liste.map((n) => `<label><input type="checkbox" value="${n}" ${coches.includes(n) ? "checked" : ""}> ${n}</label>`).join("");
+  return `<h4>Mes niveaux</h4>
+    <p class="hint niv-aide">Coche tout ce que tu enseignes : l'app n'affiche que ce qui te concerne. Tu peux changer quand tu veux.</p>
+    <div class="niv-groupe"><span class="niv-titre">École</span><div class="days-pick niv-pick">${cases(NIVEAUX_CLASSE, niv)}</div></div>
+    <div class="niv-groupe"><span class="niv-titre">Collège · espagnol</span><div class="days-pick es-pick">${cases(NIVEAUX_ES, es)}</div></div>
     <h4>Jours de classe</h4>
     <div class="days-pick jours-pick">${JOURS.map((d) => `<label><input type="checkbox" value="${d}" ${jours.includes(d) ? "checked" : ""}> ${d}</label>`).join("")}</div>
     <h4>Zone de vacances</h4>
@@ -3288,10 +3317,17 @@ function lireProfil(root) {
   const r = state.reglages, coches = (sel) => [...root.querySelectorAll(`${sel} input:checked`)].map((i) => i.value);
   const j = coches(".jours-pick"); if (j.length) r.jours = j;
   r.niveaux = coches(".niv-pick");
+  if (root.querySelector(".es-pick")) {
+    r.college = { ...(r.college ?? {}), espagnol: coches(".es-pick") };
+    // Les outils d'espagnol s'ouvrent sur une classe cochée.
+    if (r.college.espagnol.length && !r.college.espagnol.includes(localStorage.getItem(CLE_NIV_ES))) localStorage.setItem(CLE_NIV_ES, r.college.espagnol[0]);
+  }
   const z = root.querySelector("#bvZone .on")?.dataset.zone; if (z) r.zone = z;
   r.remplacant = !!root.querySelector("#pfRemp")?.checked;
-  // Une seule classe : les outils et les jeux s'ouvrent à ce niveau.
-  if (r.niveaux.length === 1 && !localStorage.getItem(CLE_NIV_OUTILS)) { localStorage.setItem(CLE_NIV_OUTILS, r.niveaux[0]); choisirNiveau(r.niveaux[0]); }
+  // Au tableau : on revient à « mes niveaux » si le filtre choisi n'en fait plus partie ; les jeux s'ouvrent sur un niveau coché.
+  const filtre = localStorage.getItem(CLE_NIV_OUTILS) || "";
+  if (filtre && !r.niveaux.includes(filtre)) localStorage.setItem(CLE_NIV_OUTILS, "");
+  if (r.niveaux.length && !r.niveaux.includes(niveauJeux())) choisirNiveau(r.niveaux[0]);
 }
 function ouvrirProfil() {
   openModal(`<h2>Ma classe</h2><p class="hint">Tu pourras tout changer plus tard dans Moi › Réglages.</p>${champsProfil()}
@@ -3309,7 +3345,7 @@ function carteDemarrage() {
   const r = state.reglages;
   if (r._demarrageMasque) return "";
   const etapes = [
-    [!!(r.niveaux?.length && r.zone), "Ma classe", "niveau, jours, zone", `<button type="button" class="dm-go" id="dmProfil">`],
+    [!!(aDesNiveaux() && r.zone), "Ma classe", "mes niveaux, jours, zone", `<button type="button" class="dm-go" id="dmProfil">`],
     [state.edt.length > 0, "Mon emploi du temps", "pour voir ta journée ici", `<a class="dm-go" href="#/edt">`],
     [state.eleves.length > 0, "Mes élèves", "les prénoms suffisent", `<a class="dm-go" href="#/classe">`],
     [!!r._outilEssaye, "Un outil au tableau", "le minuteur, par exemple", `<a class="dm-go" href="#/outils">`],
@@ -3341,15 +3377,18 @@ const SECTIONS = [
 const sectionDe = (page) => SECTIONS.find((s) => s.accueil === page || s.pages.some(([p]) => p === page) || s.aussi?.includes(page));
 // Pages dont l'identifiant est une date ou un filtre : on garde les onglets de section.
 const AVEC_ONGLETS = ["journal", "appel", "devoirs", "suivi", "comportement"];
+// Pages propres à l'école, masquées quand seul le collège est coché.
+const PAGES_ECOLE = new Set(["apc"]);
+const pagesDe = (s) => (collegeSeul() ? s.pages.filter(([p]) => !PAGES_ECOLE.has(p)) : s.pages);
 function majNavigation(page, id) {
   const sec = sectionDe(page);
   const lien = (s) => `<a href="#/${s.accueil}" class="${s === sec ? "on" : ""}"><span>${s.ico}</span>${esc(s.nom)}</a>`;
-  $("#sidebar").innerHTML = SECTIONS.map((s) => lien(s) + (s === sec ? `<div class="nav-sub">${s.pages.map(([p, nom]) => `<a href="#/${p}" class="${p === page ? "on" : ""}">${esc(nom)}</a>`).join("")}</div>` : "")).join("");
+  $("#sidebar").innerHTML = SECTIONS.map((s) => lien(s) + (s === sec ? `<div class="nav-sub">${pagesDe(s).map(([p, nom]) => `<a href="#/${p}" class="${p === page ? "on" : ""}">${esc(nom)}</a>`).join("")}</div>` : "")).join("");
   $("#tabbar").innerHTML = SECTIONS.map(lien).join("");
   // Onglets en haut de page : sur les listes de la section, pas dans un outil ou une fiche ouverte.
   const sn = $("#subnav");
   if (sec && sec.pages.some(([p]) => p === page) && (!id || AVEC_ONGLETS.includes(page))) {
-    sn.innerHTML = `<div class="seg">${sec.pages.map(([p, nom]) => `<a class="seg-link ${p === page ? "on" : ""}" href="#/${p}">${esc(nom)}</a>`).join("")}</div>`;
+    sn.innerHTML = `<div class="seg">${pagesDe(sec).map(([p, nom]) => `<a class="seg-link ${p === page ? "on" : ""}" href="#/${p}">${esc(nom)}</a>`).join("")}</div>`;
     sn.hidden = false;
     const seg = sn.firstChild, on = seg.querySelector(".on"); if (on) seg.scrollLeft = on.offsetLeft - 16;
   } else { sn.hidden = true; sn.innerHTML = ""; }

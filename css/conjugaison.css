@@ -2,7 +2,7 @@
 .cj-jeux button{font-weight:800}
 .cj-filtres{gap:6px 8px}
 .cj-filtres .pill{min-height:40px}
-.cj-filtres .pill.on,#intrus.on{background:var(--primary);color:#fff}
+.cj-filtres .pill.on,#intrus.on,#vos.on{background:var(--primary);color:#fff}
 .cj-lab{font-size:13px;font-weight:900;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-left:6px}
 .cj-vide{font-size:clamp(17px,2.4vmin,24px);font-weight:700;max-width:640px;margin:0}
 
