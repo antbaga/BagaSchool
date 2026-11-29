@@ -6,7 +6,7 @@
 .en-flash{min-height:min(52vh,560px)}
 .en-emo.xl .en-img{width:min(46vh,340px);height:min(46vh,340px)}
 /* arbres de famille (aunt, uncle, cousin) : plus grands, les autres membres doivent rester lisibles au fond de la classe */
-.en-emo.xl .en-img:is([src*="d/family-aunt"],[src*="d/family-uncle"],[src*="d/family-cousin"]){width:min(60vh,540px);height:min(60vh,540px)}
+.en-emo.xl .en-img[src*="family-tree-"]{width:min(60vh,540px);height:min(60vh,540px)}
 .en-flash{min-height:min(58vh,600px)}
 /* Memory, morpion, What's missing? : plus petites, proportionnelles à la case. */
 .en-carte,.en-case{padding:6px}
@@ -17,8 +17,6 @@
 .en-kim-it .en-img{width:96px;height:96px}
 .en-kim-it:has(.en-mot) .en-img{width:80px;height:80px}
 /* Météo : nuages et brouillard blancs -> pastille ciel pour le contraste. */
-.en-th-weather .en-emo{background:radial-gradient(circle at 50% 40%,#e6f2ff,#c6defa);border-radius:26%;padding:7%}
-.en-th-weather .en-carte .en-emo,.en-th-weather .en-case .en-emo{padding:5%}
 /* Nombres : chiffre + boîtes de dix (2 rangées de 5). */
 .en-boites{display:flex;flex-direction:column;align-items:center;gap:.12em;font-size:.17em;margin-top:.25em}
 .en-boite{display:grid;grid-template-columns:repeat(5,1em);gap:.28em;padding:.32em;border:.12em solid #d9d3ff;border-radius:.45em;background:#fff}
