@@ -1448,3 +1448,9 @@ body.projection .ec-space{max-height:calc(100vh - 120px)}
 .evt-passes{margin-top:10px}.evt-passes summary{cursor:pointer;color:var(--muted);font-weight:700}
 .cal-titre{margin:4px 0 8px}
 .banner-evt{display:block;background:#eef6ff;border-radius:12px;padding:8px 12px;margin:6px 0;color:var(--ink);text-decoration:none;font-weight:700}
+/* v0.40 : profil, niveaux école et collège */
+.niv-aide{margin:-4px 0 8px}
+.niv-groupe{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0}
+.niv-titre{min-width:9.5em;font-size:13px;font-weight:900;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.outils-filtres #outilsProfil{white-space:nowrap}
+@media (max-width:600px){.niv-groupe{flex-direction:column;align-items:flex-start;gap:4px}.niv-titre{min-width:0}}

@@ -91,6 +91,8 @@ manifest.webmanifest  installation PWA
   11 → 17 séries, accords 46 → 104, 20 paquets de flashcards, mots mêlés tirés au hasard, pendu « mot au hasard »,
   English games 21 thèmes, 4 textes de fluence par niveau. Liste à relire : project files bagaschool/contenus-v035/a-relire.md.
 
+- **v0.40 niveaux et espagnol au collège** : dans « Ma classe » (accueil, invitation, Réglages, et lien « Changer mes niveaux » dans Au tableau), on coche ses niveaux d'école (CP à CM2) et/ou de collège en espagnol (6e à 3e, `reglages.college.espagnol`). Au tableau n'affiche que les outils de ces niveaux (plus les outils de gestion de classe, l'ardoise et le cahier) ; « Tout » et la recherche montrent tout. Quand seul le collège est coché : APC et heures officielles du primaire masquées. Rien coché = tout affiché comme avant. Nouvelle catégorie Espagnol (`js/espagnol.js`) : « Conjugación express » (La bonne forme, ¿Quién?, Écrire avec barre d'accents, accents stricts ou tolérés, vosotros masquable, son es-ES) et « Tabla de conjugación » (étiquettes). Présent (réguliers, diphtongues, e → i, ser, estar, ir, tener, hacer, decir, venir, salir, ver), futur proche, estar + gérondif, imparfait. Programme lu pour la 6e et la 5e (annexe 9 du BO n° 22 du 29 mai 2025) ; 4e et 3e pas encore lues : contenus de 5e en révision. Données à faire relire par une hispaniste.
+
 ## Limites connues du prototype
 - **Référentiel partiel** : 386 objectifs recopiés mot pour mot (français cycle 3 presque complet ; français cycle 2 :
   lecture + début de l'écriture CP ; maths cycle 2 : CP « nombres et calcul » seulement ; maths cycle 3 : nombres,
