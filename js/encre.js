@@ -7,6 +7,7 @@
 // - Tout est vectoriel, en « unités de page » (largeur = 1000) : rien ne bave à l'agrandissement
 //   et un dessin fait sur l'ordinateur garde ses proportions au tableau.
 // - Annuler / rétablir (aussi Ctrl+Z / Ctrl+Y).
+import { picto } from "./pictos.js";
 
 export const COULEURS = [["#1f2a44", "Noir"], ["#2448b8", "Bleu"], ["#d0342c", "Rouge"], ["#1f8a4c", "Vert"], ["#f29a12", "Orange"], ["#8a3fd1", "Violet"], ["#ffffff", "Blanc"]];
 export const SURLIGNEURS = [["#ffe14d", "Jaune"], ["#7ee08a", "Vert"], ["#ff9ec7", "Rose"], ["#7cc8ff", "Bleu"], ["#ffb35c", "Orange"]];
@@ -18,7 +19,7 @@ export const POLICES = [
   ["arrondie", "Arrondie", '"Nunito", sans-serif'],
 ];
 const TAILLES_TEXTE = [["Petite", 26], ["Moyenne", 38], ["Grande", 56], ["Très grande", 80]];
-const FORMES = [["trait", "📏", "Trait à la règle (souligner, barrer)"], ["ellipse", "⭕", "Entourer"], ["rect", "▭", "Encadrer"], ["fleche", "➜", "Flèche"]];
+const FORMES = [["trait", picto("ruler"), "Trait à la règle (souligner, barrer)"], ["ellipse", picto("circle"), "Entourer"], ["rect", "▭", "Encadrer"], ["fleche", "➜", "Flèche"]];
 const REF = 1000;
 
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -310,17 +311,17 @@ export function barreEncre(encre, { vertical = false, extra = "" } = {}) {
   const rendre = () => {
     barre.innerHTML = `
       ${extra}
-      <button data-o="stylo" aria-label="Stylo" title="Stylo">✏️</button>
-      <button data-o="surligneur" aria-label="Surligneur" title="Surligneur">🖍️</button>
+      <button data-o="stylo" aria-label="Stylo" title="Stylo">${picto("pencil")}</button>
+      <button data-o="surligneur" aria-label="Surligneur" title="Surligneur">${picto("highlighter")}</button>
       <button data-o="forme" data-p="formes" aria-label="Formes : ${FORMES.find((f) => f[0] === R.forme)[2]}" title="Souligner, barrer, entourer, encadrer, flèche"><span class="encre-forme">${iconeForme()}</span><i class="encre-plus">▾</i></button>
       <button data-o="texte" aria-label="Texte tapé" title="Écrire au clavier"><b class="encre-t">T</b></button>
-      <button data-o="gomme" aria-label="Gomme (efface un trait entier)" title="Gomme : touche un trait pour l'effacer">🧽</button>
+      <button data-o="gomme" aria-label="Gomme (efface un trait entier)" title="Gomme : touche un trait pour l'effacer">${picto("eraser")}</button>
       <span class="encre-sep"></span>
       <button data-p="style" aria-label="Couleur, épaisseur, écriture" title="Couleur, épaisseur, écriture">${pastille()}<i class="encre-plus">▾</i></button>
       <span class="encre-sep"></span>
       <button data-a="annuler" aria-label="Annuler" title="Annuler (Ctrl+Z)" ${encre.peutAnnuler() ? "" : "disabled"}>↶</button>
       <button data-a="retablir" aria-label="Rétablir" title="Rétablir (Ctrl+Y)" ${encre.peutRetablir() ? "" : "disabled"}>↷</button>
-      <button data-a="vider" aria-label="Tout effacer" title="Tout effacer" ${encre.vide() ? "disabled" : ""}>🗑️</button>`;
+      <button data-a="vider" aria-label="Tout effacer" title="Tout effacer" ${encre.vide() ? "disabled" : ""}>${picto("trash-2")}</button>`;
     barre.querySelectorAll("[data-o]").forEach((b) => b.classList.toggle("on", b.dataset.o === R.outil));
   };
   const contenuPanneau = (type) => {

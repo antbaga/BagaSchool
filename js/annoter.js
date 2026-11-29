@@ -5,6 +5,7 @@
 // annule le « clic » du navigateur, et le bouton touché (une couleur, « Suivant »…) ne réagit pas.
 // tapFiable() rattrape ces appuis : si on lève le stylet sur le bouton où on l'a posé, on déclenche le clic.
 import { creerEncre, barreEncre } from "./encre.js";
+import { picto } from "./pictos.js";
 
 export function tapFiable(zone) {
   let appui = null, ignorerJusqua = 0;
@@ -35,7 +36,7 @@ export function tapFiable(zone) {
 export function installerAnnotation(board) {
   const corps = board.querySelector(".board-body"), tete = board.querySelector(".board-head");
   const btn = document.createElement("button");
-  btn.className = "round-btn"; btn.id = "annotBtn"; btn.title = "Écrire par-dessus l'outil"; btn.setAttribute("aria-label", "Annoter"); btn.textContent = "✏️";
+  btn.className = "round-btn"; btn.id = "annotBtn"; btn.title = "Écrire par-dessus l'outil"; btn.setAttribute("aria-label", "Annoter"); btn.innerHTML = picto("pencil");
   tete.insertBefore(btn, tete.querySelector("#fs"));
   let calque = null, encre = null, barre = null, ro = null;
 
@@ -44,7 +45,7 @@ export function installerAnnotation(board) {
     calque.className = "annot";
     board.appendChild(calque); // à côté de la zone de l'outil (que l'outil redessine), pas dedans
     encre = creerEncre(calque);
-    barre = barreEncre(encre, { vertical: true, extra: `<button data-a="fermer" aria-label="Fermer l'annotation" title="Fermer">✕</button><button data-a="main" aria-label="Utiliser l'outil sans effacer les annotations" title="Utiliser l'outil dessous (les annotations restent)">✋</button><span class="encre-sep"></span>` });
+    barre = barreEncre(encre, { vertical: true, extra: `<button data-a="fermer" aria-label="Fermer l'annotation" title="Fermer">✕</button><button data-a="main" aria-label="Utiliser l'outil sans effacer les annotations" title="Utiliser l'outil dessous (les annotations restent)">${picto("hand")}</button><span class="encre-sep"></span>` });
     calque.appendChild(barre);
     barre.addEventListener("pointerdown", (e) => {
       const a = e.target.closest("button")?.dataset.a;

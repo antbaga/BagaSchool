@@ -5,6 +5,7 @@
 import { bip, dieHTML, VOIX } from "./outils.js";
 import { tableauMini } from "./mesures.js";
 import { ico } from "./icones.js";
+import { picto } from "./pictos.js";
 
 const CLE = "bagaschool-barre";
 const hasard = (n) => Math.floor(Math.random() * n);
@@ -43,7 +44,7 @@ function minuteur(el, fen) {
     plein.style.strokeDashoffset = C * (1 - (total ? left / total : 0));
     el.classList.toggle("bientot", left > 0 && left <= 10);
     el.classList.toggle("fini", left <= 0);
-    go.textContent = timer ? "⏸ Pause" : "▶ Démarrer";
+    go.innerHTML = timer ? picto("pause") + " Pause" : "▶ Démarrer";
   };
   const stop = () => { clearInterval(timer); timer = null; };
   const tick = () => {
@@ -71,10 +72,10 @@ function chrono(el) {
   const ecoule = () => base + (debut ? performance.now() - debut : 0);
   const fmt = (ms) => { const t = Math.floor(ms / 100); return `${Math.floor(t / 600)}:${pad(Math.floor(t / 10) % 60)}<small>,${t % 10}</small>`; };
   el.innerHTML = `<div class="qt-chrono"></div>
-    <div class="qt-ligne"><button class="qt-go" data-a="go"></button><button class="qt-pt" data-a="tour">🚩 Tour</button><button class="qt-pt" data-a="rs" aria-label="Remettre à zéro">↺</button></div>
+    <div class="qt-ligne"><button class="qt-go" data-a="go"></button><button class="qt-pt" data-a="tour">${picto("flag")} Tour</button><button class="qt-pt" data-a="rs" aria-label="Remettre à zéro">↺</button></div>
     <ol class="qt-tours"></ol>`;
   const aff = el.querySelector(".qt-chrono"), go = el.querySelector("[data-a=go]"), lt = el.querySelector(".qt-tours");
-  const draw = () => { aff.innerHTML = fmt(ecoule()); go.textContent = debut ? "⏸ Pause" : "▶ Démarrer"; lt.innerHTML = tours.map((t) => `<li>${fmt(t)}</li>`).join(""); };
+  const draw = () => { aff.innerHTML = fmt(ecoule()); go.innerHTML = debut ? picto("pause") + " Pause" : "▶ Démarrer"; lt.innerHTML = tours.map((t) => `<li>${fmt(t)}</li>`).join(""); };
   const boucle = () => { aff.innerHTML = fmt(ecoule()); raf = requestAnimationFrame(boucle); };
   el.onclick = (e) => {
     const a = e.target.closest("button")?.dataset.a; if (!a) return;
@@ -94,13 +95,13 @@ function bruit(el, fen) {
   const accueil = (msg = "") => {
     el.innerHTML = `<p class="qt-aide">Le micro de l'ordinateur mesure le bruit de la classe. Rien n'est enregistré.</p>
       ${msg ? `<p class="qt-aide qt-err">${msg}</p>` : ""}
-      <div class="qt-ligne"><button class="qt-go" data-a="micro">🎤 Activer le micro</button></div>`;
+      <div class="qt-ligne"><button class="qt-go" data-a="micro">${picto("mic")} Activer le micro</button></div>`;
   };
   const jauge = () => {
-    el.innerHTML = `<div class="qt-visage">🙂</div>
+    el.innerHTML = `<div class="qt-visage">${picto("smile")}</div>
       <div class="qt-jauge"><i></i><b style="left:${seuil}%"></b></div>
       <label class="qt-reglage">Seuil <input type="range" min="15" max="95" value="${seuil}" data-r="seuil"></label>
-      <div class="qt-ligne"><button class="qt-pt ${sonne ? "on" : ""}" data-a="sonne">🔔 Sonner si trop fort</button></div>`;
+      <div class="qt-ligne"><button class="qt-pt ${sonne ? "on" : ""}" data-a="sonne">${picto("bell")} Sonner si trop fort</button></div>`;
   };
   const demarrer = async () => {
     try {
@@ -123,7 +124,7 @@ function bruit(el, fen) {
     trop = niveau > seuil ? trop + 1 : Math.max(0, trop - 2);
     const etat = trop > 30 ? "rouge" : niveau > seuil * 0.8 ? "orange" : "vert";
     const j = el.querySelector(".qt-jauge i"), v = el.querySelector(".qt-visage");
-    if (j) { j.style.width = niveau + "%"; j.className = etat; v.textContent = { vert: "🙂", orange: "😐", rouge: "🙉" }[etat]; el.dataset.etat = etat; }
+    if (j) { j.style.width = niveau + "%"; j.className = etat; v.innerHTML = { vert: picto("smile"), orange: picto("meh"), rouge: picto("ear-off") }[etat]; el.dataset.etat = etat; }
     if (etat === "rouge" && sonne && performance.now() - dernierBip > 4000) { dernierBip = performance.now(); bip(520, .25); bip(390, .35, .3); }
     raf = requestAnimationFrame(boucle);
   };
@@ -160,7 +161,7 @@ function tirage(el, fen, ctx) {
   const r = (nom = "?") => {
     const tous = noms(), reste = tous.filter((n) => !tires.includes(n));
     el.innerHTML = `<div class="qt-nom">${escB(nom)}</div>
-      <div class="qt-ligne"><button class="qt-go" data-a="go">🎯 Tirer au sort</button></div>
+      <div class="qt-ligne"><button class="qt-go" data-a="go">${picto("target")} Tirer au sort</button></div>
       <div class="qt-ligne"><button class="qt-pt ${sansRepet ? "on" : ""}" data-a="repet">Sans répétition</button><button class="qt-pt" data-a="rs" aria-label="Recommencer">↺</button></div>
       ${parNumeros() ? `<div class="qt-ligne qt-aide">Numéros de 1 à <button class="qt-pt" data-a="moins">−</button><b>${max}</b><button class="qt-pt" data-a="plus">+</button></div>` : ""}
       <p class="qt-aide">${sansRepet ? `${reste.length} restant(s) sur ${tous.length}` : `${tous.length} au total`}${parNumeros() ? "" : ctx().absents ? ` · ${ctx().absents} absent(s) exclu(s)` : ""}</p>`;
@@ -189,7 +190,7 @@ function des(el) {
   const r = (lance = false) => {
     el.innerHTML = `<button class="qt-des ${lance ? "rolling" : ""}" data-a="go" aria-label="Lancer les dés">${vals.map(dieHTML).join("")}</button>
       ${vals.length > 1 ? `<div class="qt-aide">Total : <b>${vals.reduce((a, b) => a + b, 0)}</b></div>` : ""}
-      <div class="qt-ligne"><button class="qt-pt" data-a="moins" aria-label="Un dé de moins">−</button><span>${vals.length} dé${vals.length > 1 ? "s" : ""}</span><button class="qt-pt" data-a="plus" aria-label="Un dé de plus">+</button><button class="qt-go" data-a="go">🎲 Lancer</button></div>`;
+      <div class="qt-ligne"><button class="qt-pt" data-a="moins" aria-label="Un dé de moins">−</button><span>${vals.length} dé${vals.length > 1 ? "s" : ""}</span><button class="qt-pt" data-a="plus" aria-label="Un dé de plus">+</button><button class="qt-go" data-a="go">${picto("dices")} Lancer</button></div>`;
   };
   el.onclick = (e) => {
     const a = e.target.closest("button")?.dataset.a; if (!a) return;
@@ -341,10 +342,10 @@ export function installerBarre(board, ctx) {
   // Deux vignettes : dans la barre de titre, et dans le coin du tableau quand la barre est masquée (projection).
   const tete = board.querySelector(".board-head");
   const enTete = document.createElement("button");
-  enTete.className = "round-btn qt-lanceur"; enTete.title = "Outils de classe : feu, minuteur, chrono, bruit…"; enTete.setAttribute("aria-label", "Outils de classe"); enTete.textContent = "🧰";
+  enTete.className = "round-btn qt-lanceur"; enTete.title = "Outils de classe : feu, minuteur, chrono, bruit…"; enTete.setAttribute("aria-label", "Outils de classe"); enTete.innerHTML = picto("toolbox");
   tete?.insertBefore(enTete, tete.querySelector("#annotBtn") || tete.querySelector("#fs"));
   const coin = document.createElement("button");
-  coin.className = "qt-lanceur qt-coin"; coin.setAttribute("aria-label", "Outils de classe"); coin.textContent = "🧰";
+  coin.className = "qt-lanceur qt-coin"; coin.setAttribute("aria-label", "Outils de classe"); coin.innerHTML = picto("toolbox");
   board.appendChild(coin);
   for (const b of [enTete, coin]) b.addEventListener("click", (e) => { e.stopPropagation(); basculerMenu(b); });
   const dehors = (e) => { if (menu.classList.contains("ouvert") && !menu.contains(e.target) && !e.target.closest(".qt-lanceur")) menu.classList.remove("ouvert"); };
