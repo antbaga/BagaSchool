@@ -6,7 +6,7 @@ const melange = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { co
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 // Un élément : [mot anglais, image] ; image = emoji, "#couleur" (pastille), "n:nombre", "fr:texte" (indice écrit)
-// ou "i:fichier" (image composée de img/anglais/ : arbre de famille, formes ; voir tools/anglais_images.py).
+// ou "i:fichier" (image de img/anglais/ : formes, et dessins originaux d/<thème>-<mot>.svg produits par tools/anglais_dessins.mjs).
 // Chaque emoji est affiché par son illustration Microsoft Fluent Emoji 3D (img/emoji/<code unicode sans FE0F>.webp, MIT) ;
 // si le fichier manque, on retombe sur l'emoji texte du système.
 const T = (s) => s.split("|").map((x) => x.split("="));
@@ -14,14 +14,14 @@ export const THEMES = {
   colours: { nom: "Colours 🎨", items: T("red=#e53935|blue=#1e63d6|yellow=#ffd23f|green=#2e9d4a|orange=#ff8a1f|purple=#8e44ad|pink=#ff8fc7|brown=#8d5a2b|black=#222222|white=#ffffff|grey=#9aa0a6") },
   numbers: { nom: "Numbers 🔢", items: Array.from({ length: 20 }, (_, i) => [["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"][i], "n:" + (i + 1)]) },
   days: { nom: "Days 📅", items: T("Monday=fr:lundi|Tuesday=fr:mardi|Wednesday=fr:mercredi|Thursday=fr:jeudi|Friday=fr:vendredi|Saturday=fr:samedi|Sunday=fr:dimanche") },
-  emotions: { nom: "Feelings 😀", items: T("happy=😀|sad=😢|angry=😠|scared=😨|tired=🥱|surprised=😲|ill=🤒|bored=😑|hungry=😋|excited=🤩|worried=😟|shy=🫣|silly=🤪") },
-  clothes: { nom: "Clothes 👕", items: T("T-shirt=👕|trousers=👖|dress=👗|shorts=🩳|coat=🧥|scarf=🧣|gloves=🧤|socks=🧦|cap=🧢|hat=👒|shoes=👞|trainers=👟|boots=🥾|glasses=👓|shirt=👔|swimsuit=🩱|sunglasses=🕶️|flip-flops=🩴") },
+  emotions: { nom: "Feelings 😀", items: T("happy=i:d/feelings-happy.svg|sad=i:d/feelings-sad.svg|angry=i:d/feelings-angry.svg|scared=i:d/feelings-scared.svg|tired=i:d/feelings-tired.svg|surprised=i:d/feelings-surprised.svg|ill=i:d/feelings-ill.svg|bored=i:d/feelings-bored.svg|hungry=i:d/feelings-hungry.svg|excited=i:d/feelings-excited.svg|worried=i:d/feelings-worried.svg|shy=i:d/feelings-shy.svg|silly=i:d/feelings-silly.svg") },
+  clothes: { nom: "Clothes 👕", items: T("T-shirt=i:d/clothes-t-shirt.svg|trousers=i:d/clothes-trousers.svg|dress=i:d/clothes-dress.svg|shorts=i:d/clothes-shorts.svg|coat=i:d/clothes-coat.svg|scarf=i:d/clothes-scarf.svg|gloves=i:d/clothes-gloves.svg|socks=i:d/clothes-socks.svg|cap=i:d/clothes-cap.svg|hat=i:d/clothes-hat.svg|shoes=i:d/clothes-shoes.svg|trainers=i:d/clothes-trainers.svg|boots=i:d/clothes-boots.svg|glasses=i:d/clothes-glasses.svg|shirt=i:d/clothes-shirt.svg|swimsuit=i:d/clothes-swimsuit.svg|sunglasses=i:d/clothes-sunglasses.svg|flip-flops=i:d/clothes-flip-flops.svg") },
   christmas: { nom: "Christmas 🎄", items: T("Christmas tree=🎄|Father Christmas=🎅|present=🎁|star=⭐|bell=🔔|reindeer=🦌|snowman=☃️|candle=🕯️|snowflake=❄️|sleigh=🛷|elf=🧝|angel=👼|stocking=🧦") },
   animals: { nom: "Animals 🐶", items: T("dog=🐶|cat=🐱|rabbit=🐰|bird=🐦|fish=🐟|horse=🐴|cow=🐮|pig=🐷|sheep=🐑|chicken=🐔|lion=🦁|elephant=🐘|monkey=🐵|mouse=🐭|frog=🐸|duck=🦆|bear=🐻|tiger=🐯|giraffe=🦒|zebra=🦓|snake=🐍|tortoise=🐢|owl=🦉|fox=🦊|bee=🐝|butterfly=🦋|spider=🕷️|shark=🦈|penguin=🐧|dolphin=🐬") },
   food: { nom: "Food 🍎", items: T("apple=🍎|banana=🍌|bread=🍞|cheese=🧀|pizza=🍕|egg=🥚|milk=🥛|strawberry=🍓|orange=🍊|carrot=🥕|cake=🍰|chocolate=🍫|chips=🍟|ice cream=🍦|pasta=🍝|sandwich=🥪|tomato=🍅|potato=🥔|grapes=🍇|pear=🍐|cherries=🍒|lemon=🍋|rice=🍚|honey=🍯|biscuit=🍪|sweets=🍬|juice=🧃|soup=🍲") },
   body: { nom: "My body 👂", items: T("eye=👁️|ear=👂|nose=👃|mouth=👄|hand=✋|foot=🦶|leg=🦵|arm=💪|tooth=🦷|tongue=👅|bone=🦴|brain=🧠|heart=❤️") },
   weather: { nom: "Weather ☀️", items: T("sunny=☀️|rainy=🌧️|snowy=🌨️|cloudy=☁️|windy=🌬️|stormy=⛈️|foggy=🌁|rainbow=🌈|hot=🥵|cold=🥶|lightning=⚡") },
-  family: { nom: "Family 👪", items: T("mum=i:family-mum.webp|dad=i:family-dad.webp|sister=i:family-sister.webp|brother=i:family-brother.webp|grandma=i:family-grandma.webp|grandpa=i:family-grandpa.webp|baby=👶|aunt=i:family-aunt.webp|uncle=i:family-uncle.webp|cousin=i:family-cousin.webp") },
+  family: { nom: "Family 👪", items: T("mum=i:d/family-mum.svg|dad=i:d/family-dad.svg|sister=i:d/family-sister.svg|brother=i:d/family-brother.svg|grandma=i:d/family-grandma.svg|grandpa=i:d/family-grandpa.svg|baby=i:d/family-baby.svg|aunt=i:d/family-aunt.svg|uncle=i:d/family-uncle.svg|cousin=i:d/family-cousin.svg") },
   school: { nom: "School ✏️", items: T("pencil=✏️|pen=🖊️|ruler=📏|book=📕|scissors=✂️|schoolbag=🎒|notebook=📓|crayon=🖍️|chair=🪑|computer=💻|clock=🕒|map=🗺️|paintbrush=🖌️|paper=📄|paper clip=📎|teacher=🧑‍🏫") },
   months: { nom: "Months 🗓️", items: T("January=fr:janvier|February=fr:février|March=fr:mars|April=fr:avril|May=fr:mai|June=fr:juin|July=fr:juillet|August=fr:août|September=fr:septembre|October=fr:octobre|November=fr:novembre|December=fr:décembre") },
   seasons: { nom: "Seasons 🍁", items: T("spring=🌷|summer=🏖️|autumn=🍁|winter=⛄") },
@@ -155,7 +155,7 @@ function anglais(el) {
       </div>
       <div class="tool-top wrap"><div class="seg">${[["flash", "🃏 Flashcards"], ["memory", "🧠 Memory"], ["morpion", "⭕ Morpion"], ["kim", "🙈 What's missing?"], ["gw", "🕵️ Guess who?"], ["tirage", "🎲 Mot au hasard"]].map(([k, v]) => `<button data-jeu="${k}" class="${jeu === k ? "on" : ""}">${v}</button>`).join("")}</div></div>
       <div class="en-jeu en-th-${theme}">${vue()}</div>
-      <p class="en-credit">Illustrations : Microsoft Fluent Emoji (MIT)</p>`;
+      ${items().some(([, g]) => !/^(#|n:|fr:|i:)/.test(g)) ? `<p class="en-credit">Illustrations : Microsoft Fluent Emoji (MIT)</p>` : ""}`;
   };
   el.onclick = (e) => {
     const t = e.target.closest("button"); if (!t) return;
