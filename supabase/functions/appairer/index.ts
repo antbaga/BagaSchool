@@ -1,0 +1,42 @@
+// BagaSchool : échange un code de liaison (QR) contre une session, pour un appareil pas encore connecté.
+// Le code a été « prêté » par un appareil connecté du même compte (table public.appairages, voir supabase/appairage.sql).
+// Réponses : { token_hash, email } si le code est prêt ; { attente: true } s'il n'a pas encore été approuvé ;
+// { erreur } sinon. Le client termine avec auth.verifyOtp({ token_hash, type: "magiclink" }).
+// Déployée sans vérification de JWT : l'appareil qui appelle n'est justement pas connecté.
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const rep = (corps: unknown, status = 200) =>
+  new Response(JSON.stringify(corps), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (req.method !== "POST") return rep({ erreur: "methode" }, 405);
+  let code = "";
+  try { code = String((await req.json())?.code ?? ""); } catch { /* corps vide */ }
+  if (!/^[a-z0-9]{16,64}$/.test(code)) return rep({ erreur: "code" }, 400);
+
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  // Prend le code s'il est valable et pas encore utilisé (en une seule écriture : un code ne sert qu'une fois).
+  const { data: lignes, error } = await admin.from("appairages")
+    .update({ utilise_le: new Date().toISOString() })
+    .eq("code", code).is("utilise_le", null).gt("expire_le", new Date().toISOString())
+    .select("user_id");
+  if (error) return rep({ erreur: "serveur" }, 500);
+  if (!lignes?.length) {
+    const { data: existe } = await admin.from("appairages").select("utilise_le, expire_le").eq("code", code).maybeSingle();
+    if (!existe) return rep({ attente: true });
+    return rep({ erreur: existe.utilise_le ? "utilise" : "expire" });
+  }
+  const { data: u, error: eu } = await admin.auth.admin.getUserById(lignes[0].user_id);
+  if (eu || !u?.user?.email) return rep({ erreur: "compte" }, 500);
+  const { data: lien, error: el } = await admin.auth.admin.generateLink({ type: "magiclink", email: u.user.email });
+  if (el || !lien?.properties?.hashed_token) return rep({ erreur: "lien" }, 500);
+  return rep({ token_hash: lien.properties.hashed_token, email: u.user.email });
+});

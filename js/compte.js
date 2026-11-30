@@ -32,6 +32,9 @@ export function messageErreur(e) {
   if (/invalid.*email|email.*invalid/i.test(m)) return "Adresse e-mail invalide.";
   if (/rate limit|too many/i.test(m)) return "Trop d'essais. Réessaie dans quelques minutes.";
   if (/failed to fetch|network|load failed/i.test(m)) return "Pas de connexion internet. Réessaie quand tu es en ligne.";
+  if (/LIAISON_utilise/.test(m)) return "Ce QR code a déjà servi. Affiche-en un nouveau sur l'autre appareil.";
+  if (/LIAISON_expire/.test(m)) return "Ce QR code a expiré (il dure 3 minutes). Affiche-en un nouveau sur l'autre appareil.";
+  if (/LIAISON_|appairage|appairer/i.test(m)) return "La liaison par QR code n'est pas encore activée sur le serveur. Connecte-toi avec ton e-mail et ton mot de passe.";
   if (/ADMIN_SEULEMENT/.test(m)) return "Réservé à l'administratrice.";
   if (/TROP_DE_PARTAGES/.test(m)) return "Tu as déjà 30 liens de partage actifs. Supprimes-en un pour en créer un nouveau.";
   if (/creer_partage|lire_partage|relation .*partages/i.test(m)) return "Le partage n'est pas encore activé sur le serveur (script supabase/partages.sql à lancer).";
@@ -82,6 +85,27 @@ export async function supprimerCompte() {
 export async function signalerPresence(version) {
   const c = await client(); if (!c) return;
   await c.rpc("je_suis_la", { p_version: version }).then(() => {}, () => {});
+}
+
+// ---------- liaison d'appareils par QR code (supabase/appairage.sql + fonction Edge « appairer ») ----------
+// Code affiché par un appareil connecté : l'autre appareil le scanne et reçoit le compte.
+export async function creerCodeLiaison() { const c = await client(); return verif(await c.rpc("creer_appairage")); }
+// Code affiché par un appareil pas encore connecté : un appareil connecté le scanne et lui prête le compte.
+export async function approuverCodeLiaison(code) { const c = await client(); return verif(await c.rpc("approuver_appairage", { p_code: code })); }
+export async function codeLiaisonUtilise(code) { const c = await client(); return verif(await c.rpc("appairage_utilise", { p_code: code })) === true; }
+export const nouveauCodeLocal = () => [...crypto.getRandomValues(new Uint8Array(18))].map((b) => b.toString(16).padStart(2, "0")).join("");
+// Échange un code contre une session. Renvoie "ok", "attente" (pas encore approuvé) ou lève une erreur.
+export async function utiliserCodeLiaison(code) {
+  const c = await client();
+  const { data, error } = await c.functions.invoke("appairer", { body: { code } });
+  if (error) {
+    let corps = null; try { corps = await error.context?.json?.(); } catch {}
+    throw new Error(corps?.erreur ? "LIAISON_" + corps.erreur : "LIAISON_INDISPONIBLE");
+  }
+  if (data?.attente) return "attente";
+  if (data?.erreur) throw new Error("LIAISON_" + data.erreur);
+  verif(await c.auth.verifyOtp({ token_hash: data.token_hash, type: "magiclink" }));
+  return "ok";
 }
 
 // ---------- avis ----------

@@ -36,8 +36,9 @@ import { grilleHoraire, fusionQLM, SOURCE_HORAIRES, LIEN_HORAIRES, TOTAL_HEBDO }
 import { initInstallation, estInstallee, contenuInstallation, lancerInstallation, plateforme } from "./installer.js";
 import { picto } from "./pictos.js";
 import { viewMonTableau } from "./montableau.js";
+import { panneauLiaison, scanner, viewLier, autreAppareil } from "./liaison.js";
 
-export const VERSION = "0.50";
+export const VERSION = "0.51";
 
 // ---------- état ----------
 let state = {};
@@ -1201,7 +1202,7 @@ async function viewReglages() {
   };
   $("#demo").onclick = async () => { if (confirm("Ajouter des données d'exemple ?")) { await loadDemo(); location.hash = "#/accueil"; } };
   $("#wipe").onclick = async () => {
-    if (!confirm(syncActif() ? "Effacer toutes les données de cet appareil ? Tes préparations restent dans ton compte et reviendront ici ; les élèves, évaluations, l'appel et « Mes documents » seront perdus. Exporte une sauvegarde avant si besoin." : "Effacer toutes les données de cet appareil, y compris « Mes documents » ? Exporte une sauvegarde avant si besoin.")) return;
+    if (!confirm(syncActif() ? "Effacer toutes les données de cet appareil ? Tes données restent dans ton compte et reviendront ici ; seuls les fichiers de « Mes documents » seront perdus. Exporte une sauvegarde avant si besoin." : "Effacer toutes les données de cet appareil, y compris « Mes documents » ? Exporte une sauvegarde avant si besoin.")) return;
     const connecte = syncActif();
     await oublier(); await db.clear(); await res.toutSupprimer().catch(() => {}); state = await db.loadAll(); rebuildComp(); backup.handle = null; backup.etat = "off";
     if (connecte) lancerSync();
@@ -1239,7 +1240,8 @@ function viewAccueil() {
   const dateTxt = now.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
   app.innerHTML = `
     ${rappelSauvegarde()}
-    ${carteDemarrage() || `<div id="accCompte"></div>`}
+    <div id="accCompte"></div>
+    ${carteDemarrage()}
     <section class="hello"><h2>Bonjour !</h2><p>Nous sommes ${esc(dateTxt)}.${(() => { const st = statutJour(localISO(now)); if (st && st.type !== "weekend") return ` ${esc(st.nom)} ${picto("palmtree")}`; const v = prochainesVacances(localISO(now)); return v ? ` Vacances ${v.nom} dans ${v.jours} jour${v.jours > 1 ? "s" : ""}.` : ""; })()}</p></section>
     <div class="home-grid">
       <section class="panel">
@@ -1271,15 +1273,15 @@ function viewAccueil() {
   brancherDemarrage();
   carteCompte();
 }
-// Rappel discret pour se connecter (ex. app installée sur iPhone, qui ne partage pas la connexion de Safari).
+// Sans compte, les données ne sont que sur cet appareil : on le rappelle (masquable une semaine).
+// Utile aussi pour l'app installée sur iPhone, qui ne partage pas la connexion de Safari.
 async function carteCompte() {
-  if (!compte.configure() || localStorage.getItem("bagaschool-carte-compte")) return;
+  if (!compte.configure() || Date.now() - (+localStorage.getItem("bagaschool-carte-compte") || 0) < 7 * 864e5) return;
   const s = await compte.session().catch(() => null);
   const box = $("#accCompte"); if (s || !box) return;
-  if (box.closest(".demarrage")) { box.innerHTML = `<a href="#/connexion">${picto("key-round")} J'ai déjà un compte</a>`; return; }
-  box.innerHTML = `<div class="aide-card acc-compte">${picto("key-round")} <span><b>Tu as un compte ?</b> Connecte-toi pour retrouver tes préparations sur cet appareil.</span>
-    <a class="btn primary" href="#/connexion">Me connecter</a><button class="inst-x" aria-label="Masquer" id="accX">✕</button></div>`;
-  $("#accX").onclick = () => { localStorage.setItem("bagaschool-carte-compte", "1"); box.innerHTML = ""; };
+  box.innerHTML = `<div class="aide-card acc-compte">${picto("save")} <span><b>Tes données sont seulement sur cet appareil.</b> Connecte-toi à ton compte pour les sauvegarder et les retrouver sur ton ordinateur et ton téléphone.</span>
+    <a class="btn primary" href="#/connexion">Me connecter</a><a class="btn ghost" href="#/lier">${picto("camera")} Avec mon ${autreAppareil()}</a><button class="inst-x" aria-label="Masquer" id="accX">${picto("x")}</button></div>`;
+  $("#accX").onclick = () => { localStorage.setItem("bagaschool-carte-compte", String(Date.now())); box.innerHTML = ""; };
 }
 
 // ---------- AU TABLEAU (outils) ----------
@@ -2392,7 +2394,7 @@ function majEtatSync(e) {
 let rafraichirEnAttente = false;
 function rafraichir() {
   const v = document.body.dataset.view;
-  if (["outils", "montableau", "imprimer", "telecommande", "connexion", "inscription", "bienvenue", "admin"].includes(v)) return;
+  if (["outils", "montableau", "imprimer", "telecommande", "connexion", "inscription", "bienvenue", "lier", "admin"].includes(v)) return;
   const f = document.activeElement;
   const ecrit = f && app.contains(f) && (f.matches("input:not([type=checkbox]):not([type=radio]),textarea,select") );
   if (ecrit || !modal.hidden) { rafraichirEnAttente = true; return; }
@@ -2412,17 +2414,16 @@ async function remplirCompte(box) {
   const u = await compte.utilisateur().catch(() => null);
   if (!box.isConnected) return;
   if (!u) {
-    box.innerHTML = `<p>Avec un compte, tu retrouves tes préparations (emploi du temps, fiches, programmations, devoirs, remplacements…) sur ton ordinateur et ton téléphone, et ton téléphone devient la télécommande du tableau.</p>
-      <p class="hint">${picto("lock")} Les prénoms des élèves, les évaluations et l'appel ne quittent jamais cet appareil.</p>
-      <div class="row"><a class="btn primary" href="#/connexion">Se connecter</a><a class="btn ghost" href="#/inscription">J'ai un code d'invitation</a><button class="ghost" id="cScan">${picto("camera")} Scanner le QR code de mon ordinateur</button></div>`;
+    box.innerHTML = `<p><b>Sans compte, tes données sont seulement sur cet appareil.</b> Avec un compte, elles sont sauvegardées et tu les retrouves sur ton ordinateur et ton téléphone. Ton téléphone devient aussi la télécommande du tableau.</p>
+      <div class="row"><a class="btn primary" href="#/connexion">Se connecter</a><a class="btn ghost" href="#/inscription">J'ai un code d'invitation</a><a class="btn ghost" href="#/lier">${picto("camera")} Relier à mon ${autreAppareil()} (QR code)</a></div>`;
     return;
   }
   const admin = await compte.estAdmin();
   if (!box.isConnected) return;
   box.innerHTML = `<p>Connectée avec <b>${esc(u.email)}</b>. <span class="hint" id="syEtat">${texteEtatSync()}</span></p>
-    <div class="row"><button class="primary" id="cQR">${picto("smartphone")} Connecter un autre appareil (QR code)</button><button class="ghost" id="cScan">${picto("camera")} Scanner un QR code</button><a class="btn ghost" href="#/telecommande">Télécommande</a></div>
+    <div class="row"><button class="primary" id="cQR">${picto("monitor-smartphone")} Relier mon ${autreAppareil()} (QR code)</button><button class="ghost" id="cScan">${picto("camera")} Scanner un QR code</button><a class="btn ghost" href="#/telecommande">Télécommande</a></div>
     <div class="row"><button class="ghost" id="cMdp">Changer de mot de passe</button><button class="ghost" id="cOut">Se déconnecter</button>${admin ? `<a class="btn ghost" href="#/admin">${picto("settings")} Administration</a>` : ""}</div>
-    <p class="hint">Synchronisé : emploi du temps, programmations, fiches, modèles, cahier journal, devoirs, cahier au tableau, flashcards, remplacements, réglages. Jamais envoyé : élèves, fiches élèves, évaluations, appel, APC, comportement.</p>
+    <p class="hint">Synchronisé : toutes tes données (préparations, élèves, évaluations, appel…), sauf les fichiers de « Mes documents » qui restent sur chaque appareil. Version de test : les données sont stockées sur un serveur en Europe, sans chiffrement de bout en bout.</p>
     <details class="hint"><summary>Supprimer mon compte</summary><p>Supprime ton compte et toutes les données copiées sur le serveur. Les données de cet appareil restent ici.</p><button class="danger" id="cDel">Supprimer définitivement mon compte</button></details>`;
 }
 function texteEtatSync() {
@@ -2444,7 +2445,7 @@ async function actionCompte(t) {
       <div class="actions col"><button class="primary" id="o1">Se déconnecter et garder les données sur cet appareil</button><button class="ghost" id="o2">Se déconnecter et effacer les données de cet appareil</button><button data-close class="ghost">Annuler</button></div>`, (m) => {
       m.querySelector("#o1").onclick = async () => { closeModal(true); await oublier(); await compte.deconnecter(); route(); };
       m.querySelector("#o2").onclick = async () => {
-        if (!confirm("Effacer toutes les données de cet appareil, y compris les élèves, les évaluations et l'appel (qui ne sont pas dans ton compte) ?")) return;
+        if (!confirm("Effacer toutes les données de cet appareil ? Elles restent dans ton compte et reviendront à ta prochaine connexion.")) return;
         closeModal(true); await oublier(); await compte.deconnecter(); await db.clear(); state = await db.loadAll(); rebuildComp(); route();
       };
     });
@@ -2458,41 +2459,13 @@ async function actionCompte(t) {
   }
   return false;
 }
+const ctxLiaison = () => ({ compte, qrcode, openModal, closeModal, esc, lancerSync, introVue: () => !!state.reglages._introVue });
 function afficherQR() {
-  compte.utilisateur().then((u) => {
-    if (!u) return;
-    const lien = `${location.origin}${location.pathname}#/connexion/${encodeURIComponent(u.email)}`;
-    const qr = qrcode(0, "M"); qr.addData(lien); qr.make();
-    openModal(`<h2>Connecter un autre appareil</h2>
-      <p>Sur le téléphone, scanne ce code avec l'appareil photo (ou dans BagaSchool : Réglages > « Scanner un QR code »). BagaSchool s'ouvre avec ton adresse déjà remplie : il ne reste qu'à taper ton mot de passe.</p>
-      <div class="qr">${qr.createSvgTag({ cellSize: 6, margin: 3, scalable: true })}</div>
-      <p class="hint">Le code contient seulement ton adresse e-mail, pas ton mot de passe.</p>
-      <div class="actions"><button data-close class="primary">Terminé</button></div>`);
+  openModal(`<h2>Relier mon ${autreAppareil()}</h2><div id="mLi"></div><div class="actions"><button data-close class="primary">Terminé</button></div>`, (m) => {
+    panneauLiaison(m.querySelector("#mLi"), ctxLiaison(), { connecte: true });
   });
 }
-async function scannerQR() {
-  openModal(`<h2>Scanner le QR code</h2><p class="hint">Vise le QR code affiché sur ton ordinateur (Réglages > Mon compte > Connecter un autre appareil).</p>
-    <div class="scan"><video id="scv" playsinline muted></video></div><p class="hint" id="scm"></p>
-    <div class="actions"><button data-close class="ghost">Annuler</button></div>`, null, () => { stop(); });
-  let stream = null, timer = null;
-  const stop = () => { clearInterval(timer); stream?.getTracks().forEach((t) => t.stop()); };
-  try {
-    if (!window.jsQR) await new Promise((ok, ko) => { const s = document.createElement("script"); s.src = "js/vendor/jsQR.js"; s.onload = ok; s.onerror = ko; document.head.append(s); });
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-    const v = $("#scv"); if (!v) return stop();
-    v.srcObject = stream; await v.play();
-    const c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true });
-    timer = setInterval(() => {
-      if (!v.videoWidth) return;
-      c.width = v.videoWidth; c.height = v.videoHeight; g.drawImage(v, 0, 0);
-      const r = window.jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: "dontInvert" });
-      const m = r?.data.match(/#\/connexion\/([^\s#]+)/);
-      if (m) { stop(); closeModal(true); location.hash = `#/connexion/${m[1]}`; }
-    }, 250);
-  } catch (e) {
-    stop(); const m = $("#scm"); if (m) m.textContent = "Impossible d'utiliser l'appareil photo ici. Utilise l'appareil photo du téléphone, ou connecte-toi avec ton e-mail et ton mot de passe.";
-  }
-}
+const scannerQR = () => scanner(ctxLiaison(), { surConnecte: () => route() });
 function pasConfigure() { app.innerHTML = `<div class="sheet"><h2>Comptes</h2><p>Les comptes ne sont pas encore activés sur cette version. BagaSchool fonctionne sans compte, sur cet appareil.</p><a class="btn ghost" href="#/accueil">Retour</a></div>`; }
 async function viewConnexion(emailPre) {
   if (!compte.configure()) return pasConfigure();
@@ -2509,6 +2482,7 @@ async function viewConnexion(emailPre) {
     </form>
     <p class="hint">Les préparations déjà présentes sur cet appareil seront ajoutées à ton compte (rien n'est effacé).</p>
     <p>Pas encore de compte ? <a href="#/inscription">J'ai un code d'invitation</a></p>
+    <p>Déjà connectée sur ton ${autreAppareil()} ? <a href="#/lier">${picto("camera")} Relier cet appareil avec un QR code</a></p>
     <p class="hint">Mot de passe oublié ? Demande un mot de passe provisoire à la personne qui t'a invitée, puis change-le dans Réglages.</p>
   </div>`;
   if (email) app.querySelector("[name=mdp]").focus();
@@ -2530,7 +2504,7 @@ async function viewInscription(codePre) {
       <label>Code d'invitation<input name="code" required autocomplete="off" autocapitalize="characters" value="${esc(codePre ? decodeURIComponent(codePre) : "")}" placeholder="BAGA-XXXXXXXX"></label>
       <label>Adresse e-mail<input name="email" type="email" autocomplete="username" required></label>
       <label>Mot de passe (8 caractères minimum)<input name="mdp" type="password" autocomplete="new-password" minlength="8" required></label>
-      <label class="check"><input type="checkbox" name="ok" required> J'ai compris : mes préparations sont copiées sur un serveur en Europe pour être synchronisées. Les prénoms des élèves, les évaluations et l'appel restent sur mes appareils.</label>
+      <label class="check"><input type="checkbox" name="ok" required> J'ai compris : mes données (préparations, élèves, évaluations) sont enregistrées sur un serveur en Europe pour être sauvegardées et synchronisées entre mes appareils.</label>
       <p class="err" id="err"></p>
       <button class="primary big">Créer mon compte</button>
     </form>
@@ -2548,19 +2522,28 @@ async function viewInscription(codePre) {
   };
 }
 
-// ---------- BIENVENUE (lien d'invitation des alpha-testeurs) ----------
-// Parcours guidé ouvert par le lien #/bienvenue/<code> : présentation, compte (code déjà rempli),
-// réglages de base, installation, petit tour. Chaque étape peut être passée.
+// ---------- BIENVENUE (premier lancement et lien d'invitation) ----------
+// Parcours guidé : présentation, compte (fortement conseillé : c'est ce qui sauvegarde les données),
+// installation, liaison avec l'autre appareil (QR code), réglages de la classe, petit tour.
+// S'ouvre au premier lancement sans compte, ou par le lien #/bienvenue/<code> (code d'invitation déjà rempli).
+// Chaque étape peut être passée.
 async function viewBienvenue(codePre) {
   const code = codePre ? decodeURIComponent(codePre).trim().toUpperCase() : "";
   const p = plateforme();
-  const etapes = ["salut", "compte", "classe", ...(estInstallee() ? [] : ["installer"]), "tour"];
-  let i = 0, compteFait = !!(compte.configure() && await compte.utilisateur().catch(() => null)), compteExistant = compteFait, codeOk = null;
+  const autre = autreAppareil();
+  let compteFait = !!(compte.configure() && await compte.utilisateur().catch(() => null)), compteExistant = compteFait, codeOk = null, lieFait = false;
   if (code && compte.configure() && !compteFait) codeOk = await compte.codeValide(code).catch(() => null);
+  // La liaison n'a de sens qu'avec un compte, et pas juste après avoir relié cet appareil par QR.
+  const etapes = () => ["salut", "compte", ...(estInstallee() ? [] : ["installer"]), ...(compteFait && !lieFait ? ["lier"] : []), "classe", "tour"];
+  let nomEtape = "salut";
+  const idx = () => Math.max(0, etapes().indexOf(nomEtape));
+  const aller = (d) => { const L = etapes(); nomEtape = L[Math.min(L.length - 1, Math.max(0, idx() + d))]; };
   const fin = () => { state.reglages._introVue = true; save("reglages"); location.replace("#/accueil"); };
-  const points = () => `<div class="bv-pts" aria-hidden="true">${etapes.map((_, k) => `<span class="${k === i ? "on" : k < i ? "fait" : ""}"></span>`).join("")}</div>`;
-  const nav = (suivant = "Continuer", passer = true) => `<div class="bv-nav">${i > 0 ? `<button class="ghost" data-bv="prec">Retour</button>` : "<span></span>"}
-    <div class="row">${passer ? `<button class="ghost" data-bv="passer">Passer</button>` : ""}<button class="primary big" data-bv="suiv">${suivant}</button></div></div>`;
+  const points = () => `<div class="bv-pts" aria-hidden="true">${etapes().map((_, k) => `<span class="${k === idx() ? "on" : k < idx() ? "fait" : ""}"></span>`).join("")}</div>`;
+  const nav = (suivant = "Continuer", passer = true, passerTxt = "Passer") => `<div class="bv-nav">${idx() > 0 ? `<button class="ghost" data-bv="prec">Retour</button>` : "<span></span>"}
+    <div class="row">${passer ? `<button class="ghost" data-bv="passer">${passerTxt}</button>` : ""}${suivant ? `<button class="primary big" data-bv="suiv">${suivant}</button>` : ""}</div></div>`;
+  const caseServeur = `<label class="check"><input type="checkbox" name="ok" required> J'ai compris : mes données sont enregistrées sur un serveur en Europe pour être sauvegardées et synchronisées entre mes appareils.</label>`;
+  const sansCompte = `<p class="hint bv-sans">${picto("triangle-alert")} Sans compte, tes données restent seulement sur cet appareil : si tu le changes ou si tu effaces le navigateur, elles sont perdues.</p>`;
 
   const ecrans = {
     salut: () => `<div class="bv-hero">${ico("bienvenue")}</div><h2>Bienvenue dans BagaSchool !</h2>
@@ -2569,28 +2552,39 @@ async function viewBienvenue(codePre) {
         <li><span>${ico("sec-aujourdhui")}</span><div><b>Aujourd'hui</b> : ta journée, le cahier journal, l'appel, les devoirs.</div></li>
         <li><span>${ico("sec-tableau")}</span><div><b>Au tableau</b> : des outils à projeter (minuteur, rituels, calcul posé, jeux…).</div></li>
         <li><span>${ico("sec-preparer")}</span><div><b>Préparer</b> : programmations, emploi du temps, fiches, exercices à imprimer.</div></li>
-        <li><span>${ico("sec-eleves")}</span><div><b>Mes élèves</b> : évaluations, résultats, APC. Ces données restent sur tes appareils.</div></li>
-        <li><span>${ico("aide")}</span><div><b>Ordinateur et téléphone</b> : tes préparations te suivent, et le téléphone sert de télécommande.</div></li>
+        <li><span>${ico("sec-eleves")}</span><div><b>Mes élèves</b> : évaluations, résultats, APC.</div></li>
+        <li><span>${ico("telecommande")}</span><div><b>Ordinateur et téléphone</b> : avec ton compte, tout est sauvegardé et te suit sur tes appareils, et le téléphone sert de télécommande.</div></li>
       </ul>
       <p class="hint">C'est une version de test : il peut rester des bugs. Le bouton <b>${picto("message-circle")} Donner mon avis</b> (dans Moi) est là pour tout nous dire.</p>
       ${nav("C'est parti", false)}`,
     compte: () => {
       if (!compte.configure()) return `<h2>Ton compte</h2><p>Les comptes ne sont pas disponibles sur cette version. Tout fonctionne sur cet appareil.</p>${nav()}`;
-      if (compteFait) return `<div class="bv-hero">${ico("pret")}</div><h2>Ton compte est prêt</h2><p>Tes préparations seront enregistrées dans ton compte et synchronisées sur tes appareils.</p>${nav()}`;
-      return `<h2>Crée ton compte</h2>
-        <p class="bv-lead">Il te servira à retrouver tes préparations sur ton ordinateur et ton téléphone.</p>
-        ${code ? (codeOk === false ? `<p class="err">Ce lien d'invitation n'est plus valable (déjà utilisé ou expiré). Demande un nouveau lien à la personne qui te l'a envoyé.</p>` : `<p class="bv-code">${picto("ticket")} Invitation <b>${esc(code)}</b></p>`) : ""}
+      if (compteFait) return `<div class="bv-hero">${ico("pret")}</div><h2>Ton compte est prêt</h2><p class="bv-lead">Tes données sont sauvegardées dans ton compte et synchronisées sur tes appareils.</p>${nav("Continuer", false)}`;
+      if (code && codeOk !== false) return ecrans.creer();
+      return `<div class="bv-hero">${ico("pret")}</div><h2>Sauvegarde tes données</h2>
+        <p class="bv-lead">Crée ton compte : tes préparations, ta classe et tes réglages sont sauvegardés, et tu les retrouves sur ton ordinateur et ton téléphone.</p>
+        ${code && codeOk === false ? `<p class="err">Ce lien d'invitation n'est plus valable (déjà utilisé ou expiré). Demande un nouveau lien à la personne qui te l'a envoyé.</p>` : ""}
+        <div class="bv-choix">
+          <button class="bv-opt prim" data-bv="creer"><span>${picto("ticket")}</span><b>Créer mon compte</b><small>Avec le code d'invitation que tu as reçu.</small></button>
+          <button class="bv-opt" data-bv="login"><span>${picto("key-round")}</span><b>J'ai déjà un compte</b><small>Je me connecte avec mon e-mail.</small></button>
+          <button class="bv-opt" data-bv="lierEntrant"><span>${picto("camera")}</span><b>Mon compte est sur mon ${autre}</b><small>Je relie cet appareil avec un QR code, sans mot de passe.</small></button>
+        </div>
+        ${sansCompte}
+        ${nav("", true, "Continuer sans compte")}`;
+    },
+    creer: () => `<h2>Crée ton compte</h2>
+        <p class="bv-lead">Pour sauvegarder tes données et les retrouver sur ton ordinateur et ton téléphone.</p>
+        ${code && codeOk !== false ? `<p class="bv-code">${picto("ticket")} Invitation <b>${esc(code)}</b></p>` : ""}
         <form id="bvF" class="bv-form">
           ${code && codeOk !== false ? `<input type="hidden" name="code" value="${esc(code)}">` : `<label>Code d'invitation<input name="code" required autocomplete="off" autocapitalize="characters" placeholder="BAGA-XXXXXXXX"></label>`}
           <label>Adresse e-mail<input name="email" type="email" autocomplete="username" required></label>
           <label>Choisis un mot de passe (8 caractères minimum)<input name="mdp" type="password" autocomplete="new-password" minlength="8" required></label>
-          <label class="check"><input type="checkbox" name="ok" required> J'ai compris : mes préparations sont copiées sur un serveur en Europe. Les prénoms des élèves, les évaluations et l'appel restent sur mes appareils.</label>
+          ${caseServeur}
           <p class="err" id="bvErr"></p>
           <button class="primary big">Créer mon compte</button>
         </form>
-        <p class="hint">Déjà un compte ? <a href="#" data-bv="login">Me connecter</a></p>
-        ${nav("Continuer sans compte")}`;
-    },
+        <p class="hint">Déjà un compte ? <a href="#" data-bv="login">Me connecter</a> · <a href="#" data-bv="lierEntrant">Relier à mon ${autre} (QR code)</a></p>
+        ${code && codeOk !== false ? sansCompte + nav("", true, "Continuer sans compte") : `<div class="bv-nav"><button class="ghost" data-bv="choix">Retour</button><span></span></div>`}`,
     login: () => `<h2>Me connecter</h2>
       <form id="bvL" class="bv-form">
         <label>Adresse e-mail<input name="email" type="email" autocomplete="username" required></label>
@@ -2598,20 +2592,28 @@ async function viewBienvenue(codePre) {
         <p class="err" id="bvErr"></p>
         <button class="primary big">Se connecter</button>
       </form>
-      <p class="hint"><a href="#" data-bv="inscr">Je n'ai pas encore de compte</a></p>`,
-    classe: () => {
-      return `<h2>Ta classe</h2>
-        <p class="bv-lead">Quelques réglages pour que l'app colle à ta classe. Tu pourras les changer dans Moi › Réglages.</p>
-        ${champsProfil()}
-        ${!compteExistant && !state.edt.length && !state.fiches.length ? `<label class="check bv-ex"><input type="checkbox" id="bvDemo"> Ajouter des exemples pour découvrir (emploi du temps, fiches, élèves fictifs). Tu pourras tout effacer.</label>` : ""}
-        ${nav()}`;
-    },
+      <p class="hint">Mot de passe oublié ? Demande un mot de passe provisoire à la personne qui t'a invitée.</p>
+      <div class="bv-nav"><button class="ghost" data-bv="choix">Retour</button><span></span></div>`,
+    lierEntrant: () => `<h2>Relier cet appareil à ton compte</h2>
+      <p class="bv-lead">Ton ${autre} est déjà connecté ? Il suffit d'un QR code.</p>
+      <div id="bvLi"></div>
+      <div class="bv-nav"><button class="ghost" data-bv="choix">Retour</button><span></span></div>`,
     installer: () => `<h2>Installe l'app</h2>
       <p class="bv-lead">BagaSchool s'ouvre alors comme une vraie app, en plein écran, même sans internet.</p>
       <div class="bv-inst">${contenuInstallation()}</div>
-      ${p.os === "ios" && compteFait ? `<p class="hint">Sur iPhone et iPad, l'app installée ne partage pas la connexion de Safari : à la première ouverture, touche <b>Me connecter</b> et tape ton e-mail et ton mot de passe.</p>` : ""}
-      <p class="hint">Pense aussi à ton ${p.os === "pc" ? "téléphone" : "ordinateur"} : connecte-toi avec le même e-mail sur <b>${esc(location.host + location.pathname)}</b>.</p>
+      ${p.os === "ios" && compteFait ? `<p class="hint">Sur iPhone et iPad, l'app installée ne partage pas la connexion de Safari : à la première ouverture, touche <b>Me connecter</b>, ou relie-la à ton ordinateur avec le QR code (Moi › Lier un appareil).</p>` : ""}
+      <p class="hint">Fais-le aussi sur ton ${autre} : ouvre <b>${esc(location.host + location.pathname)}</b>.</p>
       ${nav()}`,
+    lier: () => `<h2>Relie ton ${autre}</h2>
+      <p class="bv-lead">Pour retrouver tes données sur ton ${autre}, et utiliser ton téléphone comme télécommande du tableau.</p>
+      <div id="bvLi"></div>
+      <p class="hint">Tu pourras le faire plus tard : Moi › Lier un appareil.</p>
+      ${nav()}`,
+    classe: () => `<h2>Ta classe</h2>
+        <p class="bv-lead">Quelques réglages pour que l'app colle à ta classe. Tu pourras les changer dans Moi › Réglages.</p>
+        ${champsProfil()}
+        ${!compteExistant && !state.edt.length && !state.fiches.length ? `<label class="check bv-ex"><input type="checkbox" id="bvDemo"> Ajouter des exemples pour découvrir (emploi du temps, fiches, élèves fictifs). Tu pourras tout effacer.</label>` : ""}
+        ${nav()}`,
     tour: () => `<div class="bv-hero">${ico("fete")}</div><h2>C'est prêt !</h2>
       <p class="bv-lead">Par où commencer :</p>
       <div class="bv-tour">
@@ -2624,28 +2626,31 @@ async function viewBienvenue(codePre) {
       <div class="bv-nav"><button class="ghost" data-bv="prec">Retour</button><button class="primary big" data-bv="fin">Commencer</button></div>`,
   };
 
-  let vue = null; // écran affiché hors étapes (connexion)
+  let vue = null; // écran du compte affiché hors étapes (créer, connexion, liaison entrante)
+  const compteOk = (existant, parQR = false) => { compteFait = true; if (existant) compteExistant = true; if (parQR) lieFait = true; vue = null; compte.signalerPresence(VERSION); aller(1); dessiner(); };
   const dessiner = () => {
-    const nom = vue ?? etapes[i];
+    const nom = vue ?? nomEtape;
     app.innerHTML = `<div class="sheet bv">${points()}${ecrans[nom]()}</div>`;
     window.scrollTo(0, 0);
-    app.querySelector("input:not([type=hidden]):not([type=checkbox])")?.focus({ preventScroll: true });
+    if (!matchMedia("(pointer:coarse)").matches) app.querySelector("input:not([type=hidden]):not([type=checkbox])")?.focus({ preventScroll: true });
+    const li = $("#bvLi");
+    if (li) panneauLiaison(li, ctxLiaison(), { connecte: nom === "lier", surConnecte: () => setTimeout(() => compteOk(true, true), 1200) });
     $("#bvF")?.addEventListener("submit", async (e) => {
       e.preventDefault(); const f = e.target, b = f.querySelector("button"); b.disabled = true; $("#bvErr").textContent = "";
       try {
         const r = await compte.inscrire(f.email.value, f.mdp.value, f.code.value);
         if (r.aConfirmer) { $("#bvErr").textContent = `Ouvre le lien reçu à ${f.email.value}, puis reviens te connecter.`; b.disabled = false; return; }
-        compteFait = true; lancerSync(); compte.signalerPresence(VERSION); i++; dessiner();
+        lancerSync(); compteOk(false);
       } catch (err) { $("#bvErr").textContent = compte.messageErreur(err); b.disabled = false; }
     });
     $("#bvL")?.addEventListener("submit", async (e) => {
       e.preventDefault(); const f = e.target, b = f.querySelector("button"); b.disabled = true; $("#bvErr").textContent = "";
-      try { await compte.connecter(f.email.value, f.mdp.value); compteFait = compteExistant = true; lancerSync(); vue = null; i++; dessiner(); }
+      try { await compte.connecter(f.email.value, f.mdp.value); lancerSync(); compteOk(true); }
       catch (err) { $("#bvErr").textContent = compte.messageErreur(err); b.disabled = false; }
     });
   };
   const garderClasse = async () => {
-    if (etapes[i] !== "classe") return;
+    if (nomEtape !== "classe" || vue) return;
     lireProfil(app);
     await save("reglages");
     if (app.querySelector("#bvDemo")?.checked) await loadDemo();
@@ -2653,15 +2658,15 @@ async function viewBienvenue(codePre) {
   app.onclick = async (e) => {
     const z = e.target.closest("[data-zone]");
     if (z) { app.querySelectorAll("#bvZone button").forEach((b) => b.classList.toggle("on", b === z)); return; }
-    if (e.target.closest("#instGo")) { if (await lancerInstallation()) { i = Math.min(etapes.length - 1, i + 1); dessiner(); } return; }
+    if (e.target.closest("#instGo")) { if (await lancerInstallation()) { aller(1); dessiner(); } return; }
     const t = e.target.closest("[data-bv]"); if (!t) return;
     const a = t.dataset.bv;
     if (a === "go") { state.reglages._introVue = true; save("reglages"); return; } // le lien suit son cours
     e.preventDefault();
-    if (a === "login") { vue = "login"; return dessiner(); }
-    if (a === "inscr") { vue = null; return dessiner(); }
-    if (a === "prec") { vue = null; i = Math.max(0, i - 1); return dessiner(); }
-    if (a === "suiv" || a === "passer") { if (a === "suiv") await garderClasse(); vue = null; i = Math.min(etapes.length - 1, i + 1); return dessiner(); }
+    if (["creer", "login", "lierEntrant"].includes(a)) { vue = a; return dessiner(); }
+    if (a === "choix") { vue = null; return dessiner(); }
+    if (a === "prec") { vue = null; aller(-1); return dessiner(); }
+    if (a === "suiv" || a === "passer") { if (a === "suiv") await garderClasse(); vue = null; aller(1); return dessiner(); }
     if (a === "fin") fin();
   };
   dessiner();
@@ -3065,7 +3070,7 @@ function viewAide() {
       <li>Avec un TBI, tu peux toucher directement le tableau : les boutons sont assez gros pour ça.</li>
     </ol>
     <h3>${picto("smartphone")} Utiliser le téléphone comme télécommande (facultatif)</h3>
-    <ol class="aide-steps"><li>Connecte-toi à ton compte sur l'ordinateur, puis Moi › Réglages et compte › Mon compte › <b>Connecter un autre appareil</b> : un QR code s'affiche.</li><li>Scanne-le avec le téléphone et tape ton mot de passe.</li><li>Sur le téléphone : <b>Au tableau › Télécommande</b>. Choisis un outil : il s'ouvre au tableau en plein écran, et tous ses boutons sont sur ton téléphone.</li></ol>
+    <ol class="aide-steps"><li>Connecte-toi à ton compte sur l'ordinateur, puis <b>Moi › Lier un appareil</b> : un QR code s'affiche.</li><li>Scanne-le avec l'appareil photo du téléphone : il se connecte à ton compte, sans mot de passe. (L'inverse marche aussi : le téléphone connecté scanne le code affiché par l'ordinateur.)</li><li>Sur le téléphone : <b>Au tableau › Télécommande</b>. Choisis un outil : il s'ouvre au tableau en plein écran, et tous ses boutons sont sur ton téléphone.</li></ol>
   </div>`;
   $("#instGo")?.addEventListener("click", async () => { await lancerInstallation(); viewAide(); });
 }
@@ -3445,7 +3450,7 @@ function carteDemarrage() {
   return `<section class="demarrage">
     <div class="dm-tete"><h3>Pour bien démarrer <span class="hint">${faites}/${etapes.length}</span></h3><button type="button" class="link" id="dmX">Masquer</button></div>
     <ol>${etapes.map(([ok, t, d, ouvre], k) => `<li class="${ok ? "fait" : ""}">${ouvre}<b class="dm-n">${ok ? "✓" : k + 1}</b><span>${t}<small>${d}</small></span>${ouvre.startsWith("<a") ? "</a>" : "</button>"}</li>`).join("")}</ol>
-    <p class="dm-pied">${installee ? "" : `<a href="#/aide">${picto("monitor-smartphone")} Installer l'app et projeter au tableau</a>`}<span id="accCompte"></span></p>
+    <p class="dm-pied">${installee ? "" : `<a href="#/aide">${picto("monitor-smartphone")} Installer l'app et projeter au tableau</a>`}</p>
   </section>`;
 }
 function brancherDemarrage() {
@@ -3461,7 +3466,7 @@ const SECTIONS = [
   { id: "tableau", ico: ico("sec-tableau"), nom: "Au tableau", accueil: "outils", pages: [["montableau", "Mon tableau"], ["outils", "Outils"], ["ressources", "Mes documents"], ["telecommande", "Télécommande"]] },
   { id: "preparer", ico: ico("sec-preparer"), nom: "Préparer", accueil: "preparer", pages: [["programmations", "Programmations"], ["edt", "Emploi du temps"], ["fiches", "Fiches de prép"], ["imprimer", "À imprimer"]] },
   { id: "eleves", ico: ico("sec-eleves"), nom: "Mes élèves", accueil: "classe", pages: [["classe", "Élèves"], ["evaluations", "Évaluations"], ["suivi", "Résultats"], ["comportement", "Comportement"], ["apc", "APC"]] },
-  { id: "moi", ico: ico("sec-moi"), nom: "Moi", accueil: "moi", pages: [["remplacements", "Mes remplacements"], ["calendrier", "Calendrier"], ["competences", "Compétences"], ["reglages", "Réglages et compte"], ["aide", "Installer et projeter"]], aussi: ["connexion", "admin"] },
+  { id: "moi", ico: ico("sec-moi"), nom: "Moi", accueil: "moi", pages: [["remplacements", "Mes remplacements"], ["calendrier", "Calendrier"], ["competences", "Compétences"], ["reglages", "Réglages et compte"], ["lier", "Lier un appareil"], ["aide", "Installer et projeter"]], aussi: ["connexion", "admin"] },
 ];
 const sectionDe = (page) => SECTIONS.find((s) => s.accueil === page || s.pages.some(([p]) => p === page) || s.aussi?.includes(page));
 // Pages dont l'identifiant est une date ou un filtre : on garde les onglets de section.
@@ -3499,6 +3504,7 @@ function viewMoi() {
       ${bigCard("#/calendrier", ico("calendrier"), "Calendrier", "Sorties, réunions, photos, vacances", "#dff1ff")}
       ${bigCard("#/competences", ico("competences"), "Compétences", "Les programmes officiels", "#f4f1fb")}
       ${bigCard("#/reglages", ico("reglages"), "Réglages et compte", "Compte, synchro, sauvegarde, zone", "#e6f7e3")}
+      ${compte.configure() ? bigCard("#/lier", ico("telecommande"), "Lier un appareil", "Ordinateur et téléphone, par QR code", "#e9e4ff") : ""}
       ${bigCard("#/aide", ico("aide"), "Installer et projeter", "Ordinateur, téléphone, TBI", "#fff0c2")}
       ${compte.configure() ? `<button type="button" class="big-card" id="moiAvis" style="--tile:#ffe3c7"><span class="ic">${ico("avis")}</span><span><b>Donner mon avis</b><span class="d">Un bug, une idée, une question</span></span></button>` : ""}
     </div>`;
@@ -3543,7 +3549,7 @@ function route(doux = false) {
     evaluations: () => (id ? viewEval(id) : viewEvals()),
     classe: () => (id ? viewEleve(id, sub) : viewClasse()), competences: viewCompetences, reglages: viewReglages,
     telecommande: () => { toolCleanup = viewTelecommande(app, { outils: OUTILS, actif: syncActif() }); },
-    lier: () => location.replace("#/connexion"),
+    lier: () => viewLier(app, ctxLiaison(), id),
     connexion: () => viewConnexion(id), inscription: () => viewInscription(id), bienvenue: () => viewBienvenue(id), admin: viewAdmin,
     devoirs: () => viewDevoirs(id), suivi: () => viewSuivi(id), apc: () => (id ? viewApc(id) : viewApcList()), comportement: () => viewComportement(id), aide: viewAide,
     journal: () => viewJournal(id), appel: () => (id === "bilan" ? viewAppelBilan() : viewAppel(id)), calendrier: viewCalendrier, remplacements: viewRemplacements, partager: () => viewPartager(ctxPartage(), id), voir: () => viewVoir(ctxPartage(), location.hash.slice("#/voir/".length)), ressources: () => (id ? viewRessource(id) : viewRessources()),
@@ -3573,6 +3579,11 @@ $("#navBackdrop").onclick = () => document.body.classList.remove("nav-open");
     compte.surChangementSession((evt) => { if (evt === "SIGNED_OUT") arreter(); });
   }
   db.requestPersistence();
+  // Premier lancement sans compte (téléphone ou ordinateur) : accueil guidé, qui propose le compte, l'installation et la liaison.
+  if (compte.configure() && !state.reglages._introVue && /^(#\/?(accueil)?)?$/.test(location.hash)) {
+    const s = await compte.session().catch(() => null);
+    if (!s) location.replace("#/bienvenue");
+  }
   window.addEventListener("hashchange", route);
   route();
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {

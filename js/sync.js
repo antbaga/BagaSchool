@@ -1,14 +1,18 @@
 // Synchronisation entre les appareils d'un même compte + canal de télécommande.
 //
-// - Seules les données de préparation sont synchronisées (SYNC_COLLS). Les élèves, les évaluations
-//   (résultats) et l'appel restent sur l'appareil (RGPD).
+// - Phase de test (choix de Kiara, 2026-11-30) : toutes les collections sont synchronisées, élèves compris,
+//   sans chiffrement. Pour garder des données sur l'appareil seulement (RGPD, version publique), il suffit
+//   de les remettre dans LOCAL_SEULEMENT (et dans la contrainte de la table « donnees », supabase/appairage.sql).
 // - Chaque collection est envoyée en entier avec un numéro de version. Si deux appareils écrivent
 //   en même temps, on fusionne élément par élément (fusion à trois voies) puis on renvoie.
 // - Le « transport » (compte.js) fait le lien avec le serveur ; ce fichier n'en dépend pas, ce qui
 //   permet de le tester avec un faux serveur.
 import * as db from "./db.js";
 
-export const SYNC_COLLS = ["edt", "programmations", "fiches", "reglages", "journal", "modeles", "decks", "devoirs", "cahier", "remplacements"];
+export const LOCAL_SEULEMENT = []; // ex. ["eleves", "evaluations", "appel", "apc", "comportement", "fluence"]
+export const SYNC_COLLS = db.COLLECTIONS.filter((c) => !LOCAL_SEULEMENT.includes(c));
+// Collections que le serveur refuse (base pas encore mise à jour) : on n'insiste pas, le reste continue.
+const refusees = new Set();
 const DEBOUNCE = { cahier: 2500 };
 export const sync = {
   t: null, canal: null, etat: "off", peers: [], moi: null, cfg: null,
@@ -75,6 +79,8 @@ export async function demarrer(transport) {
     sync.base = (await db.get("_syncBase")) || {};
     sync.dirty = new Set(((await db.get("_syncDirty")) || []).filter((c) => SYNC_COLLS.includes(c)));
     sync.premier = false;
+    // Collection jamais envoyée par cet appareil (ex. élèves, synchronisés depuis la v0.51) : on l'envoie.
+    for (const c of SYNC_COLLS) if (!(c in sync.ver) && !vide(sync.hooks.lire(c))) sync.dirty.add(c);
   }
   sync.uid = transport.uid;
   setEtat("connexion");
@@ -182,7 +188,7 @@ function planifier(coll) {
   sync.timers[coll] = setTimeout(() => envoyer(coll), DEBOUNCE[coll] ?? 700);
 }
 async function envoyer(coll) {
-  if (!sync.t || sync.etat !== "ok" || sync.enVol.has(coll)) return;
+  if (!sync.t || sync.etat !== "ok" || sync.enVol.has(coll) || refusees.has(coll)) return;
   const t = sync.t, snap = structuredClone(sync.hooks.lire(coll));
   sync.enVol.add(coll);
   let relancer = false;
@@ -201,6 +207,7 @@ async function envoyer(coll) {
     await persister();
   } catch (e) {
     console.warn("envoi", coll, e);
+    if (e?.code === "23514") { refusees.add(coll); return; } // contrainte de la table : collection pas encore acceptée
     if (t === sync.t) { setEtat("hors-ligne"); planifierReessai(); }
   } finally { sync.enVol.delete(coll); }
   if (relancer) envoyer(coll);
