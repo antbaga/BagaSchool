@@ -38,7 +38,7 @@ import { picto } from "./pictos.js";
 import { viewMonTableau } from "./montableau.js";
 import { panneauLiaison, scanner, viewLier, autreAppareil } from "./liaison.js";
 
-export const VERSION = "0.51";
+export const VERSION = "0.52";
 
 // ---------- état ----------
 let state = {};
@@ -1371,7 +1371,7 @@ function viewOutils() {
     ? `<button type="button" data-n="">${esc(mesNiveaux)}</button>${prim.length > 1 ? prim.map((n) => `<button type="button" data-n="${n}">${n}</button>`).join("") : ""}<button type="button" data-n="*">Tout</button>`
     : `${NIVEAUX_CLASSE.map((n) => `<button type="button" data-n="${n}">${n}</button>`).join("")}<button type="button" data-n="">Tous</button>`;
   app.innerHTML = `
-    <a class="mt-entree" href="#/montableau"><span class="ic">${ico("sec-tableau")}</span><span><b>Mon tableau</b><small>Ton espace de projection : tes outils côte à côte, un dock en bas, plusieurs tableaux.</small></span><span class="go">Ouvrir ${picto("arrow-right")}</span></a>
+    <a class="mt-entree" href="#/montableau"><span class="ic">${ico("sec-tableau")}</span><span><b>Mon tableau</b><small>Ton espace de projection : tes outils côte à côte, tes raccourcis sur les bords, plusieurs tableaux.</small></span><span class="go">Ouvrir ${picto("arrow-right")}</span></a>
     <div class="outils-filtres">
       <input type="search" id="outilsQ" placeholder="Chercher un outil : minuteur, frise, conjugaison…" value="${esc(filtreOutils.q)}" autocomplete="off">
       <div class="seg" id="outilsNiv" role="group" aria-label="Niveau">${boutonsNiv}</div>

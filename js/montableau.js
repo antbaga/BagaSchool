@@ -2,15 +2,18 @@
 // - Des zones qui remplissent l'écran, chacune avec un outil. On les divise et on les fusionne comme les
 //   « areas » de Blender : on attrape le coin d'une zone et on glisse vers l'intérieur (diviser) ou vers la
 //   zone voisine (fusionner). Un appui simple sur le coin ouvre le menu de la zone.
-// - Un dock en bas avec les outils choisis : toucher = afficher dans la zone active, glisser = déposer
-//   dans une zone. « Personnaliser » permet d'ajouter, retirer et réordonner les outils du dock.
+// - Les outils choisis sont des ronds flottants, aimantés aux bords de l'écran, seuls ou en petits blocs
+//   (comme des widgets). Toucher = afficher dans la zone active ; glisser sur une zone = l'y mettre ;
+//   glisser sur le bord d'une zone = la diviser en deux avec cet outil de ce côté. En « Personnaliser »,
+//   on déplace les ronds et les blocs le long des bords, on les regroupe, on en ajoute, on en retire.
 // - Plusieurs tableaux nommés (reglages.monTableau), des modèles (base, maths, français, sciences), et on
 //   change de tableau pendant la projection.
 //
 // Arbre des zones : feuille { id, o } (o = id d'outil ou null) ; coupe { id, d, r, a, b }
 // (d = "row" côte à côte, "col" l'une sur l'autre ; r = part de a, entre 0 et 1).
+// Ronds et blocs : groupes [{ id, bord: "bas"|"haut"|"gauche"|"droite", pos (0-1 le long du bord),
+//   outils: [ids] }] ; deux groupes système (type "nav" : quitter + tableaux ; type "act" : boutons).
 import { picto } from "./pictos.js";
-import { glisser } from "./glisser.js";
 
 const uid = () => Math.random().toString(36).slice(2, 9);
 const F = (o = null) => ({ id: uid(), o });
@@ -28,6 +31,14 @@ export const MODELES = [
     racine: () => C("row", 0.45, F("ardoise"), F("globe")) },
 ];
 
+const VERTICAL = (b) => b === "gauche" || b === "droite";
+const GOUTTIERE = 58; // px réservés le long d'un bord qui porte des ronds (le contenu n'est jamais caché)
+// au départ : un rond par outil, côte à côte au milieu du bas (on les regroupe ensuite si on veut)
+const groupesDepuis = (dock) => [
+  { id: uid(), type: "nav", bord: "bas", pos: 0, outils: [] },
+  ...dock.map((o, i) => ({ id: uid(), bord: "bas", pos: Math.min(1, Math.max(0, 0.5 + ((i - (dock.length - 1) / 2) * 56) / Math.max(800, innerWidth))), outils: [o] })),
+  { id: uid(), type: "act", bord: "bas", pos: 1, outils: [] },
+];
 const copieArbre = (n) => (n.d ? C(n.d, n.r, copieArbre(n.a), copieArbre(n.b)) : F(n.o));
 const feuilles = (n) => (n.d ? [...feuilles(n.a), ...feuilles(n.b)] : [n]);
 // parent et côté d'un nœud
@@ -46,8 +57,15 @@ export function viewMonTableau(app, ctx) {
   const depuisModele = (m, nom = m.nom) => {
     const r = copieArbre(m.racine());
     for (const f of feuilles(r)) if (!outil(f.o)) f.o = null;
-    return { id: uid(), nom, dock: garder(m.dock), racine: r };
+    return { id: uid(), nom, groupes: groupesDepuis(garder(m.dock)), racine: r };
   };
+  // v0.50 avait un dock (liste) : on le transforme en ronds en bas de l'écran
+  const migrer = (t) => {
+    if (!t.groupes) { t.groupes = groupesDepuis(garder(t.dock ?? [])); delete t.dock; }
+    for (const ty of ["nav", "act"]) if (!t.groupes.some((g) => g.type === ty)) t.groupes.push({ id: uid(), type: ty, bord: "bas", pos: ty === "nav" ? 0 : 1, outils: [] });
+    return t;
+  };
+  const outilsDu = (t) => t.groupes.flatMap((g) => g.outils);
   const conf = () => {
     const r = ctx.reglages();
     r.monTableau ??= { tableaux: [], actif: null };
@@ -56,30 +74,32 @@ export function viewMonTableau(app, ctx) {
     if (!c.tableaux.some((t) => t.id === c.actif)) c.actif = c.tableaux[0].id;
     return c;
   };
-  const tab = () => { const c = conf(); return c.tableaux.find((t) => t.id === c.actif); };
+  const tab = () => { const c = conf(); return migrer(c.tableaux.find((t) => t.id === c.actif)); };
 
   document.body.classList.add("mt-on");
   app.innerHTML = `
     <section class="mt" id="mt">
       <div class="mt-zones" id="mtZones"></div>
       <div class="mt-perso" id="mtPerso" hidden>
-        <b>Personnaliser</b><span>Glisse un outil du dock sur une zone pour l'y mettre, ou entre deux icônes pour le déplacer. Le coin d'une zone sert à la diviser ou à la fusionner.</span>
+        <b>Personnaliser</b><span>Glisse les ronds le long des bords, sur un autre rond pour faire un bloc, ou hors d'un bloc pour l'en sortir. La poignée d'un bloc le déplace en entier.</span>
         <button type="button" class="mt-btn" data-a="ajouter">${picto("plus")} Ajouter un outil</button>
         <button type="button" class="mt-btn primaire" data-a="perso">${picto("check")} Terminé</button>
       </div>
-      <nav class="mt-dock" id="mtDock" aria-label="Dock de Mon tableau">
-        <button type="button" class="mt-d mt-quitter" data-a="quitter" title="Quitter Mon tableau" aria-label="Quitter Mon tableau">${picto("arrow-left")}</button>
-        <button type="button" class="mt-nom" data-a="tableaux" title="Changer de tableau" aria-haspopup="menu">${picto("layout-dashboard")}<b id="mtNom"></b>${picto("chevron-up")}</button>
-        <div class="mt-outils" id="mtOutils"></div>
-        <div class="mt-actions" id="mtActions">
-          <button type="button" class="mt-d" data-a="perso" title="Personnaliser le dock et les zones" aria-label="Personnaliser">${picto("settings")}</button>
+      <div class="mt-flot" id="mtFlot">
+        <div class="mt-grp mt-sys" data-type="nav">
+          <button type="button" class="mt-d" data-a="quitter" title="Quitter Mon tableau" aria-label="Quitter Mon tableau">${picto("arrow-left")}</button>
+          <button type="button" class="mt-nom" data-a="tableaux" title="Changer de tableau" aria-haspopup="menu">${picto("layout-dashboard")}<b id="mtNom"></b></button>
+        </div>
+        <div class="mt-grp mt-sys" data-type="act" id="mtActions">
+          <button type="button" class="mt-d" data-a="perso" title="Personnaliser les ronds et les zones" aria-label="Personnaliser">${picto("settings")}</button>
+          <button type="button" class="mt-d" data-a="diviser" title="Diviser en deux : l'outil passe à droite, une place libre à gauche" aria-label="Diviser en deux">${picto("columns-2")}</button>
           <button type="button" class="mt-d" id="fs" data-a="plein" title="Plein écran" aria-label="Plein écran">${picto("maximize")}</button>
         </div>
-      </nav>
+      </div>
       <div class="mt-pop" id="mtPop" hidden role="menu"></div>
     </section>`;
   const root = app.querySelector("#mt"), zonesEl = root.querySelector("#mtZones"), pop = root.querySelector("#mtPop");
-  const actions = root.querySelector("#mtActions");
+  const actions = root.querySelector("#mtActions"), flot = root.querySelector("#mtFlot");
 
   // Zones montées, gardées d'un rendu à l'autre (un outil n'est pas remonté quand on divise une autre zone).
   const zones = new Map(); // id → { el, corps, coin, o, fin }
@@ -101,12 +121,8 @@ export function viewMonTableau(app, ctx) {
     try { z.fin = ctx.monter(z.corps, o) || null; }
     catch (e) { console.warn(e); z.corps.innerHTML = `<p class="hint">Cet outil ne s'ouvre pas dans une zone pour l'instant (${esc(e.message)}).</p>`; }
   };
-  const choixVide = () => {
-    const d = tab().dock.map(outil).filter(Boolean);
-    return `<div class="mt-choix"><p>Quel outil dans cette zone ?</p>
-      <div class="mt-choix-g">${d.map((o) => `<button type="button" data-pick="${o.id}"><span>${o.icone}</span>${esc(o.nom)}</button>`).join("")}
-      <button type="button" data-a="autre"><span>${picto("search")}</span>Autre outil…</button></div></div>`;
-  };
+  const choixVide = () => `<div class="mt-choix"><button type="button" class="mt-plus-zone" data-a="autre" aria-label="Choisir un outil">${picto("plus")}</button>
+    <p>Glisse un outil ici, ou touche +</p></div>`;
   const zone = (f) => {
     let z = zones.get(f.id);
     if (!z) {
@@ -150,15 +166,73 @@ export function viewMonTableau(app, ctx) {
   const majActif = () => { for (const [id, z] of zones) z.el.classList.toggle("actif", id === actif); };
   const sauver = () => ctx.save();
 
-  // ---------- dock ----------
+  // ---------- ronds flottants et blocs ----------
+  // Les groupes système (nav, act) sont créés une fois (la barre d'outils de classe et l'annotation y
+  // ajoutent leurs boutons) ; les groupes d'outils sont redessinés.
+  const grpSys = (ty) => flot.querySelector(`.mt-sys[data-type=${ty}]`);
   const rendreDock = () => {
     const t = tab(), affiches = new Set(feuilles(t.racine).map((f) => f.o));
-    root.querySelector("#mtOutils").innerHTML = t.dock.map(outil).filter(Boolean).map((o) =>
-      `<button type="button" class="mt-ic ${affiches.has(o.id) ? "ouvert" : ""}" data-k="${o.id}" title="${esc(o.nom)}" aria-label="${esc(o.nom)}">${o.icone}${perso ? `<span class="mt-ic-x" data-retirer="${o.id}" aria-label="Retirer du dock">${picto("x")}</span>` : ""}</button>`).join("")
-      + `<button type="button" class="mt-d mt-plus" data-a="ajouter" title="Ajouter un outil au dock" aria-label="Ajouter un outil au dock">${picto("plus")}</button>`;
+    flot.querySelectorAll(".mt-grp:not(.mt-sys)").forEach((g) => g.remove());
+    for (const g of t.groupes) {
+      let el;
+      if (g.type) { el = grpSys(g.type); el.dataset.g = g.id; }
+      else {
+        const ids = garder(g.outils);
+        if (!ids.length) continue;
+        el = document.createElement("div");
+        el.className = "mt-grp"; el.dataset.g = g.id;
+        el.innerHTML = ids.map(outil).map((o) => `<button type="button" class="mt-ic ${affiches.has(o.id) ? "ouvert" : ""}" data-k="${o.id}" title="${esc(o.nom)}" aria-label="${esc(o.nom)}">${o.icone}${perso ? `<span class="mt-ic-x" data-retirer="${o.id}" aria-label="Retirer">${picto("x")}</span>` : ""}</button>`).join("");
+        flot.appendChild(el);
+      }
+      el.dataset.bord = g.bord;
+      el.classList.toggle("mt-v", VERTICAL(g.bord));
+      el.classList.toggle("mt-bloc", !!g.type || garder(g.outils).length > 1);
+      let poignee = el.querySelector(":scope>.mt-grip");
+      const avecPoignee = perso && (!!g.type || garder(g.outils).length > 1); // un rond seul se prend directement
+      if (avecPoignee && !poignee) { poignee = document.createElement("span"); poignee.className = "mt-grip"; poignee.title = "Déplacer ce bloc"; poignee.innerHTML = picto("grip"); el.prepend(poignee); }
+      if (!avecPoignee) poignee?.remove();
+    }
     root.classList.toggle("mt-edition", perso);
     root.querySelector("#mtPerso").hidden = !perso;
-    root.querySelector("[data-a=perso].mt-d").classList.toggle("on", perso);
+    root.querySelector(".mt-d[data-a=perso]").classList.toggle("on", perso);
+    // gouttières : un bord qui porte des ronds garde une bande libre, le contenu n'est jamais dessous
+    const occupes = new Set(t.groupes.filter((g) => g.type || garder(g.outils).length).map((g) => g.bord));
+    zonesEl.style.padding = ["haut", "droite", "bas", "gauche"].map((b) => (occupes.has(b) ? GOUTTIERE : 4) + "px").join(" ");
+    root.querySelector("#mtPerso").style.top = (occupes.has("haut") ? GOUTTIERE + 8 : 12) + "px";
+    positionner();
+  };
+  // place chaque groupe le long de son bord, sans déborder de l'écran ni chevaucher son voisin
+  const positionner = () => {
+    const W = root.clientWidth, H = root.clientHeight, m = 6, ecart = 6;
+    const parBord = {};
+    for (const g of tab().groupes) {
+      const el = flot.querySelector(`.mt-grp[data-g="${g.id}"]`); if (!el || el.classList.contains("mt-bouge")) continue;
+      const L = VERTICAL(g.bord) ? H : W, taille = VERTICAL(g.bord) ? el.offsetHeight : el.offsetWidth;
+      (parBord[g.bord] ??= []).push({ g, el, L, taille, debut: Math.min(L - m - taille, Math.max(m, g.pos * L - taille / 2)) });
+    }
+    for (const liste of Object.values(parBord)) {
+      liste.sort((a, b) => a.debut - b.debut);
+      for (let i = 1; i < liste.length; i++) liste[i].debut = Math.max(liste[i].debut, liste[i - 1].debut + liste[i - 1].taille + ecart);
+      const L = liste[0].L, trop = liste.at(-1).debut + liste.at(-1).taille - (L - m);
+      if (trop > 0) for (let i = liste.length - 1; i >= 0; i--) { const lim = i === liste.length - 1 ? L - m - liste[i].taille : liste[i + 1].debut - ecart - liste[i].taille; liste[i].debut = Math.max(m, Math.min(liste[i].debut, lim)); }
+      for (const x of liste) placerGroupe(x.el, x.g.bord, (x.debut + x.taille / 2) / L, W, H, m);
+    }
+  };
+  const placerGroupe = (el, bord, pos, W = root.clientWidth, H = root.clientHeight, m = 6) => {
+    const w = el.offsetWidth, h = el.offsetHeight, ep = (GOUTTIERE - (VERTICAL(bord) ? w : h)) / 2;
+    const borne = (v, max) => Math.round(Math.min(max - m, Math.max(m, v)));
+    let x, y;
+    if (VERTICAL(bord)) { y = borne(pos * H - h / 2, H - h); x = bord === "gauche" ? Math.max(m, ep) : W - w - Math.max(m, ep); }
+    else { x = borne(pos * W - w / 2, W - w); y = bord === "haut" ? Math.max(m, ep) : H - h - Math.max(m, ep); }
+    el.style.transform = `translate(${x}px, ${y}px)`;
+  };
+  // bord le plus proche d'un point, et position le long de ce bord
+  const aimanter = (x, y) => {
+    const r = root.getBoundingClientRect(), px = x - r.left, py = y - r.top;
+    const d = { gauche: px, droite: r.width - px, haut: py, bas: r.height - py };
+    const bord = Object.keys(d).reduce((a, b) => (d[b] < d[a] ? b : a));
+    const pos = Math.min(1, Math.max(0, VERTICAL(bord) ? py / r.height : px / r.width));
+    return { bord, pos, dist: d[bord] };
   };
   // depuis le dock (sans zone précise) : si l'outil est déjà affiché, on le montre au lieu de le doubler
   const placer = (id, zid) => {
@@ -175,6 +249,15 @@ export function viewMonTableau(app, ctx) {
     const t = tab(), { n, parent } = trouver(t.racine, zid) ?? {};
     if (!n) return;
     const neuve = F(null), c = C(d, r, nouvelleAvant ? neuve : n, nouvelleAvant ? n : neuve);
+    if (!parent) t.racine = c; else parent[parent.a === n ? "a" : "b"] = c;
+    plein = null; actif = neuve.id; sauver(); rendre();
+  };
+  // outil lâché sur le bord d'une zone : la zone se divise, l'outil arrive de ce côté
+  const insererACote = (zid, id, cote) => {
+    const t = tab(), { n, parent } = trouver(t.racine, zid) ?? {};
+    if (!n) return;
+    const neuve = F(id), avant = cote === "gauche" || cote === "haut";
+    const c = C(VERTICAL(cote) ? "row" : "col", 0.5, avant ? neuve : n, avant ? n : neuve);
     if (!parent) t.racine = c; else parent[parent.a === n ? "a" : "b"] = c;
     plein = null; actif = neuve.id; sauver(); rendre();
   };
@@ -246,9 +329,14 @@ export function viewMonTableau(app, ctx) {
   const ouvrirPop = (html, depuis, onclick) => {
     pop.innerHTML = html; pop.hidden = false; pop.onclick = onclick;
     const r = depuis.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
-    const enBas = r.top > innerHeight / 2;
-    pop.style.left = Math.round(Math.min(innerWidth - w - 8, Math.max(8, r.left))) + "px";
-    pop.style.top = Math.round(enBas ? Math.max(8, r.top - h - 8) : Math.min(innerHeight - h - 8, r.bottom + 6)) + "px";
+    const bord = depuis.closest(".mt-grp")?.dataset.bord;
+    const bx = (v) => Math.round(Math.min(innerWidth - w - 8, Math.max(8, v))), by = (v) => Math.round(Math.min(innerHeight - h - 8, Math.max(8, v)));
+    let x = r.left, y = r.top > innerHeight / 2 ? r.top - h - 8 : r.bottom + 6; // coin de zone
+    if (bord === "gauche") { x = r.right + 8; y = r.top; }
+    if (bord === "droite") { x = r.left - w - 8; y = r.top; }
+    if (bord === "haut") y = r.bottom + 8;
+    if (bord === "bas") y = r.top - h - 8;
+    pop.style.left = bx(x) + "px"; pop.style.top = by(y) + "px";
   };
   const message = (txt) => {
     const m = document.createElement("div");
@@ -320,12 +408,12 @@ export function viewMonTableau(app, ctx) {
       <label>Nom<input name="nom" placeholder="Par exemple : Maths CM1, Anglais…" maxlength="40"></label>
       <p class="field-label">Pour commencer</p>
       <div class="mt-modeles">${MODELES.map((m, k) => `<label><input type="radio" name="m" value="${m.id}" ${k ? "" : "checked"}><span><b>${esc(m.nom)}</b><small>${esc(m.desc)}</small></span></label>`).join("")}
-        <label><input type="radio" name="m" value="vide"><span><b>Vide</b><small>Une seule zone, le dock de ce tableau</small></span></label></div>
+        <label><input type="radio" name="m" value="vide"><span><b>Vide</b><small>Une seule zone, les mêmes outils que ce tableau</small></span></label></div>
       <div class="actions"><button type="button" class="ghost" data-close>Annuler</button><button class="primary">Créer</button></div></form>`, (m) => {
       m.querySelector("form").onsubmit = (e) => {
         e.preventDefault();
         const choix = e.target.m.value, md = MODELES.find((x) => x.id === choix), nom = e.target.nom.value.trim();
-        const t = md ? depuisModele(md, nom || md.nom) : { id: uid(), nom: nom || "Mon tableau", dock: [...tab().dock], racine: F(null) };
+        const t = md ? depuisModele(md, nom || md.nom) : { id: uid(), nom: nom || "Mon tableau", groupes: structuredClone(tab().groupes), racine: F(null) };
         ctx.closeModal(true);
         conf().tableaux.push(t); changerTableau(t.id);
       };
@@ -350,10 +438,19 @@ export function viewMonTableau(app, ctx) {
       liste.onclick = (e) => { const b = e.target.closest("[data-o]"); if (!b) return; ctx.closeModal(true); ok(b.dataset.o); };
     });
   };
-  const ajouterAuDock = () => choisirOutil("Ajouter un outil au dock", (id) => {
-    const t = tab(); if (!t.dock.includes(id)) t.dock.push(id);
+  const ajouterAuDock = () => choisirOutil("Ajouter un outil", (id) => {
+    const t = tab();
+    if (!outilsDu(t).includes(id)) {
+      const g = t.groupes.find((x) => !x.type && garder(x.outils).length);
+      if (g) g.outils.push(id); else t.groupes.push({ id: uid(), bord: "bas", pos: 0.5, outils: [id] });
+    }
     sauver(); rendreDock();
   });
+  const retirerOutil = (id) => {
+    const t = tab();
+    for (const g of t.groupes) g.outils = g.outils.filter((x) => x !== id);
+    t.groupes = t.groupes.filter((g) => g.type || g.outils.length);
+  };
 
   // ---------- événements ----------
   root.addEventListener("pointerdown", (e) => {
@@ -363,9 +460,8 @@ export function viewMonTableau(app, ctx) {
   }, true);
   root.addEventListener("click", (e) => {
     const x = e.target.closest("[data-retirer]");
-    if (x) { e.stopPropagation(); const t = tab(); t.dock = t.dock.filter((id) => id !== x.dataset.retirer); sauver(); rendreDock(); return; }
-    const pick = e.target.closest("[data-pick]");
-    if (pick) { placer(pick.dataset.pick, pick.closest(".mt-zone").dataset.z); return; }
+    if (x) { e.stopPropagation(); retirerOutil(x.dataset.retirer); sauver(); rendreDock(); return; }
+    if (performance.now() < sansClicJusqua) return; // clic qui suit un glisser
     const ic = e.target.closest(".mt-ic");
     if (ic) { if (!perso) placer(ic.dataset.k); return; }
     const a = e.target.closest("[data-a]")?.dataset.a;
@@ -374,6 +470,7 @@ export function viewMonTableau(app, ctx) {
     if (a === "quitter") ctx.quitter();
     if (a === "tableaux") { if (pop.hidden) menuTableaux(e.target.closest("[data-a]")); else fermerPop(); }
     if (a === "perso") { perso = !perso; rendreDock(); }
+    if (a === "diviser") diviser(actif, "row", 0.5, true);
     if (a === "ajouter") ajouterAuDock();
     if (a === "plein") {
       if (document.fullscreenElement) document.exitFullscreen?.();
@@ -399,18 +496,105 @@ export function viewMonTableau(app, ctx) {
     const fin = () => { sep.removeEventListener("pointermove", bouge); sep.removeEventListener("pointerup", fin); sep.removeEventListener("pointercancel", fin); sep.classList.remove("tire"); sauver(); dispatchEvent(new Event("resize")); };
     sep.addEventListener("pointermove", bouge); sep.addEventListener("pointerup", fin); sep.addEventListener("pointercancel", fin);
   });
-  // Glisser une icône du dock : sur une zone (y mettre l'outil) ou, en personnalisation, sur une autre icône (réordonner).
-  const finGlisser = glisser(root, {
-    source: ".mt-ic", cible: ".mt-zone,.mt-ic",
-    accepte: (src, c) => c !== src && (c.classList.contains("mt-zone") || perso),
-    deposer: (id, c) => {
-      if (!c) return;
-      if (c.classList.contains("mt-zone")) { placer(id, c.dataset.z); return; }
-      const t = tab(), d = t.dock.filter((x) => x !== id);
-      d.splice(d.indexOf(c.dataset.k), 0, id);
-      t.dock = d; sauver(); rendreDock();
-    },
+  // Glisser un rond ou un bloc (pointer events : souris, doigt, stylet de TBI).
+  // - un rond sur une zone : l'outil s'y affiche ; sur le bord d'une zone : la zone se divise ;
+  // - en personnalisation, un rond près d'un bord de l'écran : nouveau rond à cet endroit ; sur un autre rond
+  //   ou un bloc : il rejoint ce bloc ; une poignée de bloc : le bloc entier glisse le long des bords.
+  let geste = null, sansClicJusqua = 0;
+  const BANDE = 0.25; // quart de la zone près d'un bord = diviser
+  const nettoyerApercu = () => {
+    root.querySelectorAll(".mt-apercu,.mt-aimant").forEach((x) => x.remove());
+    root.querySelectorAll(".mt-grp.survol").forEach((x) => x.classList.remove("survol"));
+  };
+  const cibleSous = (x, y) => {
+    const t = tab();
+    const sous = document.elementFromPoint(x, y);
+    if (perso) {
+      const grp = sous?.closest(".mt-grp:not(.mt-sys)");
+      if (grp && grp.dataset.g !== geste.gid) return { type: "bloc", gid: grp.dataset.g, el: grp, avant: sous.closest(".mt-ic")?.dataset.k };
+      if (grp && grp.dataset.g === geste.gid && garder(t.groupes.find((g) => g.id === geste.gid).outils).length > 1) return { type: "bloc", gid: grp.dataset.g, el: grp, avant: sous.closest(".mt-ic")?.dataset.k };
+      const a = aimanter(x, y);
+      if (a.dist < GOUTTIERE + 10) return { type: "bord", ...a };
+    }
+    const z = sous?.closest(".mt-zone");
+    if (!z) return null;
+    const r = z.getBoundingClientRect(), rx = (x - r.left) / r.width, ry = (y - r.top) / r.height;
+    const d = { gauche: rx, droite: 1 - rx, haut: ry, bas: 1 - ry };
+    const cote = Object.keys(d).reduce((p, q) => (d[q] < d[p] ? q : p));
+    return { type: "zone", zid: z.dataset.z, el: z, cote: d[cote] < BANDE ? cote : null };
+  };
+  const apercu = (c) => {
+    nettoyerApercu();
+    if (!c) return;
+    if (c.type === "zone") {
+      const a = document.createElement("div");
+      a.className = `mt-apercu ${c.cote ? "mt-ap-" + c.cote : ""}`;
+      a.innerHTML = `<span>${c.cote ? "Diviser : l'outil ici" : "Afficher ici"}</span>`;
+      c.el.appendChild(a);
+    } else if (c.type === "bloc") c.el.classList.add("survol");
+    else if (c.type === "bord") {
+      const m = document.createElement("div");
+      m.className = "mt-aimant mt-grp"; m.dataset.bord = c.bord;
+      m.innerHTML = `<span class="mt-ic"></span>`;
+      flot.appendChild(m); placerGroupe(m, c.bord, c.pos);
+    }
+  };
+  root.addEventListener("pointerdown", (e) => {
+    if (e.button > 0) return;
+    const grip = perso && e.target.closest(".mt-grip"), ic = !grip && e.target.closest(".mt-ic[data-k]");
+    if (!grip && !ic) return;
+    if (e.target.closest("[data-retirer]")) return;
+    const grp = (grip || ic).closest(".mt-grp");
+    geste = { id: e.pointerId, x0: e.clientX, y0: e.clientY, src: grip ? grp : ic, grp, gid: grp.dataset.g, k: ic ? ic.dataset.k : null, bloc: !!grip, parti: false };
+    if (grip) e.preventDefault();
   });
+  root.addEventListener("pointermove", (e) => {
+    const g = geste; if (!g || e.pointerId !== g.id) return;
+    if (!g.parti) {
+      if (Math.hypot(e.clientX - g.x0, e.clientY - g.y0) < (e.pointerType === "mouse" ? 6 : 10)) return;
+      g.parti = true;
+      try { g.src.setPointerCapture(e.pointerId); } catch {}
+      const r = g.src.getBoundingClientRect();
+      g.ox = g.x0 - r.left; g.oy = g.y0 - r.top;
+      if (!g.bloc) {
+        g.fant = g.src.cloneNode(true); g.fant.querySelector(".mt-ic-x")?.remove();
+        g.fant.classList.add("mt-fantome"); g.fant.style.width = r.width + "px"; g.fant.style.height = r.height + "px";
+        document.body.appendChild(g.fant); g.src.classList.add("mt-parti");
+      } else g.grp.classList.add("mt-bouge");
+      document.documentElement.classList.add("glisse-actif");
+      fermerPop();
+    }
+    e.preventDefault();
+    if (g.bloc) { const a = aimanter(e.clientX, e.clientY); g.cible = a; g.grp.dataset.bord = a.bord; g.grp.classList.toggle("mt-v", VERTICAL(a.bord)); placerGroupe(g.grp, a.bord, a.pos); return; }
+    g.fant.style.transform = `translate(${e.clientX - g.ox}px, ${e.clientY - g.oy}px) scale(1.08)`;
+    g.cible = cibleSous(e.clientX, e.clientY);
+    apercu(g.cible);
+  });
+  const finGeste = (e) => {
+    const g = geste; if (!g || e.pointerId !== g.id) return;
+    geste = null;
+    if (!g.parti) return; // simple appui : le clic fait le reste
+    sansClicJusqua = performance.now() + 300;
+    nettoyerApercu(); g.fant?.remove(); g.src.classList.remove("mt-parti"); g.grp.classList.remove("mt-bouge");
+    document.documentElement.classList.remove("glisse-actif");
+    if (e.type === "pointercancel") { rendreDock(); return; }
+    const t = tab(), c = g.cible;
+    if (g.bloc) { const gr = t.groupes.find((x) => x.id === g.gid); if (c && gr) { gr.bord = c.bord; gr.pos = c.pos; } sauver(); rendreDock(); return; }
+    if (!c) return;
+    if (c.type === "zone") { if (c.cote) insererACote(c.zid, g.k, c.cote); else placer(g.k, c.zid); return; }
+    // personnalisation : déplacer le rond
+    retirerOutil(g.k);
+    if (c.type === "bloc") {
+      const cible = t.groupes.find((x) => x.id === c.gid) ?? (t.groupes.push({ id: c.gid, bord: "bas", pos: 0.5, outils: [] }), t.groupes.at(-1));
+      const i = c.avant && c.avant !== g.k ? cible.outils.indexOf(c.avant) : -1;
+      cible.outils.splice(i < 0 ? cible.outils.length : i, 0, g.k);
+    } else t.groupes.push({ id: uid(), bord: c.bord, pos: c.pos, outils: [g.k] });
+    sauver(); rendreDock();
+  };
+  root.addEventListener("pointerup", finGeste);
+  root.addEventListener("pointercancel", finGeste);
+  const surResize = () => positionner();
+  addEventListener("resize", surResize);
   const echap = (e) => { if (e.key === "Escape" && !pop.hidden) fermerPop(); };
   document.addEventListener("keydown", echap);
 
@@ -420,7 +604,8 @@ export function viewMonTableau(app, ctx) {
   const finAnnot = ctx.installerAnnotation(root, { corps: zonesEl, tete: actions });
 
   return () => {
-    finAnnot(); finBarre(); finTap(); finGlisser();
+    finAnnot(); finBarre(); finTap();
+    removeEventListener("resize", surResize);
     document.removeEventListener("keydown", echap);
     for (const z of zones.values()) demonter(z);
     zones.clear();
