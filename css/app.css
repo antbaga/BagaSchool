@@ -616,6 +616,7 @@ a.pill{text-decoration:none;color:inherit}
 .sbar span{display:grid;place-items:center;font-size:12px;font-weight:800}
 .legend-dot{display:inline-block;width:12px;height:12px;border-radius:4px;vertical-align:middle}
 .model-list{display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow:auto}
+.model-list>*{flex-shrink:0}
 .model{display:flex;flex-direction:column;align-items:flex-start;text-align:left;background:#f7f4ff;border-radius:14px;padding:10px 14px;width:100%}
 .model .hint{font-size:13px}.model-row{display:flex;gap:6px;align-items:center}.model-row .model{flex:1}
 .src-list{margin:8px 0;padding-left:18px}.src-list li{margin:4px 0}
