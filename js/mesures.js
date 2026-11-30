@@ -6,6 +6,7 @@
 // Calculs exacts : toutes les valeurs sont des entiers dans la plus petite unité (mm, mg, mL, minutes…).
 import { niveauJeux, segNiveau, surNiveau, rang } from "./niveau.js";
 import { picto } from "./pictos.js";
+import { illu } from "./illus.js";
 
 // =====================================================================
 // 1. DONNÉES PAR NIVEAU (à relire)
@@ -930,7 +931,7 @@ function problemesMesures(el) {
       <div class="tool-top wrap">${segNiveau(niv)}${segGrandeur(grandeursDispo(), filtre, [["tous", "" + picto("dices") + " Tous"]])}</div>
       <div class="mes-pb">
         <div class="mes-pb-carte">
-          <div class="mes-pb-tete"><span class="mes-pb-ico" aria-hidden="true">${p.ico}</span><span class="mes-pb-num">Problème ${num} · ${GRANDEURS[p.g].nom}</span></div>
+          <div class="mes-pb-tete"><span class="mes-pb-ico" aria-hidden="true">${illu(p.ico)}</span><span class="mes-pb-num">Problème ${num} · ${GRANDEURS[p.g].nom}</span></div>
           <p class="mes-pb-txt">${typo(d.t)}</p>
         </div>
         ${indice ? `<div class="mes-pb-indice">${picto("lightbulb")} <b>Indice${NB}:</b> ${typo(d.indice)}</div>` : ""}

@@ -6,6 +6,7 @@
 import { grilleMotsMeles } from "./motsmeles.js";
 import { THEMES, imageHTML } from "./anglais.js";
 import { picto } from "./pictos.js";
+import { illu } from "./illus.js";
 
 const pad = (n) => String(n).padStart(2, "0");
 const ri = (rnd, a, b) => a + Math.floor(rnd() * (b - a + 1)); // entier dans [a, b]
@@ -365,7 +366,7 @@ export const GENERATEURS = [
       { key: "source", label: "Prénoms", type: "seg", options: [["classe", "Mes élèves"], ["liste", "Liste ci-dessous"]], def: "classe" },
       { key: "liste", label: "Liste (un prénom par ligne)", type: "textarea", def: "" },
       { key: "theme", label: "Couleurs", type: "seg", options: [["arcenciel", "Arc-en-ciel"], ["doux", "Pastel"], ["sobre", "Sobre"]], def: "arcenciel" },
-      { key: "deco", label: "Décoration", type: "select", options: [["", "Aucune"], ["⭐", "⭐ Étoiles"], ["🍎", "🍎 Pommes"], ["🌸", "🌸 Fleurs"], ["🦋", "🦋 Papillons"], ["🚀", "🚀 Fusées"], ["🌈", "🌈 Arcs-en-ciel"]], def: "⭐" },
+      { key: "deco", label: "Décoration", type: "select", options: [["", "Aucune"], ["⭐", "Étoiles"], ["🍎", "Pommes"], ["🌸", "Fleurs"], ["🦋", "Papillons"], ["🚀", "Fusées"], ["🌈", "Arcs-en-ciel"]], def: "⭐" },
       { key: "cursive", label: "Ajouter le prénom en cursive", type: "toggle", def: true },
       { key: "format", label: "Format", type: "seg", options: [["2", "Grandes (2 par ligne)"], ["3", "Petites (3 par ligne)"]], def: "2" },
     ],
@@ -377,9 +378,9 @@ export const GENERATEURS = [
       const pages = [];
       for (let i = 0; i < noms.length; i += per) {
         pages.push(page(`<div class="ws-labels cols${cols}">${noms.slice(i, i + per).map((n, k) => `
-          <div class="ws-label" style="--lc:${pal[(i + k) % pal.length]}">${p.deco ? `<span class="ws-deco">${p.deco}</span>` : ""}
+          <div class="ws-label" style="--lc:${pal[(i + k) % pal.length]}">${p.deco ? `<span class="ws-deco">${illu(p.deco)}</span>` : ""}
             <div><div class="ws-label-name">${esc(n)}</div>${p.cursive ? `<div class="ws-label-cur">${esc(n)}</div>` : ""}</div>
-            ${p.deco ? `<span class="ws-deco">${p.deco}</span>` : ""}</div>`).join("")}</div>`, "labels"));
+            ${p.deco ? `<span class="ws-deco">${illu(p.deco)}</span>` : ""}</div>`).join("")}</div>`, "labels"));
       }
       return pages;
     },

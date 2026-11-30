@@ -9,6 +9,8 @@ import { PERIODES, TYPES, OEUVRES } from "../data/decouvrir/arts-oeuvres.js";
 import { VOCAB, SCHEMAS, ZONES } from "../data/decouvrir/arts-vocab.js";
 import { IMAGES_OEUVRES, IMAGES_MOTS } from "../data/decouvrir/arts-images.js";
 import { picto } from "../pictos.js";
+import { illu } from "../illus.js";
+for (const t of Object.values(TYPES)) t.ico = illu(t.ico);
 
 // Vraie image pour chaque mot de vocabulaire : une œuvre du musée (oe) ou l'image principale d'un article de Wikipédia (wiki).
 const MOT_IMG = {

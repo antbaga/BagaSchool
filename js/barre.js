@@ -6,6 +6,7 @@ import { bip, dieHTML, VOIX } from "./outils.js";
 import { tableauMini } from "./mesures.js";
 import { ico } from "./icones.js";
 import { picto } from "./pictos.js";
+import { illu } from "./illus.js";
 
 const CLE = "bagaschool-barre";
 const hasard = (n) => Math.floor(Math.random() * n);
@@ -146,7 +147,7 @@ function voix(el) {
   let cur = 0;
   const r = () => {
     const v = VOIX[cur];
-    el.innerHTML = `<div class="qt-voix" style="background:${v.c}"><span>${v.e}</span><b>${v.n}</b><em>${v.t}</em></div>
+    el.innerHTML = `<div class="qt-voix" style="background:${v.c}"><span>${illu(v.e)}</span><b>${v.n}</b><em>${v.t}</em></div>
       <div class="qt-ligne">${VOIX.map((x, i) => `<button class="qt-pt qt-vn ${i === cur ? "on" : ""}" data-i="${i}" style="--c:${x.c}" aria-label="${x.t}">${x.n}</button>`).join("")}</div>`;
   };
   r();

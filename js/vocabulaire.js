@@ -6,6 +6,7 @@ import { niveauJeux, segNiveau, surNiveau, rang } from "./niveau.js";
 import { moinsAnim } from "./anim.js";
 import { glisser } from "./glisser.js";
 import { picto } from "./pictos.js";
+import { aIllu, illuSrc } from "./illus.js";
 
 const hasard = (n) => Math.floor(Math.random() * n);
 const melange = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = hasard(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -178,7 +179,7 @@ const codeEmo = (g) => [...g].map((c) => c.codePointAt(0)).filter((c) => c !== 0
 const RE_EMO = /\s+(\p{Extended_Pictographic}[\u{FE0F}\u{200D}\p{Extended_Pictographic}]*)$/u;
 // « vélo 🚲 » -> { txt: "vélo", emo: "🚲" } ; « bavard>bavarder » -> { txt: "bavard", note: "bavarder" }
 export const lireMot = (s) => { let emo = ""; const m = s.match(RE_EMO); if (m) { emo = m[1]; s = s.slice(0, m.index); } const [txt, note = ""] = s.split(">"); return { txt: txt.trim(), emo, note: note.trim() }; };
-const emoHTML = (emo) => !emo ? "" : EMO_DISPO.has(codeEmo(emo)) ? `<img class="vo-emo" src="img/emoji/${codeEmo(emo)}.webp" alt="" draggable="false">` : `<span class="vo-emo vo-emo-t" aria-hidden="true">${emo}</span>`;
+const emoHTML = (emo) => !emo ? "" : aIllu(emo) ? `<img class="vo-emo" src="${illuSrc(emo)}" alt="" draggable="false">` : EMO_DISPO.has(codeEmo(emo)) ? `<img class="vo-emo" src="img/emoji/${codeEmo(emo)}.webp" alt="" draggable="false">` : `<span class="vo-emo vo-emo-t" aria-hidden="true">${emo}</span>`;
 
 // =====================================================================
 // OUTIL 1 : VOCABULAIRE

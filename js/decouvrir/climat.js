@@ -6,6 +6,7 @@ import { NIVEAUX, esc, shuffle, niveauxHTML, niveauMemo, bravo, dragEtiquettes, 
 import { moinsAnim, entree } from "../anim.js";
 import { SERRE, SERRE_INTRO, CAUSES, CAUSES_INTRO, SECTEURS_FR, EPOQUES, EPOQUES_TXT, CONSEQUENCES, GESTES, ENSEMBLE, ENSEMBLE_MSG, QUIZ, ENSEIGNANT, INFOS_SERRE, DEG_VUES, FIEVRE_CORPS, FIEVRE_TERRE, FIEVRE_TXT, COURBE, ZOOM, DEG_POINTS, CANICULES, CANICULES_TXT } from "../data/decouvrir/climat-donnees.js";
 import { picto } from "../pictos.js";
+import { illu, illuSvg, illuSrc, illuTexte } from "../illus.js";
 
 const palier = (n) => (n === "CP" || n === "CE1" ? 0 : n === "CE2" ? 1 : 2);
 // Texte selon le palier : chaîne commune, ou tableau [CP-CE1, CE2, CM] (case vide = celle d'avant).
@@ -38,13 +39,13 @@ function bulle(scene, x, y, html, r = 36) {
   b.style.setProperty("--fx", `${Math.max(18, Math.min(w - 18, px - left))}px`);
   b.style.setProperty("--fy", `${Math.max(18, Math.min(h - 18, py - top))}px`);
 }
-const bulleHTML = (ico, titre, txt, plus = "") => `<h4>${ico} ${esc(titre)}</h4><p>${esc(txt)}</p>${plus}`;
+const bulleHTML = (ico, titre, txt, plus = "") => `<h4>${illu(ico)} ${esc(titre)}</h4><p>${esc(txt)}</p>${plus}`;
 // Point de l'image (viewBox) sous un clic.
 const ptSVG = (svg, e) => { const r = svg.getBoundingClientRect(), k = 800 / r.width; return [(e.clientX - r.left) * k, (e.clientY - r.top) * k]; };
 
 // Point cliquable dans une scène SVG (cause ou conséquence).
 const spot = (s, t, sel, vu) => `<g class="cl-spot ${sel ? "on" : ""} ${vu ? "vu" : ""}" data-spot="${s.id}" transform="translate(${s.x},${s.y})" role="button" tabindex="0" aria-label="${esc(P(s.nom, t))}">
-  <circle r="34" class="cl-halo"/><text class="cl-emo" y="2">${s.ico}</text>${vu && !sel ? `<circle cx="24" cy="-24" r="10" class="cl-vu"/><text x="24" y="-23" class="cl-vu-t">✓</text>` : ""}
+  <circle r="34" class="cl-halo"/>${illuSvg(s.ico, 0, 0, 54, "cl-emo")}${vu && !sel ? `<circle cx="24" cy="-24" r="10" class="cl-vu"/><text x="24" y="-23" class="cl-vu-t">✓</text>` : ""}
 </g>`;
 
 export function mountClimat(el) {
@@ -99,7 +100,7 @@ export function mountClimat(el) {
           <g id="clPh"></g>
           <g transform="translate(735,232)" class="cl-thermo cl-info" data-info="thermo"><rect x="-13" y="0" width="26" height="128" rx="13" fill="#fff" stroke="#c9c2dc" stroke-width="3"/>
             <rect x="-6" id="clTf" width="12" rx="6"/><circle cy="140" r="20" id="clTb" stroke="#c9c2dc" stroke-width="3"/>
-            <text y="-34" class="cl-visage" id="clVis"></text><text y="-8" class="cl-temp" id="clTv"></text></g>
+            <image y="-64" x="-22" width="44" height="44" class="cl-visage" id="clVis"/><text y="-8" class="cl-temp" id="clTv"></text></g>
           ${[["soleil", 128, 22], ["atm", 28, 150], ["sol", 28, 432], ["thermo", 772, 300]].map(([k, x, y]) => `<g class="cl-i" data-info="${k}" transform="translate(${x},${y})" role="button" tabindex="0" aria-label="${esc(P(INFOS_SERRE[k].nom, t))}"><circle r="15"/><text>i</text></g>`).join("")}
         </svg></div>
       <div class="tool-top cl-curseur">
@@ -119,11 +120,11 @@ export function mountClimat(el) {
       const tf = svg.querySelector("#clTf"), c = s.temp < 0 ? "#5fb3f0" : s.temp < 15 ? "#f5b83d" : s.temp < 16 ? "#f08a3d" : "#e0463c";
       tf.setAttribute("y", (6 + (1 - k) * 116).toFixed(0)); tf.setAttribute("height", (k * 116 + 16).toFixed(0)); tf.setAttribute("fill", c);
       svg.querySelector("#clTb").setAttribute("fill", c);
-      svg.querySelector("#clVis").textContent = s.visage;
+      svg.querySelector("#clVis").setAttribute("href", illuSrc(s.visage));
       svg.querySelector("#clTv").textContent = t ? s.affiche : "";
       corps.querySelectorAll("[data-cran]").forEach((x) => x.classList.toggle("on", +x.dataset.cran === cran));
       corps.querySelector("#clCard").innerHTML = `<p class="cl-intro">${esc(SERRE_INTRO[t])}</p>
-        <h3>${s.visage} ${esc(P(s.nom, t))}</h3>${t ? `<p class="cl-gros">${s.affiche} <span class="muted">en moyenne sur Terre</span></p>` : ""}<p>${esc(s.txt[t])}</p>
+        <h3>${illu(s.visage)} ${esc(P(s.nom, t))}</h3>${t ? `<p class="cl-gros">${s.affiche} <span class="muted">en moyenne sur Terre</span></p>` : ""}<p>${esc(s.txt[t])}</p>
         <div class="cl-legende"><span><i class="j"></i>${t === 2 ? "Lumière du Soleil" : "Chaleur du Soleil"}</span><span><i class="r"></i>${t === 2 ? "Infrarouge (chaleur) émis par le sol" : "Chaleur renvoyée par le sol"}</span></div><p class="muted cl-petit">${picto("pointer")} Touche le Soleil, l'air, le sol ou le thermomètre pour en savoir plus.</p>`;
     };
     // Flèches de lumière et de chaleur : modèle simplifié (pas une mesure).
@@ -190,7 +191,7 @@ export function mountClimat(el) {
       if (graphe) {
         const max = Math.max(...SECTEURS_FR.map((s) => s.p));
         h = `<h3>${picto("chart-column")} En France, d'où viennent les gaz ?</h3><p class="muted">Devine d'abord, puis touche chaque ligne pour voir sa part.</p>
-          <div class="cl-barres rc-board">${SECTEURS_FR.map((s, i) => `<button class="cl-barre ${reveles.has(i) ? "vue" : ""}" data-barre="${i}"><span class="cl-b-n">${s.ico} ${esc(s.nom)}</span><span class="cl-b-t"><i style="width:${reveles.has(i) ? (s.p / max) * 100 : 0}%"></i></span><b>${reveles.has(i) ? `${s.p} %` : "?"}</b></button>`).join("")}</div>
+          <div class="cl-barres rc-board">${SECTEURS_FR.map((s, i) => `<button class="cl-barre ${reveles.has(i) ? "vue" : ""}" data-barre="${i}"><span class="cl-b-n">${illu(s.ico)} ${esc(s.nom)}</span><span class="cl-b-t"><i style="width:${reveles.has(i) ? (s.p / max) * 100 : 0}%"></i></span><b>${reveles.has(i) ? `${s.p} %` : "?"}</b></button>`).join("")}</div>
           <p class="dk-source">Émissions 2025, estimation provisoire (SDES, d'après le Citepa).</p>
           <div class="tool-top"><button class="pill" data-act="tout">${picto("eye")} Tout montrer</button><button class="pill" data-act="graphe">← Le paysage</button></div>`;
       } else h = `<h3>${picto("search")} Qu'est-ce qui réchauffe la Terre ?</h3><p>${esc(CAUSES_INTRO[t])}</p>`;
@@ -226,10 +227,10 @@ export function mountClimat(el) {
           ${[0, 1, 2, 3, 4, 5].map((d) => { const y = y0 - 30 - (d / 5) * (h - 40); return `<line x1="16" x2="28" y1="${y}" y2="${y}" stroke="#8a829c" stroke-width="2"/><text x="34" y="${y + 5}" class="cl-grad">${fmt(base + d)} °C</text>`; }).join("")}</g>`; };
       scene = `<svg viewBox="0 0 800 460" class="cl-svg" aria-label="Comparaison avec la fièvre">
         <rect width="800" height="460" fill="#fdf7ef"/><line x1="400" y1="30" x2="400" y2="430" stroke="#e8dccb" stroke-width="3" stroke-dasharray="8 8"/>
-        <text x="160" y="80" class="cl-grand-emo">${vC}</text><text x="160" y="150" class="cl-titre-s">Toi</text>
+        ${illuSvg(vC, 160, 80, 100, "cl-grand-emo")}<text x="160" y="150" class="cl-titre-s">Toi</text>
         <text x="160" y="196" class="cl-val">${fmt(37 + degPlus)} °C</text><text x="160" y="226" class="cl-etat">${esc(eC)}</text>
         ${thermo(300, 37, degPlus >= 3 ? "#e0463c" : degPlus >= 1.5 ? "#f08a3d" : "#f5b83d")}
-        <text x="545" y="80" class="cl-grand-emo">🌍</text><text x="595" y="60" class="cl-petit-emo">${vT}</text><text x="545" y="150" class="cl-titre-s">La Terre</text>
+        ${illuSvg("🌍", 545, 80, 100, "cl-grand-emo")}${illuSvg(vT, 600, 52, 52, "cl-petit-emo")}<text x="545" y="150" class="cl-titre-s">La Terre</text>
         <text x="545" y="196" class="cl-val">${t ? `${fmt(14 + degPlus)} °C` : `+${fmt(degPlus)} °C`}</text><text x="545" y="226" class="cl-etat">${esc(eT)}</text>
         ${thermo(710, 14, degPlus >= 3 ? "#e0463c" : degPlus >= 1.5 ? "#f08a3d" : "#f5b83d")}
         <text x="400" y="452" class="cl-zone c fin">${t ? "Température normale du corps : 37 °C · Terre avant 1850 : environ 14 °C" : "Le même nombre de degrés en plus"}</text></svg>`;
@@ -245,13 +246,13 @@ export function mountClimat(el) {
       scene = `<svg viewBox="0 0 800 460" class="cl-svg" aria-label="Température de la Terre sur 22 000 ans">
         <rect width="800" height="460" fill="#f7f9ff"/>
         ${[4, 2, 0, -2, -4, -6].map((T) => `<line x1="70" x2="770" y1="${Y(T)}" y2="${Y(T)}" class="cl-grille ${T === 0 ? "zero" : ""}"/>${t ? `<text x="62" y="${Y(T) + 5}" class="cl-ax e">${T > 0 ? "+" : T < 0 ? "−" : ""}${Math.abs(T)} °C</text>` : ""}`).join("")}
-        ${t ? "" : `<text x="62" y="${Y(4) + 5}" class="cl-ax e">🥵</text><text x="62" y="${Y(-6) + 5}" class="cl-ax e">🥶</text>`}
+        ${t ? "" : `${illuSvg("🥵", 48, Y(4), 28)}${illuSvg("🥶", 48, Y(-6), 28)}`}
         ${[[-20000, t ? "il y a 20 000 ans" : "il y a très longtemps"], [-10000, t ? "il y a 10 000 ans" : ""], [2025, "aujourd'hui"]].map(([a, l]) => l ? `<text x="${X(a)}" y="420" class="cl-ax ${a > 0 ? "e" : "c"}">${l}</text>` : "").join("")}
         <path d="${chemin}" class="cl-courbe ${reduit() ? "" : "anim"}" pathLength="1"/>
         <path d="M${X(2025)},${Y(1.4)} L${X(2100)},${Y(4.4)}" class="cl-futur haut"/><path d="M${X(2025)},${Y(1.4)} L${X(2100)},${Y(1.8)}" class="cl-futur bas"/>
         <g class="cl-zoom"><rect x="96" y="56" width="284" height="166" rx="12"/><text x="110" y="78" class="cl-zoom-t">${t ? "Zoom sur 1850 → 2100" : "Zoom sur la fin"}</text>
           <path d="${zoom}" class="cl-courbe z"/><path d="M${ZX(2025)},${ZY(1.4)} L${ZX(2100)},${ZY(4.4)}" class="cl-futur haut"/><path d="M${ZX(2025)},${ZY(1.4)} L${ZX(2100)},${ZY(1.8)}" class="cl-futur bas"/>
-          <text x="${ZX(2100) - 8}" y="${ZY(4.4) + 2}" class="cl-ax e r">${t ? "+4,4 °C" : "🔥"}</text><text x="${ZX(2100) - 4}" y="${ZY(1.8) + 20}" class="cl-ax e v">${t ? "+1,8 °C" : "🌱"}</text>
+          ${t ? `<text x="${ZX(2100) - 8}" y="${ZY(4.4) + 2}" class="cl-ax e r">+4,4 °C</text><text x="${ZX(2100) - 4}" y="${ZY(1.8) + 20}" class="cl-ax e v">+1,8 °C</text>` : `${illuSvg("🔥", ZX(2100) - 20, ZY(4.4) - 4, 26)}${illuSvg("🌱", ZX(2100) - 16, ZY(1.8) + 14, 26)}`}
           <text x="110" y="210" class="cl-ax">1850</text><text x="${ZX(2025)}" y="210" class="cl-ax c">2025</text></g>
         ${pts.map((p) => spot(p, t, p.id === degSel, false)).join("")}
         <text x="770" y="452" class="cl-zone fin">Courbe simplifiée · moyenne mondiale par rapport à 1850-1900</text></svg>`;
@@ -261,15 +262,15 @@ export function mountClimat(el) {
       const c = CANICULES[canic], ordre = melange(50, 5), chaud = new Set(ordre.slice(0, c.n));
       scene = `<svg viewBox="0 0 800 460" class="cl-svg" aria-label="Canicules extrêmes en 50 ans">
         <rect width="800" height="460" fill="#fff8f0"/>
-        <text x="400" y="40" class="cl-titre-s">${t ? `🔥 ${c.n} chaleur${c.n > 1 ? "s" : ""} extrême${c.n > 1 ? "s" : ""} en 50 ans` : `🔥 × ${c.n}`}</text>
-        ${Array.from({ length: 50 }, (_, i) => { const x = 50 + (i % 10) * 71, y = 64 + Math.floor(i / 10) * 72, on = chaud.has(i); return `<g transform="translate(${x},${y})"><rect width="62" height="62" rx="12" class="cl-an ${on ? "on" : ""}"/>${on ? `<text x="31" y="33" class="cl-an-f">🔥</text>` : `<text x="31" y="36" class="cl-an-n">${i + 1}</text>`}</g>`; }).join("")}
+        <text x="400" y="40" class="cl-titre-s">${t ? `${c.n} chaleur${c.n > 1 ? "s" : ""} extrême${c.n > 1 ? "s" : ""} en 50 ans` : `× ${c.n}`}</text>${t ? "" : illuSvg("🔥", 360, 32, 34)}
+        ${Array.from({ length: 50 }, (_, i) => { const x = 50 + (i % 10) * 71, y = 64 + Math.floor(i / 10) * 72, on = chaud.has(i); return `<g transform="translate(${x},${y})"><rect width="62" height="62" rx="12" class="cl-an ${on ? "on" : ""}"/>${on ? illuSvg("🔥", 31, 31, 40, "cl-an-f") : `<text x="31" y="36" class="cl-an-n">${i + 1}</text>`}</g>`; }).join("")}
         <text x="400" y="440" class="cl-zone c fin">${t ? "Chaque case = 1 année · chaleur extrême qui arrivait 1 fois en 50 ans avant 1900 (GIEC)" : "Chaque case = 1 année"}</text></svg>`;
       curseur = `<div class="tool-top cl-curseur"><div class="cl-cur"><label class="cl-cur-l" for="clCan">${picto("globe")} Réchauffement de la Terre</label><input type="range" id="clCan" min="0" max="4" step="1" value="${canic}" class="wide-range" aria-label="Réchauffement">
         <div class="cl-crans">${CANICULES.map((x, i) => `<span data-can="${i}" class="${i === canic ? "on" : ""}">${esc(x.nom)}</span>`).join("")}</div></div></div>`;
-      carteH = `<h3>${picto("flame")} Les canicules</h3>${t ? `<p class="cl-gros">${c.nom} : ${c.n} fois en 50 ans</p>` : ""}<p>${esc(CANICULES_TXT[t])}</p>`;
+      carteH = `<h3>${picto("flame")} Les canicules</h3>${t ? `<p class="cl-gros">${c.nom} : ${c.n} fois en 50 ans</p>` : ""}<p>${illuTexte(esc(CANICULES_TXT[t]))}</p>`;
     }
     remplacer(`<div class="explore cl-explore"><div class="cl-gauche">
-        <div class="tool-top"><div class="seg cl-vues" role="group" aria-label="Explication">${DEG_VUES.map(([id, ico, nom]) => `<button data-vue="${id}" class="${id === vueDeg ? "on" : ""}">${ico} ${nom}</button>`).join("")}</div></div>
+        <div class="tool-top"><div class="seg cl-vues" role="group" aria-label="Explication">${DEG_VUES.map(([id, ico, nom]) => `<button data-vue="${id}" class="${id === vueDeg ? "on" : ""}">${illu(ico)} ${nom}</button>`).join("")}</div></div>
         <div class="explore-main cl-scene rc-board">${scene}</div>${curseur}</div>
       <aside class="explore-card" id="clCard"><p class="cl-intro">${esc(["Pourquoi quelques degrés, c'est beaucoup ?", "Pourquoi 2 ou 3 degrés de plus, c'est beaucoup ?", "Pourquoi +2 ou +3 °C, c'est énorme ?"][t])}</p>${carteH}</aside></div>`, partiel);
     surFermeture = () => { degSel = null; corps.querySelectorAll(".cl-spot.on").forEach((x) => x.classList.remove("on")); };
@@ -349,7 +350,7 @@ export function mountClimat(el) {
       gestesPalier = t; choix = {}; choisi = null;
     }
     let dragFin = null;
-    const etq = (g, cls = "") => `<button class="dk-etq cl-geste ${cls} ${choisi === g.id ? "on" : ""}" data-etq="${g.id}"><span class="cl-g-i">${g.ico}</span><span>${esc(g.nom)}</span></button>`;
+    const etq = (g, cls = "") => `<button class="dk-etq cl-geste ${cls} ${choisi === g.id ? "on" : ""}" data-etq="${g.id}"><span class="cl-g-i">${illu(g.ico)}</span><span>${esc(g.nom)}</span></button>`;
     const dessiner = (solution = false, res = "") => {
       dragFin?.();
       if (solution) gestes.forEach((g) => { choix[g.id] = g.ok ? "1" : "0"; });
@@ -359,7 +360,7 @@ export function mountClimat(el) {
             <div class="dk-banque cl-banque">${gestes.filter((g) => !choix[g.id]).map((g) => etq(g)).join("") || `<span class="muted">Tous les gestes sont rangés.</span>`}</div>
             <div class="cl-cols">${col("1", "" + picto("thumbs-up") + " Ça aide la planète")}${col("0", "" + picto("thumbs-down") + " Ça la réchauffe")}</div>
             <div class="tool-top"><button class="big-btn" data-act="verifier">${picto("check")} Vérifier</button><button class="pill" data-act="solution">${picto("lightbulb")} Solution</button><button class="pill" data-act="recommencer">${picto("rotate-ccw")} Recommencer</button></div><div class="cl-res">${res}</div></div>
-          <aside class="explore-card"><h3>${picto("handshake")} Tous ensemble</h3><ul class="cl-ensemble">${ENSEMBLE.map((x) => `<li><span>${x.ico}</span><p><b>${esc(P(x.nom, t))}</b> ${esc(P(x.txt, t))}</p></li>`).join("")}</ul>
+          <aside class="explore-card"><h3>${picto("handshake")} Tous ensemble</h3><ul class="cl-ensemble">${ENSEMBLE.map((x) => `<li><span>${illu(x.ico)}</span><p><b>${esc(P(x.nom, t))}</b> ${esc(P(x.txt, t))}</p></li>`).join("")}</ul>
             <p class="cl-espoir">${picto("sprout")} ${esc(ENSEMBLE_MSG[t])}</p></aside></div>`;
       dragFin = dragEtiquettes(corps, { onPose: (b, c) => { choix[b.dataset.etq] = c.dataset.cible; choisi = null; dessiner(); } });
     };
@@ -422,7 +423,7 @@ export function mountClimat(el) {
     d.innerHTML = `<div class="cl-prof-box" role="dialog" aria-label="Fiche enseignant"><button class="round-btn cl-x rc-keep" data-act="prof-x" aria-label="Fermer">✕</button>
       <h3>${picto("book-open")} Fiche enseignant</h3>
       <p class="muted">Même activité pour toute l'école primaire : choisissez le niveau en haut. CP-CE1 : mots simples, pas de chiffres. CE2 : premiers chiffres et vocabulaire. CM1-CM2 : gaz, chiffres du GIEC, émissions de la France.</p>
-      <h4>Déroulé conseillé (2 séances de 45 min)</h4><ol>${E.deroule.map(([a, b]) => `<li><b>${a}</b> : ${esc(b)}</li>`).join("")}</ol>
+      <h4>Déroulé conseillé (2 séances de 45 min)</h4><ol>${E.deroule.map(([a, b]) => `<li><b>${illuTexte(a)}</b> : ${esc(b)}</li>`).join("")}</ol>
       <h4>Vocabulaire</h4><dl class="cl-dl">${E.vocab.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join("")}</dl>
       <h4>Idées reçues à travailler</h4><ul>${E.idees.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
       <h4>Ne pas inquiéter</h4><p>${esc(E.anxiete)}</p>
