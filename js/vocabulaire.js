@@ -5,6 +5,7 @@
 import { niveauJeux, segNiveau, surNiveau, rang } from "./niveau.js";
 import { moinsAnim } from "./anim.js";
 import { glisser } from "./glisser.js";
+import { picto } from "./pictos.js";
 
 const hasard = (n) => Math.floor(Math.random() * n);
 const melange = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = hasard(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -185,10 +186,10 @@ const emoHTML = (emo) => !emo ? "" : EMO_DISPO.has(codeEmo(emo)) ? `<img class="
 // « intrus » (série de questions : toucher l'intrus).
 // =====================================================================
 const JEUX = [
-  { id: "familles", nom: "Familles de mots", ico: "🌳", des: "CP" },
-  { id: "genre", nom: "Le genre", ico: "⚖️", des: "CP" },
-  { id: "affixes", nom: "Préfixes et suffixes", ico: "🧩", des: "CE2" },
-  { id: "synonymes", nom: "Synonymes et contraires", ico: "↔️", des: "CP" },
+  { id: "familles", nom: "Familles de mots", ico: picto("tree-deciduous"), des: "CP" },
+  { id: "genre", nom: "Le genre", ico: picto("scale"), des: "CP" },
+  { id: "affixes", nom: "Préfixes et suffixes", ico: picto("puzzle"), des: "CE2" },
+  { id: "synonymes", nom: "Synonymes et contraires", ico: picto("arrow-left-right"), des: "CP" },
 ];
 // Modes de chaque jeu, selon le niveau.
 const modesDe = (jeu, niv) => {
@@ -308,16 +309,16 @@ function vocabulaire(el) {
         B.cols.forEach((c) => { if (c.aide) lignes.push(c.aide); });
         if (jeu === "genre") lignes.push(B.items.filter((it) => it.note).map((it) => it.note).join(" · "));
       } else fautes.forEach((it) => lignes.push(jeu === "genre" ? `On dit « ${it.note} ».` : `« ${it.txt} » va dans la colonne « ${B.cols[it.ci].titre} »${it.note ? ` (${it.txt} → ${it.note})` : ""}.`));
-      if (B.regle) lignes.push("💡 " + B.regle);
+      if (B.regle) lignes.push("" + picto("lightbulb") + " " + B.regle);
     } else {
       B.lignes.forEach((l, li) => { const ok = place[li] != null && B.banque[place[li]].txt === l.rep; if (sol || !ok || toutJuste()) lignes.push(l.note); });
-      if (B.affixes) lignes.push("💡 Le préfixe se place avant le radical, le suffixe après.");
+      if (B.affixes) lignes.push("" + picto("lightbulb") + " Le préfixe se place avant le radical, le suffixe après.");
     }
     return lignes.length ? `<div class="vo-aide">${lignes.map((t) => `<p>${esc(t)}</p>`).join("")}</div>` : "";
   };
   const plateauIntrus = () => {
-    if (B.fini) return `<div class="vo-fin"><div class="vo-score-big">⭐ ${B.score} / ${B.qs.length}</div>
-      ${B.score === B.qs.length ? `<div class="banner ok" data-fete>Tous les intrus sont trouvés ! 🎉</div>` : `<div class="banner ko">Encore un petit effort !</div>`}</div>`;
+    if (B.fini) return `<div class="vo-fin"><div class="vo-score-big">${picto("star")} ${B.score} / ${B.qs.length}</div>
+      ${B.score === B.qs.length ? `<div class="banner ok" data-fete>Tous les intrus sont trouvés ! ${picto("party-popper")}</div>` : `<div class="banner ko">Encore un petit effort !</div>`}</div>`;
     const q = B.qs[B.i];
     return `<div class="vo-prog">${B.qs.map((_, j) => `<span class="${j < B.i ? "fait" : j === B.i ? "cour" : ""}"></span>`).join("")}</div>
       <div class="vo-intrus">${q.mots.map((m, j) => {
@@ -332,16 +333,16 @@ function vocabulaire(el) {
     let corps, boutons;
     if (B.kind === "intrus") {
       corps = plateauIntrus();
-      boutons = B.fini ? `<button class="big-btn" id="nouv">🔀 Nouvelle série</button>` : B.rep != null ? `<button class="big-btn" id="suiv">${B.i < B.qs.length - 1 ? "Suivant ➜" : "Voir le score"}</button>` : "";
+      boutons = B.fini ? `<button class="big-btn" id="nouv">${picto("shuffle")} Nouvelle série</button>` : B.rep != null ? `<button class="big-btn" id="suiv">${B.i < B.qs.length - 1 ? "Suivant " + picto("arrow-right") + "" : "Voir le score"}</button>` : "";
     } else {
       const juste = toutJuste();
       corps = (B.kind === "tri" ? plateauTri() : plateauCases())
-        + (verif && !sol ? `<div class="banner ${juste ? "ok" : "ko"}" ${juste ? "data-fete" : ""}>${juste ? "Bravo, tout est juste ! 🎉" : `${nbJustes()} / ${total()} : regarde les étiquettes en rouge.`}</div>` : "")
+        + (verif && !sol ? `<div class="banner ${juste ? "ok" : "ko"}" ${juste ? "data-fete" : ""}>${juste ? "Bravo, tout est juste ! " + picto("party-popper") + "" : `${nbJustes()} / ${total()} : regarde les étiquettes en rouge.`}</div>` : "")
         + correction();
-      boutons = `<button class="pill" id="verif">✅ Vérifier</button><button class="pill" id="sol">👀 Solution</button><button class="pill" id="raz">↺ Recommencer</button><button class="pill" id="nouv">🔀 Nouvelle série</button>`;
+      boutons = `<button class="pill" id="verif">${picto("circle-check")} Vérifier</button><button class="pill" id="sol">${picto("eye")} Solution</button><button class="pill" id="raz">${picto("rotate-ccw")} Recommencer</button><button class="pill" id="nouv">${picto("shuffle")} Nouvelle série</button>`;
     }
     el.innerHTML = `
-      <div class="tool-top wrap">${segNiveau(niv)}${reussies ? `<span class="score vo-reussies">⭐ <b>${reussies}</b> série${reussies > 1 ? "s" : ""} réussie${reussies > 1 ? "s" : ""}</span>` : ""}</div>
+      <div class="tool-top wrap">${segNiveau(niv)}${reussies ? `<span class="score vo-reussies">${picto("star")} <b>${reussies}</b> série${reussies > 1 ? "s" : ""} réussie${reussies > 1 ? "s" : ""}</span>` : ""}</div>
       <div class="tool-top wrap"><div class="seg vo-jeux" role="group" aria-label="Jeu">${jeuxDu().map((j) => `<button data-jeu="${j.id}" class="${j.id === jeu ? "on" : ""}">${j.ico} ${esc(j.nom)}</button>`).join("")}</div></div>
       ${ms.length > 1 ? `<div class="tool-top wrap"><div class="seg vo-modes" role="group" aria-label="Activité">${ms.map(([id, nom]) => `<button data-mode="${id}" class="${id === mode ? "on" : ""}">${esc(nom)}</button>`).join("")}</div></div>` : ""}
       <div class="vo-board rc-board vo-${jeu}">
@@ -461,24 +462,24 @@ function motsFlash(el) {
 
   const carte = () => {
     const sansAnim = moinsAnim() ? "sans-anim" : "";
-    if (!motsDispo().length) return `<div class="mf-carte vide"><p class="mf-msg">${source === "perso" ? "Ta liste est vide : touche « ✏️ Ma liste » pour écrire tes mots." : "Aucun mot pour ce niveau."}</p></div>`;
+    if (!motsDispo().length) return `<div class="mf-carte vide"><p class="mf-msg">${source === "perso" ? "Ta liste est vide : touche « " + picto("pencil") + " Ma liste » pour écrire tes mots." : "Aucun mot pour ce niveau."}</p></div>`;
     const num = modeSerie ? `Mot ${Math.max(serie.length, 1)} / ${nSerie}` : vus ? `Mot ${vus}` : "";
     if (etat === "pret") return `<div class="mf-carte pret"><p class="mf-msg">${modeSerie ? `Une série de ${nSerie} mots. Chaque mot reste ${duree} s.` : `Le mot reste ${duree} seconde${duree > 1 ? "s" : ""} au tableau.`}<br>Regarde bien, puis écris-le sur ton ardoise !</p></div>`;
-    if (etat === "attention") return `<div class="mf-carte attention ${sansAnim}"><span class="mf-num">${num}</span><span class="mf-oeil">👀</span><span class="mf-pret">Attention…</span></div>`;
+    if (etat === "attention") return `<div class="mf-carte attention ${sansAnim}"><span class="mf-num">${num}</span><span class="mf-oeil">${picto("eye")}</span><span class="mf-pret">Attention…</span></div>`;
     if (etat === "flash") return `<div class="mf-carte flash-on ${sansAnim}" style="--duree:${duree}s"><span class="mf-num">${num}</span><span class="mf-mot" data-mot="1">${esc(mot)}</span><span class="mf-barre"><i></i></span></div>`;
-    if (etat === "cache") return `<div class="mf-carte cache"><span class="mf-num">${num}</span><span class="mf-crayon">✏️</span><span class="mf-msg">Écris le mot sur ton ardoise…<br><small>ou épelle-le à voix haute.</small></span></div>`;
+    if (etat === "cache") return `<div class="mf-carte cache"><span class="mf-num">${num}</span><span class="mf-crayon">${picto("pencil")}</span><span class="mf-msg">Écris le mot sur ton ardoise…<br><small>ou épelle-le à voix haute.</small></span></div>`;
     if (etat === "revele") return `<div class="mf-carte revele ${sansAnim}"><span class="mf-num">${num}</span><span class="mf-mot mf-lettres">${lettresHTML(mot)}</span></div>`;
     return `<div class="mf-carte correction ${sansAnim}"><p class="mf-msg">Corrige ton ardoise :</p><ol class="mf-serie">${serie.map((m, i) => `<li><span class="mf-n">${i + 1}</span><span class="mf-lettres">${lettresHTML(m, i * 0.6)}</span></li>`).join("")}</ol></div>`;
   };
   const boutons = () => {
     if (!motsDispo().length) return "";
-    if (etat === "pret") return `<button class="big-btn mf-go" id="go">▶ Montrer ${modeSerie ? "le premier mot" : "le mot"}</button>`;
-    if (etat === "attention" || etat === "flash") return `<button class="pill" id="stop">⏸ Arrêter</button>`;
+    if (etat === "pret") return `<button class="big-btn mf-go" id="go">${picto("play")} Montrer ${modeSerie ? "le premier mot" : "le mot"}</button>`;
+    if (etat === "attention" || etat === "flash") return `<button class="pill" id="stop">${picto("pause")} Arrêter</button>`;
     if (etat === "cache") return modeSerie
-      ? `${serie.length >= nSerie ? `<button class="big-btn mf-go" id="corr">✅ Correction</button>` : `<button class="big-btn mf-go" id="go">Mot suivant ▶</button>`}<button class="pill" id="revoir">🔁 Revoir</button>`
-      : `<button class="big-btn mf-go" id="voir">👀 Voir le mot</button><button class="pill" id="revoir">🔁 Revoir</button>${son ? `<button class="pill" id="dire">🔊 Écouter</button>` : ""}`;
-    if (etat === "revele") return `<button class="big-btn mf-go" id="go">Mot suivant ▶</button>${son ? `<button class="pill" id="dire">🔊 Écouter</button>` : ""}`;
-    return `<button class="big-btn mf-go" id="go">🔀 Nouvelle série</button>`;
+      ? `${serie.length >= nSerie ? `<button class="big-btn mf-go" id="corr">${picto("circle-check")} Correction</button>` : `<button class="big-btn mf-go" id="go">Mot suivant ${picto("play")}</button>`}<button class="pill" id="revoir">${picto("repeat")} Revoir</button>`
+      : `<button class="big-btn mf-go" id="voir">${picto("eye")} Voir le mot</button><button class="pill" id="revoir">${picto("repeat")} Revoir</button>${son ? `<button class="pill" id="dire">${picto("volume-2")} Écouter</button>` : ""}`;
+    if (etat === "revele") return `<button class="big-btn mf-go" id="go">Mot suivant ${picto("play")}</button>${son ? `<button class="pill" id="dire">${picto("volume-2")} Écouter</button>` : ""}`;
+    return `<button class="big-btn mf-go" id="go">${picto("shuffle")} Nouvelle série</button>`;
   };
   // Le plateau seul est redessiné pendant le jeu : les réglages restent stables.
   const renderPlateau = () => { const p = el.querySelector("#mfPlateau"); if (!p) return render(true); p.innerHTML = `${carte()}<div class="pills rc-keep mf-actions">${boutons()}</div>`; };
@@ -489,13 +490,13 @@ function motsFlash(el) {
       <div class="tool-top wrap">${segNiveau(niv)}
         <div class="seg" role="group" aria-label="Liste"><button data-src="niveau" class="${source === "niveau" ? "on" : ""}">Mots du ${niv}</button><button data-src="perso" class="${source === "perso" ? "on" : ""}">Ma liste (${motsPerso().length})</button></div>
         ${source === "niveau" && rang(niv) > 0 ? `<button class="pill ${revisions ? "on" : ""}" id="rev">${revisions ? "✓ " : "+ "}Mots des niveaux d'avant</button>` : ""}
-        <button class="pill ${edition ? "on" : ""}" id="edit">✏️ Écrire ma liste</button>
+        <button class="pill ${edition ? "on" : ""}" id="edit">${picto("pencil")} Écrire ma liste</button>
       </div>
       <div class="tool-top wrap">
         <span class="mf-lab">Durée</span><div class="seg" role="group" aria-label="Durée">${[1, 2, 3, 5].map((d) => `<button data-duree="${d}" class="${d === duree ? "on" : ""}">${d} s</button>`).join("")}</div>
         <div class="seg" role="group" aria-label="Mode"><button data-serie="0" class="${!modeSerie ? "on" : ""}">Un mot à la fois</button><button data-serie="1" class="${modeSerie ? "on" : ""}">Une série</button></div>
         ${modeSerie ? `<div class="seg" role="group" aria-label="Nombre de mots">${[5, 8, 10].map((n) => `<button data-n="${n}" class="${n === nSerie ? "on" : ""}">${n} mots</button>`).join("")}</div>` : ""}
-        <button class="pill ${son ? "on" : ""}" id="son" aria-pressed="${son}">${son ? "🔊 Voix activée" : "🔇 Voix coupée"}</button>
+        <button class="pill ${son ? "on" : ""}" id="son" aria-pressed="${son}">${son ? "" + picto("volume-2") + " Voix activée" : "" + picto("volume-x") + " Voix coupée"}</button>
       </div>
       ${edition ? `<div class="card mf-edit"><label>Mes mots (un par ligne ou séparés par des virgules)<textarea id="mfPerso" rows="5" placeholder="cependant, autrefois, beaucoup…">${esc(perso)}</textarea></label>
         <div class="tool-top"><button class="pill" id="copier">Partir des mots du ${niv}</button><button class="pill" id="finEdit">✓ Terminé</button></div></div>` : ""}
@@ -535,6 +536,6 @@ function motsFlash(el) {
 }
 
 export const VOCABULAIRE = [
-  { id: "vocabulaire", nom: "Vocabulaire", icone: "🌳", couleur: "#d6f2dc", desc: "Familles de mots, genre, préfixes et suffixes, synonymes", mount: vocabulaire },
-  { id: "mots-flash", nom: "Mots flash", icone: "⚡", couleur: "#fff0b3", desc: "Mots invariables : le mot s'affiche 2 secondes, on l'écrit", mount: motsFlash },
+  { id: "vocabulaire", nom: "Vocabulaire", icone: picto("tree-deciduous"), couleur: "#d6f2dc", desc: "Familles de mots, genre, préfixes et suffixes, synonymes", mount: vocabulaire },
+  { id: "mots-flash", nom: "Mots flash", icone: picto("zap"), couleur: "#fff0b3", desc: "Mots invariables : le mot s'affiche 2 secondes, on l'écrit", mount: motsFlash },
 ];

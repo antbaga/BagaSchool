@@ -3,6 +3,7 @@
 // Aucun module ne doit toucher au DOM hors de `el` (sauf le fantôme de glisser-déposer, retiré au cleanup).
 
 import { fete } from "../anim.js";
+import { picto } from "../pictos.js";
 
 export const NIVEAUX = ["CP", "CE1", "CE2", "CM1", "CM2"];
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -35,7 +36,7 @@ export const scoreHTML = (ok, total) => `<p class="score">Score : <b>${ok}</b> /
 export function bravo(el, texte = "Bravo !") {
   fete();
   const b = document.createElement("div");
-  b.className = "dk-bravo"; b.textContent = `🎉 ${texte}`;
+  b.className = "dk-bravo"; b.innerHTML = `${picto("party-popper")} ${texte}`;
   el.appendChild(b);
   setTimeout(() => b.remove(), 1800);
 }

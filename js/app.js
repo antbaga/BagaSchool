@@ -36,7 +36,7 @@ import { grilleHoraire, fusionQLM, SOURCE_HORAIRES, LIEN_HORAIRES, TOTAL_HEBDO }
 import { initInstallation, estInstallee, contenuInstallation, lancerInstallation, plateforme } from "./installer.js";
 import { picto } from "./pictos.js";
 
-export const VERSION = "0.47.1";
+export const VERSION = "0.48";
 
 // ---------- état ----------
 let state = {};
@@ -770,7 +770,7 @@ function viewFiche(id) {
       <div class="fphase-mod">${seg("modalite", MODALITES)}${seg("forme", FORMES)}</div>
       <textarea data-ph="${k}" data-f="deroulement" rows="3" placeholder="Déroulement, consignes, rôle de l'enseignant·e…">${esc(ph.deroulement ?? "")}</textarea>
       ${vus.map(([c, ico, lab, aide]) => `<label class="fphase-x fx-${c}">${ico} ${lab}<textarea data-ph="${k}" data-f="${c}" rows="2" placeholder="${aide}">${esc(ph[c] ?? "")}</textarea></label>`).join("")}
-      ${o ? `<div class="fphase-outil"><a class="btn primary small" href="${o.href}" data-retour>▶ Ouvrir ${o.icone} ${esc(o.nom)}</a><button type="button" class="ghost small" data-outil="${k}">Changer</button><button type="button" class="ghost small" data-rmoutil="${k}" aria-label="Retirer l'outil">×</button></div>` : ""}
+      ${o ? `<div class="fphase-outil"><a class="btn primary small" href="${o.href}" data-retour>${picto("play")} Ouvrir ${o.icone} ${esc(o.nom)}</a><button type="button" class="ghost small" data-outil="${k}">Changer</button><button type="button" class="ghost small" data-rmoutil="${k}" aria-label="Retirer l'outil">×</button></div>` : ""}
       <div class="fphase-add">${caches.map(([c, , lab]) => `<button type="button" class="ghost small" data-open="${k}:${c}">+ ${lab}</button>`).join("")}${o ? "" : `<button type="button" class="ghost small" data-outil="${k}">+ Outil à ouvrir</button>`}</div>
     </section>`;
   };
@@ -1019,7 +1019,7 @@ function viewEval(id, tab = "prep") {
         ${!eleves.length ? `<p class="hint">Ajoute d'abord tes élèves dans <a href="#/classe">Mes élèves</a>.</p>` :
         !ev.items.length ? `<p class="hint">Ajoute des compétences dans l'onglet 1.</p>` : `
         <div class="pinceau no-print"><span>À chaque touche :</span><div class="seg">
-          <button data-p="" class="${!pinceau ? "on" : ""}" title="Chaque touche fait défiler — NA PA A D">↻ Défiler</button>
+          <button data-p="" class="${!pinceau ? "on" : ""}" title="Chaque touche fait défiler — NA PA A D">${picto("rotate-cw")} Défiler</button>
           ${CODES.slice(1).map((c) => `<button data-p="${c.code}" class="r-${c.code} ${pinceau === c.code ? "on" : ""}" title="${c.label}">${c.code}</button>`).join("")}
           <button data-p="x" class="${pinceau === "x" ? "on" : ""}" title="Effacer">Effacer</button></div></div>
         <p class="hint no-print">${pinceau ? `Touche une case pour mettre <b>${pinceau === "x" ? "rien" : pinceau}</b>. Touche le titre d'une compétence pour le mettre à tous les élèves qui n'ont encore rien, ou un prénom pour toute sa ligne.` : "Touche une case pour faire défiler : — → NA → PA → A → D. Choisis un code ci-dessus pour aller plus vite."}</p>
@@ -1408,7 +1408,7 @@ function viewOutil(id) {
       <header class="board-head">
         ${(() => { const r = retourDepuis(`#/outils/${id}`, "#/outils"); return `<a href="${r}" class="round-btn" aria-label="${r === "#/outils" ? "Retour aux outils" : "Retour à la fiche"}">←</a>`; })()}
         <h2><span>${o.icone}</span> ${esc(o.nom)}</h2>
-        <button class="round-btn" id="fs" aria-label="Plein écran" title="Plein écran">⛶</button>
+        <button class="round-btn" id="fs" aria-label="Plein écran" title="Plein écran">${picto("maximize")}</button>
       </header>
       <div class="board-body" id="tool"></div>
     </section>`;
@@ -1769,7 +1769,7 @@ function progressionSemaine(date) {
   return out;
 }
 // ---------- bilan des séances : fait / à reporter / modifié, et décalage au prochain cours ----------
-const STATUTS = [["fait", "✓", "Fait"], ["reporter", "↪", "À reporter"], ["modifie", picto("pencil"), "Modifié"]];
+const STATUTS = [["fait", "✓", "Fait"], ["reporter", picto("redo-2"), "À reporter"], ["modifie", picto("pencil"), "Modifié"]];
 const CONTENU = ["ficheId", "notes", "objectif", "competences", "differenciation", "supports", "seance"];
 const contenuDe = (c) => Object.fromEntries(CONTENU.filter((k) => c?.[k] != null).map((k) => [k, structuredClone(c[k])]));
 const contenuVide = (c) => !c || !(c.ficheId || c.notes?.trim() || c.objectif?.trim() || c.differenciation?.trim() || c.competences?.length || c.supports?.length || c.seance);
@@ -1916,8 +1916,8 @@ function viewJournal(dateISO) {
               ${suggestionHTML(s, c)}
               ${supportsHTML(c)}
               ${peda(c, s)}
-              ${statut === "reporter" ? `<div class="jt-report no-print">${c.reporteVers ? `↪ Reportée au <a href="#/journal/${c.reporteVers}">${fmtLong(c.reporteVers)}</a>` : contenuVide(c) ? "↪ À reporter" : `↪ À reporter <button class="pill" data-decaler="${s.id}">Décaler au prochain cours de ${esc(s.discipline)}</button>`}</div>` : ""}
-              ${c.reporteDe ? `<div class="hint jt-report">↩ Reportée du <a href="#/journal/${c.reporteDe}">${fmtLong(c.reporteDe)}</a></div>` : ""}</td>
+              ${statut === "reporter" ? `<div class="jt-report no-print">${c.reporteVers ? `${picto("redo-2")} Reportée au <a href="#/journal/${c.reporteVers}">${fmtLong(c.reporteVers)}</a>` : contenuVide(c) ? "" + picto("redo-2") + " À reporter" : `${picto("redo-2")} À reporter <button class="pill" data-decaler="${s.id}">Décaler au prochain cours de ${esc(s.discipline)}</button>`}</div>` : ""}
+              ${c.reporteDe ? `<div class="hint jt-report">${picto("undo-2")} Reportée du <a href="#/journal/${c.reporteDe}">${fmtLong(c.reporteDe)}</a></div>` : ""}</td>
             <td class="no-print jt-done"><div class="jt-statut">${STATUTS.map(([k, ico, t]) => `<button type="button" data-st="${k}" class="${statut === k ? "on" : ""}" title="${t}" aria-label="${t}" aria-pressed="${statut === k}">${ico}</button>`).join("")}</div></td></tr>`; }).join("")}
         </tbody></table>` : `<div class="empty"><span>${ico("calendrier")}</span><p>${st?.type === "weekend" && !perso ? "C'est le week-end !" : `Aucun créneau ${perso ? "pour ce jour" : `le ${jour.toLowerCase()} dans ton emploi du temps`}.`}</p>${st?.type === "weekend" || perso ? "" : `<a class="primary btn" href="#/edt">Compléter l'emploi du temps</a>`}</div>`}
       ${perso || (!slots.length && st?.type !== "weekend") ? `<button class="ghost small no-print" id="addslot">+ Créneau pour ce jour seulement</button>` : ""}
@@ -2612,7 +2612,7 @@ async function viewBienvenue(codePre) {
       <p class="bv-lead">Par où commencer :</p>
       <div class="bv-tour">
         <a href="#/edt" data-bv="go"><span>${ico("edt")}</span><b>Remplir mon emploi du temps</b><small>La page Aujourd'hui affiche ensuite ta journée.</small></a>
-        <a href="#/outils" data-bv="go"><span>${ico("sec-tableau")}</span><b>Essayer un outil au tableau</b><small>Bouton ⛶ pour le plein écran.</small></a>
+        <a href="#/outils" data-bv="go"><span>${ico("sec-tableau")}</span><b>Essayer un outil au tableau</b><small>Bouton ${picto("maximize")} pour le plein écran.</small></a>
         <a href="#/imprimer" data-bv="go"><span>${ico("imprimer")}</span><b>Imprimer une fiche</b><small>Calcul, lecture, écriture…</small></a>
         <a href="#/aide" data-bv="go"><span>${ico("aide")}</span><b>Projeter au tableau</b><small>Brancher le vidéoprojecteur, pas à pas.</small></a>
       </div>
@@ -2861,9 +2861,9 @@ function viewComportement(dateArg) {
     <div class="toolbar no-print">
       <div class="seg"><button data-vue="jour" class="${vueCompo === "jour" ? "on" : ""}">Jour</button><button data-vue="semaine" class="${vueCompo === "semaine" ? "on" : ""}">Semaine</button></div>
       <span class="grow"></span>
-      <button class="ghost small" data-go="${addDays(date, vueCompo === "jour" ? -1 : -7)}" aria-label="Précédent">◀</button>
+      <button class="ghost small" data-go="${addDays(date, vueCompo === "jour" ? -1 : -7)}" aria-label="Précédent">${picto("chevron-left")}</button>
       <b class="cp-date">${vueCompo === "jour" ? capit(fmtLong(date)) : `Semaine du ${fmtDate(lundi)}`}</b>
-      <button class="ghost small" data-go="${addDays(date, vueCompo === "jour" ? 1 : 7)}" aria-label="Suivant">▶</button>
+      <button class="ghost small" data-go="${addDays(date, vueCompo === "jour" ? 1 : 7)}" aria-label="Suivant">${picto("play")}</button>
       ${date !== today ? `<button class="ghost small" data-go="${today}">Aujourd'hui</button>` : ""}
     </div>
     ${vueCompo === "jour" ? `<div class="cp-grille">${state.eleves.map((e) => { const l = compoDu(date, e.id); return `
@@ -3057,7 +3057,7 @@ function viewAide() {
       <li><b>Branche</b> le câble du vidéoprojecteur (HDMI) sur l'ordinateur et allume le vidéoprojecteur.</li>
       <li><b>Affiche le même écran au tableau</b> : sous Windows, appuie sur les touches <kbd>⊞ Windows</kbd> + <kbd>P</kbd> et choisis <b>Dupliquer</b>. Sur Mac : menu  > Réglages Système > Écrans > <b>Recopie vidéo</b>.</li>
       <li>Ouvre BagaSchool, va dans <b>Au tableau</b> et choisis un outil.</li>
-      <li>Clique sur <b>⛶</b> en haut à droite de l'outil pour le mettre en <b>plein écran</b> (touche <kbd>Échap</kbd> pour sortir).</li>
+      <li>Clique sur <b>${picto("maximize")}</b> en haut à droite de l'outil pour le mettre en <b>plein écran</b> (touche <kbd>Échap</kbd> pour sortir).</li>
       <li>Avec un TBI, tu peux toucher directement le tableau : les boutons sont assez gros pour ça.</li>
     </ol>
     <h3>${picto("smartphone")} Utiliser le téléphone comme télécommande (facultatif)</h3>
@@ -3365,7 +3365,7 @@ async function viewRessource(id) {
       <header class="board-head">
         <a href="#/ressources" class="round-btn" aria-label="Retour à mes ressources">←</a>
         <h2><span>${res.ICONES[g]}</span> ${esc(f.nom)}</h2>
-        <button class="round-btn" id="fs" aria-label="Plein écran" title="Plein écran">⛶</button>
+        <button class="round-btn" id="fs" aria-label="Plein écran" title="Plein écran">${picto("maximize")}</button>
       </header>
       <div class="board-body rs-corps">${contenu}</div>
     </section>`;

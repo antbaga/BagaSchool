@@ -5,6 +5,7 @@
 // Historique par élève : collection « fluence », sur l'appareil seulement (jamais synchronisée, RGPD).
 import { niveauJeux, segNiveau, surNiveau } from "./niveau.js";
 import { TEXTES, LISTES, REPERES } from "./data/fluence-textes.js";
+import { picto } from "./pictos.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -73,7 +74,7 @@ function fluence(el, ctx) {
     const msg = mclm >= ref ? "Au niveau du repère ou au-dessus." : mclm >= ref * 0.8 ? "Proche du repère." : "En dessous du repère : à entraîner et à suivre.";
     return `<div class="flu-jauge"><div class="flu-jauge-in" style="width:${pos(mclm)}"></div>
         ${marques.map((m) => `<span class="flu-marque" style="left:${pos(m.v)}"><b>${m.v}</b><i>${m.l}</i></span>`).join("")}</div>
-      <p class="flu-msg">${msg}</p>${ecoule < 20 ? `<p class="hint">⚠️ Lecture de moins de 20 secondes : le score ramené à une minute est peu fiable.</p>` : ""}
+      <p class="flu-msg">${msg}</p>${ecoule < 20 ? `<p class="hint">${picto("triangle-alert")} Lecture de moins de 20 secondes : le score ramené à une minute est peu fiable.</p>` : ""}
       <p class="hint flu-src">Repères en mots correctement lus par minute.${r.debut != null ? ` Début de ${niv} : ${r.debut} (seuil « satisfaisant » des évaluations nationales de début d'année, DEPP 2026).` : ""} Fin de ${niv} : ${r.fin} (attendu de fin d'année, Eduscol). On est en ${mo === "debut" ? "début" : mo === "milieu" ? "milieu" : "fin"} d'année.</p>`;
   };
 
@@ -89,27 +90,27 @@ function fluence(el, ctx) {
   };
 
   const tete = () => `
-    <div class="tool-top wrap"><div class="seg flu-sorte" role="group" aria-label="Lire"><button data-sorte="texte" class="${mots() ? "" : "on"}">📖 Texte</button><button data-sorte="mots" class="${mots() ? "on" : ""}">🔤 Mots</button></div>${segNiveau(niv)}
-      <select id="fluTexte" aria-label="${mots() ? "Liste" : "Texte"}">${textesNiv().map((t) => `<option value="${t.id}" ${t.id === texte()?.id ? "selected" : ""}>${t.perso ? "✏️ " : ""}${esc(t.titre)}</option>`).join("")}</select>
+    <div class="tool-top wrap"><div class="seg flu-sorte" role="group" aria-label="Lire"><button data-sorte="texte" class="${mots() ? "" : "on"}">${picto("book-open")} Texte</button><button data-sorte="mots" class="${mots() ? "on" : ""}">${picto("type")} Mots</button></div>${segNiveau(niv)}
+      <select id="fluTexte" aria-label="${mots() ? "Liste" : "Texte"}">${textesNiv().map((t) => `<option value="${t.id}" ${t.id === texte()?.id ? "selected" : ""}>${t.perso ? "✎ " : ""}${esc(t.titre)}</option>`).join("")}</select>
       ${eleves().length ? `<select id="fluEleve" aria-label="Élève"><option value="">Élève : aucun</option>${eleves().map((e) => `<option value="${e.id}" ${e.id === eleveId ? "selected" : ""}>${esc(e.prenom)}</option>`).join("")}</select>` : ""}
     </div>
     <div class="tool-top wrap flu-opts">
       <div class="seg" role="group" aria-label="Durée">${[60, 120].map((d) => `<button data-duree="${d}" class="${opts.duree === d ? "on" : ""}">${d / 60} min</button>`).join("")}</div>
-      <button class="pill ${opts.chrono ? "on" : ""}" id="fluChr" title="Afficher le temps restant">⏱️ Chrono visible</button>
-      <button class="pill ${opts.discret ? "on" : ""}" id="fluDis" title="Erreurs marquées par un simple point, moins visibles pour l'élève">🙈 Marques discrètes</button>
-      <button class="pill ${opts.reperes ? "on" : ""}" id="fluRep" title="Numéros tous les 10 mots">🔟 Repères</button>
+      <button class="pill ${opts.chrono ? "on" : ""}" id="fluChr" title="Afficher le temps restant">${picto("timer")} Chrono visible</button>
+      <button class="pill ${opts.discret ? "on" : ""}" id="fluDis" title="Erreurs marquées par un simple point, moins visibles pour l'élève">${picto("eye-off")} Marques discrètes</button>
+      <button class="pill ${opts.reperes ? "on" : ""}" id="fluRep" title="Numéros tous les 10 mots">${picto("list-ordered")} Repères</button>
       <button class="pill" id="fluMoins" aria-label="Texte plus petit">A−</button><button class="pill" id="fluPlus" aria-label="Texte plus grand">A+</button>
-      ${mots() ? `<button class="pill" id="fluMel" title="Changer l'ordre des mots">🔀 Mélanger</button>` : ""}
-      <button class="pill" id="fluNouv">✏️ ${mots() ? "Ma liste" : "Mon texte"}</button>
+      ${mots() ? `<button class="pill" id="fluMel" title="Changer l'ordre des mots">${picto("shuffle")} Mélanger</button>` : ""}
+      <button class="pill" id="fluNouv">${picto("pencil")} ${mots() ? "Ma liste" : "Mon texte"}</button>
       ${texte()?.perso ? `<button class="pill" id="fluModif">Modifier</button>` : ""}
-      <button class="pill" id="fluImpr">🖨️ Imprimer</button>
-      <button class="pill" id="fluHisto">📈 Historique</button>
+      <button class="pill" id="fluImpr">${picto("printer")} Imprimer</button>
+      <button class="pill" id="fluHisto">${picto("trending-up")} Historique</button>
     </div>`;
 
   const barreAction = () => {
-    if (etat === "pret") return `<button class="big-btn" id="fluGo">▶ Démarrer (${opts.duree / 60} min)</button><span class="hint">Pendant la lecture, touche les mots mal lus. Touche encore pour annuler.</span>`;
-    if (etat === "lecture") return `<span class="flu-chrono ${opts.chrono ? "" : "cache"}" id="fluChrono">${fmt(reste())}</span><button class="big-btn soft" id="fluStop">⏹ A fini ${mots() ? "la liste" : "le texte"} / Arrêter</button><span class="hint">${erreurs.size} erreur(s)</span>`;
-    if (etat === "dernier") return `<div class="seg" role="group"><button data-mode="dernier" class="${mode === "dernier" ? "on" : ""}">👆 Dernier mot lu</button><button data-mode="erreur" class="${mode === "erreur" ? "on" : ""}">✖ Erreurs</button></div>
+    if (etat === "pret") return `<button class="big-btn" id="fluGo">${picto("play")} Démarrer (${opts.duree / 60} min)</button><span class="hint">Pendant la lecture, touche les mots mal lus. Touche encore pour annuler.</span>`;
+    if (etat === "lecture") return `<span class="flu-chrono ${opts.chrono ? "" : "cache"}" id="fluChrono">${fmt(reste())}</span><button class="big-btn soft" id="fluStop">${picto("square")} A fini ${mots() ? "la liste" : "le texte"} / Arrêter</button><span class="hint">${erreurs.size} erreur(s)</span>`;
+    if (etat === "dernier") return `<div class="seg" role="group"><button data-mode="dernier" class="${mode === "dernier" ? "on" : ""}">${picto("pointer")} Dernier mot lu</button><button data-mode="erreur" class="${mode === "erreur" ? "on" : ""}">${picto("x")} Erreurs</button></div>
       <span class="hint">${dernier < 0 ? "Touche le dernier mot lu." : `Dernier mot : n° ${dernier + 1}`}</span>
       <button class="big-btn" id="fluOk" ${dernier < 0 ? "disabled" : ""}>Voir le résultat</button><button class="pill" id="fluRaz">Recommencer</button>`;
     return "";
@@ -119,10 +120,10 @@ function fluence(el, ctx) {
     const s = score({ dernier, erreurs, secondes: ecoule }), e = eleves().find((x) => x.id === eleveId);
     return `<div class="flu-res rc-board">
       <div class="flu-score"><b>${s.mclm}</b><span>mots correctement lus par minute</span></div>
-      <div class="flu-stats"><span>📖 ${s.lus} mots lus</span><span>✖ ${s.err} erreur(s)</span><span>🎯 ${s.precision} % de mots justes</span><span>⏱️ ${Math.round(ecoule)} s</span></div>
-      ${texte()?.liste ? `${ecoule < 20 ? `<p class="hint">⚠️ Lecture de moins de 20 secondes : le score ramené à une minute est peu fiable.</p>` : ""}<p class="hint flu-src">Pas de repère officiel intégré pour les listes de mots (les repères portent sur la lecture d'un texte) : compare surtout l'élève à lui-même, dans l'historique.</p>` : repereHTML(s.mclm)}
+      <div class="flu-stats"><span>${picto("book-open")} ${s.lus} mots lus</span><span>${picto("x")} ${s.err} erreur(s)</span><span>${picto("target")} ${s.precision} % de mots justes</span><span>${picto("timer")} ${Math.round(ecoule)} s</span></div>
+      ${texte()?.liste ? `${ecoule < 20 ? `<p class="hint">${picto("triangle-alert")} Lecture de moins de 20 secondes : le score ramené à une minute est peu fiable.</p>` : ""}<p class="hint flu-src">Pas de repère officiel intégré pour les listes de mots (les repères portent sur la lecture d'un texte) : compare surtout l'élève à lui-même, dans l'historique.</p>` : repereHTML(s.mclm)}
       <div class="pills rc-keep">
-        ${e ? (enregistre ? `<span class="banner ok">Enregistré pour ${esc(e.prenom)} ✓</span>` : `<button class="big-btn" id="fluSave">💾 Enregistrer pour ${esc(e.prenom)}</button>`) : eleves().length ? `<span class="hint">Choisis un élève en haut pour garder ce résultat.</span>` : ""}
+        ${e ? (enregistre ? `<span class="banner ok">Enregistré pour ${esc(e.prenom)} ✓</span>` : `<button class="big-btn" id="fluSave">${picto("save")} Enregistrer pour ${esc(e.prenom)}</button>`) : eleves().length ? `<span class="hint">Choisis un élève en haut pour garder ce résultat.</span>` : ""}
         <button class="pill" id="fluVoir">Revoir ${texte()?.liste ? "la liste" : "le texte"}</button><button class="pill" id="fluRaz">Nouvelle lecture</button>
       </div></div>`;
   };
@@ -159,8 +160,8 @@ function fluence(el, ctx) {
 
   const render = () => {
     const t = texte();
-    if (vue === "edit") { el.innerHTML = `<div class="tool-top"><b>✏️ ${edition?.id ? (mots() ? "Modifier ma liste" : "Modifier mon texte") : mots() ? "Ma liste de mots" : "Mon texte"} (${niv})</b></div>` + editHTML(); majNb(); return; }
-    if (vue === "histo") { el.innerHTML = `<div class="tool-top"><b>📈 Historique de lecture</b></div>` + histoHTML(); return; }
+    if (vue === "edit") { el.innerHTML = `<div class="tool-top"><b>${picto("pencil")} ${edition?.id ? (mots() ? "Modifier ma liste" : "Modifier mon texte") : mots() ? "Ma liste de mots" : "Mon texte"} (${niv})</b></div>` + editHTML(); majNb(); return; }
+    if (vue === "histo") { el.innerHTML = `<div class="tool-top"><b>${picto("trending-up")} Historique de lecture</b></div>` + histoHTML(); return; }
     el.innerHTML = tete() + (etat === "resultat" ? resultatHTML() : `
       <div class="flu-zone rc-board">
         <div class="flu-progress ${etat === "lecture" && opts.chrono ? "" : "cache"}"><div id="fluBarre" style="width:${(ecoule / opts.duree) * 100}%"></div></div>
@@ -246,5 +247,5 @@ function fluence(el, ctx) {
 }
 
 export const FLUENCE = [
-  { id: "fluence", nom: "Lecture chronométrée", icone: "⏱️", couleur: "#d6ecff", desc: "Fluence : lire 1 minute, mots correctement lus par minute, repères par niveau", mount: fluence },
+  { id: "fluence", nom: "Lecture chronométrée", icone: picto("timer"), couleur: "#d6ecff", desc: "Fluence : lire 1 minute, mots correctement lus par minute, repères par niveau", mount: fluence },
 ];

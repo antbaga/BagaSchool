@@ -6,6 +6,7 @@ import { CONJUGAISON } from "./conjugaison.js";
 import { VOCABULAIRE } from "./vocabulaire.js";
 import { SONS_LETTRES } from "./sons.js";
 import { glisser } from "./glisser.js";
+import { picto } from "./pictos.js";
 
 const hasard = (n) => Math.floor(Math.random() * n);
 const melange = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = hasard(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -152,7 +153,7 @@ function mots(el) {
       </div>
       <div class="tool-top wrap">
         <button class="pill" id="verif">Vérifier</button><button class="pill" id="sol">Solution</button><button class="pill" id="raz">Recommencer</button>
-        <span class="grow"></span><button class="pill" id="edit">${estPerso() ? "✏️ Modifier" : "✏️ Copier et modifier"}</button><button class="pill" id="nouv">+ Nouvelle activité</button>
+        <span class="grow"></span><button class="pill" id="edit">${estPerso() ? "" + picto("pencil") + " Modifier" : "" + picto("pencil") + " Copier et modifier"}</button><button class="pill" id="nouv">+ Nouvelle activité</button>
       </div>
       <div class="etq-board rc-board">
         <p class="etq-consigne">${s.mode === "tri" ? "Range chaque étiquette dans la bonne colonne." : s.mode === "ordre" ? "Remets les mots dans l'ordre pour retrouver la phrase." : "Complète les phrases avec les étiquettes."}</p>
@@ -300,13 +301,13 @@ function homophones(el) {
     const d = dispo();
     const tete = `
       <div class="tool-top wrap">${segNiveau(niv)}</div>
-      <div class="tool-top wrap homo-choix">${d.map((h) => `<button class="pill ${choix.has(h.id) ? "on" : ""}" data-h="${h.id}">${escF(h.nom)}</button>`).join("")}<button class="pill" id="go">🔀 Nouvelle série</button></div>`;
+      <div class="tool-top wrap homo-choix">${d.map((h) => `<button class="pill ${choix.has(h.id) ? "on" : ""}" data-h="${h.id}">${escF(h.nom)}</button>`).join("")}<button class="pill" id="go">${picto("shuffle")} Nouvelle série</button></div>`;
     if (!serie.length) { el.innerHTML = tete + `<div class="tool-center"><p class="hint">Choisis au moins un homophone.</p></div>`; return; }
     if (fini) {
       const err = reponses.filter((r) => !r.ok);
       el.innerHTML = tete + `<div class="tool-center rc-board">
-        <div class="calc-q homo-score">⭐ ${score} / ${reponses.length}</div>
-        ${err.length ? `<p class="homo-revoir-t">À revoir :</p><div class="homo-revoir">${err.map((r) => `<p>${escF(r.p).replace(/\[([^\]]+)\]/g, "<b>$1</b>")}</p>`).join("")}</div>` : `<div class="banner ok" data-fete>Aucune erreur ! 🎉</div>`}
+        <div class="calc-q homo-score">${picto("star")} ${score} / ${reponses.length}</div>
+        ${err.length ? `<p class="homo-revoir-t">À revoir :</p><div class="homo-revoir">${err.map((r) => `<p>${escF(r.p).replace(/\[([^\]]+)\]/g, "<b>$1</b>")}</p>`).join("")}</div>` : `<div class="banner ok" data-fete>Aucune erreur ! ${picto("party-popper")}</div>`}
         <button class="big-btn" id="go">Rejouer</button></div>`;
       return;
     }
@@ -318,8 +319,8 @@ function homophones(el) {
         <p class="homo-phrase">${phraseHTML(q)}</p>
         ${k < q.trous.length ? `<div class="homo-choix-mots">${q.h.mots.map((m) => `<button class="homo-btn" data-m="${escF(m)}">${escF(debut ? majuscule(m) : m)}</button>`).join("")}</div>`
           : `<div class="banner ${q.faits.every((f) => f.ok) ? "ok" : "ko"}">${q.faits.every((f) => f.ok) ? "Bravo !" : "Oups ! Regarde la bonne réponse."}</div>`}
-        <div class="pills rc-keep"><button class="pill" id="ast">💡 Astuce</button>${k >= q.trous.length ? `<button class="big-btn" id="suiv">Suivant ➜</button>` : ""}</div>
-        ${astuce || (dernier && !dernier.ok) ? `<p class="homo-astuce">💡 ${escF(q.h.astuce)}</p>` : ""}
+        <div class="pills rc-keep"><button class="pill" id="ast">${picto("lightbulb")} Astuce</button>${k >= q.trous.length ? `<button class="big-btn" id="suiv">Suivant ${picto("arrow-right")}</button>` : ""}</div>
+        ${astuce || (dernier && !dernier.ok) ? `<p class="homo-astuce">${picto("lightbulb")} ${escF(q.h.astuce)}</p>` : ""}
       </div>`;
   };
   const repondre = (m) => {
@@ -499,12 +500,12 @@ function accords(el) {
     if (jeu === "vi" && aVI) {
       const fin = vi >= vlist.length, w = vlist[vi];
       el.innerHTML = tete + `<div class="tool-center rc-board">
-        ${fin ? `<div class="calc-q homo-score">⭐ ${vscore} / ${vlist.length}</div><button class="big-btn" id="vrej">Rejouer</button>` : `
+        ${fin ? `<div class="calc-q homo-score">${picto("star")} ${vscore} / ${vlist.length}</div><button class="big-btn" id="vrej">Rejouer</button>` : `
         <p class="hint">Ce mot peut-il changer de forme (genre, nombre, personne, temps) ?</p>
         <div class="acc-vi-mot ${vrep ? (vrep.ok ? "good" : "bad") : ""}">${escF(w[0])}</div>
-        ${vrep ? `<div class="banner ${vrep.ok ? "ok" : "ko"}">${w[1] ? "Variable" : "Invariable"}${vrep.ok ? " : bravo !" : ""}</div><button class="big-btn" id="vsuiv">Suivant ➜</button>`
+        ${vrep ? `<div class="banner ${vrep.ok ? "ok" : "ko"}">${w[1] ? "Variable" : "Invariable"}${vrep.ok ? " : bravo !" : ""}</div><button class="big-btn" id="vsuiv">Suivant ${picto("arrow-right")}</button>`
           : `<div class="homo-choix-mots"><button class="homo-btn" data-vi="1">Variable</button><button class="homo-btn" data-vi="0">Invariable</button></div>`}
-        <p class="hint">${vi + 1} / ${vlist.length} · ⭐ ${vscore}</p>`}
+        <p class="hint">${vi + 1} / ${vlist.length} · ${picto("star")} ${vscore}</p>`}
       </div>`;
       return;
     }
@@ -512,12 +513,12 @@ function accords(el) {
     const vars = parts.map((p, k) => [p, k]).filter(([p]) => p.var);
     const juste = vars.every(([p, k]) => etat[k] === p.var.bonne);
     el.innerHTML = tete + `
-      <div class="tool-top wrap"><button class="pill" id="verif">Vérifier</button><button class="pill" id="sol">Solution</button><button class="pill" id="suiv">Suivant ➜</button><span class="hint">${(i % liste.length) + 1} / ${liste.length} · ⭐ ${score}</span></div>
+      <div class="tool-top wrap"><button class="pill" id="verif">Vérifier</button><button class="pill" id="sol">Solution</button><button class="pill" id="suiv">Suivant ${picto("arrow-right")}</button><span class="hint">${(i % liste.length) + 1} / ${liste.length} · ${picto("star")} ${score}</span></div>
       <div class="tool-center rc-board">
         <p class="hint">Touche les mots en couleur pour choisir la bonne forme.</p>
         <p class="acc-phrase">${parts.map((p, k) => p.var ? motHTML(p, k) : escF(p.txt)).join("")}</p>
         ${verif && !sol ? `<div class="banner ${juste ? "ok" : "ko"}">${juste ? "Bravo, tout est bien accordé !" : "Pas encore : regarde les mots en rouge."}</div>` : ""}
-        ${sol || (verif && juste) ? `<p class="homo-astuce">🔗 ${escF(a.e)}</p>` : ""}
+        ${sol || (verif && juste) ? `<p class="homo-astuce">${picto("link")} ${escF(a.e)}</p>` : ""}
       </div>`;
   };
   el.onclick = (e) => {
@@ -544,9 +545,9 @@ function accords(el) {
 
 export { NIVEAUX_JEUX };
 export const FRANCAIS = [
-  { id: "etiquettes", nom: "Mots baladeurs", icone: "🏷️", couleur: "#c9ecd4", desc: "Étiquettes à glisser : phrases à trous, mots en ordre, tris", mount: mots },
+  { id: "etiquettes", nom: "Mots baladeurs", icone: picto("tag"), couleur: "#c9ecd4", desc: "Étiquettes à glisser : phrases à trous, mots en ordre, tris", mount: mots },
   { id: "homophones", nom: "Homophones", icone: "👂", couleur: "#ffe3a3", desc: "a/à, et/est, on/ont, la/là… avec l'astuce", mount: homophones },
-  { id: "accords", nom: "Accords et mots variables", icone: "🔗", couleur: "#ffd0dc", desc: "Choisir la bonne forme, variable ou invariable", mount: accords },
+  { id: "accords", nom: "Accords et mots variables", icone: picto("link"), couleur: "#ffd0dc", desc: "Choisir la bonne forme, variable ou invariable", mount: accords },
   ...CONJUGAISON,
   ...SONS_LETTRES,
   ...VOCABULAIRE,

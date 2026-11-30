@@ -5,6 +5,7 @@ import { DEPTS, REGIONS18, CADRES_DOM, TRAITS_REGIONS } from "../data/decouvrir/
 import { ZONES, FRANCE, LACS, GRILLE } from "../data/decouvrir/geo-relief.js";
 import { TRACES_FLEUVES, VILLES, CADRE_GUYANE, GUYANE } from "../data/decouvrir/geo-fleuves.js";
 import { RELIEF, ULTRAMARIN, LEGENDE, FLEUVES, MERS } from "../data/decouvrir/geo-infos.js";
+import { picto } from "../pictos.js";
 
 const K = Math.cos((46.5 * Math.PI) / 180);
 const P = ([lon, lat]) => [(lon + 5.5) * K * 100, (51.5 - lat) * 100];
@@ -44,7 +45,7 @@ function placeur({ el, items, getLayer, getBanque, getMsg }) {
     }).join("");
     const main = layer.closest(".gf-main"); let puce = main?.querySelector(".gf-choix");
     if (main && !puce) { puce = document.createElement("div"); puce.className = "gf-choix"; main.appendChild(puce); }
-    if (puce) { puce.hidden = !sel; puce.textContent = sel ? `🏷️ ${Maj(nom(sel))} : touche le bon point` : ""; }
+    if (puce) { puce.hidden = !sel; puce.innerHTML = sel ? `${picto("tag")} ${Maj(nom(sel))} : touche le bon point` : ""; }
     if (banque) {
       const placees = new Set(Object.values(pose));
       const libres = ordre.filter((id) => !placees.has(id));
@@ -76,7 +77,7 @@ function placeur({ el, items, getLayer, getBanque, getMsg }) {
     verifier() {
       verif = true; render();
       const ok = items.filter((c) => pose[c.id] === c.id).length;
-      if (ok === items.length) { msg(`Tout est juste : ${ok} / ${items.length} 🎉`); bravo(el); }
+      if (ok === items.length) { msg(`Tout est juste : ${ok} / ${items.length} ${picto("party-popper")}`); bravo(el); }
       else msg(`${ok} / ${items.length} bien placées. ${Object.keys(pose).length < items.length ? "Il reste des étiquettes. " : ""}Les rouges sont à revoir : touche-les pour les reprendre.`);
     },
     solution() { pose = Object.fromEntries(items.map((c) => [c.id, c.id])); sel = null; verif = true; render(); msg("Voici la solution."); },
@@ -84,7 +85,7 @@ function placeur({ el, items, getLayer, getBanque, getMsg }) {
   };
 }
 const placerCarteHTML = (titre, aide) => `<h3>${titre}</h3><p class="gf-aide">${aide}</p>
-  <div class="gf-act"><button class="primary" data-act="verif">✔ Vérifier</button><button class="ghost" data-act="sol">Solution</button><button class="ghost" data-act="reset">↺ Recommencer</button></div>
+  <div class="gf-act"><button class="primary" data-act="verif">${picto("check")} Vérifier</button><button class="ghost" data-act="sol">Solution</button><button class="ghost" data-act="reset">${picto("rotate-ccw")} Recommencer</button></div>
   <div class="gf-msg" id="msg" aria-live="polite"></div>
   <div class="dk-banque gf-banque" id="banque"></div>`;
 
@@ -134,7 +135,7 @@ function relief(el) {
   const liste = () => RELIEF.filter((r) => nivOK(r.niv, niv.get()));
   const legende = `<details class="gf-legende" ${innerWidth < 700 ? "" : "open"}><summary>Altitude</summary>${[...LEGENDE].reverse().map(([, c], i) => `<span><i style="background:${c}"></i>${legCourte(7 - i)}</span>`).join("")}</details>`;
   const mp = squelette(el, {
-    modes: [["explorer", "🔎 Explorer"], ["placer", "🏷️ Placer les noms"], ["quiz", "❓ Quiz"]], niv: niv.get(), dispo: DISPO,
+    modes: [["explorer", "" + picto("search") + " Explorer"], ["placer", "" + picto("tag") + " Placer les noms"], ["quiz", "" + picto("circle-help") + " Quiz"]], niv: niv.get(), dispo: DISPO,
     options: `<label class="check"><input type="checkbox" id="gfFl"> Fleuves</label><label class="check"><input type="checkbox" id="gfNm"> Tous les noms</label>`,
     vb: VB_FR,
     svg: `<image href="${IMG_RELIEF}" x="0" y="0" width="1067.4" height="1030" preserveAspectRatio="none"/>
@@ -219,7 +220,7 @@ function relief(el) {
     if (mode === "quiz" && z) {
       if (q.juste) return;
       const id = z.dataset.z; q.n++;
-      if (id === q.cible) { q.ok++; q.juste = id; q.faux = null; draw(); card("Bravo ! 🎉"); clearTimeout(tm); tm = setTimeout(() => { if (mode === "quiz") { question(); draw(); card(); } }, 1300); }
+      if (id === q.cible) { q.ok++; q.juste = id; q.faux = null; draw(); card("Bravo ! " + picto("party-popper") + ""); clearTimeout(tm); tm = setTimeout(() => { if (mode === "quiz") { question(); draw(); card(); } }, 1300); }
       else { q.faux = id; q.essais++; draw(); card(`Non, ça c'est : ${esc(RELIEF.find((r) => r.id === id).nom)}.${q.essais >= 2 ? " La bonne zone clignote." : ""}`); }
     }
   };
@@ -268,7 +269,7 @@ function departements(el) {
   const regOptions = Object.entries(REGIONS18).sort((a, b) => a[1][0].localeCompare(b[1][0], "fr")).map(([c, [n]]) => `<option value="${c}">${esc(n)}</option>`).join("");
   const VB = [-262, 0, 1330, 1030];
   const mp = squelette(el, {
-    modes: [["explorer", "🔎 Explorer"], ["quiz", "❓ Quiz"], ["moi", "⭐ Mon département"]], niv: niv.get(), dispo: DISPO,
+    modes: [["explorer", "" + picto("search") + " Explorer"], ["quiz", "" + picto("circle-help") + " Quiz"], ["moi", "" + picto("star") + " Mon département"]], niv: niv.get(), dispo: DISPO,
     options: `<label class="gf-sel">Région <select id="gfReg"><option value="">Toute la France</option>${regOptions}</select></label><label class="check"><input type="checkbox" id="gfNum"> Numéros</label>`,
     vb: VB,
     svg: `${CADRES_DOM.map(([c, x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" class="gf-cadre"/><text x="${x + w / 2}" y="${y + 21}" class="gf-cadre-t">${esc(D[c].nom)}</text>`).join("")}
@@ -311,7 +312,7 @@ function departements(el) {
     if (numeros) for (const c of ORDRE_DEP) if (dans(c)) t += `<g transform="translate(${D[c].x},${D[c].y})"><g class="gf-s"><text class="gf-num ${PETITS.has(c) ? "petit" : ""}">${c}</text></g></g>`;
     const nomSur = mode === "explorer" ? sel : mode === "moi" ? (defi.actif ? null : sel || mon) : q.juste;
     if (nomSur) t += txt(D[nomSur].x, D[nomSur].y - (numeros ? 18 : 0), D[nomSur].nom, "gf-depnom");
-    if (mode === "moi" && mon && nomSur !== mon) t += txt(D[mon].x, D[mon].y - (numeros ? 18 : 0), "⭐ " + D[mon].nom, "gf-depnom");
+    if (mode === "moi" && mon && nomSur !== mon) t += txt(D[mon].x, D[mon].y - (numeros ? 18 : 0), "★ " + D[mon].nom, "gf-depnom");
     $("#gN").innerHTML = t;
   };
   const fiche = (c) => {
@@ -331,7 +332,7 @@ function departements(el) {
         c.innerHTML = `<h3>Les départements</h3><p>Touche un département pour voir son numéro${niv.get() !== "CE2" ? ", sa préfecture" : ""} et sa région.</p>
           <p class="muted">La France compte 101 départements : 96 en métropole et 5 en outre-mer. Ils ont été créés en 1790.</p>
           ${filtre ? `<div class="answer">${esc(REGIONS18[filtre][0])} : ${pool().length} département${pool().length > 1 ? "s" : ""}, capitale régionale ${esc(REGIONS18[filtre][1])}.</div>` : `<p class="muted">Astuce : choisis une région dans la liste pour la voir en grand.</p>`}`;
-      } else c.innerHTML = `<h3>${esc(D[sel].nom)}</h3>${fiche(sel)}${sel !== mon ? `<button class="ghost" data-act="cestmoi">⭐ C'est mon département</button>` : `<p><span class="dk-tag">⭐ Mon département</span></p>`}`;
+      } else c.innerHTML = `<h3>${esc(D[sel].nom)}</h3>${fiche(sel)}${sel !== mon ? `<button class="ghost" data-act="cestmoi">${picto("star")} C'est mon département</button>` : `<p><span class="dk-tag">${picto("star")} Mon département</span></p>`}`;
     } else if (mode === "quiz") {
       const T = typesQuiz(); if (!T.some(([t]) => t === q.type)) q.type = "nom";
       c.innerHTML = `<h3>Quiz</h3>${T.length > 1 ? `<div class="seg gf-seg">${T.map(([t, l]) => `<button data-qt="${t}" class="${q.type === t ? "on" : ""}">${l}</button>`).join("")}</div>` : ""}
@@ -341,19 +342,19 @@ function departements(el) {
     } else {
       const opts = [...ORDRE_DEP].sort((a, b) => D[a].nom.localeCompare(D[b].nom, "fr")).map((x) => `<option value="${x}" ${x === mon ? "selected" : ""}>${esc(D[x].nom)} (${x})</option>`).join("");
       const choix = `<label class="gf-sel gf-sel-bloc">Mon département <select id="gfMon"><option value="">— choisir —</option>${opts}</select></label>`;
-      if (!mon) { c.innerHTML = `<h3>⭐ Mon département</h3><p>Choisis le département de l'école dans la liste, ou touche-le sur la carte.</p>${choix}<p class="muted">Le choix est gardé sur cet appareil.</p>`; return; }
+      if (!mon) { c.innerHTML = `<h3>${picto("star")} Mon département</h3><p>Choisis le département de l'école dans la liste, ou touche-le sur la carte.</p>${choix}<p class="muted">Le choix est gardé sur cet appareil.</p>`; return; }
       const d = D[mon];
       if (defi.actif) {
         const n = d.vois.length;
-        c.innerHTML = `<h3>🎯 Les voisins</h3><p>Touche tous les départements qui touchent ton département (${esc(lib(d))}).</p>
+        c.innerHTML = `<h3>${picto("target")} Les voisins</h3><p>Touche tous les départements qui touchent ton département (${esc(lib(d))}).</p>
           <p class="score">Trouvés : <b>${defi.trouves.size}</b> / ${n}${defi.erreurs ? ` · erreurs : ${defi.erreurs}` : ""}</p>${m ? `<div class="answer">${m}</div>` : ""}
           ${defi.trouves.size ? `<p class="muted">${[...defi.trouves].map((v) => esc(D[v].nom)).join(", ")}</p>` : ""}
           <div class="gf-act"><button class="ghost" data-act="solvois">Solution</button><button class="ghost" data-act="findefi">Terminer</button></div>`;
         return;
       }
-      const vu = sel && sel !== mon ? `<div class="answer">${esc(lib(D[sel]))}${D[mon].vois.includes(sel) ? " : c'est un voisin !" : ""} <button class="ghost gf-mini" data-act="cestmoi">⭐ Choisir</button></div>` : "";
-      c.innerHTML = `<h3>⭐ ${esc(d.nom)}</h3>${fiche(mon)}${vu}
-        ${d.vois.length ? `<p>Ses voisins (en jaune) : ${d.vois.map((v) => esc(D[v].nom)).join(", ")}.</p><button class="primary" data-act="defi">🎯 Défi : retrouve les voisins</button>` : `<p class="muted">Pas de département voisin sur la carte${d.c.length === 3 ? " : c'est une île ou un territoire d'outre-mer" : ""}.</p>`}
+      const vu = sel && sel !== mon ? `<div class="answer">${esc(lib(D[sel]))}${D[mon].vois.includes(sel) ? " : c'est un voisin !" : ""} <button class="ghost gf-mini" data-act="cestmoi">${picto("star")} Choisir</button></div>` : "";
+      c.innerHTML = `<h3>${picto("star")} ${esc(d.nom)}</h3>${fiche(mon)}${vu}
+        ${d.vois.length ? `<p>Ses voisins (en jaune) : ${d.vois.map((v) => esc(D[v].nom)).join(", ")}.</p><button class="primary" data-act="defi">${picto("target")} Défi : retrouve les voisins</button>` : `<p class="muted">Pas de département voisin sur la carte${d.c.length === 3 ? " : c'est une île ou un territoire d'outre-mer" : ""}.</p>`}
         ${choix}`;
     }
   };
@@ -369,7 +370,7 @@ function departements(el) {
     if (mode === "quiz") {
       if (q.juste || !dans(c)) return;
       q.n++;
-      if (c === q.cible) { q.ok++; q.juste = c; q.faux = null; draw(); card(`Bravo ! 🎉 ${esc(lib(D[c]))}${q.type === "pref" ? ", préfecture : " + esc(D[c].pref) : ""}`); clearTimeout(tm); tm = setTimeout(() => { if (mode === "quiz") { question(); draw(); card(); } }, 1400); }
+      if (c === q.cible) { q.ok++; q.juste = c; q.faux = null; draw(); card(`Bravo ! ${picto("party-popper")} ${esc(lib(D[c]))}${q.type === "pref" ? ", préfecture : " + esc(D[c].pref) : ""}`); clearTimeout(tm); tm = setTimeout(() => { if (mode === "quiz") { question(); draw(); card(); } }, 1400); }
       else { q.faux = c; q.essais++; draw(); card(`Non, ça c'est ${esc(lib(D[c]))}.${q.essais >= 2 ? " La bonne réponse clignote." : ""}`); }
       return;
     }
@@ -378,7 +379,7 @@ function departements(el) {
       if (c === mon) return;
       if (D[mon].vois.includes(c)) {
         defi.trouves.add(c); defi.faux = null; draw();
-        if (defi.trouves.size === D[mon].vois.length) { card(`Bravo ! Tu as trouvé les ${defi.trouves.size} voisins 🎉`); bravo(el); }
+        if (defi.trouves.size === D[mon].vois.length) { card(`Bravo ! Tu as trouvé les ${defi.trouves.size} voisins ${picto("party-popper")}`); bravo(el); }
         else card(`Oui : ${esc(D[c].nom)} !`);
       } else { defi.faux = c; defi.erreurs++; draw(); card(`Non : ${esc(D[c].nom)} ne touche pas ton département.`); }
       return;
@@ -434,7 +435,7 @@ function fleuves(el) {
   const lacs = () => niv.get() === "CM2" ? RELIEF.filter((r) => r.type === "l") : [];
   const [gx, gy, gw, gh] = CADRE_GUYANE;
   const mp = squelette(el, {
-    modes: [["explorer", "🔎 Explorer"], ["placer", "🏷️ Placer les noms"], ["quiz", "❓ Quiz"]], niv: niv.get(), dispo: DISPO,
+    modes: [["explorer", "" + picto("search") + " Explorer"], ["placer", "" + picto("tag") + " Placer les noms"], ["quiz", "" + picto("circle-help") + " Quiz"]], niv: niv.get(), dispo: DISPO,
     options: `<label class="check"><input type="checkbox" id="gfRel" checked> Relief</label><label class="check"><input type="checkbox" id="gfVil"> Grandes villes</label>`,
     vb: VB_FR,
     svg: `<rect x="0" y="0" width="1067.4" height="1030" class="gf-mer" id="gfMer"/>
@@ -527,7 +528,7 @@ function fleuves(el) {
     if (mode === "quiz" && f) {
       if (q.juste) return;
       const id = f.dataset.f; q.n++;
-      if (id === q.cible) { q.ok++; q.juste = id; q.faux = null; draw(); card("Bravo ! 🎉"); clearTimeout(tm); tm = setTimeout(() => { if (mode === "quiz") { question(); draw(); card(); } }, 1300); }
+      if (id === q.cible) { q.ok++; q.juste = id; q.faux = null; draw(); card("Bravo ! " + picto("party-popper") + ""); clearTimeout(tm); tm = setTimeout(() => { if (mode === "quiz") { question(); draw(); card(); } }, 1300); }
       else { q.faux = id; q.essais++; draw(); card(`Non, ça c'est ${esc(nomDe(id).replace(/^./, (c) => c.toLowerCase()))}.${q.essais >= 2 ? " Le bon cours d'eau clignote." : ""}`); }
     }
   };
@@ -540,7 +541,7 @@ function fleuves(el) {
 }
 
 export const GEO_FRANCE = [
-  { id: "geo-relief", nom: "Relief de France", icone: "⛰️", couleur: "#c9ecd4", desc: "La carte verte : massifs, plaines, altitudes", niveaux: ["CE2", "CM1", "CM2"], mount: relief },
-  { id: "geo-departements", nom: "Départements", icone: "🧩", couleur: "#ffe3a3", desc: "Les 101 départements, quiz et mon département", niveaux: ["CE2", "CM1", "CM2"], mount: departements },
-  { id: "geo-fleuves", nom: "Fleuves de France", icone: "🌊", couleur: "#cfe6ff", desc: "Fleuves, affluents, mers et océan", niveaux: ["CE2", "CM1", "CM2"], mount: fleuves },
+  { id: "geo-relief", nom: "Relief de France", icone: picto("mountain"), couleur: "#c9ecd4", desc: "La carte verte : massifs, plaines, altitudes", niveaux: ["CE2", "CM1", "CM2"], mount: relief },
+  { id: "geo-departements", nom: "Départements", icone: picto("puzzle"), couleur: "#ffe3a3", desc: "Les 101 départements, quiz et mon département", niveaux: ["CE2", "CM1", "CM2"], mount: departements },
+  { id: "geo-fleuves", nom: "Fleuves de France", icone: picto("waves"), couleur: "#cfe6ff", desc: "Fleuves, affluents, mers et océan", niveaux: ["CE2", "CM1", "CM2"], mount: fleuves },
 ];

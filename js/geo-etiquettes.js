@@ -5,6 +5,7 @@
 import { segNiveau, surNiveau, niveauJeux, rang } from "./niveau.js";
 import { _geo } from "./geo.js";
 import { glisser } from "./glisser.js";
+import { picto } from "./pictos.js";
 
 const hasard = (n) => Math.floor(Math.random() * n);
 const choix = (a) => a[hasard(a.length)];
@@ -39,9 +40,9 @@ const MOTS_VOC = ["côté", "sommet", "angle droit", "diagonale", "centre", "ray
 const PRESQUE_VOC = { "angle droit": ["angle"], "côté": ["segment"], "rayon": ["segment"], "diamètre": ["segment"], "diagonale": ["segment"] };
 const PIEGES_3D = ["cube", "boule", "pavé droit"], PIEGES_2D = ["carré", "cercle", "rectangle", "triangle"];
 export const MODES = [
-  { id: "fig", nom: "🔷 Les figures", des: "CP" },
-  { id: "sol", nom: "🧊 Les solides", des: "CP" },
-  { id: "voc", nom: "📍 Les mots de la géométrie", des: "CE1" },
+  { id: "fig", nom: "" + picto("shapes") + " Les figures", des: "CP" },
+  { id: "sol", nom: "" + picto("box") + " Les solides", des: "CP" },
+  { id: "voc", nom: "" + picto("map-pin") + " Les mots de la géométrie", des: "CE1" },
 ];
 
 // ---------- 1. Les figures planes ----------
@@ -345,17 +346,17 @@ function legende(el) {
       <div class="tool-top wrap">${segNiveau(niv)}
         <div class="seg">${modesDispo().map((m) => `<button data-mode="${m.id}" class="${m.id === mode ? "on" : ""}">${m.nom}</button>`).join("")}</div></div>
       <div class="tool-top wrap">
-        <div class="seg"><button data-saisie="etq" class="${saisie === "etq" ? "on" : ""}">🏷️ Étiquettes</button><button data-saisie="ecrire" class="${saisie === "ecrire" ? "on" : ""}">✏️ Écrire</button></div>
-        ${saisie === "etq" ? `<button class="pill gl-opt ${avecIntrus ? "on" : ""}" id="intrus">🙈 Intrus</button>` : ""}
-        ${mode === "fig" ? `<button class="pill gl-opt ${avecCodage ? "on" : ""}" id="codage" title="Angles droits et côtés de même longueur">📐 Codage</button>` : ""}
+        <div class="seg"><button data-saisie="etq" class="${saisie === "etq" ? "on" : ""}">${picto("tag")} Étiquettes</button><button data-saisie="ecrire" class="${saisie === "ecrire" ? "on" : ""}">${picto("pencil")} Écrire</button></div>
+        ${saisie === "etq" ? `<button class="pill gl-opt ${avecIntrus ? "on" : ""}" id="intrus">${picto("eye-off")} Intrus</button>` : ""}
+        ${mode === "fig" ? `<button class="pill gl-opt ${avecCodage ? "on" : ""}" id="codage" title="Angles droits et côtés de même longueur">${picto("triangle-right")} Codage</button>` : ""}
       </div>
       <div class="tool-center rc-board gl-zone">
         <p class="gl-consigne">${consigne()}</p>
         ${plateau}
         ${saisie === "etq" ? `<div class="gl-banque">${banque.map((b, k) => (b.pris || sol ? "" : `<button class="gl-etq ${sel === k ? "sel" : ""}" data-e="${k}">${esc(b.txt)}</button>`)).join("") || (sol ? "" : `<span class="hint">Toutes les étiquettes sont placées.</span>`)}</div>` : ""}
-        ${verif && !sol ? (justes === n ? `<div class="banner ok" data-fete>Bravo, tout est juste ! 🎉</div>`
+        ${verif && !sol ? (justes === n ? `<div class="banner ok" data-fete>Bravo, tout est juste ! ${picto("party-popper")}</div>`
           : `<div class="banner ko">${justes} / ${n} : regarde les cases en rouge.${presque ? ` En orange : c'est vrai, mais il y a un nom plus précis.` : ""}</div>`) : ""}
-        <div class="pills rc-keep"><button class="pill" id="verif">✅ Vérifier</button><button class="pill" id="sol">👀 Solution</button><button class="pill" id="eff">↺ Recommencer</button><button class="pill" id="nouv">🎲 Nouvelle série</button></div>
+        <div class="pills rc-keep"><button class="pill" id="verif">${picto("circle-check")} Vérifier</button><button class="pill" id="sol">${picto("eye")} Solution</button><button class="pill" id="eff">${picto("rotate-ccw")} Recommencer</button><button class="pill" id="nouv">${picto("dices")} Nouvelle série</button></div>
         <p class="hint">${saisie === "etq" ? "Touche une étiquette puis une case, ou fais-la glisser." : "Les accents oubliés sont acceptés : la bonne orthographe s'affiche à la correction."}</p>
       </div>`;
   };
@@ -395,5 +396,5 @@ function legende(el) {
 }
 
 export const GEO_ETIQUETTES = [
-  { id: "geo-legende", nom: "Légender les figures", icone: "🏷️", couleur: "#ffe3ec", desc: "Figures, solides, côté, sommet, arête… : étiquettes à placer ou noms à écrire", mount: legende },
+  { id: "geo-legende", nom: "Légender les figures", icone: picto("tag"), couleur: "#ffe3ec", desc: "Figures, solides, côté, sommet, arête… : étiquettes à placer ou noms à écrire", mount: legende },
 ];

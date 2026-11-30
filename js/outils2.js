@@ -3,6 +3,7 @@
 // Même format que outils.js : { id, nom, icone, couleur, desc, mount(el, ctx) -> cleanup }.
 import { rituels } from "./rituels.js";
 import { creerEncre, barreEncre, nettoyerHTML, POLICES } from "./encre.js";
+import { picto } from "./pictos.js";
 
 const hasard = (n) => Math.floor(Math.random() * n);
 const entre = (a, b) => a + hasard(b - a + 1);
@@ -35,7 +36,7 @@ function cahier(el, ctx) {
     el.innerHTML = `
       <div class="tool-top wrap">
         <div class="seg">${[["seyes", "Seyès"], ["carreaux", "Petits carreaux"], ["blanc", "Blanc"]].map(([c, v]) => `<button data-pap="${c}" class="${p.papier === c ? "on" : ""}">${v}</button>`).join("")}</div>
-        <div class="seg"><button data-mode="texte" class="${mode === "texte" ? "on" : ""}">⌨️ Taper</button><button data-mode="stylo" class="${mode === "stylo" ? "on" : ""}">✏️ Écrire au stylet</button></div>
+        <div class="seg"><button data-mode="texte" class="${mode === "texte" ? "on" : ""}">⌨️ Taper</button><button data-mode="stylo" class="${mode === "stylo" ? "on" : ""}">${picto("pencil")} Écrire au stylet</button></div>
         <span class="grow"></span>
         <button class="pill" id="prev" ${i ? "" : "disabled"} aria-label="Page précédente">‹</button><span class="muted">Page ${i + 1} / ${pages.length}</span><button class="pill" id="next" ${i < pages.length - 1 ? "" : "disabled"} aria-label="Page suivante">›</button>
         <button class="pill" id="new">+ Page</button><button class="pill" id="del">Supprimer la page</button>
@@ -44,9 +45,9 @@ function cahier(el, ctx) {
         <div class="fmt-barre" id="fmt">
           <div class="seg">${ECRITURES.map(([c, nom, ff]) => `<button data-ecr="${c}" class="fmt-pol ${p.ecriture === c ? "on" : ""}" style="font-family:${ff}">${nom}</button>`).join("")}</div>
           <button data-taille="-1" aria-label="Écriture plus petite" ${p.taille > 0 ? "" : "disabled"}><small>A</small>−</button><button data-taille="1" aria-label="Écriture plus grande" ${p.taille < TAILLES_CAHIER.length - 1 ? "" : "disabled"}>A+</button>
-          <button data-cmd="bold" aria-label="Gras"><b>G</b></button><button data-cmd="underline" aria-label="Souligner"><u>S</u></button><button data-cmd="strikeThrough" aria-label="Barrer"><s>S</s></button><button data-cmd="hiliteColor" data-v="#ffe873" aria-label="Surligner">🖍️</button>
+          <button data-cmd="bold" aria-label="Gras"><b>G</b></button><button data-cmd="underline" aria-label="Souligner"><u>S</u></button><button data-cmd="strikeThrough" aria-label="Barrer"><s>S</s></button><button data-cmd="hiliteColor" data-v="#ffe873" aria-label="Surligner">${picto("highlighter")}</button>
           ${COULEURS_TEXTE.map(([c, n]) => `<button data-cmd="foreColor" data-v="${c}" aria-label="Texte en ${n.toLowerCase()}"><span class="dot" style="background:${c}"></span></button>`).join("")}
-          <button data-cmd="removeFormat" aria-label="Enlever la mise en forme" title="Enlever la mise en forme">🧹</button>
+          <button data-cmd="removeFormat" aria-label="Enlever la mise en forme" title="Enlever la mise en forme">${picto("brush-cleaning")}</button>
         </div>` : `<div id="barreEncre"></div><button class="pill" id="clr">Effacer tout le stylet</button>`}
       </div>
       <div class="cahier pap-${p.papier} ecr-${p.ecriture} ${mode === "stylo" ? "mode-stylo" : ""}" id="pg" style="--k:${k}">
@@ -193,9 +194,9 @@ function calculPose(el) {
         <label class="inline cp-mien">Mon calcul : <input id="na" class="num-in" value="${o.a}" inputmode="numeric" aria-label="Premier nombre"> ${o.op} <input id="nb" class="num-in" value="${o.b}" inputmode="numeric" aria-label="Deuxième nombre"></label>
         <button class="pill" id="go">Poser</button>
         <label class="inline">Chiffres <select id="nd">${[2, 3, 4, 5].map((n) => `<option ${n === nd ? "selected" : ""}>${n}</option>`).join("")}</select></label>
-        <button class="pill" id="rnd">🎲 Au hasard</button>
+        <button class="pill" id="rnd">${picto("dices")} Au hasard</button>
         <button class="pill" id="ajout" ${ops.length >= MAX_OPS ? "disabled" : ""}>＋ Opération</button>
-        <button class="pill ${corr ? "on" : ""}" id="corr">✔ Correction</button>
+        <button class="pill ${corr ? "on" : ""}" id="corr">${picto("check")} Correction</button>
         <button class="pill" id="vider">Effacer mes chiffres</button>
         <div class="seg">${[["carreaux", "Carreaux"], ["lignes", "Sans carreaux"]].map(([k, v]) => `<button data-papier="${k}" class="${k === papier ? "on" : ""}">${v}</button>`).join("")}</div>
         <div class="seg">${TAILLES.map(([n, px]) => `<button data-taille="${px}" class="${px === taille ? "on" : ""}" aria-label="Taille des carreaux ${n}">${n}</button>`).join("")}</div>
@@ -264,7 +265,7 @@ function calculPose(el) {
 // =====================================================================
 // Fractions en images : pizzas, tablettes de chocolat, bandes.
 // =====================================================================
-const FORMES = { pizza: "🍕 Pizza", tablette: "🍫 Tablette", bande: "📏 Bande" };
+const FORMES = { pizza: "" + picto("pizza") + " Pizza", tablette: "" + picto("square-split-horizontal") + " Tablette", bande: "" + picto("ruler") + " Bande" };
 function formeSVG(forme, n, actives, idx = 0, taille = 220) {
   const on = (k) => actives.has(`${idx}:${k}`);
   if (forme === "pizza") {
@@ -369,7 +370,7 @@ function geometrie(el) {
     rapporteur: { on: false, x: 380, y: 300, a: 0 },
     compas: { on: false, cx: 300, cy: 220, r: 3 * U, a: 0 },
   };
-  const NOMS = { regle: "📏 Règle", equerre: "📐 Équerre", rapporteur: "◠ Rapporteur", compas: "⊹ Compas" };
+  const NOMS = { regle: "" + picto("ruler") + " Règle", equerre: "" + picto("triangle-right") + " Équerre", rapporteur: "◠ Rapporteur", compas: "⊹ Compas" };
   const rad = (d) => d * Math.PI / 180, deg = (r) => r * 180 / Math.PI;
   // Coordonnées locales -> tableau pour un instrument (translation + rotation).
   const versTableau = (o, px, py) => { const c = Math.cos(rad(o.a)), s = Math.sin(rad(o.a)); return [o.x + px * c - py * s, o.y + px * s + py * c]; };
@@ -424,7 +425,7 @@ function geometrie(el) {
   const render = () => {
     el.innerHTML = `
       <div class="tool-top wrap">
-        <div class="seg">${[["main", "✋ Déplacer"], ["stylo", "✏️ Crayon"], ["trait", "📏 Trait"], ["gomme", "🧽 Gomme"]].map(([k, v]) => `<button data-outil="${k}" class="${outil === k ? "on" : ""}">${v}</button>`).join("")}</div>
+        <div class="seg">${[["main", "" + picto("hand") + " Déplacer"], ["stylo", "" + picto("pencil") + " Crayon"], ["trait", "" + picto("ruler") + " Trait"], ["gomme", "" + picto("eraser") + " Gomme"]].map(([k, v]) => `<button data-outil="${k}" class="${outil === k ? "on" : ""}">${v}</button>`).join("")}</div>
         <div class="seg">${COULEURS_STYLO.map(([c, n]) => `<button data-col="${c}" class="${couleur === c ? "on" : ""}" aria-label="${n}"><span class="dot" style="background:${c}"></span></button>`).join("")}</div>
         <div class="seg">${Object.entries(NOMS).map(([k, v]) => `<button data-inst="${k}" class="${inst[k].on ? "on" : ""}">${v}</button>`).join("")}</div>
         <select id="grille"><option value="carreaux" ${grille === "carreaux" ? "selected" : ""}>Carreaux 1 cm</option><option value="points" ${grille === "points" ? "selected" : ""}>Points</option><option value="blanc" ${grille === "blanc" ? "selected" : ""}>Blanc</option></select>
@@ -504,9 +505,9 @@ function geometrie(el) {
 }
 
 export const OUTILS2 = [
-  { id: "cahier", nom: "Cahier au tableau", icone: "📓", couleur: "#cfe6ff", desc: "Seyès, petits carreaux ou page blanche", mount: cahier },
-  { id: "rituels", nom: "Rituels du matin", icone: "☀️", couleur: "#ffe3a3", desc: "Date, nombre du jour, mot du jour, horloge, grammaire", mount: rituels },
-  { id: "pose", nom: "Calcul posé", icone: "➗", couleur: "#d7ccff", desc: "Les 4 opérations avec les retenues", mount: calculPose },
-  { id: "fractions-img", nom: "Fractions en images", icone: "🍕", couleur: "#ffd0dc", desc: "Pizzas, tablettes : partager, comparer", mount: fractionsImages },
-  { id: "geometrie", nom: "Géométrie", icone: "📐", couleur: "#ffd7bf", desc: "Règle, équerre, rapporteur, compas", mount: geometrie },
+  { id: "cahier", nom: "Cahier au tableau", icone: picto("notebook"), couleur: "#cfe6ff", desc: "Seyès, petits carreaux ou page blanche", mount: cahier },
+  { id: "rituels", nom: "Rituels du matin", icone: picto("sun"), couleur: "#ffe3a3", desc: "Date, nombre du jour, mot du jour, horloge, grammaire", mount: rituels },
+  { id: "pose", nom: "Calcul posé", icone: picto("divide"), couleur: "#d7ccff", desc: "Les 4 opérations avec les retenues", mount: calculPose },
+  { id: "fractions-img", nom: "Fractions en images", icone: picto("pizza"), couleur: "#ffd0dc", desc: "Pizzas, tablettes : partager, comparer", mount: fractionsImages },
+  { id: "geometrie", nom: "Géométrie", icone: picto("triangle-right"), couleur: "#ffd7bf", desc: "Règle, équerre, rapporteur, compas", mount: geometrie },
 ];

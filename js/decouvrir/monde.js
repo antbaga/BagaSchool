@@ -5,6 +5,7 @@ import { esc, shuffle, niveauxHTML, niveauMemo, bravo, dragEtiquettes, clicApres
 import { CARTE, PAYS_D, AUTRES_D, CONT_D, FLEUVES_D } from "../data/decouvrir/monde-carte.js";
 import { CONTINENTS, PAYS_INFO, PAYS_NOTE, UE27, UE_FONDATEURS } from "../data/decouvrir/monde-infos.js";
 import { CONT_FICHE, OCEANS, MERS_NEUTRES, EUROPE_CLIP, LIMITE_EU_AS, LIGNES, FLEUVES, MASSIFS, MILIEUX, MILIEUX_PT, ZONES, BANDES, VILLES } from "../data/decouvrir/monde-physique.js";
+import { picto } from "../pictos.js";
 
 const { W, H, S: ECH } = CARTE;
 const SOURCE = "Fonds de carte : Natural Earth (domaine public), projection Equal Earth. Tracés simplifiés.";
@@ -278,7 +279,7 @@ function atelier(el, cfg) {
       }
     }
   }
-  const boutons = (reste) => `<div class="mo-btns"><button class="pill" data-act="verif">✔️ Vérifier</button><button class="pill" data-act="sol">💡 Solution</button><button class="pill" data-act="reset">↺ Recommencer</button>${reste ? `<button class="pill" data-act="suite">➜ Autres étiquettes</button>` : ""}</div>`;
+  const boutons = (reste) => `<div class="mo-btns"><button class="pill" data-act="verif">${picto("check")} Vérifier</button><button class="pill" data-act="sol">${picto("lightbulb")} Solution</button><button class="pill" data-act="reset">${picto("rotate-ccw")} Recommencer</button>${reste ? `<button class="pill" data-act="suite">${picto("arrow-right")} Autres étiquettes</button>` : ""}</div>`;
   function banque() {
     const b = el.querySelector(".mo-banque"); if (!b) return;
     const libres = J.lot.filter((l) => !J.pos[l]);
@@ -314,7 +315,7 @@ function atelier(el, cfg) {
     if (col) {
       J.verif = {}; let ok = 0; const ids = Object.keys(col.cibles);
       ids.forEach((id) => { J.verif[id] = J.coul[id] === col.cibles[id]; if (J.verif[id]) ok++; });
-      marquer(); message(ok === ids.length ? "Bravo, tout est juste ! 🎉" : `${ok} / ${ids.length} bien colorié${ok > 1 ? "s" : ""}. Corrige les zones en rouge.`);
+      marquer(); message(ok === ids.length ? "Bravo, tout est juste ! " + picto("party-popper") + "" : `${ok} / ${ids.length} bien colorié${ok > 1 ? "s" : ""}. Corrige les zones en rouge.`);
       if (ok === ids.length) bravo(el);
       return;
     }
@@ -322,7 +323,7 @@ function atelier(el, cfg) {
     for (const l of J.lot) if (J.pos[l]) { J.verif[l] = J.pos[l] === l; if (J.verif[l]) ok++; }
     const poses = Object.keys(J.pos).length, n = J.lot.length;
     etiquettes();
-    if (ok === n) { message("Bravo, tout est juste ! 🎉"); bravo(el); }
+    if (ok === n) { message("Bravo, tout est juste ! " + picto("party-popper") + ""); bravo(el); }
     else message(`${ok} / ${n} bien placée${ok > 1 ? "s" : ""}.${poses < n ? ` Il reste ${n - poses} étiquette${n - poses > 1 ? "s" : ""} à poser.` : ""} Les étiquettes en rouge sont à déplacer.`);
   }
   function solution() {
@@ -337,7 +338,7 @@ function atelier(el, cfg) {
     const q = J.q; if (!q.cible || J.flash[q.cible] === "good") return;
     if (id === q.cible) {
       if (!q.essais) { q.ok++; q.total++; } J.flash = { [id]: "good" };
-      q.msg = q.essais ? `Oui, c'est ici.` : `Bravo ! 🎉`;
+      q.msg = q.essais ? `Oui, c'est ici.` : `Bravo ! ${picto("party-popper")}`;
       marquer(); carte(); minuteur = setTimeout(() => { question(); q.msg = ""; marquer(); carte(); }, 1200);
     } else {
       if (!q.essais) q.total++;
@@ -427,7 +428,7 @@ function continentsOceans(el) {
   }).join("");
   return atelier(el, {
     id: "monde-continents", niveaux: ["CP", "CE1", "CE2", "CM1", "CM2"], defaut: "CP",
-    modes: [["explorer", "🌍 Explorer"], ["quiz", "❓ Touche…"], ["placer", "🏷️ Placer"]],
+    modes: [["explorer", "" + picto("globe") + " Explorer"], ["quiz", "" + picto("circle-help") + " Touche…"], ["placer", "" + picto("tag") + " Placer"]],
     etat: () => ({ sept: sept0, lignes: false }),
     options: (S) => `<div class="seg" role="group" aria-label="Nombre de continents"><button data-sept="0" class="${S.sept ? "" : "on"}">6 continents</button><button data-sept="1" class="${S.sept ? "on" : ""}">7 continents</button></div>`,
     bouton(b, S) { if (b.dataset.sept) { S.sept = b.dataset.sept === "1"; localStorage.setItem("bagaschool-dk-monde-7", S.sept ? "1" : "0"); S.sel = null; return "monter"; } },
@@ -485,7 +486,7 @@ function paysDuMonde(el) {
   const ptPays = (c, S) => (c === "ru" && S.serie === "eu" ? P(42, 57) : PD[c] ? [PD[c][2], PD[c][3]] : null);
   return atelier(el, {
     id: "monde-pays", niveaux: ["CE2", "CM1", "CM2"], defaut: "CM1", aimant: 30, pillK: 0.88,
-    modes: [["explorer", "🔎 Explorer"], ["quiz", "❓ Touche…"], ["placer", "🏷️ Placer"]],
+    modes: [["explorer", "" + picto("search") + " Explorer"], ["quiz", "" + picto("circle-help") + " Touche…"], ["placer", "" + picto("tag") + " Placer"]],
     etat() { const n = niveauMemo("monde-pays", ["CE2", "CM1", "CM2"], "CM1").get(); return { serie: localStorage.getItem("bagaschool-dk-monde-serie") || defSerie(n) }; },
     options: (S) => `<label class="inline mo-serie">Série <select data-opt="serie">${Object.entries(SERIES).map(([k, [n]]) => `<option value="${k}" ${S.serie === k ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`,
     change(t, S) { if (t.dataset.opt === "serie") { S.serie = t.value; localStorage.setItem("bagaschool-dk-monde-serie", S.serie); return "cadrer"; } },
@@ -541,7 +542,7 @@ const IMG_RELIEF = "img/decouvrir/relief-monde.webp";
 const SOURCE_RELIEF = "Relief : Mapzen Terrain Tiles / AWS (SRTM, ETOPO1, GMTED…), mis en couleurs pour BagaSchool · Fonds de carte et fleuves : Natural Earth (domaine public), projection Equal Earth. Déserts et forêts : contours simplifiés.";
 const ALTI = [["#76b260", "moins de 100 m"], ["#9ac770", "100 à 200 m"], ["#cede92", "200 à 500 m"], ["#f2dc8e", "500 à 1 000 m"], ["#e6b268", "1 000 à 1 500 m"], ["#d18b4c", "1 500 à 2 000 m"], ["#ab663c", "2 000 à 3 000 m"], ["#8a5038", "3 000 à 4 500 m"], ["#704234", "plus de 4 500 m"]];
 let frontieres = null;
-const CATS = { fleuves: "💧 Fleuves", massifs: "⛰️ Montagnes", milieux: "🏜️ Déserts et forêts", zones: "🌡️ Zones climatiques" };
+const CATS = { fleuves: "" + picto("droplet") + " Fleuves", massifs: "" + picto("mountain") + " Montagnes", milieux: "" + picto("sun") + " Déserts et forêts", zones: "" + picto("thermometer") + " Zones climatiques" };
 function mondePhysique(el) {
   const dispo = (S, o) => Object.entries(o).filter(([, v]) => nivIdx(v[3]) <= nivIdx(S.niv)).map(([k]) => k);
   const voir = (S, cat) => S.mode !== "placer" ? (cat !== "zones" || (S.mode === "explorer" && S.zones)) : S.cat === cat;
@@ -554,10 +555,10 @@ function mondePhysique(el) {
       ${voir(S, "milieux") ? `<span><i class="mo-li-de"></i>désert</span><span><i class="mo-li-fo"></i>forêt tropicale</span>` : ""}</div></div></details>`;
   return atelier(el, {
     id: "monde-physique", niveaux: ["CE1", "CE2", "CM1", "CM2"], defaut: "CE1", aimant: 34,
-    modes: [["explorer", "🔎 Explorer"], ["quiz", "❓ Touche…"], ["placer", "🏷️ Placer"]],
+    modes: [["explorer", "" + picto("search") + " Explorer"], ["quiz", "" + picto("circle-help") + " Touche…"], ["placer", "" + picto("tag") + " Placer"]],
     etat: () => ({ cat: "fleuves", zones: false, front: front0, leg: innerWidth >= 1500 || document.body.classList.contains("projection") }),
     options: (S) => (S.mode === "placer" ? `<div class="seg" role="group" aria-label="Thème">${Object.entries(CATS).map(([k, n]) => `<button data-cat="${k}" class="${S.cat === k ? "on" : ""}">${n}</button>`).join("")}</div>` : "")
-      + `<a class="pill mo-lien-fr rc-keep" href="#/outils/geo-relief">🇫🇷 La même chose pour la France</a>`,
+      + `<a class="pill mo-lien-fr rc-keep" href="#/outils/geo-relief">${picto("flag")} La même chose pour la France</a>`,
     bouton(b, S) { if (b.dataset.cat) { S.cat = b.dataset.cat; return "monter"; } },
     change(t, S) {
       if (t.dataset.opt === "zones") { S.zones = t.checked; return "monter"; }
@@ -616,7 +617,7 @@ function grandesVilles(el) {
   const dispo = (S) => VILLES.map((v, i) => [v, i]).filter(([v]) => nivIdx(v[3]) <= nivIdx(S.niv));
   return atelier(el, {
     id: "monde-villes", niveaux: ["CE1", "CE2", "CM1", "CM2"], defaut: "CE1", aimant: 36,
-    modes: [["explorer", "🔎 Explorer"], ["quiz", "❓ Touche…"], ["placer", "🏷️ Placer"]],
+    modes: [["explorer", "" + picto("search") + " Explorer"], ["quiz", "" + picto("circle-help") + " Touche…"], ["placer", "" + picto("tag") + " Placer"]],
     fond(S) {
       let h = MER(false) + `<g clip-path="url(#mo-sph)"><path class="mo-autres" d="${AUTRES_D}"/>`;
       for (const [c, d] of PAYS_D) h += `<path class="mo-pays fixe" style="--c:${CLAIR[contPays(c)] ?? "#eee"}" d="${d}"/>`;
@@ -638,8 +639,8 @@ function grandesVilles(el) {
 }
 
 export const MONDE = [
-  { id: "monde-continents", nom: "Planisphère : continents et océans", icone: "🌍", couleur: "#cfe8ff", desc: "Placer les continents, les océans et les grandes lignes", niveaux: ["CP", "CE1", "CE2", "CM1", "CM2"], mount: continentsOceans },
-  { id: "monde-pays", nom: "Les pays du monde", icone: "🗺️", couleur: "#ffe0b8", desc: "Explorer, quiz et étiquettes ; Union européenne", niveaux: ["CE2", "CM1", "CM2"], mount: paysDuMonde },
-  { id: "monde-physique", nom: "Le monde physique", icone: "⛰️", couleur: "#d6f0c8", desc: "Fleuves, montagnes, déserts, forêts, climats", niveaux: ["CE1", "CE2", "CM1", "CM2"], mount: mondePhysique },
-  { id: "monde-villes", nom: "Grandes villes du monde", icone: "🏙️", couleur: "#ffd6e0", desc: "Une grande ville par continent, et plus", niveaux: ["CE1", "CE2", "CM1", "CM2"], mount: grandesVilles },
+  { id: "monde-continents", nom: "Planisphère : continents et océans", icone: picto("globe"), couleur: "#cfe8ff", desc: "Placer les continents, les océans et les grandes lignes", niveaux: ["CP", "CE1", "CE2", "CM1", "CM2"], mount: continentsOceans },
+  { id: "monde-pays", nom: "Les pays du monde", icone: picto("map"), couleur: "#ffe0b8", desc: "Explorer, quiz et étiquettes ; Union européenne", niveaux: ["CE2", "CM1", "CM2"], mount: paysDuMonde },
+  { id: "monde-physique", nom: "Le monde physique", icone: picto("mountain"), couleur: "#d6f0c8", desc: "Fleuves, montagnes, déserts, forêts, climats", niveaux: ["CE1", "CE2", "CM1", "CM2"], mount: mondePhysique },
+  { id: "monde-villes", nom: "Grandes villes du monde", icone: picto("building-2"), couleur: "#ffd6e0", desc: "Une grande ville par continent, et plus", niveaux: ["CE1", "CE2", "CM1", "CM2"], mount: grandesVilles },
 ];

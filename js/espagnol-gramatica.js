@@ -6,6 +6,7 @@
 // Niveau, voix et notes de programme partagés avec js/espagnol.js.
 import { glisser } from "./glisser.js";
 import { NIVEAUX_ES, niveauEspagnol, choisirNiveauES, segNiveauES, noteNiveau, direES } from "./espagnol.js";
+import { picto } from "./pictos.js";
 
 const hasard = (n) => Math.floor(Math.random() * n);
 const melange = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = hasard(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -144,9 +145,9 @@ unas : tijeras, gafas, fresas`),
 ];
 
 const MODES = [
-  { id: "cual", nom: "¿Cuál es?", icone: "👆" },
-  { id: "ordena", nom: "Ordena", icone: "🔀" },
-  { id: "clasifica", nom: "Clasifica", icone: "🗂️" },
+  { id: "cual", nom: "¿Cuál es?", icone: picto("pointer") },
+  { id: "ordena", nom: "Ordena", icone: picto("shuffle") },
+  { id: "clasifica", nom: "Clasifica", icone: picto("folder-kanban") },
 ];
 const CLE_GRAM = "bagaschool-espagnol-gramatica";
 const lireCfg = () => { try { return { mode: "cual", equipes: false, ...JSON.parse(localStorage.getItem(CLE_GRAM)) }; } catch { return { mode: "cual", equipes: false }; } };
@@ -201,16 +202,16 @@ function gramatica(el) {
   const cualHTML = () => {
     const d = sujets();
     const tete = `<div class="tool-top wrap homo-choix gr-choix">${d.map((s) => `<button class="pill ${choix.has(s.id) ? "on" : ""}" data-s="${s.id}">${esc(s.nom)}</button>`).join("")}</div>
-      <div class="tool-top wrap"><button class="pill ${cfg.equipes ? "on" : ""}" id="eq">👥 Équipes</button><button class="pill" id="go">🔀 Nouvelle série</button></div>`;
+      <div class="tool-top wrap"><button class="pill ${cfg.equipes ? "on" : ""}" id="eq">${picto("users")} Équipes</button><button class="pill" id="go">${picto("shuffle")} Nouvelle série</button></div>`;
     if (!serie.length) return tete + `<div class="tool-center"><p class="hint">Choisis au moins un point de grammaire.</p></div>`;
     const tableau = cfg.equipes ? `<div class="gr-eq">${NOMS_EQ.map((n, j) => `<span class="gr-eq-${j ? "b" : "a"} ${!fini && equipe() === j ? "actif" : ""}">${n} · ${scoreEq[j]}</span>`).join("")}</div>` : "";
     if (fini) {
       const err = reponses.filter((r) => !r.ok);
-      const gagne = scoreEq[0] === scoreEq[1] ? "Égalité ! 🤝" : `${NOMS_EQ[scoreEq[0] > scoreEq[1] ? 0 : 1]} gagne ! 🏆`;
+      const gagne = scoreEq[0] === scoreEq[1] ? "Égalité ! " + picto("handshake") + "" : `${NOMS_EQ[scoreEq[0] > scoreEq[1] ? 0 : 1]} gagne ! ${picto("trophy")}`;
       return tete + `<div class="tool-center rc-board">
-        ${cfg.equipes ? `${tableau}<div class="banner ok" data-fete>${gagne}</div>` : `<div class="calc-q homo-score">⭐ ${score} / ${reponses.length}</div>`}
+        ${cfg.equipes ? `${tableau}<div class="banner ok" data-fete>${gagne}</div>` : `<div class="calc-q homo-score">${picto("star")} ${score} / ${reponses.length}</div>`}
         ${err.length ? `<p class="homo-revoir-t">À revoir :</p><div class="homo-revoir">${err.map((r) => `<p>${esc(r.p).replace(/\{([^}]+)\}/g, (_, x) => `<b>${esc(x.split("|").find((o) => o.startsWith("*")).slice(1))}</b>`)}</p>`).join("")}</div>`
-          : cfg.equipes ? "" : `<div class="banner ok" data-fete>¡Perfecto! Aucune erreur 🎉</div>`}
+          : cfg.equipes ? "" : `<div class="banner ok" data-fete>¡Perfecto! Aucune erreur ${picto("party-popper")}</div>`}
         <button class="big-btn" id="go">Rejouer</button></div>`;
     }
     const q = serie[qi], trous = q.parts.filter((x) => x.trou), k = q.faits.length;
@@ -230,9 +231,9 @@ function gramatica(el) {
         <p class="homo-phrase">${phrase}</p>
         ${!fin ? `<div class="homo-choix-mots">${melangeFixe(trous[k].formes, qi * 7 + k).map((m) => `<button class="homo-btn" data-m="${esc(m)}">${esc(m)}</button>`).join("")}</div>`
           : `<div class="banner ${tout ? "ok" : "ko"}">${tout ? ["¡Muy bien!", "¡Genial!", "¡Eso es!", "¡Perfecto!"][qi % 4] : "Oups ! Regarde la bonne réponse."}</div>`}
-        <div class="pills rc-keep"><button class="pill" id="ast">💡 Astuce</button>${fin ? `<button class="pill" id="ecoute">🔊 Escuchar</button><button class="big-btn" id="suiv">${qi < serie.length - 1 ? "Siguiente ➜" : "Voir le score"}</button>` : ""}</div>
-        ${astuce || (dernier && !dernier.ok) ? `<p class="homo-astuce">💡 ${esc(q.s.astuce)}</p>` : ""}
-        <p class="hint">${esc(q.s.nom)} · ${qi + 1} / ${serie.length}${cfg.equipes ? "" : ` · ⭐ ${score}`}</p>
+        <div class="pills rc-keep"><button class="pill" id="ast">${picto("lightbulb")} Astuce</button>${fin ? `<button class="pill" id="ecoute">${picto("volume-2")} Escuchar</button><button class="big-btn" id="suiv">${qi < serie.length - 1 ? "Siguiente " + picto("arrow-right") + "" : "Voir le score"}</button>` : ""}</div>
+        ${astuce || (dernier && !dernier.ok) ? `<p class="homo-astuce">${picto("lightbulb")} ${esc(q.s.astuce)}</p>` : ""}
+        <p class="hint">${esc(q.s.nom)} · ${qi + 1} / ${serie.length}${cfg.equipes ? "" : ` · ${picto("star")} ${score}`}</p>
       </div>`;
   };
   // Ordre des boutons stable pour une question (pas de re-mélange à chaque rendu).
@@ -267,13 +268,13 @@ function gramatica(el) {
       const aff = j === 0 && txt ? maj(txt) : txt;
       return `<button class="etq-slot ${txt ? "plein" : ""} ${oVerif || oSol ? (juste || oSol ? "good" : "bad") : ""}" data-slot="${j}" aria-label="Case ${j + 1}">${esc(aff) || "&nbsp;"}</button>`;
     }).join(" ");
-    return `<div class="tool-top wrap"><button class="pill" id="overif">✅ Vérifier</button><button class="pill" id="osol">👀 Solution</button><button class="pill" id="oraz">↺ Recommencer</button><button class="pill" id="osuiv">Siguiente ➜</button><span class="hint">${(oi % oListe.length) + 1} / ${oListe.length} · ⭐ ${oScore}</span></div>
+    return `<div class="tool-top wrap"><button class="pill" id="overif">${picto("circle-check")} Vérifier</button><button class="pill" id="osol">${picto("eye")} Solution</button><button class="pill" id="oraz">${picto("rotate-ccw")} Recommencer</button><button class="pill" id="osuiv">Siguiente ${picto("arrow-right")}</button><span class="hint">${(oi % oListe.length) + 1} / ${oListe.length} · ${picto("star")} ${oScore}</span></div>
       <div class="etq-board rc-board">
         <p class="etq-consigne">Remets les mots dans l'ordre pour retrouver la phrase.</p>
         <div class="etq-lignes"><p class="etq-ligne">${oMots.ouv ? `<b class="gr-ponct">${oMots.ouv}</b> ` : ""}${slots}${oMots.fin ? ` <b class="gr-ponct">${oMots.fin}</b>` : ""}</p></div>
         <div class="etq-banque">${oSol ? "" : oBanque.filter((b) => !oPlace.includes(b.k)).map((b) => `<button class="etq ${oSel === b.k ? "on" : ""}" data-k="${b.k}">${esc(b.txt)}</button>`).join("")}</div>
         ${oVerif && !oSol ? `<p class="etq-res ${juste ? "good" : "bad"}">${juste ? "¡Muy bien! La phrase est juste." : oPlace.includes(null) ? "Il reste des mots à placer." : "Pas encore : essaie un autre ordre."}</p>` : ""}
-        ${oSol || (oVerif && juste) ? `<div class="pills rc-keep"><button class="pill" id="ecoute">🔊 Escuchar</button></div>` : ""}
+        ${oSol || (oVerif && juste) ? `<div class="pills rc-keep"><button class="pill" id="ecoute">${picto("volume-2")} Escuchar</button></div>` : ""}
         <p class="hint">Touche un mot puis une case, ou fais-le glisser.</p>
       </div>`;
   };
@@ -292,14 +293,14 @@ function gramatica(el) {
     const juste = cJuste();
     return `<div class="tool-top wrap">
         <select id="cact" aria-label="Activité">${cDispo().map((x, j) => `<option value="${j}" ${x === a ? "selected" : ""}>${esc(x.nom)}</option>`).join("")}</select>
-        <button class="pill" id="cverif">✅ Vérifier</button><button class="pill" id="csol">👀 Solution</button><button class="pill" id="craz">↺ Recommencer</button></div>
+        <button class="pill" id="cverif">${picto("circle-check")} Vérifier</button><button class="pill" id="csol">${picto("eye")} Solution</button><button class="pill" id="craz">${picto("rotate-ccw")} Recommencer</button></div>
       <div class="etq-board rc-board">
         <p class="etq-consigne">Range chaque étiquette dans la bonne colonne.</p>
         <div class="etq-cols" style="--n:${a.cols.length}">${a.cols.map((c, ci) => `
           <button class="etq-col" data-col="${ci}"><span class="etq-col-t">${esc(c.nom)}</span>
             <span class="etq-col-in">${cBanque.filter((b) => cPlace[b.k] === ci).map((b) => `<span class="etq mini-etq ${cVerif ? (b.ci === ci ? "good" : "bad") : ""}" data-k="${b.k}" data-pris="1">${esc(b.txt)}</span>`).join("")}</span></button>`).join("")}</div>
         <div class="etq-banque">${cBanque.filter((b) => cPlace[b.k] == null).map((b) => `<button class="etq ${cSel === b.k ? "on" : ""}" data-k="${b.k}">${esc(b.txt)}</button>`).join("")}</div>
-        ${cVerif ? `<p class="etq-res ${juste ? "good" : "bad"}">${juste ? "¡Muy bien! Tout est bien rangé 🎉" : "Il reste des erreurs ou des étiquettes à placer."}</p>` : ""}
+        ${cVerif ? `<p class="etq-res ${juste ? "good" : "bad"}">${juste ? "¡Muy bien! Tout est bien rangé " + picto("party-popper") + "" : "Il reste des erreurs ou des étiquettes à placer."}</p>` : ""}
         <p class="hint">Touche une étiquette puis une colonne, ou fais-la glisser.</p>
       </div>`;
   };
@@ -367,5 +368,5 @@ function gramatica(el) {
 }
 
 export const GRAMATICA = [
-  { id: "es-gramatica", nom: "Gramática", icone: "🧩", couleur: "#c9ecd4", desc: "Espagnol : ser / estar, gustar, apocope, enclise… choisir, ordonner, classer", mount: gramatica },
+  { id: "es-gramatica", nom: "Gramática", icone: picto("puzzle"), couleur: "#c9ecd4", desc: "Espagnol : ser / estar, gustar, apocope, enclise… choisir, ordonner, classer", mount: gramatica },
 ];
