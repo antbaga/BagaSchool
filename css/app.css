@@ -1149,6 +1149,31 @@ body[data-view=bienvenue] main{margin-left:0!important}
 .acc-compte{position:relative;display:flex!important;gap:10px;align-items:center;flex-wrap:wrap;padding-right:40px!important}
 .acc-compte span{flex:1;min-width:200px}
 @media (max-width:520px){.bv{padding:16px 14px}.bv-tour{grid-template-columns:1fr}.bv h2{font-size:23px}}
+/* v0.51 : choix du compte à l'accueil guidé, liaison par QR code */
+.bv-choix{display:flex;flex-direction:column;gap:10px;margin:14px 0}
+.bv-opt{display:grid;grid-template-columns:40px 1fr;grid-template-rows:auto auto;column-gap:12px;align-items:center;text-align:left;background:#faf7ff;border:2px solid transparent;border-radius:16px;padding:12px 14px;color:var(--ink);font:inherit;cursor:pointer}
+.bv-opt span{grid-row:1/3;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--primary-soft);color:var(--primary)}
+.bv-opt span .pi{width:22px;height:22px}
+.bv-opt b{font-size:17px}
+.bv-opt small{color:var(--muted)}
+.bv-opt:hover,.bv-opt:focus-visible{border-color:var(--primary)}
+.bv-opt.prim{background:var(--primary);color:#fff}
+.bv-opt.prim span{background:#ffffff2e;color:#fff}
+.bv-opt.prim small{color:#ffffffd0}
+.bv-sans{margin-top:4px}
+.li-grille{display:grid;grid-template-columns:minmax(0,260px) 1fr;gap:18px;align-items:center;margin:10px 0}
+.li-qr-bloc{text-align:center}
+.li-qr{width:100%;min-height:200px;margin:0 auto;box-shadow:0 0 0 2px var(--line)}
+.li-qr .primary{margin:auto}
+.li-temps{margin:6px 0 0;font-size:13px}
+.li-fait{display:grid;place-items:center;color:#2f9e5b}
+.li-fait .pi{width:96px;height:96px}
+.li-msg:empty{display:none}
+.li-msg.ok{background:#e6f7e3;color:#22663c;border-radius:12px;padding:8px 12px;font-weight:700}
+.li-page{max-width:760px;margin:0 auto}
+.li-page h2 .pi{vertical-align:-3px}
+@media (max-width:620px){.li-grille{grid-template-columns:1fr}.li-qr{width:min(260px,80vw)}}
+.li-grille.tel{grid-template-columns:1fr}.li-grille.tel .li-txt{order:-1}.li-grille.tel .li-qr{width:min(200px,60vw);min-height:0}
 
 /* ===== v0.9 : remplacements (adresses, ISSR) ===== */
 .rp-ecole{grid-template-columns:30px 1fr 100px 36px;grid-template-areas:"c n n x" ". m k ." ". a a a" ". b t t"}
