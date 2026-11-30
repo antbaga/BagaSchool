@@ -5,6 +5,7 @@
 // Repères : programmes du cycle 2 (CP-CE2, rentrée 2025) et du cycle 3 (CM1-CM2, rentrée 2026).
 // Calculs exacts : toutes les valeurs sont des entiers dans la plus petite unité (mm, mg, mL, minutes…).
 import { niveauJeux, segNiveau, surNiveau, rang } from "./niveau.js";
+import { picto } from "./pictos.js";
 
 // =====================================================================
 // 1. DONNÉES PAR NIVEAU (à relire)
@@ -26,12 +27,12 @@ const NOMS_UNITES = {
   s: "seconde", min: "minute", h: "heure", jours: "jour", semaines: "semaine", mois: "mois", ans: "année",
 };
 const GRANDEURS = {
-  longueurs: { nom: "Longueurs", ico: "📏" },
-  masses: { nom: "Masses", ico: "⚖️" },
-  contenances: { nom: "Contenances", ico: "🧃" },
-  aires: { nom: "Aires", ico: "🟦" },
-  durees: { nom: "Durées", ico: "⏱️" },
-  monnaie: { nom: "Monnaie", ico: "💶" },
+  longueurs: { nom: "Longueurs", ico: picto("ruler") },
+  masses: { nom: "Masses", ico: picto("scale") },
+  contenances: { nom: "Contenances", ico: picto("cup-soda") },
+  aires: { nom: "Aires", ico: picto("square") },
+  durees: { nom: "Durées", ico: picto("timer") },
+  monnaie: { nom: "Monnaie", ico: picto("euro") },
 };
 
 // Colonnes du tableau de conversion par niveau. « * » = unité affichée en grisé (pas encore étudiée à ce niveau,
@@ -394,10 +395,10 @@ function tableauConversion(el) {
     if (!Object.keys(cases).length) { ok = false; msgs.push("Écris d'abord le nombre de départ dans le tableau."); }
     else if (v !== ex.tab.v) { ok = false; msgs.push(`Le nombre n'est pas bien placé : le chiffre des unités va dans la colonne des ${uDe(ex.tab.dep)}.`); }
     else if (aDec && virgule !== ex.tab.dep) { ok = false; msgs.push(`Le nombre est bien placé, mais la virgule doit être juste après la colonne des ${uDe(ex.tab.dep)}.`); }
-    else msgs.push("Le nombre de départ est bien placé. ✔");
+    else msgs.push("Le nombre de départ est bien placé. " + picto("check") + "");
     if (!rep) { ok = false; msgs.push("Écris ensuite la réponse à la place des points."); }
     else if (normaliser(rep) !== normaliser(ex.slots[0].att)) { ok = false; msgs.push("La réponse n'est pas encore juste : complète avec des zéros jusqu'à la colonne d'arrivée."); }
-    else msgs.push("La réponse est juste ! ✔");
+    else msgs.push("La réponse est juste ! " + picto("check") + "");
     verdict = { ok, msgs };
   };
   const solution = () => {
@@ -412,11 +413,11 @@ function tableauConversion(el) {
     const lu = lecture();
     el.innerHTML = `
       <div class="tool-top wrap">${segNiveau(niv)}${segGrandeur(grandeursTableau(niv), g)}
-        <div class="seg"><button type="button" data-mode="libre" class="${mode === "libre" ? "on" : ""}">✍️ Libre</button><button type="button" data-mode="exemple" class="${mode === "exemple" ? "on" : ""}">🎲 Exemples</button></div></div>
+        <div class="seg"><button type="button" data-mode="libre" class="${mode === "libre" ? "on" : ""}">${picto("pen-line")} Libre</button><button type="button" data-mode="exemple" class="${mode === "exemple" ? "on" : ""}">${picto("dices")} Exemples</button></div></div>
       <div class="tool-top wrap">
-        ${mode === "exemple" ? `<button type="button" class="pill" id="mesEx">🎲 Autre exemple</button><button type="button" class="pill" id="mesVerif">✔ Vérifier</button><button type="button" class="pill" id="mesSol">💡 Solution</button>` : ""}
-        <button type="button" class="pill ${zeros ? "on mes-on" : ""}" id="mesZeros">${zeros ? "🙈 Cacher les zéros" : "👀 Zéros à ajouter"}</button>
-        <button type="button" class="pill" id="mesEff">🧽 Effacer</button>
+        ${mode === "exemple" ? `<button type="button" class="pill" id="mesEx">${picto("dices")} Autre exemple</button><button type="button" class="pill" id="mesVerif">${picto("check")} Vérifier</button><button type="button" class="pill" id="mesSol">${picto("lightbulb")} Solution</button>` : ""}
+        <button type="button" class="pill ${zeros ? "on mes-on" : ""}" id="mesZeros">${zeros ? "" + picto("eye-off") + " Cacher les zéros" : "" + picto("eye") + " Zéros à ajouter"}</button>
+        <button type="button" class="pill" id="mesEff">${picto("eraser")} Effacer</button>
       </div>
       <div class="mes-board rc-board">
         ${mode === "exemple" && ex ? `<div class="mes-enonce">${ex.gauche} = <button type="button" class="mes-slot ${focus === "rep" ? "on" : ""}" data-rep="1" aria-label="Réponse">${rep ? fmtNb(rep) : "…"}</button>${NB}${ex.slots[0].u}</div>` : ""}
@@ -424,7 +425,7 @@ function tableauConversion(el) {
         <p class="mes-aide">Touche une case puis un chiffre. Touche le nom de l'unité de <b class="dep">départ</b>, puis celui de l'unité d'<b class="arr">arrivée</b> (touche encore pour enlever). La touche «${NB},${NB}» place la virgule après la case choisie.</p>
         <div class="mes-scroll">${tableauHTML(cs, { cases, virgule, virguleArr: zeros && arr != null && arr !== virgule && Object.entries(cases).some(([e, d]) => +e < arr && d !== "0") ? arr : null, dep, arr, sel: focus === "table" ? sel : null, actif: true, zeros: zerosAffiches() })}</div>
         <div class="mes-lecture">${lu || "&nbsp;"}</div>
-        ${verdict ? `<div class="banner ${verdict.ok ? "ok" : "ko"} mes-verdict">${verdict.ok ? `Bravo ! ${ex.correction} 🎉` : verdict.msgs.map((m) => `<div>${typo(m)}</div>`).join("")}</div>` : ""}
+        ${verdict ? `<div class="banner ${verdict.ok ? "ok" : "ko"} mes-verdict">${verdict.ok ? `Bravo ! ${ex.correction} ${picto("party-popper")}` : verdict.msgs.map((m) => `<div>${typo(m)}</div>`).join("")}</div>` : ""}
         ${padHTML(true)}
       </div>`;
   };
@@ -504,7 +505,7 @@ export function tableauMini(el) {
       ${tableauHTML(cols(), { cases, virgule, dep, arr, sel, actif: true, zeros: zeros(), virguleArr: arr != null && arr !== virgule && Object.entries(cases).some(([e, d]) => +e < arr && d !== "0") ? arr : null })}
       <div class="mes-mini-lu">${lecture() || "&nbsp;"}</div>
       <div class="mes-mini-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => `<button type="button" data-k="${n}">${n}</button>`).join("")}<button type="button" data-k="," class="virg" aria-label="Virgule">,</button><button type="button" data-k="del" class="del" aria-label="Effacer le chiffre">⌫</button></div>
-      <div class="qt-ligne"><button type="button" class="qt-pt" data-k="eff">🧽 Effacer</button></div>
+      <div class="qt-ligne"><button type="button" class="qt-pt" data-k="eff">${picto("eraser")} Effacer</button></div>
       <p class="qt-aide">Touche une case puis un chiffre. Touche une unité : départ, puis arrivée.</p></div>`;
   };
   const touche = (k) => {
@@ -547,7 +548,7 @@ function tirerConversions(niv, g, n) {
 // Fiche imprimable (A4) : les conversions avec des lignes à compléter, puis le corrigé sur une deuxième page
 function ficheImprimable(fiche, titre, avecExpl) {
   const ligne = (x) => `${x.gauche}${x.droite ? "" : " ="} ${x.slots.map((s) => `<span class="mes-pr-trou"></span>${NB}${escM(s.u)}`).join(" ")}${x.droite || ""}`;
-  return `<section class="mes-pr-page"><h1>🔁 Conversions</h1><p class="mes-pr-sous">${escM(titre)}</p>
+  return `<section class="mes-pr-page"><h1>${picto("repeat")} Conversions</h1><p class="mes-pr-sous">${escM(titre)}</p>
       <p class="mes-pr-nom"><span>Prénom${NB}:</span><i></i><span>Date${NB}:</span><i></i></p>
       <ol class="mes-pr-liste">${fiche.map((x) => `<li>${ligne(x)}</li>`).join("")}</ol></section>
     <section class="mes-pr-page mes-pr-corr"><h1>Corrigé</h1><p class="mes-pr-sous">${escM(titre)}</p>
@@ -595,7 +596,7 @@ function conversions(el) {
     }
     return `<p class="mes-expl">${typo(x.expl || "")}</p>`;
   };
-  const segMode = () => `<div class="seg mes-seg" role="group" aria-label="Façon de jouer"><button type="button" data-cmode="une" class="${mode === "une" ? "on" : ""}">🎯 Une à la fois</button><button type="button" data-cmode="fiche" class="${mode === "fiche" ? "on" : ""}">📋 Fiche de conversions</button><button type="button" data-cmode="vf" class="${mode === "vf" ? "on" : ""}">✔✘ Vrai ou faux</button></div>`;
+  const segMode = () => `<div class="seg mes-seg" role="group" aria-label="Façon de jouer"><button type="button" data-cmode="une" class="${mode === "une" ? "on" : ""}">${picto("target")} Une à la fois</button><button type="button" data-cmode="fiche" class="${mode === "fiche" ? "on" : ""}">${picto("clipboard-list")} Fiche de conversions</button><button type="button" data-cmode="vf" class="${mode === "vf" ? "on" : ""}">${picto("check")}${picto("x")} Vrai ou faux</button></div>`;
   const titreFiche = () => `${niv} · ${g === "melange" ? "Mélange" : GRANDEURS[g].nom}`;
 
   // ---------- mode fiche ----------
@@ -613,7 +614,7 @@ function conversions(el) {
     const cur = i === corrPos && !masque;
     // Explication (« 1 m = 100 cm, donc 3,5 m = 350 cm ») sur la ligne en cours de correction ; touche un numéro pour la revoir
     const expl = vis && cur && x.expl ? `<span class="mes-fi-expl">${typo(x.expl)}</span>` : "";
-    const corr = faux && !expl ? `<span class="mes-fi-sol">➜ ${x.correction}</span>` : "";
+    const corr = faux && !expl ? `<span class="mes-fi-sol">${picto("arrow-right")} ${x.correction}</span>` : "";
     const num = vis ? `<button type="button" class="mes-fi-num" data-fiexpl="${i}" aria-label="Expliquer la conversion ${i + 1}">${i + 1}</button>` : `<span class="mes-fi-num">${i + 1}</span>`;
     return `<li class="mes-fi-item ${vis ? "rev" : ""} ${cur ? "cur" : ""} ${vis && remplie(i) ? (faux ? "ko" : "ok") : ""}" data-item="${i}">${num}
       <div class="mes-fi-corps"><div class="mes-fi-q">${x.gauche}${x.droite ? "" : " ="} ${x.slots.map((s, j) => boiteHTML(i, j, s)).join(" ")}${x.droite || ""}</div>${corr || expl ? `<div class="mes-fi-plus">${corr}${expl}</div>` : ""}</div></li>`;
@@ -622,21 +623,21 @@ function conversions(el) {
     const n = fiche.length, nbRev = revF.filter(Boolean).length, tout = nbRev === n;
     const corrigees = fiche.map((_, i) => i).filter((i) => revF[i] && remplie(i));
     const bonnes = corrigees.filter((i) => fiche[i].slots.every((_, j) => juste(i, j))).length;
-    const libCorr = corrPos < 0 && !nbRev ? "▶ Corriger une par une" : tout ? "✔ Tout est corrigé" : `Correction suivante ➜ (${nbRev + 1}/${n})`;
+    const libCorr = corrPos < 0 && !nbRev ? "" + picto("play") + " Corriger une par une" : tout ? "" + picto("check") + " Tout est corrigé" : `Correction suivante ${picto("arrow-right")} (${nbRev + 1}/${n})`;
     el.innerHTML = `${tete}
       <div class="tool-top wrap mes-fi-outils">
         <div class="seg mes-seg" role="group" aria-label="Nombre de conversions">${TAILLES_FICHE.map((t) => `<button type="button" data-taille="${t}" class="${t === taille ? "on" : ""}" aria-label="${t} conversions">${t}</button>`).join("")}</div>
-        <button type="button" class="pill" id="mesFiNew">↻ Nouvelle fiche</button>
-        <button type="button" class="pill mes-on" id="mesFiUne" ${tout && !masque ? "disabled" : ""}>${masque && nbRev ? "▶ Corriger une par une" : libCorr}</button>
-        <button type="button" class="pill" id="mesFiTout" ${tout && !masque ? "disabled" : ""}>✅ Tout corriger</button>
-        <button type="button" class="pill ${masque ? "on mes-on" : ""}" id="mesFiMasque" ${nbRev ? "" : "disabled"}>${masque ? "👀 Montrer les réponses" : "🙈 Masquer les réponses"}</button>
-        <button type="button" class="pill" id="mesFiEff" ${repF.some((r) => r.some(Boolean)) || nbRev ? "" : "disabled"}>🧽 Tout effacer</button>
-        <button type="button" class="pill" id="mesFiPrint">🖨️ Imprimer la fiche</button>
+        <button type="button" class="pill" id="mesFiNew">${picto("rotate-cw")} Nouvelle fiche</button>
+        <button type="button" class="pill mes-on" id="mesFiUne" ${tout && !masque ? "disabled" : ""}>${masque && nbRev ? "" + picto("play") + " Corriger une par une" : libCorr}</button>
+        <button type="button" class="pill" id="mesFiTout" ${tout && !masque ? "disabled" : ""}>${picto("circle-check")} Tout corriger</button>
+        <button type="button" class="pill ${masque ? "on mes-on" : ""}" id="mesFiMasque" ${nbRev ? "" : "disabled"}>${masque ? "" + picto("eye") + " Montrer les réponses" : "" + picto("eye-off") + " Masquer les réponses"}</button>
+        <button type="button" class="pill" id="mesFiEff" ${repF.some((r) => r.some(Boolean)) || nbRev ? "" : "disabled"}>${picto("eraser")} Tout effacer</button>
+        <button type="button" class="pill" id="mesFiPrint">${picto("printer")} Imprimer la fiche</button>
       </div>
       <div class="mes-fiche rc-board">
-        <div class="mes-fi-tete"><b>📋 ${escM(titreFiche())}</b><span>${n} conversions</span>${corrigees.length && !masque ? `<span class="mes-fi-score">✔ ${bonnes} / ${corrigees.length} ${pluriel(corrigees.length, "réponse")} ${pluriel(corrigees.length, "corrigée")}</span>` : ""}</div>
+        <div class="mes-fi-tete"><b>${picto("clipboard-list")} ${escM(titreFiche())}</b><span>${n} conversions</span>${corrigees.length && !masque ? `<span class="mes-fi-score">${picto("check")} ${bonnes} / ${corrigees.length} ${pluriel(corrigees.length, "réponse")} ${pluriel(corrigees.length, "corrigée")}</span>` : ""}</div>
         <ol class="mes-fi-grille" style="--rows:${Math.ceil(n / 2)};--n:${n}">${fiche.map(itemHTML).join("")}</ol>
-        ${actif ? `<div class="mes-fi-clavier">${padHTML(virguleOk())}<div class="mes-fi-nav"><button type="button" data-finav="prev" aria-label="Case précédente">◀</button><button type="button" data-finav="next">Case suivante ➜</button><button type="button" data-finav="close" aria-label="Fermer le clavier">✕</button></div></div>`
+        ${actif ? `<div class="mes-fi-clavier">${padHTML(virguleOk())}<div class="mes-fi-nav"><button type="button" data-finav="prev" aria-label="Case précédente">${picto("chevron-left")}</button><button type="button" data-finav="next">Case suivante ${picto("arrow-right")}</button><button type="button" data-finav="close" aria-label="Fermer le clavier">✕</button></div></div>`
         : `<p class="mes-aide mes-fi-astuce">${nbRev && !masque ? "Touche un numéro pour afficher l'explication de la conversion." : "Les élèves répondent sur l'ardoise ou le cahier. Touche une case pour écrire une réponse au tableau."}</p>`}
       </div>`;
     if (aDefiler) {
@@ -688,10 +689,10 @@ function conversions(el) {
     if (vfPos >= vfSerie.length) {
       const err = vfRes.filter((r) => !r.ok), total = vfRes.length - err.length;
       el.innerHTML = `${tete}<div class="tool-center mes-fin rc-board">
-        <div class="mes-score-big">${equipes === 2 ? `Équipe 1${NB}: ${vfScores[0]} · Équipe 2${NB}: ${vfScores[1]}` : `⭐ ${total} / ${vfSerie.length}`}</div>
-        <div class="banner ok" ${equipes === 2 ? (vfScores[0] !== vfScores[1] ? "data-fete" : "") : total === vfSerie.length ? "data-fete" : ""}>${equipes === 2 ? (vfScores[0] === vfScores[1] ? "Égalité ! 🤝" : `L'équipe ${vfScores[0] > vfScores[1] ? 1 : 2} gagne ! 🎉`) : total === vfSerie.length ? "Sans faute, bravo ! 🎉" : total >= 7 ? "Très bien ! 👏" : "Continue à t'entraîner, tu progresses ! 💪"}</div>
-        ${err.length ? `<p class="mes-aide">À revoir${NB}:</p><ul class="mes-revoir">${err.map((r) => `<li>${r.x.vrai ? "✔ Vrai" : "✘ Faux"}${NB}: ${r.x.texte}${r.x.vrai ? "" : ` ➜ ${r.x.correction}`}</li>`).join("")}</ul>` : ""}
-        <button type="button" class="big-btn" id="mesVfNew2">↻ Rejouer</button></div>`;
+        <div class="mes-score-big">${equipes === 2 ? `Équipe 1${NB}: ${vfScores[0]} · Équipe 2${NB}: ${vfScores[1]}` : `${picto("star")} ${total} / ${vfSerie.length}`}</div>
+        <div class="banner ok" ${equipes === 2 ? (vfScores[0] !== vfScores[1] ? "data-fete" : "") : total === vfSerie.length ? "data-fete" : ""}>${equipes === 2 ? (vfScores[0] === vfScores[1] ? "Égalité ! " + picto("handshake") + "" : `L'équipe ${vfScores[0] > vfScores[1] ? 1 : 2} gagne ! ${picto("party-popper")}`) : total === vfSerie.length ? "Sans faute, bravo ! " + picto("party-popper") + "" : total >= 7 ? "Très bien ! " + picto("hand-heart") + "" : "Continue à t'entraîner, tu progresses ! " + picto("biceps-flexed") + ""}</div>
+        ${err.length ? `<p class="mes-aide">À revoir${NB}:</p><ul class="mes-revoir">${err.map((r) => `<li>${r.x.vrai ? "" + picto("check") + " Vrai" : "" + picto("x") + " Faux"}${NB}: ${r.x.texte}${r.x.vrai ? "" : ` ${picto("arrow-right")} ${r.x.correction}`}</li>`).join("")}</ul>` : ""}
+        <button type="button" class="big-btn" id="mesVfNew2">${picto("rotate-cw")} Rejouer</button></div>`;
       return;
     }
     const x = vfSerie[vfPos], fait = vfChoix != null, ok = fait && vfChoix === x.vrai;
@@ -699,13 +700,13 @@ function conversions(el) {
     el.innerHTML = `${tete}
       <div class="mes-jeu mes-vf rc-board">
         <div class="mes-prog">${vfSerie.map((_, i) => `<i class="${i < vfRes.length ? (vfRes[i].ok ? "ok" : "ko") : i === vfPos ? "cur" : ""}"></i>`).join("")}
-          <span class="mes-score">${equipes === 2 ? `<b class="${vfPos % 2 === 0 ? "on" : ""}">Équipe 1${NB}: ${vfScores[0]}</b> <b class="${vfPos % 2 === 1 ? "on" : ""}">Équipe 2${NB}: ${vfScores[1]}</b>` : `⭐ ${vfScores[0]}`}</span></div>
+          <span class="mes-score">${equipes === 2 ? `<b class="${vfPos % 2 === 0 ? "on" : ""}">Équipe 1${NB}: ${vfScores[0]}</b> <b class="${vfPos % 2 === 1 ? "on" : ""}">Équipe 2${NB}: ${vfScores[1]}</b>` : `${picto("star")} ${vfScores[0]}`}</span></div>
         ${equipes === 2 && !fait ? `<div class="mes-tour t${vfPos % 2}">À l'équipe ${vfPos % 2 + 1} !</div>` : ""}
         <p class="mes-aide mes-vf-consigne">Cette égalité est-elle vraie ou fausse${NB}?</p>
         <div class="mes-vf-enonce ${fait ? (x.vrai ? "vrai" : "faux") : ""}">${x.texte}</div>
-        <div class="mes-vf-btns ${fait ? "fait" : ""}"><button type="button" class="mes-vf-b vrai ${etatB(true)}" data-vf="1" ${fait ? "disabled" : ""}>✔ VRAI</button><button type="button" class="mes-vf-b faux ${etatB(false)}" data-vf="0" ${fait ? "disabled" : ""}>✘ FAUX</button></div>
+        <div class="mes-vf-btns ${fait ? "fait" : ""}"><button type="button" class="mes-vf-b vrai ${etatB(true)}" data-vf="1" ${fait ? "disabled" : ""}>${picto("check")} VRAI</button><button type="button" class="mes-vf-b faux ${etatB(false)}" data-vf="0" ${fait ? "disabled" : ""}>${picto("x")} FAUX</button></div>
         ${fait ? `<div class="banner ${ok ? "ok" : "ko"} mes-verdict">${ok ? choisir(["Bravo ! ", "Exact ! ", "Bien vu ! "]) : "Non… "}${verdictVf(x)}</div>${explVf(x)}
-          <button type="button" class="big-btn mes-keep" id="mesVfNext">${vfPos + 1 < vfSerie.length ? "Suivant ➜" : "Résultats ➜"}</button>` : ""}
+          <button type="button" class="big-btn mes-keep" id="mesVfNext">${vfPos + 1 < vfSerie.length ? "Suivant " + picto("arrow-right") + "" : "Résultats " + picto("arrow-right") + ""}</button>` : ""}
       </div>`;
   };
   const repondreVf = (v) => {
@@ -723,19 +724,19 @@ function conversions(el) {
       const etat = vis && r != null ? (r === x.vrai ? "ok" : "ko") : "";
       const bt = (v) => `<button type="button" class="mes-vf-mini ${v ? "vrai" : "faux"} ${r === v ? "on" : ""} ${vis && v === x.vrai ? "sol" : ""}" data-vfi="${i}" data-vfv="${v ? 1 : 0}" aria-label="${v ? "Vrai" : "Faux"} pour l'égalité ${i + 1}">${v ? "V" : "F"}</button>`;
       return `<li class="mes-fi-item ${vis ? "rev" : ""} ${cur ? "cur" : ""} ${etat}">${vis ? `<button type="button" class="mes-fi-num" data-vfexpl="${i}" aria-label="Expliquer l'égalité ${i + 1}">${i + 1}</button>` : `<span class="mes-fi-num">${i + 1}</span>`}
-        <div class="mes-fi-corps"><div class="mes-fi-q">${x.texte}</div>${vis ? `<div class="mes-fi-plus"><span class="${x.vrai ? "mes-vf-ok" : "mes-fi-sol"}">${x.vrai ? "✔ Vrai" : `✘ Faux ➜ ${x.correction}`}</span>${cur && x.expl ? `<span class="mes-fi-expl">${typo(x.expl)}</span>` : ""}</div>` : ""}</div>
+        <div class="mes-fi-corps"><div class="mes-fi-q">${x.texte}</div>${vis ? `<div class="mes-fi-plus"><span class="${x.vrai ? "mes-vf-ok" : "mes-fi-sol"}">${x.vrai ? "" + picto("check") + " Vrai" : `${picto("x")} Faux ${picto("arrow-right")} ${x.correction}`}</span>${cur && x.expl ? `<span class="mes-fi-expl">${typo(x.expl)}</span>` : ""}</div>` : ""}</div>
         <span class="mes-vf-paire">${bt(true)}${bt(false)}</span></li>`;
     };
     el.innerHTML = `${tete}
       <div class="tool-top wrap mes-fi-outils">
         <div class="seg mes-seg" role="group" aria-label="Nombre d'égalités">${TAILLES_FICHE.map((t) => `<button type="button" data-vftaille="${t}" class="${t === taille ? "on" : ""}" aria-label="${t} égalités">${t}</button>`).join("")}</div>
-        <button type="button" class="pill" id="mesVfFiNew">↻ Nouvelle fiche</button>
-        <button type="button" class="pill mes-on" id="mesVfUne" ${tout ? "disabled" : ""}>${!nbRev ? "▶ Corriger une par une" : tout ? "✔ Tout est corrigé" : `Correction suivante ➜ (${nbRev + 1}/${n})`}</button>
-        <button type="button" class="pill" id="mesVfTout" ${tout ? "disabled" : ""}>✅ Tout corriger</button>
-        <button type="button" class="pill" id="mesVfEff" ${vfRep.some((r) => r != null) || nbRev ? "" : "disabled"}>🧽 Tout effacer</button>
+        <button type="button" class="pill" id="mesVfFiNew">${picto("rotate-cw")} Nouvelle fiche</button>
+        <button type="button" class="pill mes-on" id="mesVfUne" ${tout ? "disabled" : ""}>${!nbRev ? "" + picto("play") + " Corriger une par une" : tout ? "" + picto("check") + " Tout est corrigé" : `Correction suivante ${picto("arrow-right")} (${nbRev + 1}/${n})`}</button>
+        <button type="button" class="pill" id="mesVfTout" ${tout ? "disabled" : ""}>${picto("circle-check")} Tout corriger</button>
+        <button type="button" class="pill" id="mesVfEff" ${vfRep.some((r) => r != null) || nbRev ? "" : "disabled"}>${picto("eraser")} Tout effacer</button>
       </div>
       <div class="mes-fiche mes-vf-fiche rc-board">
-        <div class="mes-fi-tete"><b>✔✘ Vrai ou faux · ${escM(titreFiche())}</b><span>${n} égalités</span>${corrigees.length ? `<span class="mes-fi-score">✔ ${bonnes} / ${corrigees.length}</span>` : ""}</div>
+        <div class="mes-fi-tete"><b>${picto("check")}${picto("x")} Vrai ou faux · ${escM(titreFiche())}</b><span>${n} égalités</span>${corrigees.length ? `<span class="mes-fi-score">${picto("check")} ${bonnes} / ${corrigees.length}</span>` : ""}</div>
         <ol class="mes-fi-grille" style="--rows:${Math.ceil(n / 2)};--n:${n}">${vfFiche.map(item).join("")}</ol>
         <p class="mes-aide mes-fi-astuce">${nbRev ? "Touche un numéro pour afficher l'explication." : "Les élèves écrivent V ou F sur l'ardoise. Touche V ou F pour noter la réponse de la classe, puis corrigez ensemble."}</p>
       </div>`;
@@ -758,33 +759,33 @@ function conversions(el) {
 
   const render = () => {
     valider();
-    const tete = `<div class="tool-top wrap">${segNiveau(niv)}${segGrandeur(grandeursConv(niv), g, grandeursConv(niv).length > 1 ? [["melange", "🎲 Mélange"]] : [])}
+    const tete = `<div class="tool-top wrap">${segNiveau(niv)}${segGrandeur(grandeursConv(niv), g, grandeursConv(niv).length > 1 ? [["melange", "" + picto("dices") + " Mélange"]] : [])}
       ${segMode()}${mode === "une" ? `<div class="seg"><button type="button" data-eq="1" class="${equipes === 1 ? "on" : ""}">1 joueur</button><button type="button" data-eq="2" class="${equipes === 2 ? "on" : ""}">2 équipes</button></div>
-      <button type="button" class="pill" id="mesNew">↻ Nouvelle série</button>` : ""}${mode === "vf" ? `<div class="seg" role="group" aria-label="Vrai ou faux"><button type="button" data-vfsous="une" class="${vfSous === "une" ? "on" : ""}">Une par une</button><button type="button" data-vfsous="fiche" class="${vfSous === "fiche" ? "on" : ""}">Plusieurs à la fois</button></div>
-      ${vfSous === "une" ? `<div class="seg"><button type="button" data-eq="1" class="${equipes === 1 ? "on" : ""}">1 joueur</button><button type="button" data-eq="2" class="${equipes === 2 ? "on" : ""}">2 équipes</button></div><button type="button" class="pill" id="mesVfNew">↻ Nouvelle série</button>` : ""}` : ""}</div>`;
+      <button type="button" class="pill" id="mesNew">${picto("rotate-cw")} Nouvelle série</button>` : ""}${mode === "vf" ? `<div class="seg" role="group" aria-label="Vrai ou faux"><button type="button" data-vfsous="une" class="${vfSous === "une" ? "on" : ""}">Une par une</button><button type="button" data-vfsous="fiche" class="${vfSous === "fiche" ? "on" : ""}">Plusieurs à la fois</button></div>
+      ${vfSous === "une" ? `<div class="seg"><button type="button" data-eq="1" class="${equipes === 1 ? "on" : ""}">1 joueur</button><button type="button" data-eq="2" class="${equipes === 2 ? "on" : ""}">2 équipes</button></div><button type="button" class="pill" id="mesVfNew">${picto("rotate-cw")} Nouvelle série</button>` : ""}` : ""}</div>`;
     if (mode === "fiche") return renderFiche(tete);
     if (mode === "vf") return vfSous === "fiche" ? renderVfFiche(tete) : renderVfUne(tete);
     if (pos >= serie.length) {
       const err = resultats.filter((r) => !r.ok);
       const total = resultats.filter((r) => r.ok).length;
       el.innerHTML = `${tete}<div class="tool-center mes-fin rc-board">
-        <div class="mes-score-big">${equipes === 2 ? `Équipe 1${NB}: ${scores[0]} · Équipe 2${NB}: ${scores[1]}` : `⭐ ${total} / ${serie.length}`}</div>
-        <div class="banner ok" ${equipes === 2 ? (scores[0] !== scores[1] ? "data-fete" : "") : total === serie.length ? "data-fete" : ""}>${equipes === 2 ? (scores[0] === scores[1] ? "Égalité ! 🤝" : `L'équipe ${scores[0] > scores[1] ? 1 : 2} gagne ! 🎉`) : total === serie.length ? "Sans faute, bravo ! 🎉" : total >= 7 ? "Très bien ! 👏" : "Continue à t'entraîner, tu progresses ! 💪"}</div>
+        <div class="mes-score-big">${equipes === 2 ? `Équipe 1${NB}: ${scores[0]} · Équipe 2${NB}: ${scores[1]}` : `${picto("star")} ${total} / ${serie.length}`}</div>
+        <div class="banner ok" ${equipes === 2 ? (scores[0] !== scores[1] ? "data-fete" : "") : total === serie.length ? "data-fete" : ""}>${equipes === 2 ? (scores[0] === scores[1] ? "Égalité ! " + picto("handshake") + "" : `L'équipe ${scores[0] > scores[1] ? 1 : 2} gagne ! ${picto("party-popper")}`) : total === serie.length ? "Sans faute, bravo ! " + picto("party-popper") + "" : total >= 7 ? "Très bien ! " + picto("hand-heart") + "" : "Continue à t'entraîner, tu progresses ! " + picto("biceps-flexed") + ""}</div>
         ${err.length ? `<p class="mes-aide">À revoir${NB}:</p><ul class="mes-revoir">${err.map((r) => `<li>${r.q.correction}</li>`).join("")}</ul>` : ""}
-        <button type="button" class="big-btn" id="mesNew2">↻ Rejouer</button></div>`;
+        <button type="button" class="big-btn" id="mesNew2">${picto("rotate-cw")} Rejouer</button></div>`;
       return;
     }
     const x = q();
     el.innerHTML = `${tete}
       <div class="mes-jeu rc-board">
         <div class="mes-prog">${serie.map((_, i) => `<i class="${i < resultats.length ? (resultats[i].ok ? "ok" : "ko") : i === pos ? "cur" : ""}"></i>`).join("")}
-          <span class="mes-score">${equipes === 2 ? `<b class="${pos % 2 === 0 ? "on" : ""}">Équipe 1${NB}: ${scores[0]}</b> <b class="${pos % 2 === 1 ? "on" : ""}">Équipe 2${NB}: ${scores[1]}</b>` : `⭐ ${scores[0]}`}</span></div>
+          <span class="mes-score">${equipes === 2 ? `<b class="${pos % 2 === 0 ? "on" : ""}">Équipe 1${NB}: ${scores[0]}</b> <b class="${pos % 2 === 1 ? "on" : ""}">Équipe 2${NB}: ${scores[1]}</b>` : `${picto("star")} ${scores[0]}`}</span></div>
         ${equipes === 2 && !etat ? `<div class="mes-tour t${pos % 2}">À l'équipe ${pos % 2 + 1} !</div>` : ""}
         <div class="mes-q">${x.gauche}${x.droite ? "" : " ="} ${slotsHTML(x)}${x.droite || ""}</div>
-        ${etat ? `<div class="banner ${etat === "ok" ? "ok" : "ko"} mes-verdict">${etat === "ok" ? choisir(["Bravo ! 🎉", "C'est juste ! ⭐", "Super ! 👏", "Exact ! 🎯"]) : `Pas tout à fait… La bonne réponse${NB}: ${x.correction}`}</div>
-          <div class="pills mes-actions"><button type="button" class="big-btn soft mes-keep" id="mesAide">${x.tab && rang(niv) < 3 ? "📊 Voir dans le tableau" : "💡 Explication"}</button><button type="button" class="big-btn mes-keep" id="mesNext">${pos + 1 < serie.length ? "Suivant ➜" : "Résultats ➜"}</button></div>
+        ${etat ? `<div class="banner ${etat === "ok" ? "ok" : "ko"} mes-verdict">${etat === "ok" ? choisir(["Bravo ! " + picto("party-popper") + "", "C'est juste ! " + picto("star") + "", "Super ! " + picto("hand-heart") + "", "Exact ! " + picto("target") + ""]) : `Pas tout à fait… La bonne réponse${NB}: ${x.correction}`}</div>
+          <div class="pills mes-actions"><button type="button" class="big-btn soft mes-keep" id="mesAide">${x.tab && rang(niv) < 3 ? "" + picto("chart-column") + " Voir dans le tableau" : "" + picto("lightbulb") + " Explication"}</button><button type="button" class="big-btn mes-keep" id="mesNext">${pos + 1 < serie.length ? "Suivant " + picto("arrow-right") + "" : "Résultats " + picto("arrow-right") + ""}</button></div>
           ${voirAide ? aideHTML(x) : ""}`
-        : `${padHTML(virguleOk())}<button type="button" class="big-btn mes-ok" id="mesOk">Valider ✔</button>`}
+        : `${padHTML(virguleOk())}<button type="button" class="big-btn mes-ok" id="mesOk">Valider ${picto("check")}</button>`}
       </div>`;
   };
   const corriger = () => {
@@ -926,15 +927,15 @@ function problemesMesures(el) {
   const render = () => {
     const { p, d } = cur;
     el.innerHTML = `
-      <div class="tool-top wrap">${segNiveau(niv)}${segGrandeur(grandeursDispo(), filtre, [["tous", "🎲 Tous"]])}</div>
+      <div class="tool-top wrap">${segNiveau(niv)}${segGrandeur(grandeursDispo(), filtre, [["tous", "" + picto("dices") + " Tous"]])}</div>
       <div class="mes-pb">
         <div class="mes-pb-carte">
           <div class="mes-pb-tete"><span class="mes-pb-ico" aria-hidden="true">${p.ico}</span><span class="mes-pb-num">Problème ${num} · ${GRANDEURS[p.g].nom}</span></div>
           <p class="mes-pb-txt">${typo(d.t)}</p>
         </div>
-        ${indice ? `<div class="mes-pb-indice">💡 <b>Indice${NB}:</b> ${typo(d.indice)}</div>` : ""}
-        ${reponse ? `<div class="mes-pb-rep"><div class="mes-pb-calc">${typo(d.calc)}</div><div>✅ ${typo(d.rep)}</div></div>` : ""}
-        <div class="pills"><button type="button" class="big-btn soft" id="mesInd">${indice ? "🙈 Cacher l'indice" : "💡 Indice"}</button><button type="button" class="big-btn soft" id="mesRep">${reponse ? "🙈 Cacher la réponse" : "✅ Réponse"}</button><button type="button" class="big-btn" id="mesSuiv">Suivant ➜</button></div>
+        ${indice ? `<div class="mes-pb-indice">${picto("lightbulb")} <b>Indice${NB}:</b> ${typo(d.indice)}</div>` : ""}
+        ${reponse ? `<div class="mes-pb-rep"><div class="mes-pb-calc">${typo(d.calc)}</div><div>${picto("circle-check")} ${typo(d.rep)}</div></div>` : ""}
+        <div class="pills"><button type="button" class="big-btn soft" id="mesInd">${indice ? "" + picto("eye-off") + " Cacher l'indice" : "" + picto("lightbulb") + " Indice"}</button><button type="button" class="big-btn soft" id="mesRep">${reponse ? "" + picto("eye-off") + " Cacher la réponse" : "" + picto("circle-check") + " Réponse"}</button><button type="button" class="big-btn" id="mesSuiv">Suivant ${picto("arrow-right")}</button></div>
       </div>`;
   };
   el.onclick = (e) => {
@@ -967,21 +968,21 @@ function quelleUnite(el) {
   };
   const phraseHTML = (it, u) => typo(escM(it.phrase).replace("_", u ? `<b class="mes-qu-u ${u === it.u ? "good" : "bad"}">${escM(u)}</b>` : `<span class="mes-qu-trou">…</span>`));
   const render = () => {
-    const tete = `<div class="tool-top wrap">${segNiveau(niv)}<button type="button" class="pill" id="mesNew">↻ Nouvelle série</button></div>`;
+    const tete = `<div class="tool-top wrap">${segNiveau(niv)}<button type="button" class="pill" id="mesNew">${picto("rotate-cw")} Nouvelle série</button></div>`;
     if (pos >= serie.length) {
-      el.innerHTML = `${tete}<div class="tool-center rc-board"><div class="mes-score-big">⭐ ${score} / ${serie.length}</div>
-        ${erreurs.length ? `<p class="mes-aide">À revoir${NB}:</p><ul class="mes-revoir">${erreurs.map((it) => `<li>${typo(escM(it.phrase.replace("_", it.u)))}</li>`).join("")}</ul>` : `<div class="banner ok">Sans faute, bravo ! 🎉</div>`}
-        <button type="button" class="big-btn" id="mesNew2">↻ Rejouer</button></div>`;
+      el.innerHTML = `${tete}<div class="tool-center rc-board"><div class="mes-score-big">${picto("star")} ${score} / ${serie.length}</div>
+        ${erreurs.length ? `<p class="mes-aide">À revoir${NB}:</p><ul class="mes-revoir">${erreurs.map((it) => `<li>${typo(escM(it.phrase.replace("_", it.u)))}</li>`).join("")}</ul>` : `<div class="banner ok">Sans faute, bravo ! ${picto("party-popper")}</div>`}
+        <button type="button" class="big-btn" id="mesNew2">${picto("rotate-cw")} Rejouer</button></div>`;
       return;
     }
     const it = serie[pos];
     el.innerHTML = `${tete}
       <div class="mes-qu rc-board">
-        <div class="mes-prog">${serie.map((_, i) => `<i class="${i < pos ? "fait" : i === pos ? "cur" : ""}"></i>`).join("")}<span class="mes-score">⭐ ${score}</span></div>
+        <div class="mes-prog">${serie.map((_, i) => `<i class="${i < pos ? "fait" : i === pos ? "cur" : ""}"></i>`).join("")}<span class="mes-score">${picto("star")} ${score}</span></div>
         <p class="mes-qu-phrase">${phraseHTML(it, choix)}</p>
         <div class="mes-qu-choix">${it.props.map((u) => `<button type="button" data-u="${escM(u)}" class="mes-qu-btn ${choix ? (u === it.u ? "good" : u === choix ? "bad" : "") : ""}" ${choix ? "disabled" : ""}><b>${escM(u)}</b><small>${escM(NOMS_UNITES[u] ? NOMS_UNITES[u] + (["jours", "semaines", "ans"].includes(u) ? "s" : "") : "")}</small></button>`).join("")}</div>
-        ${choix ? `<div class="banner ${choix === it.u ? "ok" : "ko"} mes-verdict">${choix === it.u ? choisir(["Bravo ! 🎉", "C'est juste ! ⭐", "Exact ! 🎯"]) : `Non, ce n'est pas ${escM(choix)}. La bonne unité${NB}: ${escM(it.u)}.`}</div>
-          <button type="button" class="big-btn" id="mesNext">${pos + 1 < serie.length ? "Suivant ➜" : "Résultats ➜"}</button>` : ""}
+        ${choix ? `<div class="banner ${choix === it.u ? "ok" : "ko"} mes-verdict">${choix === it.u ? choisir(["Bravo ! " + picto("party-popper") + "", "C'est juste ! " + picto("star") + "", "Exact ! " + picto("target") + ""]) : `Non, ce n'est pas ${escM(choix)}. La bonne unité${NB}: ${escM(it.u)}.`}</div>
+          <button type="button" class="big-btn" id="mesNext">${pos + 1 < serie.length ? "Suivant " + picto("arrow-right") + "" : "Résultats " + picto("arrow-right") + ""}</button>` : ""}
       </div>`;
   };
   el.onclick = (e) => {
@@ -998,8 +999,8 @@ function quelleUnite(el) {
 }
 
 export const MESURES = [
-  { id: "tableau-conversion", nom: "Tableau de conversion", icone: "📐", couleur: "#cfe6ff", desc: "Le tableau des mesures à remplir au tableau", mount: tableauConversion },
-  { id: "conversions", nom: "Conversions", icone: "🔁", couleur: "#d7ccff", desc: "Longueurs, masses, contenances, durées · fiche · vrai ou faux", mount: conversions },
-  { id: "problemes-mesures", nom: "Problèmes de mesures", icone: "🧮", couleur: "#ffe3a3", desc: "Des problèmes du quotidien, avec indice", mount: problemesMesures },
-  { id: "quelle-unite", nom: "Quelle unité ?", icone: "📏", couleur: "#c9ecd4", desc: "Choisir la bonne unité de mesure", mount: quelleUnite },
+  { id: "tableau-conversion", nom: "Tableau de conversion", icone: picto("triangle-right"), couleur: "#cfe6ff", desc: "Le tableau des mesures à remplir au tableau", mount: tableauConversion },
+  { id: "conversions", nom: "Conversions", icone: picto("repeat"), couleur: "#d7ccff", desc: "Longueurs, masses, contenances, durées · fiche · vrai ou faux", mount: conversions },
+  { id: "problemes-mesures", nom: "Problèmes de mesures", icone: picto("calculator"), couleur: "#ffe3a3", desc: "Des problèmes du quotidien, avec indice", mount: problemesMesures },
+  { id: "quelle-unite", nom: "Quelle unité ?", icone: picto("ruler"), couleur: "#c9ecd4", desc: "Choisir la bonne unité de mesure", mount: quelleUnite },
 ];

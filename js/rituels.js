@@ -6,6 +6,7 @@ import { enLettres } from "./imprimer.js";
 import { pieceHTML } from "./jeux.js";
 import { MOTS } from "./data/mots.js";
 import { glisser } from "./glisser.js";
+import { picto } from "./pictos.js";
 
 const hasard = (n) => Math.floor(Math.random() * n);
 const entre = (a, b) => a + hasard(b - a + 1);
@@ -273,7 +274,7 @@ function heureEn(t) {
   if (m % 5 === 0) return m < 30 ? `It's ${enN(m)} past ${enN(h)}.` : `It's ${enN(60 - m)} to ${enN(nx)}.`;
   return `It's ${enN(h)} ${m < 10 ? "oh " + enN(m) : enN(m)}.`;
 }
-const momentIcone = (t) => { const H = Math.floor(t / 60) % 24; return H < 12 ? "☀️ Le matin" : H < 18 ? "🌤️ L'après-midi" : "🌙 Le soir"; };
+const momentIcone = (t) => { const H = Math.floor(t / 60) % 24; return H < 12 ? "" + picto("sun") + " Le matin" : H < 18 ? "" + picto("cloud-sun") + " L'après-midi" : "" + picto("moon") + " Le soir"; };
 const dureeTxt = (d) => { const h = Math.floor(d / 60), m = d % 60; return h ? `${h} h${m ? ` ${p2(m)} min` : ""}` : `${m} min`; };
 
 function cadranSVG(t, { cls = "", reperes = false } = {}) {
@@ -375,7 +376,7 @@ export function horloge(el, opts = {}) {
     lire = { v, choix: melange(choix), pris: null, voir: false };
   };
   const nouvelleCible = () => { cible = tirer(); place = cible >= 720 ? 720 : 0; verdict = null; };
-  const phrases = (x, toujours) => `${cfg.lettres || toujours ? `<p class="clk-phrase">${heureParlee(x, cfg.h24)}</p>${cfg.h24 ? `<p class="muted">${heureOfficielle(x)}</p>` : ""}` : ""}${cfg.en ? `<p class="clk-en">🇬🇧 ${heureEn(x)}</p>` : ""}`;
+  const phrases = (x, toujours) => `${cfg.lettres || toujours ? `<p class="clk-phrase">${heureParlee(x, cfg.h24)}</p>${cfg.h24 ? `<p class="muted">${heureOfficielle(x)}</p>` : ""}` : ""}${cfg.en ? `<p class="clk-en">${picto("flag")} ${heureEn(x)}</p>` : ""}`;
 
   const render = () => {
     const pasDrag = pas() >= 5 ? 5 : 1;
@@ -387,7 +388,7 @@ export function horloge(el, opts = {}) {
         ${voirDig ? phrases(t) : ""}
         <p class="muted">Fais glisser la grande ou la petite aiguille.</p>
         <div class="pills"><button class="pill" data-a="-60">− 1 h</button><button class="pill" data-a="-5">− 5 min</button><button class="pill" data-a="-1">− 1 min</button><button class="pill" data-a="1">+ 1 min</button><button class="pill" data-a="5">+ 5 min</button><button class="pill" data-a="60">+ 1 h</button></div>
-        <div class="pills"><button class="pill" id="ckNow">Heure actuelle</button><button class="pill" id="ckRand">🎲 Au hasard</button><button class="pill" id="ckDig">${voirDig ? "🙈 Masquer l'heure" : "👀 Afficher l'heure"}</button></div>
+        <div class="pills"><button class="pill" id="ckNow">Heure actuelle</button><button class="pill" id="ckRand">${picto("dices")} Au hasard</button><button class="pill" id="ckDig">${voirDig ? "" + picto("eye-off") + " Masquer l'heure" : "" + picto("eye") + " Afficher l'heure"}</button></div>
       </div></div>`;
     if (cfg.mode === "lire") {
       if (!lire) nouvelleLecture();
@@ -397,8 +398,8 @@ export function horloge(el, opts = {}) {
           ${cfg.h24 ? `<p class="clk-moment">${momentIcone(lire.v)}</p>` : ""}
           <h3 class="clk-q">Quelle heure est-il ?</h3>
           <div class="clk-choix">${lire.choix.map((c, k) => `<button class="clk-c ${fini && c === lire.v ? "good" : ""} ${lire.pris === k && c !== lire.v ? "bad" : ""}" data-choix="${k}" ${fini ? "disabled" : ""}>${fmt(c)}</button>`).join("")}</div>
-          ${fini ? `<div class="clk-rep">${lire.pris != null ? (lire.choix[lire.pris] === lire.v ? "<b>✅ Bravo !</b>" : "<b>Pas tout à fait…</b>") : ""}${phrases(lire.v, true)}</div>` : ""}
-          <div class="pills">${fini ? "" : `<button class="big-btn soft" id="ckVoir">👀 Réponse</button>`}<button class="big-btn" id="ckAutre">Autre heure ➜</button></div>
+          ${fini ? `<div class="clk-rep">${lire.pris != null ? (lire.choix[lire.pris] === lire.v ? "<b>" + picto("circle-check") + " Bravo !</b>" : "<b>Pas tout à fait…</b>") : ""}${phrases(lire.v, true)}</div>` : ""}
+          <div class="pills">${fini ? "" : `<button class="big-btn soft" id="ckVoir">${picto("eye")} Réponse</button>`}<button class="big-btn" id="ckAutre">Autre heure ${picto("arrow-right")}</button></div>
           ${score.tot ? `<p class="muted">Bonnes réponses : ${score.ok} / ${score.tot}</p>` : ""}
         </div></div>`;
     }
@@ -406,10 +407,10 @@ export function horloge(el, opts = {}) {
       <div class="clock-side">
         <p class="muted">Place les aiguilles sur :</p>
         <div class="clock-digital">${fmt(cible)}</div>
-        ${cfg.lettres ? `<p class="clk-phrase">${heureParlee(cible, cfg.h24)}</p>` : ""}${cfg.en ? `<p class="clk-en">🇬🇧 ${heureEn(cible)}</p>` : ""}
-        ${verdict === true ? `<p class="clk-ok">✅ Bravo, c'est juste !</p>` : verdict === false ? `<p class="clk-ko">Pas encore : ${(place % 60) !== (cible % 60) ? "regarde la grande aiguille (les minutes)." : "regarde la petite aiguille (les heures)."}</p>` : verdict === "sol" ? `<p class="clk-ok">Voilà la solution.</p>` : ""}
-        <div class="pills"><button class="big-btn" id="ckVerif">✔ Vérifier</button><button class="big-btn soft" id="ckSol">👀 Solution</button></div>
-        <div class="pills"><button class="pill" data-p="-60">− 1 h</button><button class="pill" data-p="-5">− 5 min</button><button class="pill" data-p="5">+ 5 min</button><button class="pill" data-p="60">+ 1 h</button><button class="pill" id="ckCible">Autre heure ➜</button></div>
+        ${cfg.lettres ? `<p class="clk-phrase">${heureParlee(cible, cfg.h24)}</p>` : ""}${cfg.en ? `<p class="clk-en">${picto("flag")} ${heureEn(cible)}</p>` : ""}
+        ${verdict === true ? `<p class="clk-ok">${picto("circle-check")} Bravo, c'est juste !</p>` : verdict === false ? `<p class="clk-ko">Pas encore : ${(place % 60) !== (cible % 60) ? "regarde la grande aiguille (les minutes)." : "regarde la petite aiguille (les heures)."}</p>` : verdict === "sol" ? `<p class="clk-ok">Voilà la solution.</p>` : ""}
+        <div class="pills"><button class="big-btn" id="ckVerif">${picto("check")} Vérifier</button><button class="big-btn soft" id="ckSol">${picto("eye")} Solution</button></div>
+        <div class="pills"><button class="pill" data-p="-60">− 1 h</button><button class="pill" data-p="-5">− 5 min</button><button class="pill" data-p="5">+ 5 min</button><button class="pill" data-p="60">+ 1 h</button><button class="pill" id="ckCible">Autre heure ${picto("arrow-right")}</button></div>
       </div></div>`;
     if (cfg.mode === "duree") {
       if (!pb) pb = problemeDuree(niv());
@@ -418,16 +419,16 @@ export function horloge(el, opts = {}) {
         <p class="clk-enonce">${enonceDuree(pb)}</p>
         <div class="clk-deux">
           <div class="clk-une"><b>Début</b>${cache("debut") ? `<div class="clk-mystere">?</div>` : cadranSVG(pb.debut, { cls: "sm", reperes: cfg.reperes })}<span class="clk-d">${cache("debut") ? "? h ??" : digHeure(pb.debut, true)}</span></div>
-          <div class="clk-fl">➜<span>${cache("duree") ? "?" : dureeTxt(pb.duree)}</span></div>
+          <div class="clk-fl">${picto("arrow-right")}<span>${cache("duree") ? "?" : dureeTxt(pb.duree)}</span></div>
           <div class="clk-une"><b>Fin</b>${cache("fin") ? `<div class="clk-mystere">?</div>` : cadranSVG(pb.fin, { cls: "sm", reperes: cfg.reperes })}<span class="clk-d">${cache("fin") ? "? h ??" : digHeure(pb.fin, true)}</span></div>
         </div>
         ${voirRep ? `<div class="clk-rep"><b>Réponse : ${pb.q === "fin" ? digHeure(pb.fin, true) : pb.q === "debut" ? digHeure(pb.debut, true) : dureeTxt(pb.duree)}</b>${friseBonds(pb.debut, pb.fin)}</div>` : ""}
-        <div class="pills">${voirRep ? "" : `<button class="big-btn soft" id="ckRepD">👀 Réponse</button>`}<button class="big-btn" id="ckPb">Autre problème ➜</button></div>
+        <div class="pills">${voirRep ? "" : `<button class="big-btn soft" id="ckRepD">${picto("eye")} Réponse</button>`}<button class="big-btn" id="ckPb">Autre problème ${picto("arrow-right")}</button></div>
       </div>`;
     }
     el.innerHTML = `
       <div class="tool-top wrap">
-        <div class="seg">${[["manip", "🖐️ Manipuler"], ["lire", "👀 Lire l'heure"], ["placer", "🎯 Placer les aiguilles"], ["duree", "⏱️ Durées"]].map(([k, v]) => `<button data-mode="${k}" class="${cfg.mode === k ? "on" : ""}">${v}</button>`).join("")}</div>
+        <div class="seg">${[["manip", "" + picto("hand") + " Manipuler"], ["lire", "" + picto("eye") + " Lire l'heure"], ["placer", "" + picto("target") + " Placer les aiguilles"], ["duree", "" + picto("timer") + " Durées"]].map(([k, v]) => `<button data-mode="${k}" class="${cfg.mode === k ? "on" : ""}">${v}</button>`).join("")}</div>
       </div>
       <div class="tool-top wrap">
         ${opts.niv ? "" : `<div class="seg">${NIVEAUX_R.map((x) => `<button data-niv="${x}" class="${niv() === x ? "on" : ""}">${x}</button>`).join("")}</div>`}
@@ -494,7 +495,7 @@ const numFr = (n) => n === 1 ? "1er" : String(n);
 const jourIdx = (d) => (d.getDay() + 6) % 7;
 function saison(d) {
   const k = (d.getMonth() + 1) * 100 + d.getDate();
-  return k < 320 || k >= 1221 ? ["l'hiver", "winter", "❄️"] : k < 621 ? ["le printemps", "spring", "🌷"] : k < 922 ? ["l'été", "summer", "☀️"] : ["l'automne", "autumn", "🍂"];
+  return k < 320 || k >= 1221 ? ["l'hiver", "winter", picto("snowflake")] : k < 621 ? ["le printemps", "spring", picto("flower-2")] : k < 922 ? ["l'été", "summer", picto("sun")] : ["l'automne", "autumn", picto("leaf")];
 }
 const CASES_DATE = [["jour", "Jour", "Day"], ["num", "Date", "Date"], ["mois", "Mois", "Month"], ["annee", "Année", "Year"]];
 
@@ -523,7 +524,7 @@ export function dateDuJour(el) {
     const ajd = decal === 0;
     if (fr()) out.push(`<p class="dt-phrase">${ajd ? "Aujourd'hui, nous sommes" : "Ce jour-là, nous sommes"} <b>${JOURS_FR[v.jour]} ${numFr(v.num)} ${MOIS_FR[v.mois]}${an}</b>.</p>
       <p class="dt-sous">Hier, c'était ${JOURS_FR[jourIdx(hier)]} ${numFr(hier.getDate())} ${MOIS_FR[hier.getMonth()]}. Demain, ce sera ${JOURS_FR[jourIdx(dem)]} ${numFr(dem.getDate())} ${MOIS_FR[dem.getMonth()]}.</p>`);
-    if (en()) out.push(`<p class="dt-phrase en">🇬🇧 ${ajd ? "Today is" : "It is"} <b>${JOURS_EN[v.jour]} ${ordEn(v.num)} ${MOIS_EN[v.mois]}${an}</b>.</p>
+    if (en()) out.push(`<p class="dt-phrase en">${picto("flag")} ${ajd ? "Today is" : "It is"} <b>${JOURS_EN[v.jour]} ${ordEn(v.num)} ${MOIS_EN[v.mois]}${an}</b>.</p>
       <p class="dt-sous en">Yesterday was ${JOURS_EN[jourIdx(hier)]}. Tomorrow will be ${JOURS_EN[jourIdx(dem)]}.</p>`);
     const extras = [`${p2(v.num)}/${p2(v.mois + 1)}${cfg.annee ? "/" + v.annee : ""}`];
     if (fr()) extras.push(`${s[2]} Saison : ${s[0]}`);
@@ -548,10 +549,10 @@ export function dateDuJour(el) {
     const juste = construire && cases().every(([k]) => choix[k] === v[k]);
     el.innerHTML = `
       <div class="tool-top wrap">
-        <div class="seg">${[["fr", "🇫🇷 Français"], ["en", "🇬🇧 English"], ["both", "FR + EN"]].map(([k, l]) => `<button data-lang="${k}" class="${cfg.langue === k ? "on" : ""}">${l}</button>`).join("")}</div>
-        <div class="seg">${[["construire", "🧩 À compléter"], ["voir", "👀 Afficher"]].map(([k, l]) => `<button data-dmode="${k}" class="${cfg.mode === k ? "on" : ""}">${l}</button>`).join("")}</div>
+        <div class="seg">${[["fr", "" + picto("flag") + " Français"], ["en", "" + picto("flag") + " English"], ["both", "FR + EN"]].map(([k, l]) => `<button data-lang="${k}" class="${cfg.langue === k ? "on" : ""}">${l}</button>`).join("")}</div>
+        <div class="seg">${[["construire", "" + picto("puzzle") + " À compléter"], ["voir", "" + picto("eye") + " Afficher"]].map(([k, l]) => `<button data-dmode="${k}" class="${cfg.mode === k ? "on" : ""}">${l}</button>`).join("")}</div>
         <button class="pill ${cfg.annee ? "on" : ""}" id="dtAn">${cfg.annee ? "✓ " : ""}Avec l'année</button>
-        <div class="pills"><button class="pill" data-dec="-1" aria-label="Jour précédent">◀</button><button class="pill ${decal ? "" : "on"}" id="dtAuj">Aujourd'hui</button><button class="pill" data-dec="1" aria-label="Jour suivant">▶</button></div>
+        <div class="pills"><button class="pill" data-dec="-1" aria-label="Jour précédent">${picto("chevron-left")}</button><button class="pill ${decal ? "" : "on"}" id="dtAuj">Aujourd'hui</button><button class="pill" data-dec="1" aria-label="Jour suivant">${picto("play")}</button></div>
       </div>
       <div class="dt-board">
         <div class="dt-tiles n${cases().length}">${cases().map(([k, lf, le]) => {
@@ -560,8 +561,8 @@ export function dateDuJour(el) {
           return `<button class="dt-tile t-${k} ${construire && val == null ? "attente" : ""} ${etat}" data-tile="${k}" aria-label="${titre(lf, le)}"><span class="dt-lab">${titre(lf, le)}</span><span class="dt-val">${cache ? "?" : val == null ? "" : double(libelle(k, val))}</span></button>`;
         }).join("")}</div>
         ${construire ? `<p class="muted center">Touche ou fais glisser une étiquette dans sa case. Touche une case pour la vider.</p>${banque(d)}
-          <div class="pills"><button class="big-btn" id="dtVerif">✔ Vérifier</button><button class="big-btn soft" id="dtEff">↺ Tout effacer</button></div>` : `<p class="muted center">Touchez une case pour la cacher ou la montrer.</p>`}
-        ${construire && verifie ? (juste ? `<p class="dt-bravo">🎉 Bravo, la date est juste !</p>` : `<p class="dt-encore">${cases().some(([k]) => choix[k] == null) ? "Il manque des étiquettes. " : ""}${cases().some(([k]) => choix[k] != null && choix[k] !== v[k]) ? "Les cases rouges sont à corriger." : ""}</p>`) : ""}
+          <div class="pills"><button class="big-btn" id="dtVerif">${picto("check")} Vérifier</button><button class="big-btn soft" id="dtEff">${picto("rotate-ccw")} Tout effacer</button></div>` : `<p class="muted center">Touchez une case pour la cacher ou la montrer.</p>`}
+        ${construire && verifie ? (juste ? `<p class="dt-bravo">${picto("party-popper")} Bravo, la date est juste !</p>` : `<p class="dt-encore">${cases().some(([k]) => choix[k] == null) ? "Il manque des étiquettes. " : ""}${cases().some(([k]) => choix[k] != null && choix[k] !== v[k]) ? "Les cases rouges sont à corriger." : ""}</p>`) : ""}
         <div class="dt-phrases">${!construire || juste ? phrasesDate(d) : ""}</div>
         <div class="dt-heure" id="dtH">${p2(new Date().getHours())}:${p2(new Date().getMinutes())}</div>
       </div>`;
@@ -634,11 +635,11 @@ export function motDuJour(el, { niv }) {
     const prec = [1, 2, 3, 4, 5].map((k) => (((i - k) % n) + n) % n);
     el.innerHTML = `
       <div class="tool-top wrap center-row">
-        <button class="pill" id="mjPrev">◀ Mot précédent</button>
-        <button class="pill ${dec ? "" : "on"}" id="mjAuj">📅 Mot du jour</button>
-        <button class="pill" id="mjNext">Mot suivant ▶</button>
-        <button class="pill" id="mjHas">🎲</button>
-        <button class="pill" id="mjDire">🔊 Écouter</button>
+        <button class="pill" id="mjPrev">${picto("chevron-left")} Mot précédent</button>
+        <button class="pill ${dec ? "" : "on"}" id="mjAuj">${picto("calendar")} Mot du jour</button>
+        <button class="pill" id="mjNext">Mot suivant ${picto("play")}</button>
+        <button class="pill" id="mjHas">${picto("dices")}</button>
+        <button class="pill" id="mjDire">${picto("volume-2")} Écouter</button>
         ${m.syll ? `<button class="pill ${syll ? "on" : ""}" id="mjSyl">${syll ? "✓ " : ""}Syllabes</button>` : ""}
         <button class="pill" id="mjTout">${vus.size === cs.length ? "Tout cacher" : "Tout montrer"}</button>
       </div>
@@ -646,7 +647,7 @@ export function motDuJour(el, { niv }) {
         <div class="mdj-mot">${motHTML(m)}</div>
         <div class="mdj-info"><span class="mdj-nat">${escO(m.nat)}</span>${m.theme ? `<span class="mdj-theme">${escO(m.theme)}</span>` : ""}</div>
       </div>
-      <div class="rit-cartes">${cs.map(([k, titre, corps]) => `<button class="rit-carte ${vus.has(k) ? "vu" : ""}" data-mc="${k}" aria-label="${vus.has(k) ? "Cacher" : "Montrer"} : ${titre}"><span class="rit-titre">${titre}</span><span class="rit-corps">${vus.has(k) ? corps : "❓"}</span></button>`).join("")}</div>
+      <div class="rit-cartes">${cs.map(([k, titre, corps]) => `<button class="rit-carte ${vus.has(k) ? "vu" : ""}" data-mc="${k}" aria-label="${vus.has(k) ? "Cacher" : "Montrer"} : ${titre}"><span class="rit-titre">${titre}</span><span class="rit-corps">${vus.has(k) ? corps : picto("circle-help")}</span></button>`).join("")}</div>
       <div class="mdj-revis"><span class="muted">Pour réviser :</span>${prec.map((k) => `<button class="mini" data-mi="${k}">${escO(liste[k].mot)}</button>`).join("")}</div>`;
   };
   el.onclick = (e) => {
@@ -670,7 +671,7 @@ export function motDuJour(el, { niv }) {
 // Rituels du matin : date, nombre du jour, mot du jour, horloge,
 // enquête grammaticale, phrases à transformer.
 // =====================================================================
-const ONGLETS_R = [["date", "📅 Date"], ["nombre", "🔢 Nombre du jour"], ["mot", "💬 Mot du jour"], ["horloge", "🕒 Horloge"], ["grammaire", "🔍 Enquête grammaticale"], ["transfo", "🔁 Phrases à transformer"]];
+const ONGLETS_R = [["date", "" + picto("calendar") + " Date"], ["nombre", "" + picto("hash") + " Nombre du jour"], ["mot", "" + picto("message-circle") + " Mot du jour"], ["horloge", "" + picto("clock-3") + " Horloge"], ["grammaire", "" + picto("search") + " Enquête grammaticale"], ["transfo", "" + picto("repeat") + " Phrases à transformer"]];
 
 export function rituels(el) {
   let niv = localStorage.getItem("bagaschool-rituel-niv") || "CE1";
@@ -696,14 +697,14 @@ export function rituels(el) {
     const cartes = cartesVisibles();
     return `<div class="tool-top wrap center-row">
         <label class="inline">Nombre <input type="number" id="nb" min="0" max="${MAX_NB[niv]}" value="${n}" class="rit-input"></label>
-        <button class="pill" id="hasard">🎲 Au hasard</button><button class="pill" id="toutvoir">${cartes.length && cartes.every(([k]) => vus.has(k)) ? "Tout cacher" : "Tout montrer"}</button>
+        <button class="pill" id="hasard">${picto("dices")} Au hasard</button><button class="pill" id="toutvoir">${cartes.length && cartes.every(([k]) => vus.has(k)) ? "Tout cacher" : "Tout montrer"}</button>
         <button class="pill ${cacheNb ? "on" : ""}" id="cachenb">${cacheNb ? "Montrer" : "Cacher"} le nombre</button>
-        <button class="pill ${reglerNb ? "on" : ""}" id="reglernb">⚙️ Choisir les activités</button></div>
+        <button class="pill ${reglerNb ? "on" : ""}" id="reglernb">${picto("settings")} Choisir les activités</button></div>
       ${reglerNb ? `<div class="rit-choix"><p class="muted">Touchez une activité pour l'ajouter ou l'enlever (le choix est gardé sur cet appareil). Certaines n'apparaissent qu'à partir d'un niveau.</p>
         <div class="tables">${CARTES_NB.map(([k, l]) => `<button class="mini ${off.has(k) ? "" : "on"}" data-nbk="${k}">${l}</button>`).join("")}</div>
         <div class="pills"><button class="pill" id="nbTous">Tout cocher</button><button class="pill" id="reglernbOk">Fermer</button></div></div>` : ""}
       <div class="rit-nb">${cacheNb ? "?" : fmtNb(n)}</div>
-      <div class="rit-cartes">${cartes.map(([k, titre, contenu]) => `<button class="rit-carte ${vus.has(k) ? "vu" : ""}" data-carte="${k}" aria-label="${vus.has(k) ? "Cacher" : "Montrer"} : ${titre}"><span class="rit-titre">${titre}</span><span class="rit-corps">${vus.has(k) ? contenu : "❓"}</span></button>`).join("") || `<p class="muted">Aucune activité choisie pour ce niveau : touchez « Choisir les activités ».</p>`}</div>`;
+      <div class="rit-cartes">${cartes.map(([k, titre, contenu]) => `<button class="rit-carte ${vus.has(k) ? "vu" : ""}" data-carte="${k}" aria-label="${vus.has(k) ? "Cacher" : "Montrer"} : ${titre}"><span class="rit-titre">${titre}</span><span class="rit-corps">${vus.has(k) ? contenu : picto("circle-help")}</span></button>`).join("") || `<p class="muted">Aucune activité choisie pour ce niveau : touchez « Choisir les activités ».</p>`}</div>`;
   };
   const vueGrammaire = () => {
     const perso = phrasePerso.trim();

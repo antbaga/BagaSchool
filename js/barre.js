@@ -36,7 +36,7 @@ function minuteur(el, fen) {
     <div class="qt-anneau"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" class="qt-a-fond"/><circle cx="50" cy="50" r="44" class="qt-a-plein" style="stroke-dasharray:${C}"/></svg><div class="qt-temps"></div></div>
     <div class="qt-ligne">${[1, 2, 3, 5, 10, 15].map((m) => `<button class="qt-pt" data-m="${m}">${m}′</button>`).join("")}</div>
     <div class="qt-ligne"><button class="qt-pt" data-add="-60">−1 min</button><button class="qt-pt" data-add="60">+1 min</button></div>
-    <div class="qt-ligne"><button class="qt-go" data-a="go"></button><button class="qt-pt" data-a="rs" aria-label="Recommencer">↺</button></div>`;
+    <div class="qt-ligne"><button class="qt-go" data-a="go"></button><button class="qt-pt" data-a="rs" aria-label="Recommencer">${picto("rotate-ccw")}</button></div>`;
   const plein = el.querySelector(".qt-a-plein"), tps = el.querySelector(".qt-temps"), go = el.querySelector("[data-a=go]");
   const draw = () => {
     const s = Math.max(0, Math.ceil(left));
@@ -44,7 +44,7 @@ function minuteur(el, fen) {
     plein.style.strokeDashoffset = C * (1 - (total ? left / total : 0));
     el.classList.toggle("bientot", left > 0 && left <= 10);
     el.classList.toggle("fini", left <= 0);
-    go.innerHTML = timer ? picto("pause") + " Pause" : "▶ Démarrer";
+    go.innerHTML = timer ? picto("pause") + " Pause" : "" + picto("play") + " Démarrer";
   };
   const stop = () => { clearInterval(timer); timer = null; };
   const tick = () => {
@@ -72,10 +72,10 @@ function chrono(el) {
   const ecoule = () => base + (debut ? performance.now() - debut : 0);
   const fmt = (ms) => { const t = Math.floor(ms / 100); return `${Math.floor(t / 600)}:${pad(Math.floor(t / 10) % 60)}<small>,${t % 10}</small>`; };
   el.innerHTML = `<div class="qt-chrono"></div>
-    <div class="qt-ligne"><button class="qt-go" data-a="go"></button><button class="qt-pt" data-a="tour">${picto("flag")} Tour</button><button class="qt-pt" data-a="rs" aria-label="Remettre à zéro">↺</button></div>
+    <div class="qt-ligne"><button class="qt-go" data-a="go"></button><button class="qt-pt" data-a="tour">${picto("flag")} Tour</button><button class="qt-pt" data-a="rs" aria-label="Remettre à zéro">${picto("rotate-ccw")}</button></div>
     <ol class="qt-tours"></ol>`;
   const aff = el.querySelector(".qt-chrono"), go = el.querySelector("[data-a=go]"), lt = el.querySelector(".qt-tours");
-  const draw = () => { aff.innerHTML = fmt(ecoule()); go.innerHTML = debut ? picto("pause") + " Pause" : "▶ Démarrer"; lt.innerHTML = tours.map((t) => `<li>${fmt(t)}</li>`).join(""); };
+  const draw = () => { aff.innerHTML = fmt(ecoule()); go.innerHTML = debut ? picto("pause") + " Pause" : "" + picto("play") + " Démarrer"; lt.innerHTML = tours.map((t) => `<li>${fmt(t)}</li>`).join(""); };
   const boucle = () => { aff.innerHTML = fmt(ecoule()); raf = requestAnimationFrame(boucle); };
   el.onclick = (e) => {
     const a = e.target.closest("button")?.dataset.a; if (!a) return;
@@ -162,7 +162,7 @@ function tirage(el, fen, ctx) {
     const tous = noms(), reste = tous.filter((n) => !tires.includes(n));
     el.innerHTML = `<div class="qt-nom">${escB(nom)}</div>
       <div class="qt-ligne"><button class="qt-go" data-a="go">${picto("target")} Tirer au sort</button></div>
-      <div class="qt-ligne"><button class="qt-pt ${sansRepet ? "on" : ""}" data-a="repet">Sans répétition</button><button class="qt-pt" data-a="rs" aria-label="Recommencer">↺</button></div>
+      <div class="qt-ligne"><button class="qt-pt ${sansRepet ? "on" : ""}" data-a="repet">Sans répétition</button><button class="qt-pt" data-a="rs" aria-label="Recommencer">${picto("rotate-ccw")}</button></div>
       ${parNumeros() ? `<div class="qt-ligne qt-aide">Numéros de 1 à <button class="qt-pt" data-a="moins">−</button><b>${max}</b><button class="qt-pt" data-a="plus">+</button></div>` : ""}
       <p class="qt-aide">${sansRepet ? `${reste.length} restant(s) sur ${tous.length}` : `${tous.length} au total`}${parNumeros() ? "" : ctx().absents ? ` · ${ctx().absents} absent(s) exclu(s)` : ""}</p>`;
   };

@@ -5,6 +5,7 @@ import { REGIONS, TERRES } from "./data/geo.js";
 import { chargerImage, dessinerSphere, figer, disqueAnneaux, dessinerAnneaux } from "./sphere.js";
 import { CLIMAT } from "./decouvrir/climat.js";
 import { moinsAnim } from "./anim.js";
+import { picto } from "./pictos.js";
 
 const TAU = Math.PI * 2;
 const rad = (d) => (d * Math.PI) / 180;
@@ -62,12 +63,12 @@ function systemeSolaire(el) {
   const ang = PLANETES.map((_, i) => i * 1.7 + 0.6);
   el.innerHTML = `
     <div class="tool-top wrap">
-      <div class="seg"><button class="on" data-vue="orbites">🪐 Orbites</button><button data-vue="tailles">📏 Tailles</button></div>
-      <button class="pill" id="pp">${play ? "⏸ Pause" : "▶ Lecture"}</button>
+      <div class="seg"><button class="on" data-vue="orbites">${picto("globe")} Orbites</button><button data-vue="tailles">${picto("ruler")} Tailles</button></div>
+      <button class="pill" id="pp">${play ? "" + picto("pause") + " Pause" : "" + picto("play") + " Lecture"}</button>
       <label class="inline">Vitesse <input type="range" id="sp" min="0.2" max="4" step="0.1" value="1" style="width:130px"></label>
       <label class="check"><input type="checkbox" id="nm" checked> Noms</label>
     </div>
-    <div class="pills pl-bar"><button data-p="-1">☀️ Soleil</button>${PLANETES.map((p, i) => `<button data-p="${i}" class="${i === sel ? "on" : ""}"><i style="background:radial-gradient(circle at 35% 35%,${p.c1},${p.c2})"></i>${p.nom}</button>`).join("")}</div>
+    <div class="pills pl-bar"><button data-p="-1">${picto("sun")} Soleil</button>${PLANETES.map((p, i) => `<button data-p="${i}" class="${i === sel ? "on" : ""}"><i style="background:radial-gradient(circle at 35% 35%,${p.c1},${p.c2})"></i>${p.nom}</button>`).join("")}</div>
     <div class="explore explore-space">
       <div class="explore-main space-main"><canvas id="cv" class="space-cv" aria-label="Système solaire : touche une planète"></canvas></div>
       <aside class="explore-card ec-space" id="card"></aside>
@@ -250,7 +251,7 @@ function systemeSolaire(el) {
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.p !== undefined) return choisir(+b.dataset.p);
     if (b.dataset.vue) { vue = b.dataset.vue; el.querySelectorAll("[data-vue]").forEach((x) => x.classList.toggle("on", x === b)); setNote(); dirty = true; }
-    if (b.id === "pp") { play = !play; b.textContent = play ? "⏸ Pause" : "▶ Lecture"; }
+    if (b.id === "pp") { play = !play; b.innerHTML = play ? "" + picto("pause") + " Pause" : "" + picto("play") + " Lecture"; }
   };
   el.oninput = (e) => { if (e.target.id === "sp") vitesse = +e.target.value; if (e.target.id === "nm") { noms = e.target.checked; dirty = true; } };
   const ro3 = new ResizeObserver(() => { if (c3) { const s = c3.getBoundingClientRect().width; if (s && Math.abs(s - S3) > 2) { const d = Math.min(2, devicePixelRatio || 1); S3 = s; c3.width = Math.round(s * d); c3.height = Math.round(s * d); g3.setTransform(d, 0, 0, d, 0, 0); } } });
@@ -299,7 +300,7 @@ function lune(el) {
       </aside>
     </div>
     <div class="tool-top wrap">
-      <button class="pill" id="pp">▶ Animer</button>
+      <button class="pill" id="pp">${picto("play")} Animer</button>
       <input type="range" id="sl" min="0" max="${MOIS}" step="0.1" value="${jour}" class="wide-range" aria-label="Jour du cycle">
     </div>
     <p class="muted center">La Lune fait le tour de la Terre en environ 29 jours et demi. Elle ne produit pas de lumière : elle est éclairée par le Soleil, et on voit plus ou moins sa partie éclairée.</p>`;
@@ -321,7 +322,7 @@ function lune(el) {
   };
   const stop = loop((dt) => { if (play) { jour = (jour + dt * 2.5) % MOIS; sl.value = jour; draw(); } });
   el.oninput = (e) => { if (e.target.id === "sl") { jour = +e.target.value; draw(); } };
-  el.onclick = (e) => { if (e.target.id === "pp") { play = !play; e.target.textContent = play ? "⏸ Pause" : "▶ Animer"; } };
+  el.onclick = (e) => { if (e.target.id === "pp") { play = !play; e.target.innerHTML = play ? "" + picto("pause") + " Pause" : "" + picto("play") + " Animer"; } };
   draw();
   return stop;
 }
@@ -362,7 +363,7 @@ function cycleEau(el) {
       </svg></div>
       <aside class="explore-card" id="card"></aside>
     </div>
-    <div class="tool-top"><button class="pill" id="prev">← Précédent</button><button class="big-btn" id="auto">▶ Étape par étape</button><button class="pill" id="next">Suivant →</button></div>`;
+    <div class="tool-top"><button class="pill" id="prev">← Précédent</button><button class="big-btn" id="auto">${picto("play")} Étape par étape</button><button class="pill" id="next">Suivant →</button></div>`;
   const draw = () => {
     el.querySelector("#badges").innerHTML = ETAPES.map((s, i) => `<g class="badge-step ${i === cur ? "on" : ""}" data-s="${i}" transform="translate(${s.x},${s.y})"><circle r="20"/><text class="c">${i + 1}</text><text x="26" y="0" class="lbl step-name">${s.n}</text></g>`).join("");
     const s = ETAPES[cur];
@@ -370,13 +371,13 @@ function cycleEau(el) {
       <div class="dots">${ETAPES.map((_, i) => `<button class="dotb ${i === cur ? "on" : ""}" data-s="${i}" aria-label="Étape ${i + 1}"></button>`).join("")}</div>
       <p class="muted">L'eau fait ce voyage sans arrêt : c'est un cycle.</p>`;
   };
-  const stopAuto = () => { clearInterval(auto); auto = null; const b = el.querySelector("#auto"); if (b) b.textContent = "▶ Étape par étape"; };
+  const stopAuto = () => { clearInterval(auto); auto = null; const b = el.querySelector("#auto"); if (b) b.innerHTML = "" + picto("play") + " Étape par étape"; };
   el.onclick = (e) => {
     const s = e.target.closest("[data-s]"); if (s) { cur = +s.dataset.s; stopAuto(); draw(); return; }
     const b = e.target.closest("button"); if (!b) return;
     if (b.id === "next") { cur = (cur + 1) % ETAPES.length; stopAuto(); }
     if (b.id === "prev") { cur = (cur + ETAPES.length - 1) % ETAPES.length; stopAuto(); }
-    if (b.id === "auto") { if (auto) stopAuto(); else { b.textContent = "⏸ Pause"; auto = setInterval(() => { cur = (cur + 1) % ETAPES.length; draw(); }, 4000); } }
+    if (b.id === "auto") { if (auto) stopAuto(); else { b.innerHTML = "" + picto("pause") + " Pause"; auto = setInterval(() => { cur = (cur + 1) % ETAPES.length; draw(); }, 4000); } }
     draw();
   };
   draw();
@@ -511,9 +512,9 @@ function globe(el) {
   let lon0 = -10, lat0 = 20, spin = !reduced(), drag = null, mode = "explorer", target = null, score = [0, 0], flash = null, labels = true, style = "photo", vlon = 0, photo = null;
   el.innerHTML = `
     <div class="tool-top wrap">
-      <div class="seg"><button class="on" data-mode="explorer">🌍 Explorer</button><button data-mode="quiz">❓ Quiz</button></div>
-      <div class="seg"><button class="on" data-style="photo">🛰️ Photo</button><button data-style="carte">🗺️ Carte</button></div>
-      <button class="pill" id="sp">${spin ? "⏸ Arrêter" : "↻ Tourner"}</button>
+      <div class="seg"><button class="on" data-mode="explorer">${picto("globe")} Explorer</button><button data-mode="quiz">${picto("circle-help")} Quiz</button></div>
+      <div class="seg"><button class="on" data-style="photo">${picto("satellite")} Photo</button><button data-style="carte">${picto("map")} Carte</button></div>
+      <button class="pill" id="sp">${spin ? "" + picto("pause") + " Arrêter" : "" + picto("rotate-cw") + " Tourner"}</button>
       <label class="check"><input type="checkbox" id="lb" checked> Noms</label>
     </div>
     <div class="explore">
@@ -603,15 +604,15 @@ function globe(el) {
     else {
       const ok = name === target; score[1]++; if (ok) score[0]++;
       flash = { lat: ll[0], lon: ll[1], ok };
-      card(ok ? `Bravo ! 🎉 C'est bien ${target}.` : `Non, ici c'est ${name}. Essaie encore !`);
+      card(ok ? `Bravo ! ${picto("party-popper")} C'est bien ${target}.` : `Non, ici c'est ${name}. Essaie encore !`);
       if (ok) setTimeout(() => { if (mode === "quiz") { newQ(); flash = null; card(); } }, 1600);
     }
   };
   el.onclick = (e) => {
     const b = e.target.closest("button"); if (!b) return;
-    if (b.dataset.mode) { mode = b.dataset.mode; el.querySelectorAll("[data-mode]").forEach((x) => x.classList.toggle("on", x === b)); flash = null; if (mode === "quiz") { score = [0, 0]; newQ(); spin = false; el.querySelector("#sp").textContent = "↻ Tourner"; } card(); }
+    if (b.dataset.mode) { mode = b.dataset.mode; el.querySelectorAll("[data-mode]").forEach((x) => x.classList.toggle("on", x === b)); flash = null; if (mode === "quiz") { score = [0, 0]; newQ(); spin = false; el.querySelector("#sp").innerHTML = "" + picto("rotate-cw") + " Tourner"; } card(); }
     if (b.dataset.style) { style = b.dataset.style; el.querySelectorAll("[data-style]").forEach((x) => x.classList.toggle("on", x === b)); }
-    if (b.id === "sp") { spin = !spin; vlon = 0; b.textContent = spin ? "⏸ Arrêter" : "↻ Tourner"; }
+    if (b.id === "sp") { spin = !spin; vlon = 0; b.innerHTML = spin ? "" + picto("pause") + " Arrêter" : "" + picto("rotate-cw") + " Tourner"; }
     if (b.id === "skip") { newQ(); flash = null; card(); }
   };
   el.oninput = (e) => { if (e.target.id === "lb") labels = e.target.checked; };
@@ -630,7 +631,7 @@ function regions(el) {
   const cent = REGIONS.map((reg) => { const r = reg.rings.reduce((a, b) => (area(b) > area(a) ? b : a)); const cx = r.reduce((s, p) => s + p[0], 0) / r.length, cy = r.reduce((s, p) => s + p[1], 0) / r.length; return [X(cx), Y(cy)]; });
   el.innerHTML = `
     <div class="tool-top wrap">
-      <div class="seg"><button class="on" data-mode="explorer">🗺️ Explorer</button><button data-mode="quiz">❓ Quiz</button></div>
+      <div class="seg"><button class="on" data-mode="explorer">${picto("map")} Explorer</button><button data-mode="quiz">${picto("circle-help")} Quiz</button></div>
       <label class="check"><input type="checkbox" id="nm"> Afficher les noms</label>
     </div>
     <div class="explore">
@@ -663,7 +664,7 @@ function regions(el) {
       if (mode === "explorer") { sel = i; draw(); card(); }
       else {
         score[1]++;
-        if (i === target) { score[0]++; sel = i; wrong = null; draw(); card(`Bravo ! 🎉`); setTimeout(() => { if (mode === "quiz") { sel = null; newQ(); draw(); card(); } }, 1300); }
+        if (i === target) { score[0]++; sel = i; wrong = null; draw(); card(`Bravo ! ${picto("party-popper")}`); setTimeout(() => { if (mode === "quiz") { sel = null; newQ(); draw(); card(); } }, 1300); }
         else { wrong = i; draw(); card(`Non, ça c'est ${REGIONS[i].nom}.`); }
       }
       return;
@@ -677,11 +678,11 @@ function regions(el) {
 }
 
 export const DECOUVRIR = [
-  { id: "systeme-solaire", nom: "Système solaire", icone: "🪐", couleur: "#d7ccff", desc: "Les planètes autour du Soleil", cat: "decouvrir", mount: systemeSolaire },
-  { id: "lune", nom: "Phases de la Lune", icone: "🌙", couleur: "#cfe6ff", desc: "Pourquoi la Lune change de forme", cat: "decouvrir", mount: lune },
+  { id: "systeme-solaire", nom: "Système solaire", icone: picto("globe"), couleur: "#d7ccff", desc: "Les planètes autour du Soleil", cat: "decouvrir", mount: systemeSolaire },
+  { id: "lune", nom: "Phases de la Lune", icone: picto("moon"), couleur: "#cfe6ff", desc: "Pourquoi la Lune change de forme", cat: "decouvrir", mount: lune },
   { id: "cycle-eau", nom: "Cycle de l'eau", icone: "🌧️", couleur: "#c9ecd4", desc: "Le voyage de l'eau, étape par étape", cat: "decouvrir", mount: cycleEau },
-  { id: "etats-eau", nom: "États de l'eau", icone: "🧊", couleur: "#ffe3a3", desc: "Glace, eau, vapeur", cat: "decouvrir", mount: etatsEau },
+  { id: "etats-eau", nom: "États de l'eau", icone: picto("box"), couleur: "#ffe3a3", desc: "Glace, eau, vapeur", cat: "decouvrir", mount: etatsEau },
   ...CLIMAT,
-  { id: "globe", nom: "Globe", icone: "🌍", couleur: "#c9ecd4", desc: "Continents et océans, avec quiz", cat: "decouvrir", mount: globe },
-  { id: "regions", nom: "Régions de France", icone: "🗺️", couleur: "#ffd0dc", desc: "Les 13 régions, avec quiz", cat: "decouvrir", mount: regions },
+  { id: "globe", nom: "Globe", icone: picto("globe"), couleur: "#c9ecd4", desc: "Continents et océans, avec quiz", cat: "decouvrir", mount: globe },
+  { id: "regions", nom: "Régions de France", icone: picto("map"), couleur: "#ffd0dc", desc: "Les 13 régions, avec quiz", cat: "decouvrir", mount: regions },
 ];

@@ -3,6 +3,7 @@
 // La grammaire (ser / estar, apocope, enclise…) est dans js/espagnol-gramatica.js.
 // Modèle : js/conjugaison.js (français), avec un moteur propre à l'espagnol.
 import { glisser } from "./glisser.js";
+import { picto } from "./pictos.js";
 
 const hasard = (n) => Math.floor(Math.random() * n);
 const melange = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = hasard(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -304,10 +305,10 @@ imp|4|hablar|De pequeños, ¿vosotros _ español en casa?
 // OUTIL 1 : CONJUGACIÓN EXPRESS
 // =====================================================================
 const JEUX_ES = [
-  { id: "forme", nom: "La bonne forme", icone: "🎯" },
-  { id: "qui", nom: "¿Quién?", icone: "🗣️" },
+  { id: "forme", nom: "La bonne forme", icone: picto("target") },
+  { id: "qui", nom: "¿Quién?", icone: picto("message-circle") },
   { id: "ecrire", nom: "Écrire", icone: "⌨️" },
-  { id: "contexto", nom: "En contexto", icone: "📝" },
+  { id: "contexto", nom: "En contexto", icone: picto("square-pen") },
 ];
 
 function express(el) {
@@ -372,22 +373,22 @@ function express(el) {
       <button class="pill ${opt.vosotros ? "on" : ""}" id="vos">vosotros</button>
       ${jeu === "contexto" ? `<button class="pill ${opt.ecrireCtx ? "on" : ""}" id="ectx">⌨️ Écrire la réponse</button>` : ""}
       ${tape() ? `<button class="pill ${opt.tolere ? "on" : ""}" id="tol">Accents tolérés</button>` : ""}
-      <button class="pill" id="go">🔀 Nouvelle série</button></div>`;
+      <button class="pill" id="go">${picto("shuffle")} Nouvelle série</button></div>`;
   };
   const render = () => {
     const tete = `<div class="tool-top wrap">${segNiveauES(niv)}<div class="seg cj-jeux">${JEUX_ES.map((j) => `<button data-jeu="${j.id}" class="${jeu === j.id ? "on" : ""}">${j.icone} ${j.nom}</button>`).join("")}</div></div>${filtres()}${noteNiveau(niv)}`;
     if (!serie.length) { el.innerHTML = tete + `<div class="tool-center"><p class="cj-vide">${jeu === "contexto" && temps.size && familles.size ? "Pas de phrase pour ces temps et ces verbes : coche d'autres filtres." : "Choisis au moins un temps et une famille de verbes."}</p></div>`; return; }
     if (fini) {
       el.innerHTML = tete + `<div class="tool-center rc-board cj-zone">
-        <div class="cj-score">⭐ ${score} / ${serie.length}</div>
-        ${err.length ? `<p class="cj-revoir-t">À revoir :</p><div class="cj-revoir">${err.map((r) => `<p>${r}</p>`).join("")}</div>` : `<div class="banner ok" data-fete>¡Perfecto! Aucune erreur 🎉</div>`}
+        <div class="cj-score">${picto("star")} ${score} / ${serie.length}</div>
+        ${err.length ? `<p class="cj-revoir-t">À revoir :</p><div class="cj-revoir">${err.map((r) => `<p>${r}</p>`).join("")}</div>` : `<div class="banner ok" data-fete>¡Perfecto! Aucune erreur ${picto("party-popper")}</div>`}
         <button class="big-btn" id="go">Rejouer</button></div>`;
       return;
     }
     const q = Q();
     const zoneRep = tape()
       ? (!rep ? `<div class="cj-c-ecrire"><input class="cj-saisie" type="text" lang="es" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Le verbe conjugué" data-mv-ignore>
-          <button type="button" class="big-btn" id="valide" data-garde>✔</button></div>
+          <button type="button" class="big-btn" id="valide" data-garde>${picto("check")}</button></div>
           <div class="cj-accents" role="group" aria-label="Accents">${ACCENTS_ES.map((a) => `<button type="button" data-acc="${a}" data-garde>${a}</button>`).join("")}<button type="button" class="cj-c-passe" id="passe" data-garde>Je ne sais pas</button></div>` : "")
       : !rep ? `<div class="cj-options n${q.options.length}">${q.options.map((o, j) => `<button class="cj-opt" data-o="${j}">${esc(jeu === "qui" ? libelle(o, P().usted) : o)}</button>`).join("")}</div>` : "";
     el.innerHTML = tete + `
@@ -397,9 +398,9 @@ function express(el) {
         <div class="cj-carte"><span class="cj-tps ${CLASSE_TPS[q.t]}">${TEMPS_ES[q.t]}</span>${carte(q)}</div>
         ${zoneRep}
         ${rep ? `<div class="banner ${rep.ok ? "ok" : "ko"}">${rep.ok ? ["¡Muy bien!", "¡Genial!", "¡Eso es!", "¡Perfecto!"][k % 4] : "Oups ! Regarde la bonne réponse."}</div>` : ""}
-        <div class="pills rc-keep">${!rep ? `<button class="pill" id="aide">💡 Aide</button>` : `<button class="pill" id="ecoute">🔊 Écouter</button><button class="big-btn" id="suiv">${k < serie.length - 1 ? "Suivant ➜" : "Voir le score"}</button>`}</div>
-        ${(aide && !rep) || (rep && !rep.ok) ? `<div class="cj-aide">${explic(q).map((x) => `<p>💡 ${esc(x)}</p>`).join("")}</div>` : ""}
-        <p class="hint">${k + 1} / ${serie.length} · ⭐ ${score}</p>
+        <div class="pills rc-keep">${!rep ? `<button class="pill" id="aide">${picto("lightbulb")} Aide</button>` : `<button class="pill" id="ecoute">${picto("volume-2")} Écouter</button><button class="big-btn" id="suiv">${k < serie.length - 1 ? "Suivant " + picto("arrow-right") + "" : "Voir le score"}</button>`}</div>
+        ${(aide && !rep) || (rep && !rep.ok) ? `<div class="cj-aide">${explic(q).map((x) => `<p>${picto("lightbulb")} ${esc(x)}</p>`).join("")}</div>` : ""}
+        <p class="hint">${k + 1} / ${serie.length} · ${picto("star")} ${score}</p>
       </div>`;
     if (tape() && !rep) el.querySelector(".cj-saisie")?.focus({ preventScroll: true });
   };
@@ -485,11 +486,11 @@ function tableau(el) {
     el.innerHTML = `
       <div class="tool-top wrap">${segNiveauES(niv)}
         <label class="cj-sel">Verbe <select id="tv">${verbes().map((x) => `<option value="${x}" ${x === inf ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></label>
-        <button class="pill" id="hasard">🎲 Au hasard</button></div>
+        <button class="pill" id="hasard">${picto("dices")} Au hasard</button></div>
       <div class="tool-top wrap">
         <div class="seg">${tempsVerbe().map((x) => `<button data-t="${x}" class="${x === t ? "on" : ""}">${TEMPS_ES[x]}</button>`).join("")}</div>
         <div class="seg"><button data-cache="tout" class="${cache === "tout" ? "on" : ""}">Tout cacher</button><button data-cache="partiel" class="${cache === "partiel" ? "on" : ""}">Quelques cases</button></div>
-        <button class="pill ${intrus ? "on" : ""}" id="intrus">🙈 Intrus</button>
+        <button class="pill ${intrus ? "on" : ""}" id="intrus">${picto("eye-off")} Intrus</button>
         <button class="pill ${opt.vosotros ? "on" : ""}" id="vos">vosotros</button>
       </div>
       ${noteNiveau(niv)}
@@ -503,8 +504,8 @@ function tableau(el) {
           return `<span class="cj-pr">${esc(c.lab)}</span><span class="cj-f">${fente}</span>`;
         }).join("")}</div>`).join("")}</div>
         <div class="cj-banque">${banque.map((b, j) => (b.pris || sol ? "" : `<button class="cj-etq ${sel === j ? "sel" : ""}" data-e="${j}">${esc(b.txt)}</button>`)).join("") || (sol ? "" : `<span class="hint">Toutes les étiquettes sont placées.</span>`)}</div>
-        ${verif && !sol ? `<div class="banner ${justes === tous.length ? "ok" : "ko"}">${justes === tous.length ? "¡Muy bien! Le tableau est juste 🎉" : `${justes} / ${tous.length} : regarde les cases en rouge.`}</div>` : ""}
-        <div class="pills rc-keep"><button class="pill" id="verif">✅ Vérifier</button><button class="pill" id="sol">👀 Solution</button><button class="pill" id="ecoute">🔊 Écouter</button><button class="pill" id="eff">↺ Recommencer</button></div>
+        ${verif && !sol ? `<div class="banner ${justes === tous.length ? "ok" : "ko"}">${justes === tous.length ? "¡Muy bien! Le tableau est juste " + picto("party-popper") + "" : `${justes} / ${tous.length} : regarde les cases en rouge.`}</div>` : ""}
+        <div class="pills rc-keep"><button class="pill" id="verif">${picto("circle-check")} Vérifier</button><button class="pill" id="sol">${picto("eye")} Solution</button><button class="pill" id="ecoute">${picto("volume-2")} Écouter</button><button class="pill" id="eff">${picto("rotate-ccw")} Recommencer</button></div>
         <p class="hint">Touche une étiquette puis une case, ou fais-la glisser.</p>
       </div>`;
   };
@@ -534,6 +535,6 @@ function tableau(el) {
 }
 
 export const ESPAGNOL = [
-  { id: "es-conjugacion", nom: "Conjugación express", icone: "🇪🇸", couleur: "#ffe3a3", desc: "Espagnol, 6e à 3e : bonne forme, ¿Quién?, écrire, phrases en contexte", mount: express },
-  { id: "es-tabla", nom: "Tabla de conjugación", icone: "📋", couleur: "#ffd0dc", desc: "Espagnol : compléter le tableau avec des étiquettes", mount: tableau },
+  { id: "es-conjugacion", nom: "Conjugación express", icone: picto("flag"), couleur: "#ffe3a3", desc: "Espagnol, 6e à 3e : bonne forme, ¿Quién?, écrire, phrases en contexte", mount: express },
+  { id: "es-tabla", nom: "Tabla de conjugación", icone: picto("clipboard-list"), couleur: "#ffd0dc", desc: "Espagnol : compléter le tableau avec des étiquettes", mount: tableau },
 ];

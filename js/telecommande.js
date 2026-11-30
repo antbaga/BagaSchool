@@ -175,7 +175,7 @@ function dessiner() {
     if (it.k === "range") return `<label class="rc-field">${rcEsc(it.label)}<input type="range" data-rcrange="${it.i}" min="${it.min}" max="${it.max}" step="${it.step || 1}" value="${rcEsc(it.value)}" ${dis}></label>`;
     if (it.k === "text") return `<label class="rc-field">${rcEsc(it.label)}<input data-rctext="${it.i}" type="${it.secret ? "password" : it.num ? "number" : "text"}" value="${rcEsc(it.value)}" placeholder="${rcEsc(it.label)}" ${dis}></label>`;
     if (it.k === "textarea") return `<label class="rc-field">${rcEsc(it.label)}<textarea data-rctext="${it.i}" rows="4" ${dis}>${rcEsc(it.value)}</textarea></label>`;
-    return `<button class="rc-btn ${it.on ? "on" : ""} ${it.etat || ""} ${it.k === "check" ? "check" : ""}" data-rcact="${it.i}" ${dis}>${it.k === "check" ? (it.on ? "☑ " : "☐ ") : ""}${rcEsc(it.label)}</button>`;
+    return `<button class="rc-btn ${it.on ? "on" : ""} ${it.etat || ""} ${it.k === "check" ? "check" : ""}" data-rcact="${it.i}" ${dis}>${it.k === "check" ? (it.on ? "" + picto("square-check") + " " : "" + picto("square") + " ") : ""}${rcEsc(it.label)}</button>`;
   };
   // on ne réécrit pas un champ en cours de saisie
   const focus = document.activeElement?.dataset?.rctext;

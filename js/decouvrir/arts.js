@@ -8,6 +8,7 @@ import { esc, shuffle, niveauxHTML, niveauMemo, bravo, dragEtiquettes, clicApres
 import { PERIODES, TYPES, OEUVRES } from "../data/decouvrir/arts-oeuvres.js";
 import { VOCAB, SCHEMAS, ZONES } from "../data/decouvrir/arts-vocab.js";
 import { IMAGES_OEUVRES, IMAGES_MOTS } from "../data/decouvrir/arts-images.js";
+import { picto } from "../pictos.js";
 
 // Vraie image pour chaque mot de vocabulaire : une œuvre du musée (oe) ou l'image principale d'un article de Wikipédia (wiki).
 const MOT_IMG = {
@@ -212,16 +213,16 @@ function musee(el) {
   const liste = () => chrono(auNiveau(OEUVRES, nm.get()));
   el.innerHTML = `
     <div class="tool-top wrap">${niveauxHTML(NIVS, nm.get())}
-      <div class="seg rc-keep" data-grp="mode"><button data-mode="galerie" class="on">🖼️ Galerie</button><button data-mode="mystere">🔎 Œuvre mystère</button></div>
+      <div class="seg rc-keep" data-grp="mode"><button data-mode="galerie" class="on">${picto("image")} Galerie</button><button data-mode="mystere">${picto("search")} Œuvre mystère</button></div>
     </div>
     <div class="ak-vue" id="akv"></div>
-    <p class="dk-source">${SOURCE} ${Object.keys(IMAGES_OEUVRES).length ? `<button class="pill rc-keep" id="akhl">📥 Garder toutes les images hors ligne</button>` : ""}</p>`;
+    <p class="dk-source">${SOURCE} ${Object.keys(IMAGES_OEUVRES).length ? `<button class="pill rc-keep" id="akhl">${picto("download")} Garder toutes les images hors ligne</button>` : ""}</p>`;
   el.addEventListener("click", async (e) => {
     const b = e.target.closest?.("#akhl"); if (!b) return;
     const srcs = [...new Set([...Object.values(IMAGES_OEUVRES), ...Object.values(IMAGES_MOTS)].map((x) => x.src))];
     b.disabled = true; let n = 0;
-    for (const s of srcs) { try { await fetch(s); } catch {} b.textContent = `📥 ${++n} / ${srcs.length}…`; }
-    b.textContent = "✅ Images gardées pour la classe hors ligne";
+    for (const s of srcs) { try { await fetch(s); } catch {} b.innerHTML = `${picto("download")} ${++n} / ${srcs.length}…`; }
+    b.innerHTML = "" + picto("circle-check") + " Images gardées pour la classe hors ligne";
   });
   const vue = el.querySelector("#akv");
   const stopImg = () => { finImg?.(); finImg = null; };
@@ -249,7 +250,7 @@ function musee(el) {
     const txt = o.txt.slice(0, n === 0 ? 2 : 3), obs = o.obs.slice(0, n === 0 ? 2 : n === 1 ? 3 : 4);
     vue.innerHTML = `
       <div class="ak-nav rc-keep"><button class="pill rc-keep" data-act="galerie">← Galerie</button>
-        <span class="ak-nav-g"><button class="pill rc-keep" data-act="prec" aria-label="Œuvre précédente">◀</button><span class="ak-pos">${i >= 0 ? `${i + 1} / ${l.length}` : ""}</span><button class="pill rc-keep" data-act="suiv" aria-label="Œuvre suivante">▶</button></span></div>
+        <span class="ak-nav-g"><button class="pill rc-keep" data-act="prec" aria-label="Œuvre précédente">${picto("chevron-left")}</button><span class="ak-pos">${i >= 0 ? `${i + 1} / ${l.length}` : ""}</span><button class="pill rc-keep" data-act="suiv" aria-label="Œuvre suivante">${picto("play")}</button></span></div>
       <div class="explore ak-fiche">
         <div class="explore-main ak-grand rc-board" id="akg"></div>
         <aside class="explore-card ak-info">
@@ -257,8 +258,8 @@ function musee(el) {
           <h3>${esc(o.titre)}</h3>
           <dl class="ak-dl"><dt>Qui ?</dt><dd>${esc(o.qui)}</dd><dt>Quand ?</dt><dd>${esc(o.date)}</dd><dt>Comment ?</dt><dd>${esc(o.technique)}</dd><dt>Où ?</dt><dd>${esc(o.lieu)}</dd></dl>
           ${txt.map((t) => `<p>${esc(t)}</p>`).join("")}
-          <h4 class="ak-h4">👀 Ce qu'on peut observer</h4><ul class="ak-obs">${obs.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
-          ${n >= 3 && o.plus ? `<p class="ak-plus">💡 ${esc(o.plus)}</p>` : ""}
+          <h4 class="ak-h4">${picto("eye")} Ce qu'on peut observer</h4><ul class="ak-obs">${obs.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
+          ${n >= 3 && o.plus ? `<p class="ak-plus">${picto("lightbulb")} ${esc(o.plus)}</p>` : ""}
           <p class="ak-credit" id="akc"></p>
         </aside>
       </div>`;
@@ -279,7 +280,7 @@ function musee(el) {
     stopImg();
     if (my.i >= my.tours.length) {
       const pct = my.max ? my.score / my.max : 0;
-      vue.innerHTML = `<div class="ak-fin rc-board"><div class="ak-fin-ico">${pct >= 0.6 ? "🏆" : "🖼️"}</div><h3>Partie terminée !</h3>${scoreHTML(my.score, my.max)}<p class="muted">Moins on utilise d'indices, plus on gagne de points.</p><button class="big-btn rc-keep" data-act="rejouer">🔄 Rejouer</button></div>`;
+      vue.innerHTML = `<div class="ak-fin rc-board"><div class="ak-fin-ico">${pct >= 0.6 ? picto("trophy") : picto("image")}</div><h3>Partie terminée !</h3>${scoreHTML(my.score, my.max)}<p class="muted">Moins on utilise d'indices, plus on gagne de points.</p><button class="big-btn rc-keep" data-act="rejouer">${picto("refresh-cw")} Rejouer</button></div>`;
       if (pct >= 0.6) bravo(el, "Bravo, fins connaisseurs !");
       return;
     }
@@ -291,10 +292,10 @@ function musee(el) {
           <p class="ak-tour">Œuvre ${my.i + 1} / ${my.tours.length} · Score : <b>${my.score}</b></p>
           <h3>${fini ? esc(o.titre) : "Quelle est cette œuvre ?"}</h3>
           <ol class="ak-indices">${my.ind.slice(0, fini ? my.ind.length : my.k).map((t) => `<li>${esc(t)}</li>`).join("")}</ol>
-          ${!fini && my.k < my.ind.length ? `<button class="pill rc-keep" data-act="indice">💡 Un indice de plus <small>(${pts - 1 || 1} pt${pts - 1 > 1 ? "s" : ""} ensuite)</small></button>` : ""}
+          ${!fini && my.k < my.ind.length ? `<button class="pill rc-keep" data-act="indice">${picto("lightbulb")} Un indice de plus <small>(${pts - 1 || 1} pt${pts - 1 > 1 ? "s" : ""} ensuite)</small></button>` : ""}
           ${!fini ? `<p class="hint">Bonne réponse maintenant : ${pts} point${pts > 1 ? "s" : ""}</p>` : ""}
           <div class="ak-choix rc-board">${my.choix.map((c) => `<button class="ak-rep ${fini ? (c === o ? "good" : c.id === my.rep ? "bad" : "") : ""}" data-rep="${c.id}" ${fini ? "disabled" : ""}>${esc(c.court)}</button>`).join("")}</div>
-          ${fini ? `<p class="answer">${my.rep === o.id ? `✅ Bravo ! +${my.gain} point${my.gain > 1 ? "s" : ""}` : `❌ C'était « ${esc(o.court)} ».`} ${esc(o.qui)}, ${esc(minus(o.date))}.</p><button class="big-btn rc-keep" data-act="suite">${my.i + 1 < my.tours.length ? "Œuvre suivante ▶" : "Voir le score"}</button>` : ""}
+          ${fini ? `<p class="answer">${my.rep === o.id ? `${picto("circle-check")} Bravo ! +${my.gain} point${my.gain > 1 ? "s" : ""}` : `${picto("circle-x")} C'était « ${esc(o.court)} ».`} ${esc(o.qui)}, ${esc(minus(o.date))}.</p><button class="big-btn rc-keep" data-act="suite">${my.i + 1 < my.tours.length ? "Œuvre suivante " + picto("play") + "" : "Voir le score"}</button>` : ""}
         </aside>
       </div>`;
     const box = vue.querySelector(".ak-flou"); box.style.setProperty("--flou", (fini ? 0 : FLOU[Math.min(my.k - 1, FLOU.length - 1)]) + "px");
@@ -358,7 +359,7 @@ function mots(el) {
   const liste = () => auNiveau(VOCAB, nm.get());
   el.innerHTML = `
     <div class="tool-top wrap">${niveauxHTML(NIVS, nm.get())}
-      <div class="seg rc-keep" data-grp="mode"><button data-mode="explorer" class="on">📖 Explorer</button><button data-mode="associer">🧩 Associer</button><button data-mode="oeuvre">🖼️ Sur l'œuvre</button></div>
+      <div class="seg rc-keep" data-grp="mode"><button data-mode="explorer" class="on">${picto("book-open")} Explorer</button><button data-mode="associer">${picto("puzzle")} Associer</button><button data-mode="oeuvre">${picto("image")} Sur l'œuvre</button></div>
     </div>
     <div class="ak-vue" id="akv"></div>
     <p class="dk-source">Schémas dessinés pour BagaSchool. Photos : Wikipédia / Wikimedia Commons (licence sous l'image).</p>`;
@@ -376,7 +377,7 @@ function mots(el) {
           <div class="ak-grandschema ${imgMot(v) ? "petit" : ""}">${SCHEMAS[v.id] || ""}</div>
           <h3>${esc(v.mot)}</h3>
           <p class="ak-def">${esc(v.def)}</p>
-          ${exs.length ? `<h4 class="ak-h4">🖼️ Pour l'observer</h4><div class="ak-exs">${exs.map((o) => `<button class="ak-ex" data-voir="${o.id}">${imgHTML(o, { cls: "mini" })}<span>${esc(o.court)}</span></button>`).join("")}</div>` : ""}
+          ${exs.length ? `<h4 class="ak-h4">${picto("image")} Pour l'observer</h4><div class="ak-exs">${exs.map((o) => `<button class="ak-ex" data-voir="${o.id}">${imgHTML(o, { cls: "mini" })}<span>${esc(o.court)}</span></button>`).join("")}</div>` : ""}
         </aside>
       </div>`;
     photosMots(vue, false);
@@ -396,8 +397,8 @@ function mots(el) {
         <div class="ak-defs">${pris.map((x) => `<div class="ak-defc" data-cible data-v="${x.id}">${imgMot(x) ? `<div class="ak-img ak-defphoto" data-mimg="${x.id}"><div class="ak-repli ak-repli-schema">${SCHEMAS[x.id] || ""}</div></div>` : ""}<div class="ak-defschema">${SCHEMAS[x.id] || ""}</div><p>${esc(x.def)}</p><div class="ak-slot"></div></div>`).join("")}</div>
       </div>
       <div class="tool-top wrap rc-keep ak-actions">
-        <label class="check rc-keep"><input type="checkbox" id="akpho" ${photos ? "checked" : ""}> 📷 Photos</label><label class="check rc-keep"><input type="checkbox" id="akdes" ${dessins ? "checked" : ""}> 🖍️ Dessins</label>
-        <button class="big-btn rc-keep" data-act="verif">✔ Vérifier</button><button class="pill rc-keep" data-act="sol">💡 Solution</button><button class="pill rc-keep" data-act="nouv">🔄 Nouvelle série</button>
+        <label class="check rc-keep"><input type="checkbox" id="akpho" ${photos ? "checked" : ""}> ${picto("camera")} Photos</label><label class="check rc-keep"><input type="checkbox" id="akdes" ${dessins ? "checked" : ""}> ${picto("highlighter")} Dessins</label>
+        <button class="big-btn rc-keep" data-act="verif">${picto("check")} Vérifier</button><button class="pill rc-keep" data-act="sol">${picto("lightbulb")} Solution</button><button class="pill rc-keep" data-act="nouv">${picto("refresh-cw")} Nouvelle série</button>
       </div><div id="akres" class="center"></div>`;
     pl = placeur(vue.querySelector(".ak-jeu"));
     photosMots(vue, true);
@@ -424,7 +425,7 @@ function mots(el) {
           <p class="ak-credit" id="akc"><span class="ak-cred-off">Chargement de l'image…</span></p>
         </div>
       </div>
-      <div class="tool-top wrap rc-keep ak-actions"><button class="big-btn rc-keep" data-act="verif">✔ Vérifier</button><button class="pill rc-keep" data-act="sol">💡 Solution</button><button class="pill rc-keep" data-act="refaire">🔄 Recommencer</button></div>
+      <div class="tool-top wrap rc-keep ak-actions"><button class="big-btn rc-keep" data-act="verif">${picto("check")} Vérifier</button><button class="pill rc-keep" data-act="sol">${picto("lightbulb")} Solution</button><button class="pill rc-keep" data-act="refaire">${picto("refresh-cw")} Recommencer</button></div>
       <div id="akres" class="center"></div>`;
     pl = placeur(vue.querySelector(".ak-surjeu"));
     let mort = false; finImg = () => { mort = true; };
@@ -484,7 +485,7 @@ function quiz(el) {
   const liste = () => auNiveau(OEUVRES, nm.get());
   el.innerHTML = `
     <div class="tool-top wrap">${niveauxHTML(NIVS, nm.get())}
-      <div class="seg rc-keep" data-grp="mode"><button data-mode="quiz" class="on">❓ Quiz</button><button data-mode="frise">📏 Frise</button></div>
+      <div class="seg rc-keep" data-grp="mode"><button data-mode="quiz" class="on">${picto("circle-help")} Quiz</button><button data-mode="frise">${picto("ruler")} Frise</button></div>
     </div>
     <div class="ak-vue" id="akv"></div>
     <p class="dk-source">${SOURCE}</p>`;
@@ -530,7 +531,7 @@ function quiz(el) {
     stop();
     if (q.i >= q.qs.length) {
       const pct = q.score / q.qs.length;
-      vue.innerHTML = `<div class="ak-fin rc-board"><div class="ak-fin-ico">${pct >= 0.7 ? "🏆" : "🎨"}</div><h3>Quiz terminé !</h3>${scoreHTML(q.score, q.qs.length)}<button class="big-btn rc-keep" data-act="rejouer">🔄 Nouveau quiz</button></div>`;
+      vue.innerHTML = `<div class="ak-fin rc-board"><div class="ak-fin-ico">${pct >= 0.7 ? picto("trophy") : picto("palette")}</div><h3>Quiz terminé !</h3>${scoreHTML(q.score, q.qs.length)}<button class="big-btn rc-keep" data-act="rejouer">${picto("refresh-cw")} Nouveau quiz</button></div>`;
       if (pct >= 0.7) bravo(el);
       return;
     }
@@ -544,8 +545,8 @@ function quiz(el) {
         <div class="ak-choix ${Q.oeuvres ? "ak-choix-oe" : ""}">${Q.choix.map((c) => Q.oeuvres
           ? `<button class="ak-rep ak-rep-oe ${etat(c)}" data-rep="${c}" ${fini ? "disabled" : ""}>${imgHTML(OE[c])}<span>${esc(OE[c].court)}</span></button>`
           : `<button class="ak-rep ${etat(c)}" data-rep="${esc(c)}" ${fini ? "disabled" : ""}>${esc(c)}</button>`).join("")}</div>
-        ${fini ? `<p class="answer">${q.rep === Q.bon ? "✅ Bravo !" : "❌ Pas tout à fait."} « ${esc(o.titre)} » : ${esc(o.qui)}, ${esc(minus(o.date))} (${PER[o.per].nom}).</p>
-          <button class="big-btn rc-keep" data-act="suite">${q.i + 1 < q.qs.length ? "Question suivante ▶" : "Voir le score"}</button>` : ""}
+        ${fini ? `<p class="answer">${q.rep === Q.bon ? "" + picto("circle-check") + " Bravo !" : "" + picto("circle-x") + " Pas tout à fait."} « ${esc(o.titre)} » : ${esc(o.qui)}, ${esc(minus(o.date))} (${PER[o.per].nom}).</p>
+          <button class="big-btn rc-keep" data-act="suite">${q.i + 1 < q.qs.length ? "Question suivante " + picto("play") + "" : "Voir le score"}</button>` : ""}
       </div>`;
     remplirImages(vue);
   };
@@ -575,7 +576,7 @@ function quiz(el) {
           <div class="ak-periodes">${PERIODES.map((p) => `<div class="ak-col" data-cible data-v="${p.id}" data-cap="0" style="--c:${p.c};--f:${p.fonce}"><div class="ak-col-t"><span class="ak-long">${p.nom}</span><span class="ak-court">${p.court}</span><small>${p.dates}</small></div><div class="ak-slot"></div></div>`).join("")}</div>
         </div>`;
     }
-    vue.insertAdjacentHTML("beforeend", `<div class="tool-top wrap rc-keep ak-actions"><button class="big-btn rc-keep" data-act="verif">✔ Vérifier</button><button class="pill rc-keep" data-act="sol">💡 Solution</button><button class="pill rc-keep" data-act="refaire">🔄 Recommencer</button></div><div id="akres" class="center"></div>`);
+    vue.insertAdjacentHTML("beforeend", `<div class="tool-top wrap rc-keep ak-actions"><button class="big-btn rc-keep" data-act="verif">${picto("check")} Vérifier</button><button class="pill rc-keep" data-act="sol">${picto("lightbulb")} Solution</button><button class="pill rc-keep" data-act="refaire">${picto("refresh-cw")} Recommencer</button></div><div id="akres" class="center"></div>`);
     pl = placeur(vue.querySelector(".ak-frisejeu"));
     remplirImages(vue);
   };
@@ -603,7 +604,7 @@ function quiz(el) {
 }
 
 export const ARTS = [
-  { id: "arts-musee", nom: "Musée de la classe", icone: "🖼️", couleur: "#f6dd8a", desc: "Des œuvres de la Préhistoire à nos jours, à projeter en grand", niveaux: ["CE1", "CE2", "CM1", "CM2"], mount: musee },
-  { id: "arts-mots", nom: "Les mots pour en parler", icone: "🗣️", couleur: "#f6bccb", desc: "Portrait, perspective, arc-boutant… le vocabulaire illustré", niveaux: ["CE1", "CE2", "CM1", "CM2"], mount: mots },
-  { id: "arts-quiz", nom: "Qui a fait quoi ?", icone: "🎨", couleur: "#b0d2f4", desc: "Œuvres, artistes et périodes : quiz et frise", niveaux: ["CE1", "CE2", "CM1", "CM2"], mount: quiz },
+  { id: "arts-musee", nom: "Musée de la classe", icone: picto("image"), couleur: "#f6dd8a", desc: "Des œuvres de la Préhistoire à nos jours, à projeter en grand", niveaux: ["CE1", "CE2", "CM1", "CM2"], mount: musee },
+  { id: "arts-mots", nom: "Les mots pour en parler", icone: picto("message-circle"), couleur: "#f6bccb", desc: "Portrait, perspective, arc-boutant… le vocabulaire illustré", niveaux: ["CE1", "CE2", "CM1", "CM2"], mount: mots },
+  { id: "arts-quiz", nom: "Qui a fait quoi ?", icone: picto("palette"), couleur: "#b0d2f4", desc: "Œuvres, artistes et périodes : quiz et frise", niveaux: ["CE1", "CE2", "CM1", "CM2"], mount: quiz },
 ];

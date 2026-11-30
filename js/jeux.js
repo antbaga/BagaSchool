@@ -2,6 +2,7 @@
 // Même format que outils.js : { id, nom, icone, couleur, desc, mount(el, ctx) -> cleanup }.
 // ctx : { eleves, esc, decks, saveDecks } (decks = paquets de cartes créés par l'enseignante).
 import { grilleMotsMeles } from "./motsmeles.js";
+import { picto } from "./pictos.js";
 
 const hasard = (n) => Math.floor(Math.random() * n);
 const melange = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = hasard(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -42,9 +43,9 @@ function flashcards(el, ctx) {
     const ps = tousPaquets(ctx);
     el.innerHTML = `
       <div class="tool-top wrap"><button class="big-btn" id="new">+ Nouveau paquet</button><span class="muted">Une carte = une question au recto, la réponse au verso.</span></div>
-      ${[ps.filter((p) => !p.exemple), ps.filter((p) => p.exemple)].map((l, k) => l.length ? `${k && l.length < ps.length ? `<h3 class="sub-title">📚 Paquets tout prêts</h3>` : ""}<div class="deck-list">${l.map((p) => `
+      ${[ps.filter((p) => !p.exemple), ps.filter((p) => p.exemple)].map((l, k) => l.length ? `${k && l.length < ps.length ? `<h3 class="sub-title">${picto("library")} Paquets tout prêts</h3>` : ""}<div class="deck-list">${l.map((p) => `
         <div class="deck"><button class="deck-play" data-play="${p.id}"><b>${esc(p.nom)}</b><span>${p.cartes.length} cartes${p.exemple ? " · exemple" : ""}</span></button>
-          ${p.exemple ? "" : `<button class="mini" data-edit="${p.id}" aria-label="Modifier">✏️</button>`}</div>`).join("")}</div>` : "").join("")}`;
+          ${p.exemple ? "" : `<button class="mini" data-edit="${p.id}" aria-label="Modifier">${picto("pencil")}</button>`}</div>`).join("")}</div>` : "").join("")}`;
   };
   const editeur = (p) => {
     edition = p; deck = null;
@@ -69,7 +70,7 @@ function flashcards(el, ctx) {
     const face = (v) => esc(v ? c.verso : c.recto);
     el.innerHTML = `
       <div class="tool-top wrap"><button class="pill" id="back">← Paquets</button><b>${esc(deck.nom)}</b><span class="muted">${i + 1} / ${ordre.length}</span><span class="grow"></span>
-        <button class="pill" id="mix">🔀 Mélanger</button><button class="pill ${versoDabord ? "on" : ""}" id="inv">⇄ Verso d'abord</button></div>
+        <button class="pill" id="mix">${picto("shuffle")} Mélanger</button><button class="pill ${versoDabord ? "on" : ""}" id="inv">⇄ Verso d'abord</button></div>
       <div class="tool-center">
         <button class="flash rc-keep ${retourne ? "flipped" : ""}" id="card" aria-label="Retourner la carte">
           <span class="flash-in"><span class="flash-face front">${face(versoDabord)}</span><span class="flash-face back">${face(!versoDabord)}</span></span>
@@ -128,8 +129,8 @@ function memory(el, ctx) {
     el.innerHTML = `
       <div class="tool-top wrap"><button class="pill" id="back">← Réglages</button>
         ${equipes === 2 ? [0, 1].map((q) => `<span class="mem-team t${q} ${tour === q && !fini ? "on" : ""}">Équipe ${q + 1} : ${scores[q]}</span>`).join("") : `<span class="muted">Essais : ${essais} · Paires : ${scores[0]} / ${cartes.length / 2}</span>`}
-        <span class="grow"></span><button class="pill" id="again">↻ Rejouer</button></div>
-      ${fini ? `<div class="banner ok" data-fete>${equipes === 2 ? (scores[0] === scores[1] ? "Égalité ! 🤝" : `L'équipe ${scores[0] > scores[1] ? 1 : 2} gagne ! 🎉`) : `Bravo ! Toutes les paires en ${essais} essais 🎉`}</div>` : ""}
+        <span class="grow"></span><button class="pill" id="again">${picto("rotate-cw")} Rejouer</button></div>
+      ${fini ? `<div class="banner ok" data-fete>${equipes === 2 ? (scores[0] === scores[1] ? "Égalité ! " + picto("handshake") + "" : `L'équipe ${scores[0] > scores[1] ? 1 : 2} gagne ! ${picto("party-popper")}`) : `Bravo ! Toutes les paires en ${essais} essais ${picto("party-popper")}`}</div>` : ""}
       <div class="mem-grid rc-board" style="--cols:${cols}">${cartes.map((c, k) => `<button class="mem-card ${c.ok ? "ok" : ouvertes.includes(k) ? "open" : ""}" data-k="${k}" ${c.ok ? "disabled" : ""}><span>${c.ok || ouvertes.includes(k) ? esc(c.txt) : ""}</span></button>`).join("")}</div>`;
   };
   el.onclick = (e) => {
@@ -195,8 +196,8 @@ function motsmeles(el, ctx) {
     const fini = trouves.size === jeu.places.length;
     el.innerHTML = `
       <div class="tool-top wrap"><button class="pill" id="back">← Mots</button><span class="muted">${trouves.size} / ${jeu.places.length} trouvés</span><span class="grow"></span>
-        <button class="pill" id="sol">${solution ? "Cacher" : "Voir"} la solution</button><button class="pill" id="go">↻ Nouvelle grille</button></div>
-      ${fini ? `<div class="banner ok" data-fete>Tous les mots sont trouvés ! 🎉</div>` : `<p class="muted center">Touche la première lettre d'un mot, puis la dernière.</p>`}
+        <button class="pill" id="sol">${solution ? "Cacher" : "Voir"} la solution</button><button class="pill" id="go">${picto("rotate-cw")} Nouvelle grille</button></div>
+      ${fini ? `<div class="banner ok" data-fete>Tous les mots sont trouvés ! ${picto("party-popper")}</div>` : `<p class="muted center">Touche la première lettre d'un mot, puis la dernière.</p>`}
       <div class="mm-wrap">
         <div class="mm-grid rc-board" style="--n:${taille}">${jeu.grille.map((row, r) => row.map((l, c) => { const k = cellTrouvee(r, c); return `<button class="mm-cell ${k >= 0 ? `f f${k % 6}` : ""} ${debut && debut[0] === r && debut[1] === c ? "start" : ""}" data-rc="${r},${c}">${l}</button>`; }).join("")).join("")}</div>
         <ul class="mm-list">${jeu.places.map((p, k) => `<li class="${trouves.has(k) ? "done" : ""}">${esc(p.mot)}</li>`).join("")}</ul>
@@ -249,7 +250,7 @@ function monnaie(el) {
     const N = NIVEAUX_M[niv];
     el.innerHTML = `
       <div class="tool-top wrap">
-        <div class="seg"><button data-mode="payer" class="${mode === "payer" ? "on" : ""}">🛒 Payer</button><button data-mode="compter" class="${mode === "compter" ? "on" : ""}">🔢 Compter</button></div>
+        <div class="seg"><button data-mode="payer" class="${mode === "payer" ? "on" : ""}">${picto("shopping-cart")} Payer</button><button data-mode="compter" class="${mode === "compter" ? "on" : ""}">${picto("hash")} Compter</button></div>
         <select id="niv">${NIVEAUX_M.map((n, k) => `<option value="${k}" ${k === niv ? "selected" : ""}>${n.nom}</option>`).join("")}</select>
         ${mode === "payer" ? `<label class="inline"><input type="checkbox" id="vt" ${voirTotal ? "checked" : ""}> Afficher le total</label>` : ""}
       </div>
@@ -258,14 +259,14 @@ function monnaie(el) {
           <div class="price-tag">À payer : <b>${euro(prix)}</b></div>
           <div class="tray rc-keep" aria-label="Porte-monnaie">${tas.map((v, k) => pieceHTML(v, `data-rm="${k}"`)).join("") || `<span class="muted">Touche les pièces et les billets pour payer.</span>`}</div>
           ${voirTotal ? `<div class="muted">Total : <b>${euro(total())}</b></div>` : ""}
-          ${verdict ? `<div class="banner ${verdict === "ok" ? "ok" : "ko"}">${verdict === "ok" ? "C'est juste ! 🎉" : verdict === "plus" ? "Il manque de l'argent." : "C'est trop !"}</div>` : ""}
-          <div class="pills"><button class="big-btn soft" id="chk">Vérifier</button><button class="big-btn" id="nx">Suivant ➜</button></div>
+          ${verdict ? `<div class="banner ${verdict === "ok" ? "ok" : "ko"}">${verdict === "ok" ? "C'est juste ! " + picto("party-popper") + "" : verdict === "plus" ? "Il manque de l'argent." : "C'est trop !"}</div>` : ""}
+          <div class="pills"><button class="big-btn soft" id="chk">Vérifier</button><button class="big-btn" id="nx">Suivant ${picto("arrow-right")}</button></div>
           <div class="bank">${N.pieces.map((v) => pieceHTML(v, `data-add="${v}"`)).join("")}</div>
         </div>` : `
         <div class="tool-center">
           <div class="tray big">${tas.map((v) => pieceHTML(v, "tabindex=-1")).join("")}</div>
           <div class="calc-q">Total : <span class="calc-r ${montre ? "" : "hide"}">${montre ? euro(prix) : "?"}</span></div>
-          <div class="pills"><button class="big-btn soft" id="sh">👀 Réponse</button><button class="big-btn" id="nx">Suivant ➜</button></div>
+          <div class="pills"><button class="big-btn soft" id="sh">${picto("eye")} Réponse</button><button class="big-btn" id="nx">Suivant ${picto("arrow-right")}</button></div>
         </div>`}`;
   };
   el.onclick = (e) => {
@@ -301,7 +302,7 @@ function tables(el) {
   const restant = () => Math.max(0, Math.ceil((fin - Date.now()) / 1000));
   const jouer = () => {
     el.innerHTML = `
-      <div class="tool-top wrap"><button class="pill" id="stop">■ Arrêter</button><span class="grow"></span>${duree ? `<span class="chrono" id="ch">⏱️ ${restant()} s</span>` : ""}<span class="score">⭐ ${score}</span></div>
+      <div class="tool-top wrap"><button class="pill" id="stop">■ Arrêter</button><span class="grow"></span>${duree ? `<span class="chrono" id="ch">${picto("timer")} ${restant()} s</span>` : ""}<span class="score">${picto("star")} ${score}</span></div>
       <div class="tool-center">
         <div class="calc-q tab-q ${flash}">${q.a} × ${q.b} = <span class="tab-rep">${flash === "ko" ? q.a * q.b : rep || "?"}</span></div>
         <div class="keypad">${[7, 8, 9, 4, 5, 6, 1, 2, 3].map((n) => `<button data-n="${n}">${n}</button>`).join("")}<button data-n="del" aria-label="Effacer">⌫</button><button data-n="0">0</button><button data-n="ok" class="ok">OK</button></div>
@@ -312,8 +313,8 @@ function tables(el) {
     const err = [...new Map(erreurs.map((x) => [`${x.a}×${x.b}`, x])).values()];
     el.innerHTML = `
       <div class="tool-center">
-        <div class="calc-q">⭐ ${score} bonne${score > 1 ? "s" : ""} réponse${score > 1 ? "s" : ""}</div>
-        ${err.length ? `<p>À revoir :</p><div class="pills">${err.map((x) => `<span class="pill">${x.a} × ${x.b} = ${x.a * x.b}</span>`).join("")}</div>` : `<div class="banner ok" data-fete>Aucune erreur ! 🎉</div>`}
+        <div class="calc-q">${picto("star")} ${score} bonne${score > 1 ? "s" : ""} réponse${score > 1 ? "s" : ""}</div>
+        ${err.length ? `<p>À revoir :</p><div class="pills">${err.map((x) => `<span class="pill">${x.a} × ${x.b} = ${x.a * x.b}</span>`).join("")}</div>` : `<div class="banner ok" data-fete>Aucune erreur ! ${picto("party-popper")}</div>`}
         <div class="pills"><button class="pill" id="back">Réglages</button><button class="big-btn" id="go">Rejouer</button></div>
       </div>`;
   };
@@ -336,7 +337,7 @@ function tables(el) {
     if (t.dataset.d !== undefined) { duree = +t.dataset.d; setup(); }
     if (t.id === "go") {
       score = 0; erreurs = []; flash = ""; question();
-      if (duree) { fin = Date.now() + duree * 1000; tick = setInterval(() => { const r = restant(); const ch = el.querySelector("#ch"); if (ch) ch.textContent = `⏱️ ${r} s`; if (r <= 0) resultat(); }, 250); }
+      if (duree) { fin = Date.now() + duree * 1000; tick = setInterval(() => { const r = restant(); const ch = el.querySelector("#ch"); if (ch) ch.innerHTML = `${picto("timer")} ${r} s`; if (r <= 0) resultat(); }, 250); }
       jouer();
     }
     if (t.id === "stop") resultat();
@@ -349,8 +350,8 @@ function tables(el) {
 
 export const JEUX = [
   { id: "flashcards", nom: "Flashcards", icone: "🃏", couleur: "#ffd0dc", desc: "Tes cartes question / réponse", mount: flashcards },
-  { id: "memory", nom: "Memory", icone: "🧠", couleur: "#d7ccff", desc: "Retrouver les paires, seul ou en équipes", mount: memory },
-  { id: "motsmeles", nom: "Mots mêlés", icone: "🔎", couleur: "#c9ecd4", desc: "Avec tes mots ou un thème", mount: motsmeles },
-  { id: "monnaie", nom: "La monnaie", icone: "💶", couleur: "#ffe3a3", desc: "Payer et compter en euros", mount: monnaie },
-  { id: "tables", nom: "Défi des tables", icone: "✖️", couleur: "#cfe6ff", desc: "Tables de multiplication chronométrées", mount: tables },
+  { id: "memory", nom: "Memory", icone: picto("brain"), couleur: "#d7ccff", desc: "Retrouver les paires, seul ou en équipes", mount: memory },
+  { id: "motsmeles", nom: "Mots mêlés", icone: picto("search"), couleur: "#c9ecd4", desc: "Avec tes mots ou un thème", mount: motsmeles },
+  { id: "monnaie", nom: "La monnaie", icone: picto("euro"), couleur: "#ffe3a3", desc: "Payer et compter en euros", mount: monnaie },
+  { id: "tables", nom: "Défi des tables", icone: picto("x"), couleur: "#cfe6ff", desc: "Tables de multiplication chronométrées", mount: tables },
 ];

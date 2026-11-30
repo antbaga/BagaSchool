@@ -5,6 +5,7 @@
 // Données : js/data/decouvrir/histoire-reperes.js (programmes 2026 + repères classiques « hors programme »).
 import { NIVEAUX, esc, shuffle, niveauxHTML, niveauMemo, bravo, dragEtiquettes, clicApresDrag } from "./kit.js";
 import { PERIODES, BORNES, CATEGORIES as CAT, REPERES, FRISES } from "../data/decouvrir/histoire-reperes.js";
+import { picto } from "../pictos.js";
 
 const NI = (n) => NIVEAUX.indexOf(n);
 const PAR_ID = Object.fromEntries(REPERES.map((r) => [r.id, r]));
@@ -30,7 +31,7 @@ function ficheHTML(r) {
   return `<div class="hi-fiche" style="${catStyle(r.c)}"><div class="hi-fiche-top"><span class="hi-fiche-ico">${CAT[r.c].ico}</span><div><div class="hi-fiche-date">${esc(r.d)}</div><h3>${esc(r.t)}</h3></div></div>
     <p>${esc(r.x)}</p><p class="hi-tags"><span class="dk-tag hi-tcat">${esc(CAT[r.c].un)}</span>${progTag(r)}<span class="dk-tag hi-tper">${PERIODES[perDe(r.v)].nom}</span></p></div>`;
 }
-const boutonsHTML = (nouveau = "↺ Recommencer") => `<div class="tool-top hi-actions"><button class="big-btn" data-act="verifier">✔ Vérifier</button><button class="big-btn soft" data-act="solution">💡 Solution</button><button class="big-btn soft" data-act="nouveau">${nouveau}</button></div>`;
+const boutonsHTML = (nouveau = "" + picto("rotate-ccw") + " Recommencer") => `<div class="tool-top hi-actions"><button class="big-btn" data-act="verifier">${picto("check")} Vérifier</button><button class="big-btn soft" data-act="solution">${picto("lightbulb")} Solution</button><button class="big-btn soft" data-act="nouveau">${nouveau}</button></div>`;
 const hpHTML = (hp) => `<label class="check hi-hpbox"><input type="checkbox" id="hp" ${hp ? "checked" : ""}> Repères hors programme</label>`;
 
 // Suivi du glisser au bord d'un conteneur défilant : fait défiler pendant qu'on transporte une carte.
@@ -64,7 +65,7 @@ function grandeFrise(el) {
 
   el.innerHTML = `
     <div class="tool-top wrap">
-      <div class="seg" id="modes"><button data-mode="explorer" class="on">🔎 Explorer</button><button data-mode="periodes">🧩 Placer les périodes</button><button data-mode="dates">📌 Placer les dates</button></div>
+      <div class="seg" id="modes"><button data-mode="explorer" class="on">${picto("search")} Explorer</button><button data-mode="periodes">${picto("puzzle")} Placer les périodes</button><button data-mode="dates">${picto("pin")} Placer les dates</button></div>
       <span id="niv"></span>
     </div>
     <div class="tool-top wrap" id="opts"></div>
@@ -84,7 +85,7 @@ function grandeFrise(el) {
 
   const opts = () => {
     const o = el.querySelector("#opts");
-    if (mode === "explorer") o.innerHTML = `<div class="seg"><button data-ech="lisible" class="${echelle === "lisible" ? "on" : ""}">📏 Frise lisible</button><button data-ech="echelle" class="${echelle === "echelle" ? "on" : ""}">📐 À l'échelle</button></div>`;
+    if (mode === "explorer") o.innerHTML = `<div class="seg"><button data-ech="lisible" class="${echelle === "lisible" ? "on" : ""}">${picto("ruler")} Frise lisible</button><button data-ech="echelle" class="${echelle === "echelle" ? "on" : ""}">${picto("triangle-right")} À l'échelle</button></div>`;
     else if (mode === "dates") o.innerHTML = hpHTML(hp);
     else o.innerHTML = "";
     el.querySelector("#niv").innerHTML = niveauxHTML(NIVS, niv.get());
@@ -102,7 +103,7 @@ function grandeFrise(el) {
 
   const infoPeriode = () => {
     if (selP == null) return `<div class="hi-fiche vide"><h3>La grande frise de l'histoire</h3><p>Touche une période pour découvrir ce qui marque son début et sa fin, et quelques grands repères.</p>
-      ${echelle === "lisible" ? `<p class="hi-attention">⚠️ Cette frise n'est <b>pas à l'échelle</b> : chaque période a une largeur facile à lire, mais elles n'ont pas du tout la même durée. Touche « À l'échelle » pour comparer.</p>` : `<p class="hi-attention">📐 À l'échelle, la Préhistoire occupe presque toute la frise : si la frise mesurait 10 mètres, tout ce qui vient après (de l'invention de l'écriture à aujourd'hui) tiendrait dans les <b>1,7 derniers centimètres</b> !</p>`}</div>`;
+      ${echelle === "lisible" ? `<p class="hi-attention">${picto("triangle-alert")} Cette frise n'est <b>pas à l'échelle</b> : chaque période a une largeur facile à lire, mais elles n'ont pas du tout la même durée. Touche « À l'échelle » pour comparer.</p>` : `<p class="hi-attention">${picto("triangle-right")} À l'échelle, la Préhistoire occupe presque toute la frise : si la frise mesurait 10 mètres, tout ce qui vient après (de l'invention de l'écriture à aujourd'hui) tiendrait dans les <b>1,7 derniers centimètres</b> !</p>`}</div>`;
     const p = PERIODES[selP];
     const reps = dispo(niv.get(), hp).filter((r) => perDe(r.v) === selP && !r.b && !en1789(r));
     const choix = [...reps.filter((r) => !r.hp), ...reps.filter((r) => r.hp)].slice(0, niv.get() === "CE1" ? 3 : 5).sort((a, b) => a.v - b.v);
@@ -115,7 +116,7 @@ function grandeFrise(el) {
   const zoneExplorer = () => {
     if (echelle === "lisible") {
       return `<div class="hi-gscroll"><div class="hi-gf"><div class="hi-gbar">${PERIODES.map((p, i) => `<button class="hi-gper ${selP === i ? "on" : ""}" data-p="${i}" style="flex:${POIDS[i]} 1 0;--pc:${p.coul};--pf:${p.fonce}"><span class="hi-gemo">${p.emo}</span><b>${p.nom}</b><small>${DUREES()[i]}</small></button>`).join("")}<span class="hi-gfin"></span></div>${bornesHTML(false)}</div></div>
-        <p class="hi-note">📏 Frise non proportionnelle : les périodes n'ont pas la même durée.</p>${infoPeriode()}`;
+        <p class="hi-note">${picto("ruler")} Frise non proportionnelle : les périodes n'ont pas la même durée.</p>${infoPeriode()}`;
     }
     const ans = [2997000, 3476, 1016, 297, new Date().getFullYear() - 1789];
     const recent = ans.slice(1).reduce((a, b) => a + b, 0);
@@ -124,12 +125,12 @@ function grandeFrise(el) {
     return `<div class="hi-gscroll"><div class="hi-gf">
         <div class="hi-gbar"><button class="hi-gper ${selP === 0 ? "on" : ""}" data-p="0" style="flex:${ans[0]} 1 0;--pc:${P0.coul};--pf:${P0.fonce}"><span class="hi-gemo">${P0.emo}</span><b>Préhistoire</b><small>environ 3 millions d'années</small></button><span class="hi-reste" style="flex:${recent} 1 0"></span></div>
         <div class="hi-gbornes"><span class="hi-gb hi-gb0">il y a environ 3 millions d'années</span><span class="hi-gb hi-gbn hi-fleche">▲ tout le reste est ici !</span></div>
-        <div class="hi-loupe-titre">🔍 Agrandissement des 5 000 dernières années (environ 600 fois plus grand)</div>
+        <div class="hi-loupe-titre">${picto("search")} Agrandissement des 5 000 dernières années (environ 600 fois plus grand)</div>
         <div class="hi-gbar hi-loupe">${PERIODES.slice(1).map((p, k) => `<button class="hi-gper ${selP === k + 1 ? "on" : ""}" data-p="${k + 1}" style="flex:${ans[k + 1]} 1 0;--pc:${p.coul};--pf:${p.fonce}"><span class="hi-gemo">${p.emo}</span>${ans[k + 1] / recent > 0.12 ? `<b>${p.nom}</b>` : ""}</button>`).join("")}</div>
         <div class="hi-gbornes"><span class="hi-gb hi-gb0 haut"><b>3000 av. J.-C.</b></span>${BORNES.slice(1).map((b, j) => `<span class="hi-gb ${j === 2 ? "bas" : ""}" style="left:${cl[j]}%"><b>${b}</b></span>`).join("")}<span class="hi-gb hi-gbn loin">aujourd'hui</span></div>
         <div class="hi-legende">${PERIODES.slice(1).map((p, k) => `<button data-p="${k + 1}" style="--pc:${p.coul};--pf:${p.fonce}"><i></i>${p.nom}</button>`).join("")}</div>
       </div></div>
-      <p class="hi-note">📐 Frise à l'échelle : la longueur de chaque période correspond à sa durée.</p>${infoPeriode()}`;
+      <p class="hi-note">${picto("triangle-right")} Frise à l'échelle : la longueur de chaque période correspond à sa durée.</p>${infoPeriode()}`;
   };
 
   const zonePeriodes = () => `<p class="hi-consigne">Glisse les noms des périodes et les dates qui les séparent à leur place (ou touche une étiquette, puis sa place).</p>
@@ -141,7 +142,7 @@ function grandeFrise(el) {
     <div class="hi-gscroll"><div class="hi-gf"><div class="hi-gbar hi-gbar-dates">${PERIODES.map((p, i) => `<div class="hi-gper hi-cible" data-cible="p${i}" style="flex:1 1 0;--pc:${p.coul};--pf:${p.fonce}"><b>${p.emo} ${p.nom}</b><div class="hi-poses">${cartes.filter((id) => ou[id] === i).map((id) => carteHTML(PAR_ID[id], { cls: `hi-mini ${sel === id ? "on" : ""} ${ok[id] ?? ""}`, attrs: `data-etq="${id}"` })).join("")}</div></div>`).join("")}</div>
     <div class="hi-gbornes">${BORNES.map((b, j) => `<span class="hi-gb" style="left:${(j + 1) * 20}%"><b>${b}</b></span>`).join("")}</div></div></div>
     <div class="dk-banque hi-banque" data-cible="banque">${cartes.filter((id) => ou[id] == null).map((id) => carteHTML(PAR_ID[id], { cls: sel === id ? "on" : "", attrs: `data-etq="${id}"` })).join("") || `<span class="muted">Toutes les cartes sont placées.</span>`}</div>
-    ${boutonsHTML("🔀 Nouvelles cartes")}<div class="hi-msg">${msg}</div>${verifie && sel ? ficheHTML(PAR_ID[sel]) : ""}`;
+    ${boutonsHTML("" + picto("shuffle") + " Nouvelles cartes")}<div class="hi-msg">${msg}</div>${verifie && sel ? ficheHTML(PAR_ID[sel]) : ""}`;
 
   const rendre = () => {
     el.querySelectorAll("#modes [data-mode]").forEach((b) => b.classList.toggle("on", b.dataset.mode === mode));
@@ -169,7 +170,7 @@ function grandeFrise(el) {
         let n = 0; etat = {};
         for (const [s, lab] of Object.entries(poses)) { etat[s] = s.slice(1) === lab ? "good" : "bad"; if (etat[s] === "good") n++; }
         const total = Object.keys(LABS).length, poseN = Object.keys(poses).length;
-        msg = n === total ? "🎉 Parfait : les 5 périodes et leurs bornes sont bien placées !" : `${n} / ${total} bien placées.${poseN < total ? " Il reste des étiquettes à placer." : ""}${n < poseN ? " Déplace les étiquettes rouges." : ""}`;
+        msg = n === total ? "" + picto("party-popper") + " Parfait : les 5 périodes et leurs bornes sont bien placées !" : `${n} / ${total} bien placées.${poseN < total ? " Il reste des étiquettes à placer." : ""}${n < poseN ? " Déplace les étiquettes rouges." : ""}`;
         if (n === total) bravo(el);
       }
     } else if (mode === "dates") {
@@ -180,7 +181,7 @@ function grandeFrise(el) {
         cartes.forEach((id) => { if (ou[id] != null) { ok[id] = ou[id] === perDe(PAR_ID[id].v) ? "good" : "bad"; if (ok[id] === "good") n++; } });
         verifie = true;
         const reste = cartes.filter((id) => ou[id] == null).length;
-        msg = n === cartes.length ? "🎉 Bravo, toutes les cartes sont dans la bonne période ! Touche une carte pour lire son explication." : `${n} / ${cartes.length} bien placées.${reste ? ` Il reste ${reste} carte${reste > 1 ? "s" : ""} à placer.` : ""} Touche une carte pour lire son explication.`;
+        msg = n === cartes.length ? "" + picto("party-popper") + " Bravo, toutes les cartes sont dans la bonne période ! Touche une carte pour lire son explication." : `${n} / ${cartes.length} bien placées.${reste ? ` Il reste ${reste} carte${reste > 1 ? "s" : ""} à placer.` : ""} Touche une carte pour lire son explication.`;
         if (n === cartes.length) bravo(el);
       }
     }
@@ -233,7 +234,7 @@ function frisePeriode(el) {
 
   el.innerHTML = `
     <div class="tool-top wrap">
-      <div class="seg" id="modes"><button data-mode="explorer" class="on">🔎 Explorer</button><button data-mode="placer">📌 Placer les dates</button></div>
+      <div class="seg" id="modes"><button data-mode="explorer" class="on">${picto("search")} Explorer</button><button data-mode="placer">${picto("pin")} Placer les dates</button></div>
       <span id="niv"></span>${hpHTML(hp)}
     </div>
     <div class="hi-frises" id="frises"></div>
@@ -361,7 +362,7 @@ function frisePeriode(el) {
     } else {
       b.innerHTML = `<p class="hi-consigne">Glisse chaque carte au-dessus de sa date sur la frise (ou touche une carte, puis touche la frise). Pour un règne ou une guerre, place le début.</p>
         <div class="dk-banque hi-banque" data-cible="banque">${cartes.filter((id) => pos[id] == null).map((id) => carteHTML(PAR_ID[id], { cls: sel === id ? "on" : "", attrs: `data-etq="${id}"` })).join("") || `<span class="muted">${cartes.length ? "Toutes les cartes sont sur la frise." : "Aucun repère pour ces choix : change de catégorie ou de frise."}</span>`}</div>
-        ${boutonsHTML("🔀 Nouvelles cartes")}<div class="hi-msg">${msg}</div>${verifie && sel ? ficheHTML(PAR_ID[sel]) : ""}`;
+        ${boutonsHTML("" + picto("shuffle") + " Nouvelles cartes")}<div class="hi-msg">${msg}</div>${verifie && sel ? ficheHTML(PAR_ID[sel]) : ""}`;
     }
   };
 
@@ -426,7 +427,7 @@ function frisePeriode(el) {
       cartes.forEach((id) => { if (pos[id] != null) { st[id] = juste(id) ? "good" : "bad"; if (st[id] === "good") n++; } });
       verifie = true;
       const reste = cartes.filter((id) => pos[id] == null).length;
-      msg = n === cartes.length ? "🎉 Bravo, toutes les cartes sont bien placées ! Touche une carte pour lire son explication." : `${n} / ${cartes.length} bien placées.${reste ? ` Il reste ${reste} carte${reste > 1 ? "s" : ""} à placer.` : ""}${Object.values(st).includes("bad") ? " Déplace les cartes rouges." : ""}`;
+      msg = n === cartes.length ? "" + picto("party-popper") + " Bravo, toutes les cartes sont bien placées ! Touche une carte pour lire son explication." : `${n} / ${cartes.length} bien placées.${reste ? ` Il reste ${reste} carte${reste > 1 ? "s" : ""} à placer.` : ""}${Object.values(st).includes("bad") ? " Déplace les cartes rouges." : ""}`;
       if (n === cartes.length && n) bravo(el);
     }
     sel = null; rendreFrise(); rendreBas();
@@ -488,9 +489,9 @@ function remettreOrdre(el) {
     <div class="hi-cats" id="pers"></div>
     <div class="hi-zone rc-board">
       <p class="hi-consigne">Range les cartes de la plus ancienne à la plus récente : glisse une carte sur une autre pour les échanger (ou touche deux cartes).</p>
-      <div class="hi-sens"><span>⏪ le plus ancien</span><span>le plus récent ⏩</span></div>
+      <div class="hi-sens"><span>${picto("rewind")} le plus ancien</span><span>le plus récent ${picto("fast-forward")}</span></div>
       <div class="hi-ordre" id="ordre"></div>
-      ${boutonsHTML("🔀 Nouvelles cartes")}<div class="hi-msg" id="msg"></div><div id="fiche"></div>
+      ${boutonsHTML("" + picto("shuffle") + " Nouvelles cartes")}<div class="hi-msg" id="msg"></div><div id="fiche"></div>
     </div>
     <p class="dk-source">${SOURCE}</p>`;
 
@@ -531,7 +532,7 @@ function remettreOrdre(el) {
       if (a.dataset.act === "verifier") {
         st = ordre.map((id, i) => (PAR_ID[id].v === PAR_ID[tri[i]].v ? "good" : "bad"));
         const n = st.filter((s) => s === "good").length;
-        if (n === ordre.length) { montrer = true; msg = "🎉 Bravo, c'est le bon ordre ! Les dates sont maintenant affichées."; bravo(el); }
+        if (n === ordre.length) { montrer = true; msg = "" + picto("party-popper") + " Bravo, c'est le bon ordre ! Les dates sont maintenant affichées."; bravo(el); }
         else msg = `${n} / ${ordre.length} cartes à la bonne place. Échange les cartes rouges.`;
       }
       sel = null; rendre(); return;
@@ -545,7 +546,7 @@ function remettreOrdre(el) {
 }
 
 export const HISTOIRE = [
-  { id: "hist-grande-frise", nom: "La grande frise", icone: "🏺", couleur: "#fbe08a", desc: "Les 5 grandes périodes de l'histoire et leurs dates", niveaux: ["CE1", "CE2", "CM1", "CM2"], mount: grandeFrise },
-  { id: "hist-frise-periode", nom: "Frise d'une période", icone: "🏰", couleur: "#c5e6ad", desc: "Placer les grandes dates : rois, guerres, inventions…", niveaux: ["CE2", "CM1", "CM2"], mount: frisePeriode },
-  { id: "hist-ordre", nom: "Remettre dans l'ordre", icone: "🔢", couleur: "#e6c9f3", desc: "Ranger des événements du plus ancien au plus récent", niveaux: ["CE1", "CE2", "CM1", "CM2"], mount: remettreOrdre },
+  { id: "hist-grande-frise", nom: "La grande frise", icone: picto("amphora"), couleur: "#fbe08a", desc: "Les 5 grandes périodes de l'histoire et leurs dates", niveaux: ["CE1", "CE2", "CM1", "CM2"], mount: grandeFrise },
+  { id: "hist-frise-periode", nom: "Frise d'une période", icone: picto("castle"), couleur: "#c5e6ad", desc: "Placer les grandes dates : rois, guerres, inventions…", niveaux: ["CE2", "CM1", "CM2"], mount: frisePeriode },
+  { id: "hist-ordre", nom: "Remettre dans l'ordre", icone: picto("hash"), couleur: "#e6c9f3", desc: "Ranger des événements du plus ancien au plus récent", niveaux: ["CE1", "CE2", "CM1", "CM2"], mount: remettreOrdre },
 ];

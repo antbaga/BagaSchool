@@ -5,6 +5,7 @@
 
 import { grilleMotsMeles } from "./motsmeles.js";
 import { THEMES, imageHTML } from "./anglais.js";
+import { picto } from "./pictos.js";
 
 const pad = (n) => String(n).padStart(2, "0");
 const ri = (rnd, a, b) => a + Math.floor(rnd() * (b - a + 1)); // entier dans [a, b]
@@ -190,7 +191,7 @@ export function enLettres(n, rect = true) {
 
 export const GENERATEURS = [
   {
-    id: "calcul-pose", nom: "Calcul posé", icone: "➕", couleur: "#cfe6ff", desc: "Opérations en colonnes", aleatoire: true,
+    id: "calcul-pose", nom: "Calcul posé", icone: picto("plus"), couleur: "#cfe6ff", desc: "Opérations en colonnes", aleatoire: true,
     params: [
       { key: "titre", label: "Titre", type: "text", def: "Calcul posé" },
       { key: "consigne", label: "Consigne", type: "text", def: "Pose et calcule." },
@@ -208,7 +209,7 @@ export const GENERATEURS = [
     },
   },
   {
-    id: "calcul-ligne", nom: "Calcul en ligne", icone: "🔢", couleur: "#ffe3a3", desc: "Séries d'additions, soustractions, tables", aleatoire: true,
+    id: "calcul-ligne", nom: "Calcul en ligne", icone: picto("hash"), couleur: "#ffe3a3", desc: "Séries d'additions, soustractions, tables", aleatoire: true,
     params: [
       { key: "titre", label: "Titre", type: "text", def: "Calcul en ligne" },
       { key: "consigne", label: "Consigne", type: "text", def: "Calcule." },
@@ -233,7 +234,7 @@ export const GENERATEURS = [
     },
   },
   {
-    id: "heure", nom: "Lire l'heure", icone: "🕰️", couleur: "#c9ecd4", desc: "Horloges à lire ou à compléter", aleatoire: true,
+    id: "heure", nom: "Lire l'heure", icone: picto("clock"), couleur: "#c9ecd4", desc: "Horloges à lire ou à compléter", aleatoire: true,
     params: [
       { key: "titre", label: "Titre", type: "text", def: "Lire l'heure" },
       { key: "mode", label: "Exercice", type: "seg", options: [["lire", "Écrire l'heure"], ["dessiner", "Dessiner les aiguilles"]], def: "lire" },
@@ -253,7 +254,7 @@ export const GENERATEURS = [
     },
   },
   {
-    id: "droite", nom: "Droite graduée", icone: "📏", couleur: "#d7ccff", desc: "Retrouver les nombres placés", aleatoire: true,
+    id: "droite", nom: "Droite graduée", icone: picto("ruler"), couleur: "#d7ccff", desc: "Retrouver les nombres placés", aleatoire: true,
     params: [
       { key: "titre", label: "Titre", type: "text", def: "Droite graduée" },
       { key: "consigne", label: "Consigne", type: "text", def: "Écris le nombre qui correspond à chaque lettre." },
@@ -287,7 +288,7 @@ export const GENERATEURS = [
     },
   },
   {
-    id: "ecriture", nom: "Modèle d'écriture", icone: "✍️", couleur: "#ffd0dc", desc: "Mots en cursive sur lignes Seyès", aleatoire: false,
+    id: "ecriture", nom: "Modèle d'écriture", icone: picto("pen-line"), couleur: "#ffd0dc", desc: "Mots en cursive sur lignes Seyès", aleatoire: false,
     params: [
       { key: "titre", label: "Titre", type: "text", def: "Écriture" },
       { key: "consigne", label: "Consigne", type: "text", def: "Recopie chaque mot sur les lignes." },
@@ -320,7 +321,7 @@ export const GENERATEURS = [
     },
   },
   {
-    id: "graphisme", nom: "Graphisme", icone: "〰️", couleur: "#ffd7bf", desc: "Motifs à repasser puis reproduire", aleatoire: false,
+    id: "graphisme", nom: "Graphisme", icone: picto("spline"), couleur: "#ffd7bf", desc: "Motifs à repasser puis reproduire", aleatoire: false,
     params: [
       { key: "titre", label: "Titre", type: "text", def: "Graphisme" },
       { key: "consigne", label: "Consigne", type: "text", def: "Repasse les pointillés, puis continue seul." },
@@ -343,7 +344,7 @@ export const GENERATEURS = [
     },
   },
   {
-    id: "conjugaison", nom: "Tableaux de conjugaison", icone: "📖", couleur: "#cfe6ff", desc: "Tableaux vierges à compléter", aleatoire: false,
+    id: "conjugaison", nom: "Tableaux de conjugaison", icone: picto("book-open"), couleur: "#cfe6ff", desc: "Tableaux vierges à compléter", aleatoire: false,
     params: [
       { key: "titre", label: "Titre", type: "text", def: "Conjugaison" },
       { key: "consigne", label: "Consigne", type: "text", def: "Complète les tableaux de conjugaison." },
@@ -359,7 +360,7 @@ export const GENERATEURS = [
     },
   },
   {
-    id: "etiquettes", nom: "Étiquettes prénoms", icone: "🏷️", couleur: "#c9ecd4", desc: "Pour les tables, casiers, porte-manteaux", aleatoire: false,
+    id: "etiquettes", nom: "Étiquettes prénoms", icone: picto("tag"), couleur: "#c9ecd4", desc: "Pour les tables, casiers, porte-manteaux", aleatoire: false,
     params: [
       { key: "source", label: "Prénoms", type: "seg", options: [["classe", "Mes élèves"], ["liste", "Liste ci-dessous"]], def: "classe" },
       { key: "liste", label: "Liste (un prénom par ligne)", type: "textarea", def: "" },
@@ -384,7 +385,7 @@ export const GENERATEURS = [
     },
   },
   {
-    id: "problemes", nom: "Problèmes", icone: "🧩", couleur: "#ffd7bf", desc: "Problèmes à une, deux ou trois étapes", aleatoire: true,
+    id: "problemes", nom: "Problèmes", icone: picto("puzzle"), couleur: "#ffd7bf", desc: "Problèmes à une, deux ou trois étapes", aleatoire: true,
     params: [
       { key: "titre", label: "Titre", type: "text", def: "Résoudre des problèmes" },
       { key: "consigne", label: "Consigne", type: "text", def: "Lis chaque problème, écris ton calcul puis une phrase réponse." },
@@ -414,7 +415,7 @@ export const GENERATEURS = [
     },
   },
   {
-    id: "dictee-nombres", nom: "Dictée de nombres", icone: "🔢", couleur: "#cfe6ff", desc: "Fiche élève et liste en lettres pour l'enseignant", aleatoire: true,
+    id: "dictee-nombres", nom: "Dictée de nombres", icone: picto("hash"), couleur: "#cfe6ff", desc: "Fiche élève et liste en lettres pour l'enseignant", aleatoire: true,
     params: [
       { key: "titre", label: "Titre", type: "text", def: "Dictée de nombres" },
       { key: "mode", label: "Exercice", type: "seg", options: [["dictee", "Dictée : écrire en chiffres"], ["lettres", "Écrire en lettres"]], def: "dictee" },
@@ -444,7 +445,7 @@ export const GENERATEURS = [
     },
   },
   {
-    id: "fiche-lecture", nom: "Fiche de lecture", icone: "📚", couleur: "#d7ccff", desc: "Pour garder la trace d'un livre lu", aleatoire: false,
+    id: "fiche-lecture", nom: "Fiche de lecture", icone: picto("library"), couleur: "#d7ccff", desc: "Pour garder la trace d'un livre lu", aleatoire: false,
     params: [
       { key: "titre", label: "Titre de la fiche", type: "text", def: "Ma fiche de lecture" },
       { key: "niveau", label: "Version", type: "seg", options: [["c2", "Cycle 2 (simple)"], ["c3", "Cycle 3"]], def: "c2" },
@@ -463,20 +464,20 @@ export const GENERATEURS = [
         <div class="ws-fl ${c3 ? "fl-c3" : "fl-c2"}">
           <div class="ws-fl-id">
             ${champ("Titre", p.livre)}${champ("Auteur", p.auteur)}${c3 ? champ("Illustrateur", "") + champ("Éditeur", "") : ""}
-            <div class="ws-fl-row"><span>C'est :</span><span class="ws-fl-genres">${genres.map((g) => `<span>☐ ${g}</span>`).join("")}</span></div>
+            <div class="ws-fl-row"><span>C'est :</span><span class="ws-fl-genres">${genres.map((g) => `<span>${picto("square")} ${g}</span>`).join("")}</span></div>
           </div>
           <h3>${c3 ? "Les personnages principaux" : "Les personnages"}</h3>${lignes(c3 ? 2 : 2)}
           <h3>${c3 ? "Résume l'histoire en quelques phrases" : "Ce qui se passe dans l'histoire"}</h3>${lignes(c3 ? 5 : 3)}
           ${c3 ? `<h3>Mon passage préféré, et pourquoi</h3>${lignes(3)}` : ""}
           ${p.dessin ? `<h3>${c3 ? "J'illustre un moment de l'histoire" : "Je dessine mon moment préféré"}</h3><div class="ws-fl-draw ${c3 ? "small" : ""}"></div>` : ""}
           <h3>Mon avis</h3>
-          <div class="ws-fl-avis">${c3 ? "☆ ☆ ☆ ☆ ☆" : "<span>😍</span><span>🙂</span><span>😐</span><span>🙁</span>"}</div>
+          <div class="ws-fl-avis">${c3 ? "☆ ☆ ☆ ☆ ☆" : "<span>" + picto("laugh") + "</span><span>" + picto("smile") + "</span><span>" + picto("meh") + "</span><span>" + picto("frown") + "</span>"}</div>
           ${c3 ? lignes(2) : ""}
         </div>`)];
     },
   },
   {
-    id: "mots-meles", nom: "Mots mêlés", icone: "🔎", couleur: "#c9ecd4", desc: "Grille générée avec tes mots", aleatoire: true,
+    id: "mots-meles", nom: "Mots mêlés", icone: picto("search"), couleur: "#c9ecd4", desc: "Grille générée avec tes mots", aleatoire: true,
     params: [
       { key: "titre", label: "Titre", type: "text", def: "Mots mêlés" },
       { key: "consigne", label: "Consigne", type: "text", def: "Retrouve et entoure les mots cachés dans la grille." },
@@ -491,7 +492,7 @@ export const GENERATEURS = [
       const sol = new Set(p.corrige ? places.flatMap((x) => x.cells.map(([r, c]) => `${r},${c}`)) : []);
       return [page(entete(p, esc) + `
         <div class="ws-mm" style="--n:${n}">${grille.map((row, r) => row.map((l, c) => `<span class="${sol.has(`${r},${c}`) ? "on" : ""}">${l}</span>`).join("")).join("")}</div>
-        <ul class="ws-mm-list">${places.map((x) => `<li>☐ ${esc(x.mot)}</li>`).join("")}</ul>
+        <ul class="ws-mm-list">${places.map((x) => `<li>${picto("square")} ${esc(x.mot)}</li>`).join("")}</ul>
         ${rejetes.length ? `<p class="ws-empty no-print">Non placés (trop longs pour la grille ?) : ${rejetes.map(esc).join(", ")}</p>` : ""}`)];
     },
   },

@@ -9,6 +9,7 @@ const pad = (n) => String(n).padStart(2, "0");
 // Date du jour et horloge : partagées avec les rituels du matin.
 import { dateDuJour, horloge } from "./rituels.js";
 import { MOTS } from "./data/mots.js";
+import { picto } from "./pictos.js";
 
 let audio;
 export function bip(freq = 880, dur = 0.25, when = 0) {
@@ -32,7 +33,7 @@ function minuteur(el) {
         <div class="ring-time" id="rt"></div></div>
       <div class="pills">${[1, 2, 3, 5, 10, 15, 20].map((m) => `<button class="pill" data-m="${m}">${m} min</button>`).join("")}</div>
       <div class="pills"><button class="pill" data-add="-60">− 1 min</button><button class="pill" data-add="-10">− 10 s</button><button class="pill" data-add="10">+ 10 s</button><button class="pill" data-add="60">+ 1 min</button></div>
-      <div class="pills"><button class="big-btn" id="go">▶ Démarrer</button><button class="big-btn soft" id="rs">↺</button></div>
+      <div class="pills"><button class="big-btn" id="go">${picto("play")} Démarrer</button><button class="big-btn soft" id="rs">${picto("rotate-ccw")}</button></div>
     </div>`;
   const C = 2 * Math.PI * 88, rf = el.querySelector("#rf"), rt = el.querySelector("#rt"), go = el.querySelector("#go");
   rf.style.strokeDasharray = C;
@@ -43,7 +44,7 @@ function minuteur(el) {
     el.classList.toggle("warn", left > 0 && left <= 10);
     el.classList.toggle("done", left <= 0);
   };
-  const stop = () => { clearInterval(timer); timer = null; go.textContent = "▶ Démarrer"; };
+  const stop = () => { clearInterval(timer); timer = null; go.innerHTML = "" + picto("play") + " Démarrer"; };
   const tick = () => {
     left = (end - Date.now()) / 1000;
     if (left <= 0) { left = 0; stop(); bip(660, .3); bip(880, .3, .35); bip(1100, .5, .7); }
@@ -56,7 +57,7 @@ function minuteur(el) {
     if (t.id === "rs") { stop(); left = total; }
     if (t.id === "go") {
       if (timer) stop();
-      else if (left > 0) { bip(0, 0.01); end = Date.now() + left * 1000; timer = setInterval(tick, 200); go.textContent = "⏸ Pause"; }
+      else if (left > 0) { bip(0, 0.01); end = Date.now() + left * 1000; timer = setInterval(tick, 200); go.innerHTML = "" + picto("pause") + " Pause"; }
     }
     draw();
   };
@@ -77,7 +78,7 @@ function tirage(el, ctx) {
     el.innerHTML = `
       <div class="tool-center">
         <div class="draw-name" id="nm">?</div>
-        <div class="pills"><button class="big-btn" id="go">🎲 Tirer au sort</button></div>
+        <div class="pills"><button class="big-btn" id="go">${picto("dices")} Tirer au sort</button></div>
         <label class="check"><input type="checkbox" id="rem" checked> Ne pas retirer deux fois le même élève</label>
         <p class="muted" id="info"></p>
         <div class="chips-soft" id="hist"></div>
@@ -119,7 +120,7 @@ function tirage(el, ctx) {
   return () => clearTimeout(anim);
 }
 function noPupils(el) {
-  el.innerHTML = `<div class="tool-center"><div class="empty-big">👧🧒</div><p>Ajoute d'abord les prénoms de tes élèves dans <a href="#/classe">Mes élèves</a>.</p></div>`;
+  el.innerHTML = `<div class="tool-center"><div class="empty-big">${picto("users")}</div><p>Ajoute d'abord les prénoms de tes élèves dans <a href="#/classe">Mes élèves</a>.</p></div>`;
 }
 
 // ---------- Groupes ----------
@@ -132,7 +133,7 @@ function groupes(el, ctx) {
       <div class="tool-top">
         <div class="seg"><button class="${mode === "nb" ? "on" : ""}" data-mode="nb">Nombre de groupes</button><button class="${mode === "taille" ? "on" : ""}" data-mode="taille">Élèves par groupe</button></div>
         <div class="stepper"><button data-d="-1">−</button><span>${n}</span><button data-d="1">+</button></div>
-        <button class="big-btn" id="go">🔀 Former les groupes</button>
+        <button class="big-btn" id="go">${picto("shuffle")} Former les groupes</button>
       </div>
       <div class="groups">${groups.map((g, i) => `<div class="group g${i % 6}"><h3>Groupe ${i + 1}</h3>${g.map((p) => `<div>${ctx.esc(p)}</div>`).join("")}</div>`).join("")}</div>`;
   };
@@ -200,7 +201,7 @@ function des(el) {
       <div class="tool-center">
         <div class="dice ${rolling ? "rolling" : ""}">${vals.map(dieHTML).join("")}</div>
         ${n > 1 ? `<div class="dice-total">Total : <b>${vals.reduce((a, b) => a + b, 0)}</b></div>` : ""}
-        <div class="pills"><button class="big-btn" id="go">🎲 Lancer</button></div>
+        <div class="pills"><button class="big-btn" id="go">${picto("dices")} Lancer</button></div>
         <div class="stepper"><button data-d="-1">−</button><span>${n} dé${n > 1 ? "s" : ""}</span><button data-d="1">+</button></div>
       </div>`;
   };
@@ -297,16 +298,16 @@ function calcul(el) {
   const centreSerie = () => {
     const tot = duree * 1000, reste = Math.max(0, Math.ceil((tot - ecoule()) / 1000));
     const corr = `<ol class="cm-liste ${voirRep ? "rep" : ""}">${serie.map((x) => `<li>${ecrire(x, voirRep)}</li>`).join("")}</ol>`;
-    if (fini) return `<div class="cm-fin"><h3>⏰ Temps écoulé !</h3>${corr}<div class="pills"><button class="big-btn soft" id="cmRep">${voirRep ? "🙈 Cacher les réponses" : "👀 Correction"}</button><button class="big-btn" id="cmGo">↻ Nouvelle série</button></div></div>`;
-    if (pos < 0) return `<div class="cm-pret"><p class="muted">${aff === "defile" ? `${nb} calculs défilent tout seuls, un toutes les ${(Math.round(duree / nb * 10) / 10).toLocaleString("fr-FR")} s. Les élèves écrivent les réponses sur leur ardoise ou leur cahier.` : `${nb} calculs affichés d'un coup, ${fmtT(duree)} pour tout faire.`}</p><button class="big-btn" id="cmGo">▶ Démarrer</button></div>`;
-    const barre = `<div class="cm-chrono"><div class="cm-bar"><i style="width:${100 - (ecoule() / tot) * 100}%"></i></div><span class="cm-temps">${fmtT(reste)}</span><button class="pill" id="cmPause">${pause ? "▶ Reprendre" : "⏸ Pause"}</button><button class="pill" id="cmStop">⏹ Arrêter</button></div>`;
+    if (fini) return `<div class="cm-fin"><h3>${picto("alarm-clock")} Temps écoulé !</h3>${corr}<div class="pills"><button class="big-btn soft" id="cmRep">${voirRep ? "" + picto("eye-off") + " Cacher les réponses" : "" + picto("eye") + " Correction"}</button><button class="big-btn" id="cmGo">${picto("rotate-cw")} Nouvelle série</button></div></div>`;
+    if (pos < 0) return `<div class="cm-pret"><p class="muted">${aff === "defile" ? `${nb} calculs défilent tout seuls, un toutes les ${(Math.round(duree / nb * 10) / 10).toLocaleString("fr-FR")} s. Les élèves écrivent les réponses sur leur ardoise ou leur cahier.` : `${nb} calculs affichés d'un coup, ${fmtT(duree)} pour tout faire.`}</p><button class="big-btn" id="cmGo">${picto("play")} Démarrer</button></div>`;
+    const barre = `<div class="cm-chrono"><div class="cm-bar"><i style="width:${100 - (ecoule() / tot) * 100}%"></i></div><span class="cm-temps">${fmtT(reste)}</span><button class="pill" id="cmPause">${pause ? "" + picto("play") + " Reprendre" : "" + picto("pause") + " Pause"}</button><button class="pill" id="cmStop">${picto("square")} Arrêter</button></div>`;
     if (aff === "defile") { const x = serie[pos]; return `${barre}<p class="muted">Calcul ${pos + 1} / ${nb}</p><div class="calc-q">${ecrire(x, false).replace(/<span class="calc-r hide">\?<\/span>/, "…")}</div><div class="cm-defile-bar"><i></i></div>`; }
     return `<div class="cm-tab-wrap">${barre}<ol class="cm-liste cm-grille">${serie.map((x) => `<li>${ecrire(x, false).replace(/<span class="calc-r hide">\?<\/span>/, '<span class="cm-trou"></span>')}</li>`).join("")}</ol></div>`;
   };
   const render = () => {
     el.innerHTML = `
       <div class="tool-top wrap">
-        <div class="seg cm-aff">${[["un", "Un par un"], ["defile", "⏱️ Chrono (défilent)"], ["tableau", "📋 Tableau + chrono"]].map(([k, v]) => `<button data-aff="${k}" class="${aff === k ? "on" : ""}">${v}</button>`).join("")}</div>
+        <div class="seg cm-aff">${[["un", "Un par un"], ["defile", "" + picto("timer") + " Chrono (défilent)"], ["tableau", "" + picto("clipboard-list") + " Tableau + chrono"]].map(([k, v]) => `<button data-aff="${k}" class="${aff === k ? "on" : ""}">${v}</button>`).join("")}</div>
         ${aff !== "un" ? reglagesSerie() : ""}
       </div>
       <div class="tool-top wrap">
@@ -321,7 +322,7 @@ function calcul(el) {
       ${aff === "un" ? `<div class="tool-center">
         ${q && q.k ? `<p class="muted">${CM_TYPES[q.k][0]}</p>` : ""}
         <div class="calc-q">${question()}</div>
-        <div class="pills"><button class="big-btn soft" id="sh" ${q ? "" : "disabled"}>👀 Réponse</button><button class="big-btn" id="nx">Suivant ➜</button></div>
+        <div class="pills"><button class="big-btn soft" id="sh" ${q ? "" : "disabled"}>${picto("eye")} Réponse</button><button class="big-btn" id="nx">Suivant ${picto("arrow-right")}</button></div>
       </div>` : `<div class="tool-center cm-serie cm-${aff}">${centreSerie()}</div>`}`;
   };
   render();
@@ -453,7 +454,7 @@ function pendu(el) {
         <p>Tape le mot à faire deviner (les élèves ne le voient pas).</p>
         <form id="f" class="pills"><input type="password" id="w" class="word-input" autocomplete="off" placeholder="Mot secret" required><button class="big-btn">C'est parti</button></form>
         <p class="muted">ou</p>
-        <div class="pills"><select id="pn" aria-label="Niveau">${NIVS.map((n) => `<option ${n === niv ? "selected" : ""}>${n}</option>`).join("")}</select><button type="button" class="pill" id="hasard">🎲 Mot au hasard</button></div>
+        <div class="pills"><select id="pn" aria-label="Niveau">${NIVS.map((n) => `<option ${n === niv ? "selected" : ""}>${n}</option>`).join("")}</select><button type="button" class="pill" id="hasard">${picto("dices")} Mot au hasard</button></div>
       </div>`;
     el.querySelector("#f").onsubmit = (e) => { e.preventDefault(); const w = el.querySelector("#w").value.trim(); if (w) lancer(w); };
     el.querySelector("#pn").onchange = (e) => { niv = e.target.value; };
@@ -473,10 +474,10 @@ function pendu(el) {
         <svg viewBox="0 0 120 150" class="gallows">${parts.slice(0, wrong.size).join("")}</svg>
         <div class="hang-main">
           <div class="slots">${[...W].map((c, i) => /[A-Z]/.test(c) ? `<span class="slot-l ${lose && !found.has(c) ? "miss" : ""}">${lose ? word[i].toUpperCase() : letters[i]}</span>` : `<span class="slot-sp">${c === " " ? "&nbsp;" : c}</span>`).join("")}</div>
-          ${win ? `<div class="banner ok">Bravo ! 🎉</div>` : lose ? `<div class="banner ko">Perdu… le mot était affiché.</div>` : `<p class="muted">Erreurs : ${wrong.size} / ${MAX}</p>`}
+          ${win ? `<div class="banner ok">Bravo ! ${picto("party-popper")}</div>` : lose ? `<div class="banner ko">Perdu… le mot était affiché.</div>` : `<p class="muted">Erreurs : ${wrong.size} / ${MAX}</p>`}
           <div class="keys rc-keep">${"ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((k) => `<button class="key ${found.has(k) ? "good" : wrong.has(k) ? "bad" : ""}" data-k="${k}" ${found.has(k) || wrong.has(k) || win || lose ? "disabled" : ""}>${k}</button>`).join("")}</div>
-          ${indice ? (voirIndice || win || lose ? `<p class="hang-indice">💡 ${indice.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]))}</p>` : `<button class="pill" id="ind">💡 Indice</button>`) : ""}
-          <div class="pills"><button class="pill" id="new">Nouveau mot</button>${indice ? `<button class="pill" id="hasard">🎲 Autre mot au hasard</button>` : ""}</div>
+          ${indice ? (voirIndice || win || lose ? `<p class="hang-indice">${picto("lightbulb")} ${indice.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]))}</p>` : `<button class="pill" id="ind">${picto("lightbulb")} Indice</button>`) : ""}
+          <div class="pills"><button class="pill" id="new">Nouveau mot</button>${indice ? `<button class="pill" id="hasard">${picto("dices")} Autre mot au hasard</button>` : ""}</div>
         </div>
       </div>`;
   };
@@ -511,18 +512,18 @@ function ardoise(el) {
 }
 
 export const OUTILS = [
-  { id: "minuteur", nom: "Minuteur", icone: "⏳", couleur: "#ffe3a3", desc: "Compte à rebours visuel", mount: minuteur },
-  { id: "tirage", nom: "Tirage au sort", icone: "🎯", couleur: "#ffd0dc", desc: "Désigne un élève au hasard", mount: tirage },
-  { id: "groupes", nom: "Groupes", icone: "🧩", couleur: "#d7ccff", desc: "Forme des groupes au hasard", mount: groupes },
-  { id: "voix", nom: "Niveaux de voix", icone: "🔊", couleur: "#c9ecd4", desc: "Affiche le niveau sonore attendu", mount: voix },
-  { id: "feu", nom: "Feu tricolore", icone: "🚦", couleur: "#ffd7bf", desc: "Rouge, orange, vert", mount: feu },
-  { id: "date", nom: "Date du jour", icone: "📅", couleur: "#cfe6ff", desc: "En français et en anglais, à construire", mount: dateDuJour },
-  { id: "des", nom: "Dés", icone: "🎲", couleur: "#ffe3a3", desc: "De 1 à 6 dés", mount: des },
-  { id: "calcul", nom: "Calcul mental", icone: "🧮", couleur: "#cfe6ff", desc: "Par niveau, du CP au CM2", mount: calcul },
-  { id: "horloge", nom: "Horloge", icone: "🕒", couleur: "#c9ecd4", desc: "Lire l'heure, placer les aiguilles, durées", mount: horloge },
-  { id: "cadre", nom: "Cadre de dix", icone: "🔟", couleur: "#ffd7bf", desc: "Jetons à placer", mount: cadre },
-  { id: "droite", nom: "Droite graduée", icone: "📏", couleur: "#d7ccff", desc: "Graduations, nombres cachés", mount: droite },
-  { id: "fractions", nom: "Barres de fractions", icone: "🍫", couleur: "#ffd0dc", desc: "Comparer des fractions", mount: fractions },
-  { id: "pendu", nom: "Le pendu", icone: "🔤", couleur: "#ffe3a3", desc: "Faire deviner un mot", mount: pendu },
-  { id: "ardoise", nom: "Ardoise", icone: "✏️", couleur: "#c9ecd4", desc: "Dessiner, écrire sur Seyès", mount: ardoise },
+  { id: "minuteur", nom: "Minuteur", icone: picto("hourglass"), couleur: "#ffe3a3", desc: "Compte à rebours visuel", mount: minuteur },
+  { id: "tirage", nom: "Tirage au sort", icone: picto("target"), couleur: "#ffd0dc", desc: "Désigne un élève au hasard", mount: tirage },
+  { id: "groupes", nom: "Groupes", icone: picto("puzzle"), couleur: "#d7ccff", desc: "Forme des groupes au hasard", mount: groupes },
+  { id: "voix", nom: "Niveaux de voix", icone: picto("volume-2"), couleur: "#c9ecd4", desc: "Affiche le niveau sonore attendu", mount: voix },
+  { id: "feu", nom: "Feu tricolore", icone: picto("traffic-cone"), couleur: "#ffd7bf", desc: "Rouge, orange, vert", mount: feu },
+  { id: "date", nom: "Date du jour", icone: picto("calendar"), couleur: "#cfe6ff", desc: "En français et en anglais, à construire", mount: dateDuJour },
+  { id: "des", nom: "Dés", icone: picto("dices"), couleur: "#ffe3a3", desc: "De 1 à 6 dés", mount: des },
+  { id: "calcul", nom: "Calcul mental", icone: picto("calculator"), couleur: "#cfe6ff", desc: "Par niveau, du CP au CM2", mount: calcul },
+  { id: "horloge", nom: "Horloge", icone: picto("clock-3"), couleur: "#c9ecd4", desc: "Lire l'heure, placer les aiguilles, durées", mount: horloge },
+  { id: "cadre", nom: "Cadre de dix", icone: picto("list-ordered"), couleur: "#ffd7bf", desc: "Jetons à placer", mount: cadre },
+  { id: "droite", nom: "Droite graduée", icone: picto("ruler"), couleur: "#d7ccff", desc: "Graduations, nombres cachés", mount: droite },
+  { id: "fractions", nom: "Barres de fractions", icone: picto("square-split-horizontal"), couleur: "#ffd0dc", desc: "Comparer des fractions", mount: fractions },
+  { id: "pendu", nom: "Le pendu", icone: picto("type"), couleur: "#ffe3a3", desc: "Faire deviner un mot", mount: pendu },
+  { id: "ardoise", nom: "Ardoise", icone: picto("pencil"), couleur: "#c9ecd4", desc: "Dessiner, écrire sur Seyès", mount: ardoise },
 ];

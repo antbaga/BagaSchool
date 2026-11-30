@@ -2,6 +2,7 @@
 // Deux outils : « Conjugaison express » (3 jeux en séries de 10) et « Tableau de conjugaison » (étiquettes).
 import { segNiveau, surNiveau, niveauJeux } from "./niveau.js";
 import { glisser } from "./glisser.js";
+import { picto } from "./pictos.js";
 
 const hasard = (n) => Math.floor(Math.random() * n);
 const melange = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = hasard(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -271,10 +272,10 @@ export function saisieJuste(saisie, id, t, pr) {
 // OUTIL 1 : CONJUGAISON EXPRESS
 // =====================================================================
 const JEUX = [
-  { id: "forme", nom: "La bonne forme", icone: "🎯" },
-  { id: "qui", nom: "Qui parle ?", icone: "🗣️" },
-  { id: "temps", nom: "Le bon temps", icone: "⏳" },
-  { id: "course", nom: "Contre la montre", icone: "⏱️" },
+  { id: "forme", nom: "La bonne forme", icone: picto("target") },
+  { id: "qui", nom: "Qui parle ?", icone: picto("message-circle") },
+  { id: "temps", nom: "Le bon temps", icone: picto("hourglass") },
+  { id: "course", nom: "Contre la montre", icone: picto("timer") },
 ];
 
 function express(el) {
@@ -349,18 +350,18 @@ function express(el) {
       return renderCourse(tete);
     }
     if (jeu === "temps" && td.length < 2) {
-      el.innerHTML = tete + `<div class="tool-center"><p class="cj-vide">⏳ Ce jeu compare plusieurs temps : il commence au CE2, quand on travaille le futur, l'imparfait et le passé composé.</p><button class="big-btn" data-niv="CE2">Passer au CE2</button></div>`;
+      el.innerHTML = tete + `<div class="tool-center"><p class="cj-vide">${picto("hourglass")} Ce jeu compare plusieurs temps : il commence au CE2, quand on travaille le futur, l'imparfait et le passé composé.</p><button class="big-btn" data-niv="CE2">Passer au CE2</button></div>`;
       return;
     }
     tete += `<div class="tool-top wrap cj-filtres">
       ${td.length > 1 ? `<span class="cj-lab">Temps</span>${td.map((t) => `<button class="pill ${temps.has(t) ? "on" : ""}" data-t="${t}">${TEMPS[t]}</button>`).join("")}` : `<span class="cj-lab">Temps : ${TEMPS[td[0]]}</span>`}
       ${fd.length > 1 ? `<span class="cj-lab">Verbes</span>${fd.map((g) => `<button class="pill ${familles.has(g) ? "on" : ""}" data-g="${g}">${FAMILLES[g]}</button>`).join("")}` : ""}
-      <button class="pill" id="go">🔀 Nouvelle série</button></div>`;
+      <button class="pill" id="go">${picto("shuffle")} Nouvelle série</button></div>`;
     if (!serie.length) { el.innerHTML = tete + `<div class="tool-center"><p class="cj-vide">Choisis au moins un temps et une famille de verbes${jeu === "temps" ? " (le jeu compare au moins deux temps)" : ""}.</p></div>`; return; }
     if (fini) {
       el.innerHTML = tete + `<div class="tool-center rc-board cj-zone">
-        <div class="cj-score">⭐ ${score} / ${serie.length}</div>
-        ${err.length ? `<p class="cj-revoir-t">À revoir :</p><div class="cj-revoir">${err.map((r) => `<p>${r}</p>`).join("")}</div>` : `<div class="banner ok" data-fete>Aucune erreur ! 🎉</div>`}
+        <div class="cj-score">${picto("star")} ${score} / ${serie.length}</div>
+        ${err.length ? `<p class="cj-revoir-t">À revoir :</p><div class="cj-revoir">${err.map((r) => `<p>${r}</p>`).join("")}</div>` : `<div class="banner ok" data-fete>Aucune erreur ! ${picto("party-popper")}</div>`}
         <button class="big-btn" id="go">Rejouer</button></div>`;
       return;
     }
@@ -375,9 +376,9 @@ function express(el) {
         </div>
         ${!rep ? `<div class="cj-options n${q.options.length}">${q.options.map((o) => `<button class="cj-opt" data-o="${esc(o)}">${esc(o)}</button>`).join("")}</div>`
           : `<div class="banner ${rep.ok ? "ok" : "ko"}">${rep.ok ? ["Bravo !", "Excellent !", "C'est ça !", "Parfait !"][i % 4] : "Oups ! Regarde la bonne réponse."}</div>`}
-        <div class="pills rc-keep">${!rep ? `<button class="pill" id="aide">💡 Aide</button>` : ""}${rep ? `<button class="big-btn" id="suiv">${i < serie.length - 1 ? "Suivant ➜" : "Voir le score"}</button>` : ""}</div>
-        ${(aide && !rep) || (rep && !rep.ok) ? `<div class="cj-aide">${explic(q).map((x) => `<p>💡 ${esc(x)}</p>`).join("")}</div>` : ""}
-        <p class="hint">${i + 1} / ${serie.length} · ⭐ ${score}</p>
+        <div class="pills rc-keep">${!rep ? `<button class="pill" id="aide">${picto("lightbulb")} Aide</button>` : ""}${rep ? `<button class="big-btn" id="suiv">${i < serie.length - 1 ? "Suivant " + picto("arrow-right") + "" : "Voir le score"}</button>` : ""}</div>
+        ${(aide && !rep) || (rep && !rep.ok) ? `<div class="cj-aide">${explic(q).map((x) => `<p>${picto("lightbulb")} ${esc(x)}</p>`).join("")}</div>` : ""}
+        <p class="hint">${i + 1} / ${serie.length} · ${picto("star")} ${score}</p>
       </div>`;
   };
   const resume = (q) => {
@@ -434,8 +435,8 @@ function express(el) {
   };
   // Clavier : on ne redessine pas le champ (le clavier du téléphone reste ouvert), seulement la question et le retour.
   const carteCourse = (q) => `<span class="cj-tps t-${q.t}">${TEMPS[q.t]}</span><p class="cj-phrase"><b class="cj-pronom">${esc(cSaisie === "clavier" ? pronom(q.pr, forme(q.id, q.t, q.pr)) : q.pr)}</b> <span class="cj-trou">?</span> <span class="cj-inf">(${esc(VERBES[q.id].inf)})</span></p>`;
-  const retourCourse = () => !cFb ? "&nbsp;" : cFb.ok ? `<span class="good">✔ ${esc(cFb.bonne)}</span>` : `<span class="bad">✘ ${cFb.choix ? `<s>${esc(cFb.choix)}</s> ➜ ` : ""}${esc(cFb.bonne)}</span>`;
-  const scoreCourse = () => (cEquipes === 2 ? `Équipe ${cEq + 1} · ` : "") + `⭐ ${cScores[cEq]}`;
+  const retourCourse = () => !cFb ? "&nbsp;" : cFb.ok ? `<span class="good">${picto("check")} ${esc(cFb.bonne)}</span>` : `<span class="bad">${picto("x")} ${cFb.choix ? `<s>${esc(cFb.choix)}</s> ${picto("arrow-right")} ` : ""}${esc(cFb.bonne)}</span>`;
+  const scoreCourse = () => (cEquipes === 2 ? `Équipe ${cEq + 1} · ` : "") + `${picto("star")} ${cScores[cEq]}`;
   const ecrireCourse = (passe = false) => {
     const inp = el.querySelector(".cj-saisie"); if (cPhase !== "joue" || !cQ || !inp) return;
     const val = inp.value;
@@ -464,7 +465,7 @@ function express(el) {
   const renderCourse = (tete) => {
     const reglages = `<div class="tool-top wrap cj-c-reglages">
       <div class="seg" role="group" aria-label="Durée">${DUREES_COURSE.map((d) => `<button type="button" data-cduree="${d}" class="${d === cDuree ? "on" : ""}">${d} s</button>`).join("")}</div>
-      <div class="seg" role="group" aria-label="Façon de répondre"><button type="button" data-csaisie="toucher" class="${cSaisie === "toucher" ? "on" : ""}">👆 Toucher</button><button type="button" data-csaisie="clavier" class="${cSaisie === "clavier" ? "on" : ""}">⌨️ Écrire</button></div>
+      <div class="seg" role="group" aria-label="Façon de répondre"><button type="button" data-csaisie="toucher" class="${cSaisie === "toucher" ? "on" : ""}">${picto("pointer")} Toucher</button><button type="button" data-csaisie="clavier" class="${cSaisie === "clavier" ? "on" : ""}">⌨️ Écrire</button></div>
       <div class="seg" role="group" aria-label="Joueurs"><button type="button" data-ceq="1" class="${cEquipes === 1 ? "on" : ""}">1 joueur</button><button type="button" data-ceq="2" class="${cEquipes === 2 ? "on" : ""}">2 équipes</button></div></div>`;
     if (!candCourse().length) { el.innerHTML = tete + reglages + `<div class="tool-center"><p class="cj-vide">Choisis au moins un temps et une famille de verbes.</p></div>`; return; }
     const rec = recordDe();
@@ -475,9 +476,9 @@ function express(el) {
           <div class="cj-chrono gros" style="--p:1"><b>${cDuree}</b><small>secondes</small></div>
           ${entre ? `<p class="cj-c-titre">Équipe 1 : <b>${cScores[0]}</b> ${cScores[0] > 1 ? "bonnes réponses" : "bonne réponse"}.</p><p class="cj-c-titre e1">À l'équipe 2 !</p>`
             : `<p class="cj-c-titre">${cSaisie === "clavier" ? "Écris" : "Trouve"} un maximum de formes conjuguées en <b>${cDuree} secondes</b>${cEquipes === 2 ? " : l'équipe 1, puis l'équipe 2" : ""} !</p>`}
-          ${rec ? `<p class="cj-c-record">🏆 Record ${niv} (${cDuree} s, ${cSaisie === "clavier" ? "écrit" : "toucher"}) : <b>${rec}</b></p>` : ""}
+          ${rec ? `<p class="cj-c-record">${picto("trophy")} Record ${niv} (${cDuree} s, ${cSaisie === "clavier" ? "écrit" : "toucher"}) : <b>${rec}</b></p>` : ""}
         </div>
-        <button type="button" class="big-btn cj-c-go" id="cGo">▶ ${entre ? "Équipe 2, partez !" : "Partez !"}</button>
+        <button type="button" class="big-btn cj-c-go" id="cGo">${picto("play")} ${entre ? "Équipe 2, partez !" : "Partez !"}</button>
       </div>`;
       return;
     }
@@ -486,11 +487,11 @@ function express(el) {
       const juste = cScores[0] + cScores[1], total = cNb[0] + cNb[1];
       el.innerHTML = tete + reglages + `<div class="tool-center rc-board cj-zone cj-course">
         ${deux ? `<div class="cj-c-duel"><div class="e0 ${gagne === 0 ? "gagne" : ""}"><span>Équipe 1</span><b class="cj-score">${cScores[0]}</b></div><div class="e1 ${gagne === 1 ? "gagne" : ""}"><span>Équipe 2</span><b class="cj-score">${cScores[1]}</b></div></div>
-          <div class="banner ok" ${cRecord ? "" : gagne >= 0 ? "data-fete" : ""}>${gagne < 0 ? "Égalité ! 🤝" : `L'équipe ${gagne + 1} gagne ! 🎉`}</div>`
-        : `<div class="cj-score">⭐ ${cScores[0]}</div><p class="cj-c-titre">${cScores[0] > 1 ? "bonnes réponses" : "bonne réponse"} en ${cDuree} secondes${total - juste ? ` · ${total - juste} erreur${total - juste > 1 ? "s" : ""}` : ""}</p>`}
-        ${cRecord ? `<div class="banner ok cj-c-nouveau" data-fete>🏆 Nouveau record : ${cRecord} !${cAncien ? ` (avant : ${cAncien})` : ""}</div>` : rec ? `<p class="cj-c-record">🏆 Record : <b>${rec}</b></p>` : ""}
-        ${l.length ? `<p class="cj-revoir-t">À revoir :</p><div class="cj-revoir cj-c-revoir">${l.map((x) => `<p>${x}</p>`).join("")}</div>` : total ? `<div class="banner ok">Aucune erreur ! 🎉</div>` : ""}
-        <div class="pills rc-keep"><button type="button" class="big-btn" id="cRejouer">↻ Rejouer</button></div>
+          <div class="banner ok" ${cRecord ? "" : gagne >= 0 ? "data-fete" : ""}>${gagne < 0 ? "Égalité ! " + picto("handshake") + "" : `L'équipe ${gagne + 1} gagne ! ${picto("party-popper")}`}</div>`
+        : `<div class="cj-score">${picto("star")} ${cScores[0]}</div><p class="cj-c-titre">${cScores[0] > 1 ? "bonnes réponses" : "bonne réponse"} en ${cDuree} secondes${total - juste ? ` · ${total - juste} erreur${total - juste > 1 ? "s" : ""}` : ""}</p>`}
+        ${cRecord ? `<div class="banner ok cj-c-nouveau" data-fete>${picto("trophy")} Nouveau record : ${cRecord} !${cAncien ? ` (avant : ${cAncien})` : ""}</div>` : rec ? `<p class="cj-c-record">${picto("trophy")} Record : <b>${rec}</b></p>` : ""}
+        ${l.length ? `<p class="cj-revoir-t">À revoir :</p><div class="cj-revoir cj-c-revoir">${l.map((x) => `<p>${x}</p>`).join("")}</div>` : total ? `<div class="banner ok">Aucune erreur ! ${picto("party-popper")}</div>` : ""}
+        <div class="pills rc-keep"><button type="button" class="big-btn" id="cRejouer">${picto("rotate-cw")} Rejouer</button></div>
       </div>`;
       return;
     }
@@ -500,15 +501,15 @@ function express(el) {
       <div class="cj-c-barre">
         <div class="cj-chrono" style="--p:${(reste() / cDuree).toFixed(4)}"><b>${Math.ceil(reste())}</b></div>
         <span class="cj-c-score ${deux ? `e${cEq}` : ""}">${scoreCourse()}</span>
-        <button type="button" class="pill cj-c-stop rc-keep" id="cStop" aria-label="Arrêter la partie">⏹ Arrêter</button>
+        <button type="button" class="pill cj-c-stop rc-keep" id="cStop" aria-label="Arrêter la partie">${picto("square")} Arrêter</button>
       </div>
       <p class="cj-consigne">${cSaisie === "clavier" ? "Écris le verbe conjugué, puis Entrée." : "Touche la bonne forme, vite !"}</p>
       <div class="cj-carte cj-c-carte">${carteCourse(q)}</div>
       ${cSaisie === "toucher"
         ? `<div class="cj-options n${q.options.length}">${q.options.map((o) => `<button type="button" class="cj-opt ${cFb ? (o === q.bonne ? "good" : o === cFb.choix ? "bad" : "pale") : ""}" data-o="${esc(o)}">${esc(o)}</button>`).join("")}</div>`
         : `<div class="cj-c-ecrire"><input class="cj-saisie" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Le verbe conjugué" data-mv-ignore>
-            <button type="button" class="big-btn" id="cValide" data-garde>✔</button></div>
-          <div class="cj-accents" role="group" aria-label="Accents">${ACCENTS.map((a) => `<button type="button" data-acc="${a}" data-garde>${a}</button>`).join("")}<button type="button" class="cj-c-passe" id="cPasse" data-garde>Passer ➜</button></div>
+            <button type="button" class="big-btn" id="cValide" data-garde>${picto("check")}</button></div>
+          <div class="cj-accents" role="group" aria-label="Accents">${ACCENTS.map((a) => `<button type="button" data-acc="${a}" data-garde>${a}</button>`).join("")}<button type="button" class="cj-c-passe" id="cPasse" data-garde>Passer ${picto("arrow-right")}</button></div>
           <p class="cj-retour">${retourCourse()}</p>`}
     </div>`;
   };
@@ -613,12 +614,12 @@ function tableau(el) {
     el.innerHTML = `
       <div class="tool-top wrap">${segNiveau(niv)}
         <label class="cj-sel">Verbe <select id="tv">${verbes().map((id) => `<option value="${id}" ${id === vid ? "selected" : ""}>${esc(VERBES[id].inf)}</option>`).join("")}</select></label>
-        <button class="pill" id="hasard">🎲 Au hasard</button></div>
+        <button class="pill" id="hasard">${picto("dices")} Au hasard</button></div>
       <div class="tool-top wrap">
         <div class="seg">${tempsVerbe().map((x) => `<button data-t="${x}" class="${x === t ? "on" : ""}">${TEMPS[x]}</button>`).join("")}</div>
         <div class="seg"><button data-mode="formes" class="${mode === "formes" ? "on" : ""}">Formes entières</button><button data-mode="term" class="${mode === "term" ? "on" : ""}">Terminaisons</button></div>
         <div class="seg"><button data-cache="tout" class="${cache === "tout" ? "on" : ""}">Tout cacher</button><button data-cache="partiel" class="${cache === "partiel" ? "on" : ""}">Quelques cases</button></div>
-        <button class="pill ${intrus ? "on" : ""}" id="intrus">🙈 Intrus</button>
+        <button class="pill ${intrus ? "on" : ""}" id="intrus">${picto("eye-off")} Intrus</button>
       </div>
       ${mode === "term" && !term ? `<p class="hint cj-note">Pour ce verbe à ce temps, la coupe radical / terminaison n'est pas régulière : on travaille avec les formes entières.</p>` : ""}
       <div class="tool-center rc-board cj-tab-zone">
@@ -631,8 +632,8 @@ function tableau(el) {
           return `<span class="cj-pr">${esc(c.lab)}</span><span class="cj-f">${c.rad ? `<span class="cj-rad">${esc(c.rad)}</span>` : ""}${fente}</span>`;
         }).join("")}</div>`).join("")}</div>
         <div class="cj-banque">${banque.map((b, k) => (b.pris || sol ? "" : `<button class="cj-etq ${sel === k ? "sel" : ""}" data-e="${k}">${esc(b.txt)}</button>`)).join("") || (sol ? "" : `<span class="hint">Toutes les étiquettes sont placées.</span>`)}</div>
-        ${verif && !sol ? `<div class="banner ${justes === tous.length ? "ok" : "ko"}">${justes === tous.length ? "Bravo, le tableau est juste ! 🎉" : `${justes} / ${tous.length} : regarde les cases en rouge.`}</div>` : ""}
-        <div class="pills rc-keep"><button class="pill" id="verif">✅ Vérifier</button><button class="pill" id="sol">👀 Solution</button><button class="pill" id="eff">↺ Recommencer</button></div>
+        ${verif && !sol ? `<div class="banner ${justes === tous.length ? "ok" : "ko"}">${justes === tous.length ? "Bravo, le tableau est juste ! " + picto("party-popper") + "" : `${justes} / ${tous.length} : regarde les cases en rouge.`}</div>` : ""}
+        <div class="pills rc-keep"><button class="pill" id="verif">${picto("circle-check")} Vérifier</button><button class="pill" id="sol">${picto("eye")} Solution</button><button class="pill" id="eff">${picto("rotate-ccw")} Recommencer</button></div>
         <p class="hint">Touche une étiquette puis une case, ou fais-la glisser.</p>
       </div>`;
   };
@@ -663,6 +664,6 @@ function tableau(el) {
 }
 
 export const CONJUGAISON = [
-  { id: "conjugaison", nom: "Conjugaison express", icone: "🎯", couleur: "#cfe8ff", desc: "La bonne forme, Qui parle ?, Le bon temps, Contre la montre : par niveau", mount: express },
-  { id: "conj-tableau", nom: "Tableau de conjugaison", icone: "📋", couleur: "#e4dcff", desc: "Compléter le tableau avec des étiquettes : formes ou terminaisons", mount: tableau },
+  { id: "conjugaison", nom: "Conjugaison express", icone: picto("target"), couleur: "#cfe8ff", desc: "La bonne forme, Qui parle ?, Le bon temps, Contre la montre : par niveau", mount: express },
+  { id: "conj-tableau", nom: "Tableau de conjugaison", icone: picto("clipboard-list"), couleur: "#e4dcff", desc: "Compléter le tableau avec des étiquettes : formes ou terminaisons", mount: tableau },
 ];

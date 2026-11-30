@@ -19,7 +19,7 @@ export const POLICES = [
   ["arrondie", "Arrondie", '"Nunito", sans-serif'],
 ];
 const TAILLES_TEXTE = [["Petite", 26], ["Moyenne", 38], ["Grande", 56], ["Très grande", 80]];
-const FORMES = [["trait", picto("ruler"), "Trait à la règle (souligner, barrer)"], ["ellipse", picto("circle"), "Entourer"], ["rect", "▭", "Encadrer"], ["fleche", "➜", "Flèche"]];
+const FORMES = [["trait", picto("ruler"), "Trait à la règle (souligner, barrer)"], ["ellipse", picto("circle"), "Entourer"], ["rect", "▭", "Encadrer"], ["fleche", picto("arrow-right"), "Flèche"]];
 const REF = 1000;
 
 const r1 = (v) => Math.round(v * 10) / 10;

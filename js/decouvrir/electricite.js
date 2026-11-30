@@ -5,6 +5,7 @@
 // DEL = diode à seuil, interrupteur fermé et fils = liaison parfaite). Court-circuit = bornes d'une pile reliées sans rien entre elles.
 import { esc, shuffle, niveauxHTML, niveauMemo, bravo, dragEtiquettes, clicApresDrag, scoreHTML } from "./kit.js";
 import { SYMBOLES, OBJETS, ICONES, DANGERS } from "../data/decouvrir/elec-donnees.js";
+import { picto } from "../pictos.js";
 
 // ---------- Grille ----------
 const S = 100, M = 50, COLS = 8, ROWS = 5, VW = COLS * S + 2 * M, VH = ROWS * S + 2 * M;
@@ -265,7 +266,7 @@ function svgCircuit(st, sim, vue, cls = "") {
 
 // ---------- Carte « Danger » (commune) ----------
 const dangerHTML = () => `<div class="el-danger" role="dialog" aria-label="Les dangers de l'électricité"><div class="el-danger-box"><button class="el-x rc-keep" data-act="danger-x" aria-label="Fermer">✕</button>
-  <h3>⚠️ L'électricité, c'est dangereux !</h3><ul>${DANGERS.map(([i, t]) => `<li><span>${i}</span><p>${t}</p></li>`).join("")}</ul></div></div>`;
+  <h3>${picto("triangle-alert")} L'électricité, c'est dangereux !</h3><ul>${DANGERS.map(([i, t]) => `<li><span>${i}</span><p>${t}</p></li>`).join("")}</ul></div></div>`;
 const ouvrirDanger = (el) => { const r = el.querySelector(".el-root"); if (!r.querySelector(".el-danger")) r.insertAdjacentHTML("beforeend", dangerHTML()); };
 const fermerDanger = (el) => el.querySelector(".el-danger")?.remove();
 
@@ -372,15 +373,15 @@ function mountCircuits(el, modeInit) {
 
   el.innerHTML = `<div class="el-root">
     <div class="tool-top el-top">${niveauxHTML(NIVS, niv.get())}
-      <div class="seg el-mode" role="group" aria-label="Mode"><button data-mode="atelier">🔧 Atelier libre</button><button data-mode="defis">🏆 Défis</button></div>
-      <button class="pill rc-keep" data-act="danger">⚠️ Dangers</button></div>
+      <div class="seg el-mode" role="group" aria-label="Mode"><button data-mode="atelier">${picto("wrench")} Atelier libre</button><button data-mode="defis">${picto("trophy")} Défis</button></div>
+      <button class="pill rc-keep" data-act="danger">${picto("triangle-alert")} Dangers</button></div>
     <div class="explore el-explore">
       <div class="explore-main el-main rc-board">
         <div class="el-consigne" hidden></div>
         <div class="el-bar"><div class="el-pal"></div>
-          <div class="el-outils"><div class="seg el-vue rc-keep" role="group" aria-label="Vue"><button data-vue="reel">📷 Réaliste</button><button data-vue="schema">✏️ Schéma</button></div>
-            <button class="el-ou" data-act="gomme" title="Gomme : touche un fil ou un composant pour l'enlever">🧽 Gomme</button><button class="el-ou" data-act="annuler" title="Annuler">↶</button><button class="el-ou" data-act="vider" title="Tout effacer">🗑️</button></div></div>
-        <div class="el-defi-bar" hidden><button class="big-btn" data-act="verifier">✔ Vérifier</button><button class="pill" data-act="solution">💡 Solution</button><button class="pill" data-act="recommencer">↺ Recommencer</button><button class="pill" data-act="suivant">Défi suivant →</button></div>
+          <div class="el-outils"><div class="seg el-vue rc-keep" role="group" aria-label="Vue"><button data-vue="reel">${picto("camera")} Réaliste</button><button data-vue="schema">${picto("pencil")} Schéma</button></div>
+            <button class="el-ou" data-act="gomme" title="Gomme : touche un fil ou un composant pour l'enlever">${picto("eraser")} Gomme</button><button class="el-ou" data-act="annuler" title="Annuler">↶</button><button class="el-ou" data-act="vider" title="Tout effacer">${picto("trash-2")}</button></div></div>
+        <div class="el-defi-bar" hidden><button class="big-btn" data-act="verifier">${picto("check")} Vérifier</button><button class="pill" data-act="solution">${picto("lightbulb")} Solution</button><button class="pill" data-act="recommencer">${picto("rotate-ccw")} Recommencer</button><button class="pill" data-act="suivant">Défi suivant →</button></div>
         <div class="el-zone"><div class="el-alerte" aria-live="polite"></div><svg class="el-svg" viewBox="0 0 ${VW} ${VH}" role="img" aria-label="Établi : circuit électrique"></svg><div class="el-actions"></div></div>
         <p class="el-aide"></p>
       </div>
@@ -424,14 +425,14 @@ function mountCircuits(el, modeInit) {
     sim = simuler(st);
     let grille = false;
     st.comps.forEach((c) => { const r = sim.c[c.id]; if (c.t === "lampe" && !c.grille && Math.abs(r.V) > 7) { c.grille = grille = true; } if (c.t === "del" && !c.grille && r.I > 0.12) { c.grille = grille = true; } });
-    if (grille) { flash = "💥 Trop de piles : ça a grillé ! Touche le composant grillé pour le changer."; sim = simuler(st); sauver(); }
+    if (grille) { flash = "" + picto("bomb") + " Trop de piles : ça a grillé ! Touche le composant grillé pour le changer."; sim = simuler(st); sauver(); }
     svg.classList.toggle("schema", vue === "schema"); svg.classList.toggle("gomme", gomme);
     svg.innerHTML = dessinPlateau(st, sim, vue, { sel, selFil, pending, placing, survol, courant });
     // alertes
     const al = [];
-    if (sim.cc) al.push(`<div class="el-al rouge">⚡ <b>Court-circuit !</b> Les deux bornes d'une pile sont reliées sans rien entre elles. La pile chauffe et s'abîme : enlève le fil en trop.</div>`);
+    if (sim.cc) al.push(`<div class="el-al rouge">${picto("zap")} <b>Court-circuit !</b> Les deux bornes d'une pile sont reliées sans rien entre elles. La pile chauffe et s'abîme : enlève le fil en trop.</div>`);
     const courts = st.comps.filter((c) => sim.c[c.id]?.court && !TYPES[c.t]?.V && c.t !== "inter" && TYPES[c.t]);
-    if (courts.length && !sim.cc) al.push(`<div class="el-al orange">⚠️ ${courts.map((c) => esc(nomNum(c))).join(", ")} : court-circuité${courts.length > 1 ? "s" : ""}. Le courant passe par le fil d'à côté au lieu de traverser le composant.</div>`);
+    if (courts.length && !sim.cc) al.push(`<div class="el-al orange">${picto("triangle-alert")} ${courts.map((c) => esc(nomNum(c))).join(", ")} : court-circuité${courts.length > 1 ? "s" : ""}. Le courant passe par le fil d'à côté au lieu de traverser le composant.</div>`);
     if (flash) { al.push(`<div class="el-al info">${flash}</div>`); flash = ""; }
     $(".el-alerte").innerHTML = al.join("");
     // actions sur la sélection
@@ -439,13 +440,13 @@ function mountCircuits(el, modeInit) {
     let act = "";
     if (c) {
       const b = [];
-      if (c.t === "inter") b.push(`<button data-act="basculer">${c.ouvert ? "🔒 Fermer" : "🔓 Ouvrir"}</button>`);
-      if (c.t === "lampe") b.push(c.grille ? `<button data-act="reparer">💡 Changer l'ampoule</button>` : `<button data-act="visser">${c.devisse ? "🔩 Visser" : "🔧 Dévisser"}</button>`);
-      if (c.t === "del" && c.grille) b.push(`<button data-act="reparer">💡 Changer la DEL</button>`);
+      if (c.t === "inter") b.push(`<button data-act="basculer">${c.ouvert ? "" + picto("lock") + " Fermer" : "" + picto("lock-open") + " Ouvrir"}</button>`);
+      if (c.t === "lampe") b.push(c.grille ? `<button data-act="reparer">${picto("lightbulb")} Changer l'ampoule</button>` : `<button data-act="visser">${c.devisse ? "" + picto("wrench") + " Visser" : "" + picto("wrench") + " Dévisser"}</button>`);
+      if (c.t === "del" && c.grille) b.push(`<button data-act="reparer">${picto("lightbulb")} Changer la DEL</button>`);
       if (TYPES[c.t]?.V || c.t === "del" || c.t === "moteur") b.push(`<button data-act="retourner">⇄ Retourner</button>`);
-      b.push(`<button data-act="retirer">🗑️ Retirer</button>`);
+      b.push(`<button data-act="retirer">${picto("trash-2")} Retirer</button>`);
       act = `<b>${esc(nomNum(c))}</b>${b.join("")}<button data-act="desel" aria-label="Fermer">✕</button>`;
-    } else if (selFil) act = `<b>Fil</b><button data-act="retirer-fil">🗑️ Retirer ce fil</button><button data-act="desel" aria-label="Fermer">✕</button>`;
+    } else if (selFil) act = `<b>Fil</b><button data-act="retirer-fil">${picto("trash-2")} Retirer ce fil</button><button data-act="desel" aria-label="Fermer">✕</button>`;
     $(".el-actions").innerHTML = act; $(".el-actions").hidden = !act;
     $(".el-aide").innerHTML = placing ? `Touche un emplacement pour poser : <b>${esc(TYPES[placing].nom)}</b>. <button class="pill" data-act="annuler-pose">Annuler</button>` : pending ? "Touche une autre borne pour tirer le fil." : gomme ? "Gomme : touche un fil ou un composant pour l'enlever." : "Touche une borne (un point) puis une autre pour tirer un fil · Glisse un composant sur un fil pour l'y insérer · Touche un composant pour l'utiliser.";
     $(".el-pal").querySelectorAll("[data-t]").forEach((b) => b.classList.toggle("on", b.dataset.t === placing));
@@ -457,14 +458,14 @@ function mountCircuits(el, modeInit) {
     const card = $(".el-card"), n = niv.get();
     if (mode === "defis") {
       const l = defisNiv();
-      card.innerHTML = `<h3>🏆 Défis ${n}</h3><ol class="el-defis">${l.map((d) => `<li><button data-defi="${d.id}" class="${d === defi ? "on" : ""}">${faits.has(d.id) ? "✅" : "⬜"} ${esc(d.titre)}</button></li>`).join("")}</ol>
-        ${retour ? `<p class="el-retour ${retour.ok ? "ok" : "ko"}">${retour.ok ? "✅ " : "🤔 "}${esc(retour.msg)}</p>` : `<p class="muted">Construis, puis touche <b>Vérifier</b>.</p>`}
+      card.innerHTML = `<h3>${picto("trophy")} Défis ${n}</h3><ol class="el-defis">${l.map((d) => `<li><button data-defi="${d.id}" class="${d === defi ? "on" : ""}">${faits.has(d.id) ? picto("circle-check") : "⬜"} ${esc(d.titre)}</button></li>`).join("")}</ol>
+        ${retour ? `<p class="el-retour ${retour.ok ? "ok" : "ko"}">${retour.ok ? "" + picto("circle-check") + " " : "" + picto("circle-help") + " "}${esc(retour.msg)}</p>` : `<p class="muted">Construis, puis touche <b>Vérifier</b>.</p>`}
         <p class="muted el-astuce">${defi?.p?.length === 0 ? "Pas de nouveau composant : modifie ce qui est déjà là (touche un composant, retire un fil…)." : "Touche une borne puis une autre pour tirer un fil."}</p>`;
       return;
     }
     const pertinents = st.comps.filter((c) => TYPES[c.t]);
     const ferme = pertinents.some((c) => !TYPES[c.t].V && c.t !== "inter" && sim.c[c.id]?.marche);
-    const etat = !st.comps.some((c) => TYPES[c.t]?.V) ? "Pose une pile : c'est elle qui fournit l'énergie." : sim.cc ? "⚡ Court-circuit !" : ferme ? "✅ Circuit fermé : le courant circule." : "⭕ Circuit ouvert : le courant ne circule pas.";
+    const etat = !st.comps.some((c) => TYPES[c.t]?.V) ? "Pose une pile : c'est elle qui fournit l'énergie." : sim.cc ? "" + picto("zap") + " Court-circuit !" : ferme ? "" + picto("circle-check") + " Circuit fermé : le courant circule." : "" + picto("circle") + " Circuit ouvert : le courant ne circule pas.";
     const astuces = {
       CE1: ["Pour qu'une lampe brille, il faut une boucle fermée : pile → fil → lampe → fil → pile.", "Un interrupteur ouvert coupe la boucle : la lampe s'éteint."],
       CE2: ["Le moteur tourne dans l'autre sens si on retourne la pile.", "Si un fil relie directement les deux bornes de la pile, c'est un court-circuit : danger !"],
@@ -482,7 +483,7 @@ function mountCircuits(el, modeInit) {
     el.querySelectorAll(".el-vue button").forEach((b) => b.classList.toggle("on", b.dataset.vue === vue));
     $(".el-pal").innerHTML = palette().map((t) => `<button class="el-pal-b" data-t="${t}" title="${esc(TYPES[t].nom)}">${mini(t, vue)}<span>${esc(TYPES[t].nom)}</span></button>`).join("") || `<span class="muted">Modifie le circuit existant.</span>`;
     const cons = $(".el-consigne"); cons.hidden = mode !== "defis"; $(".el-defi-bar").hidden = mode !== "defis";
-    if (defi) cons.innerHTML = `🏆 <b>${esc(defi.titre)}</b> — ${esc(defi.consigne)}`;
+    if (defi) cons.innerHTML = `${picto("trophy")} <b>${esc(defi.titre)}</b> — ${esc(defi.consigne)}`;
     rendu();
   };
 
@@ -639,8 +640,8 @@ function mountSymboles(el) {
   let mode = "explorer", cur = "pile", dragFin = null;
   let q = null, trou = null;
   el.innerHTML = `<div class="el-root"><div class="tool-top el-top">${niveauxHTML(NIVS, niv.get())}
-      <div class="seg el-mode" role="group" aria-label="Mode"><button data-mode="explorer">🔎 Explorer</button><button data-mode="associer">🧩 Associer</button><button data-mode="quiz">❓ Quiz</button><button data-mode="completer">✏️ Compléter le schéma</button></div>
-      <button class="pill rc-keep" data-act="danger">⚠️ Dangers</button></div>
+      <div class="seg el-mode" role="group" aria-label="Mode"><button data-mode="explorer">${picto("search")} Explorer</button><button data-mode="associer">${picto("puzzle")} Associer</button><button data-mode="quiz">${picto("circle-help")} Quiz</button><button data-mode="completer">${picto("pencil")} Compléter le schéma</button></div>
+      <button class="pill rc-keep" data-act="danger">${picto("triangle-alert")} Dangers</button></div>
     <div class="el-sym-corps"></div></div>`;
   const corps = el.querySelector(".el-sym-corps");
   const dragFini = () => { dragFin?.(); dragFin = null; };
@@ -665,7 +666,7 @@ function mountSymboles(el) {
       <div class="el-assoc rc-board"><div class="el-as-cartes">${ks.map((k) => `<div class="el-as-carte"><div class="el-as-img">${dessinSym(k, n === "CE2" ? "reel" : "schema")}</div>
         <div class="el-slot-h" data-cible="nom:${k}">${posee("nom:" + k)}</div>${triple ? `<div class="el-slot-h obj" data-cible="obj:${k}">${posee("obj:" + k)}</div>` : ""}</div>`).join("")}</div>
         <div class="dk-banque el-banque">${etqs.filter((e) => !placement[e.id]).map(etq).join("")}</div>
-        <div class="tool-top"><button class="big-btn" data-act="verifier">✔ Vérifier</button><button class="pill" data-act="solution">💡 Solution</button><button class="pill" data-act="recommencer">↺ Recommencer</button></div><div class="el-res"></div></div>`;
+        <div class="tool-top"><button class="big-btn" data-act="verifier">${picto("check")} Vérifier</button><button class="pill" data-act="solution">${picto("lightbulb")} Solution</button><button class="pill" data-act="recommencer">${picto("rotate-ccw")} Recommencer</button></div><div class="el-res"></div></div>`;
     corps._etqs = etqs;
     dragFin = dragEtiquettes(corps, { onPose: (b, c) => poserEtq(b.dataset.etq, c.dataset.cible) });
   };
@@ -691,12 +692,12 @@ function mountSymboles(el) {
     renduQuiz();
   };
   const renduQuiz = () => {
-    if (q.i >= q.n) { corps.innerHTML = `<div class="el-quiz rc-board center"><h3>Terminé !</h3>${scoreHTML(q.ok, q.n)}<button class="big-btn" data-act="rejouer">↺ Rejouer</button></div>`; if (q.ok === q.n) bravo(el, "Parfait !"); return; }
+    if (q.i >= q.n) { corps.innerHTML = `<div class="el-quiz rc-board center"><h3>Terminé !</h3>${scoreHTML(q.ok, q.n)}<button class="big-btn" data-act="rejouer">${picto("rotate-ccw")} Rejouer</button></div>`; if (q.ok === q.n) bravo(el, "Parfait !"); return; }
     const enonce = q.ty === "s2n" ? `<p class="el-q-t">Quel est ce symbole ?</p>${dessinSym(q.k, "schema")}` : q.ty === "n2s" ? `<p class="el-q-t">Quel est le symbole de :</p><div class="quiz-target">${esc(SYM[q.k].nom)}</div>` : `<p class="el-q-t">Quel est le symbole de cet objet ?</p>${dessinSym(q.k, "reel")}`;
     const cl = (c) => (q.rep ? (c === q.k ? "good" : c === q.rep ? "bad" : "") : "");
     corps.innerHTML = `<div class="el-quiz rc-board"><div class="el-q-head"><span>Question ${q.i + 1} / ${q.n}</span><span>Score : <b>${q.ok}</b></span></div><div class="el-q-enonce">${enonce}</div>
       <div class="el-q-choix ${q.ty === "s2n" ? "noms" : "syms"}">${q.choix.map((c) => `<button class="el-q-b ${cl(c)}" data-rep="${c}" ${q.rep ? "disabled" : ""}>${q.ty === "s2n" ? esc(SYM[c].nom) : dessinSym(c, "schema")}</button>`).join("")}</div>
-      ${q.rep ? `<p class="el-retour ${q.rep === q.k ? "ok" : "ko"}">${q.rep === q.k ? "✅ Oui !" : `❌ C'était : ${esc(SYM[q.k].nom)}.`} ${esc(SYM[q.k].sym)}</p><div class="center"><button class="big-btn" data-act="qsuivant">Suivant →</button></div>` : ""}</div>`;
+      ${q.rep ? `<p class="el-retour ${q.rep === q.k ? "ok" : "ko"}">${q.rep === q.k ? "" + picto("circle-check") + " Oui !" : `${picto("circle-x")} C'était : ${esc(SYM[q.k].nom)}.`} ${esc(SYM[q.k].sym)}</p><div class="center"><button class="big-btn" data-act="qsuivant">Suivant →</button></div>` : ""}</div>`;
   };
 
   // Compléter le schéma
@@ -717,7 +718,7 @@ function mountSymboles(el) {
     corps.innerHTML = `<div class="el-trou-zone rc-board"><div class="el-q-head"><span>Schéma ${(tIdx % l.length) + 1} / ${l.length}</span><span>Score : <b>${tScore}</b> / ${tFait}</span></div>
       <p class="el-q-t">${esc(t.consigne)}</p>${svgCircuit(st, s, "schema", rep ? (rep === bon ? "ok" : "ko") : "")}
       <div class="el-q-choix syms">${trou.ordre.map((k) => `<button class="dk-etq el-q-b ${rep ? (k === bon ? "good" : k === rep ? "bad" : "") : ""}" data-etq="${k}" data-rep="${k}" ${rep ? "disabled" : ""} aria-label="symbole">${dessinChoix(k, "schema")}</button>`).join("")}</div>
-      ${rep ? `<p class="el-retour ${rep === bon ? "ok" : "ko"}">${rep === bon ? "✅ Bravo, le schéma est complet !" : "❌ Ce n'est pas ce symbole. La bonne réponse est entourée en vert."}</p><div class="center"><button class="big-btn" data-act="tsuivant">Schéma suivant →</button></div>` : `<p class="muted center">Glisse le bon symbole dans la case « ? », ou touche-le.</p>`}</div>`;
+      ${rep ? `<p class="el-retour ${rep === bon ? "ok" : "ko"}">${rep === bon ? "" + picto("circle-check") + " Bravo, le schéma est complet !" : "" + picto("circle-x") + " Ce n'est pas ce symbole. La bonne réponse est entourée en vert."}</p><div class="center"><button class="big-btn" data-act="tsuivant">Schéma suivant →</button></div>` : `<p class="muted center">Glisse le bon symbole dans la case « ? », ou touche-le.</p>`}</div>`;
     if (!rep) dragFin = dragEtiquettes(corps, { onPose: (b) => repondreTrou(b.dataset.etq) });
   };
   const repondreTrou = (k) => { if (trou.rep) return; trou.rep = k; tFait++; if (k === trou.bon) tScore++; renduTrou(); };
@@ -786,8 +787,8 @@ function mountConducteurs(el) {
   let mode = "tester", obj = null, testes = new Map(), choix = {}, choisi = null, dragFin = null;
   const objets = () => OBJETS.filter((o) => o.n <= NIVS.indexOf(niv.get()));
   el.innerHTML = `<div class="el-root"><div class="tool-top el-top">${niveauxHTML(NIVS, niv.get())}
-      <div class="seg el-mode" role="group" aria-label="Mode"><button data-mode="tester">🔦 Tester</button><button data-mode="classer">🗂️ Classer</button></div>
-      <button class="pill rc-keep" data-act="danger">⚠️ Dangers</button></div><div class="el-cond-corps"></div></div>`;
+      <div class="seg el-mode" role="group" aria-label="Mode"><button data-mode="tester">${picto("flashlight")} Tester</button><button data-mode="classer">${picto("folder-kanban")} Classer</button></div>
+      <button class="pill rc-keep" data-act="danger">${picto("triangle-alert")} Dangers</button></div><div class="el-cond-corps"></div></div>`;
   const corps = el.querySelector(".el-cond-corps");
   const dragFini = () => { dragFin?.(); dragFin = null; };
   const etq = (o, cls = "") => `<button class="dk-etq el-obj ${cls}" data-etq="${o.id}">${icone(o, 34)}<span>${esc(o.nom)}</span></button>`;
@@ -800,11 +801,11 @@ function mountConducteurs(el) {
         <div class="el-verdict ${obj ? (obj.c ? "ok" : "ko") : ""}">${obj ? `${icone(obj, 30)} <span><b>${esc(obj.nom)}</b> (${esc(obj.mat)}) : ${verdict(obj)}</span>` : "Glisse un objet entre les pinces, ou touche-le."}</div>
         <div class="dk-banque el-objets">${l.map((o) => etq(o, (obj?.id === o.id ? "on " : "") + (testes.has(o.id) ? "vu" : ""))).join("")}</div></div>
       <aside class="explore-card"><h3>Mes résultats</h3>
-        <div class="el-2col"><div><h4>✅ Conducteurs</h4><p class="muted">La lampe s'allume.</p><ul>${cond.map((o) => `<li>${icone(o, 22)} ${esc(o.nom)}</li>`).join("")}</ul></div>
-        <div><h4>❌ Isolants</h4><p class="muted">La lampe reste éteinte.</p><ul>${iso.map((o) => `<li>${icone(o, 22)} ${esc(o.nom)}</li>`).join("")}</ul></div></div>
+        <div class="el-2col"><div><h4>${picto("circle-check")} Conducteurs</h4><p class="muted">La lampe s'allume.</p><ul>${cond.map((o) => `<li>${icone(o, 22)} ${esc(o.nom)}</li>`).join("")}</ul></div>
+        <div><h4>${picto("circle-x")} Isolants</h4><p class="muted">La lampe reste éteinte.</p><ul>${iso.map((o) => `<li>${icone(o, 22)} ${esc(o.nom)}</li>`).join("")}</ul></div></div>
         ${obj?.note ? `<p class="el-note">ℹ️ ${esc(obj.note)}</p>` : ""}
         <p class="el-retenir"><b>À retenir :</b> les métaux (fer, cuivre, aluminium…) laissent passer le courant : ce sont des <b>conducteurs</b>. Le plastique, le bois, le verre, le papier, le caoutchouc ne le laissent pas passer : ce sont des <b>isolants</b>.${niv.get() === "CM1" ? " Le corps humain conduit aussi le courant : c'est pour cela que le courant des prises (230 V) est si dangereux." : ""}</p>
-        <button class="pill" data-act="effacer">↺ Effacer les résultats</button></aside></div>`;
+        <button class="pill" data-act="effacer">${picto("rotate-ccw")} Effacer les résultats</button></aside></div>`;
     dragFin = dragEtiquettes(corps, { onPose: (b) => essayer(b.dataset.etq), aimant: 120 });
   };
   const essayer = (id) => { obj = OBJETS.find((o) => o.id === id); testes.set(id, true); tester(); };
@@ -816,8 +817,8 @@ function mountConducteurs(el) {
     const col = (v, t, sous) => `<div class="el-col" data-cible="${v}"><h4>${t}</h4><p class="muted">${sous}</p><div class="el-col-l">${l.filter((o) => choix[o.id] === v).map((o) => etq(o, solution ? "good" : "")).join("")}</div></div>`;
     corps.innerHTML = `<p class="center el-cons">Range chaque objet : la lampe va-t-elle s'allumer ? <span class="muted">Glisse, ou touche un objet puis une colonne.</span></p>
       <div class="el-classer rc-board"><div class="dk-banque el-objets">${l.filter((o) => !choix[o.id]).map((o) => etq(o)).join("") || `<span class="muted">Tous les objets sont rangés.</span>`}</div>
-        <div class="el-cols">${col("1", "✅ Conducteurs", "La lampe s'allume.")}${col("0", "❌ Isolants", "La lampe reste éteinte.")}</div>
-        <div class="tool-top"><button class="big-btn" data-act="verifier">✔ Vérifier</button><button class="pill" data-act="solution">💡 Solution</button><button class="pill" data-act="recommencer">↺ Recommencer</button></div><div class="el-res"></div></div>`;
+        <div class="el-cols">${col("1", "" + picto("circle-check") + " Conducteurs", "La lampe s'allume.")}${col("0", "" + picto("circle-x") + " Isolants", "La lampe reste éteinte.")}</div>
+        <div class="tool-top"><button class="big-btn" data-act="verifier">${picto("check")} Vérifier</button><button class="pill" data-act="solution">${picto("lightbulb")} Solution</button><button class="pill" data-act="recommencer">${picto("rotate-ccw")} Recommencer</button></div><div class="el-res"></div></div>`;
     dragFin = dragEtiquettes(corps, { onPose: (b, c) => { choix[b.dataset.etq] = c.dataset.cible; choisi = null; classer(); } });
   };
 
@@ -854,8 +855,8 @@ function mountConducteurs(el) {
 }
 
 export const SCIENCES = [
-  { id: "elec-circuits", nom: "Circuits électriques", icone: "💡", couleur: "#ffe3a3", desc: "Construire des circuits, en dessin réaliste ou en schéma", niveaux: ["CE1", "CE2", "CM1", "CM2"], mount: (el) => mountCircuits(el, "atelier") },
-  { id: "elec-defis", nom: "Défis électriques", icone: "🏆", couleur: "#ffd0dc", desc: "Allumer, commander, série, dérivation : défis vérifiés", niveaux: ["CE1", "CE2", "CM1", "CM2"], mount: (el) => mountCircuits(el, "defis") },
-  { id: "elec-symboles", nom: "Symboles électriques", icone: "✏️", couleur: "#d8e6ff", desc: "Symboles normalisés : associer, quiz, compléter un schéma", niveaux: ["CE2", "CM1", "CM2"], mount: mountSymboles },
-  { id: "elec-conducteurs", nom: "Conducteur ou isolant ?", icone: "🔌", couleur: "#c9ecd4", desc: "Tester des objets avec une pile et une lampe, puis les classer", niveaux: ["CE1", "CE2", "CM1"], mount: mountConducteurs },
+  { id: "elec-circuits", nom: "Circuits électriques", icone: picto("lightbulb"), couleur: "#ffe3a3", desc: "Construire des circuits, en dessin réaliste ou en schéma", niveaux: ["CE1", "CE2", "CM1", "CM2"], mount: (el) => mountCircuits(el, "atelier") },
+  { id: "elec-defis", nom: "Défis électriques", icone: picto("trophy"), couleur: "#ffd0dc", desc: "Allumer, commander, série, dérivation : défis vérifiés", niveaux: ["CE1", "CE2", "CM1", "CM2"], mount: (el) => mountCircuits(el, "defis") },
+  { id: "elec-symboles", nom: "Symboles électriques", icone: picto("pencil"), couleur: "#d8e6ff", desc: "Symboles normalisés : associer, quiz, compléter un schéma", niveaux: ["CE2", "CM1", "CM2"], mount: mountSymboles },
+  { id: "elec-conducteurs", nom: "Conducteur ou isolant ?", icone: picto("plug"), couleur: "#c9ecd4", desc: "Tester des objets avec une pile et une lampe, puis les classer", niveaux: ["CE1", "CE2", "CM1"], mount: mountConducteurs },
 ];
