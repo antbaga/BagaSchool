@@ -36,7 +36,7 @@ import { grilleHoraire, fusionQLM, SOURCE_HORAIRES, LIEN_HORAIRES, TOTAL_HEBDO }
 import { initInstallation, estInstallee, contenuInstallation, lancerInstallation, plateforme } from "./installer.js";
 import { picto } from "./pictos.js";
 
-export const VERSION = "0.49";
+export const VERSION = "0.49.1";
 
 // ---------- état ----------
 let state = {};
@@ -3143,15 +3143,15 @@ function viewRemplacements(partiel = false) {
       </div>
       <div class="sheet rp-recap">
         <h2>${picto("chart-column")} ${nomMois}</h2>
-        ${rec.parEcole.length ? `<table class="rp-table"><thead><tr><th>École</th><th>Jours</th><th>km (aller)</th><th>ISSR estimée</th></tr></thead><tbody>
+        ${rec.parEcole.length ? `<table class="rp-table"><thead><tr><th>École</th><th>Jours</th><th>km (aller)</th><th>ISSR estimée (brut)</th></tr></thead><tbody>
           ${rec.parEcole.map((x) => `<tr><td>${esc(x.nom)}</td><td>${nb1(x.jours)}</td><td>${x.km ? `${nb1(x.km)} × ${x.presences} = ${nb1(x.km * x.presences)}` : "—"}</td><td>${x.issr ? eur(x.issr) : x.issrInconnu ? "distance ?" : "—"}</td></tr>`).join("")}
           </tbody><tfoot><tr><th>Total</th><th>${nb1(rec.jours)}</th><th>${nb1(rec.km)} km (aller-retour : ${nb1(2 * rec.km)} km)</th><th>${eur(rec.issr)}</th></tr></tfoot></table>` : `<p class="muted">Aucun remplacement noté ce mois-ci.</p>`}
-        <p><b>Année ${an} :</b> ${nb1(recAn.jours)} jour${recAn.jours > 1 ? "s" : ""} de remplacement, ${nb1(recAn.km)} km aller (${nb1(2 * recAn.km)} km aller-retour), ISSR estimée ${eur(recAn.issr)}.</p>
+        <p><b>Année ${an} :</b> ${nb1(recAn.jours)} jour${recAn.jours > 1 ? "s" : ""} de remplacement, ${nb1(recAn.km)} km aller (${nb1(2 * recAn.km)} km aller-retour), ISSR estimée ${eur(recAn.issr)} brut.</p>
         <details class="hint rp-issr"><summary>Comment l'ISSR est estimée (indicatif)</summary>
-          <p>Montant journalier selon la distance entre l'école de rattachement et l'école du remplacement (décret n° 89-825 du 9 novembre 1989, art. 3). Une journée notée compte pour une indemnité, y compris une demi-journée : vérifie la règle appliquée par ta circonscription. Rien n'est compté pour une école à 0 km (ton école de rattachement). L'ISSR concerne les remplacements de courte ou moyenne durée : pour un remplacement à l'année, ce sont d'autres règles.</p>
+          <p>Montant journalier brut (avant prélèvements sociaux) selon la distance entre l'école de rattachement et l'école du remplacement (décret n° 89-825 du 9 novembre 1989, art. 3). Une journée notée compte pour une indemnité, y compris une demi-journée : vérifie la règle appliquée par ta circonscription. Rien n'est compté pour une école à 0 km (ton école de rattachement). L'ISSR concerne les remplacements de courte ou moyenne durée : pour un remplacement à l'année, ce sont d'autres règles.</p>
           ${(() => { const b = baremeISSR(today), d = (x) => fmtLong(x).replace(/^\S+ /, ""), noms = ["moins de 10 km", "10 à 19 km", "20 à 29 km", "30 à 39 km", "40 à 49 km", "50 à 59 km", "60 à 80 km"];
             return b ? `<p><b>Barème en vigueur aujourd'hui</b> : ${esc(b.src)}.</p>
-            <table class="rp-table rp-bareme"><thead><tr><th>Distance (aller)</th><th>Par jour</th></tr></thead><tbody>${b.t.map((v, k) => `<tr><td>${noms[k]}</td><td>${eur(v)}</td></tr>`).join("")}<tr><td>par tranche de 20 km au-delà de 80 km</td><td>+ ${eur(b.sup)}</td></tr></tbody></table>
+            <table class="rp-table rp-bareme"><thead><tr><th>Distance (aller)</th><th>Par jour (brut)</th></tr></thead><tbody>${b.t.map((v, k) => `<tr><td>${noms[k]}</td><td>${eur(v)}</td></tr>`).join("")}<tr><td>par tranche de 20 km au-delà de 80 km</td><td>+ ${eur(b.sup)}</td></tr></tbody></table>
             ${b.au ? `<p>Après le ${d(b.au)}, l'application revient au barème de base (${esc(ISSR_BAREMES[0].src)}) tant qu'aucun nouveau texte n'est paru. Chaque jour noté est calculé avec le barème de sa date.</p>` : ""}` : ""; })()}
           <p>Ce n'est pas un calcul officiel : le montant versé est celui de ton administration.</p></details>
         <button class="pill" id="rpCsv">${picto("download")} Télécharger le mois (tableur)</button>
@@ -3239,7 +3239,7 @@ function viewRemplacements(partiel = false) {
     if (t.id === "rpPrev" || t.id === "rpNext") { const d = new Date(Y, M - 1 + (t.id === "rpNext" ? 1 : -1), 1); moisRempl = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; viewRemplacements(); return; }
     if (t.id === "rpAuj") { moisRempl = today.slice(0, 7); viewRemplacements(); return; }
     if (t.id === "rpCsv") {
-      const lignes = [["Date", "École", "Commune", "Durée", "Classe", "km (aller)", "ISSR estimée (€)", "Note"]];
+      const lignes = [["Date", "École", "Commune", "Durée", "Classe", "km (aller)", "ISSR estimée brut (€)", "Note"]];
       Object.entries(r.jours).filter(([d, j]) => d.startsWith(moisRempl) && j.e).sort().forEach(([d, j]) => { const e2 = r.ecoles.find((x) => x.id === j.e); const m = issrJour(+e2?.km || 0, d); lignes.push([d, e2?.nom ?? "", e2?.commune ?? "", DUREES_R[j.d]?.[0] ?? "", j.classe ?? "", e2?.km ?? "", m != null ? m.toLocaleString("fr-FR") : "", j.note ?? ""]); });
       const csv = "﻿" + lignes.map((l) => l.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\r\n");
       const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = `remplacements-${moisRempl}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
