@@ -6,6 +6,7 @@
 import { esc, shuffle, niveauxHTML, niveauMemo, bravo, dragEtiquettes, clicApresDrag, scoreHTML } from "./kit.js";
 import { SYMBOLES, OBJETS, ICONES, DANGERS } from "../data/decouvrir/elec-donnees.js";
 import { picto } from "../pictos.js";
+import { illu, illuSvg, illuSrc } from "../illus.js";
 
 // ---------- Grille ----------
 const S = 100, M = 50, COLS = 8, ROWS = 5, VW = COLS * S + 2 * M, VH = ROWS * S + 2 * M;
@@ -266,7 +267,7 @@ function svgCircuit(st, sim, vue, cls = "") {
 
 // ---------- Carte « Danger » (commune) ----------
 const dangerHTML = () => `<div class="el-danger" role="dialog" aria-label="Les dangers de l'électricité"><div class="el-danger-box"><button class="el-x rc-keep" data-act="danger-x" aria-label="Fermer">✕</button>
-  <h3>${picto("triangle-alert")} L'électricité, c'est dangereux !</h3><ul>${DANGERS.map(([i, t]) => `<li><span>${i}</span><p>${t}</p></li>`).join("")}</ul></div></div>`;
+  <h3>${picto("triangle-alert")} L'électricité, c'est dangereux !</h3><ul>${DANGERS.map(([i, t]) => `<li><span>${illu(i)}</span><p>${t}</p></li>`).join("")}</ul></div></div>`;
 const ouvrirDanger = (el) => { const r = el.querySelector(".el-root"); if (!r.querySelector(".el-danger")) r.insertAdjacentHTML("beforeend", dangerHTML()); };
 const fermerDanger = (el) => el.querySelector(".el-danger")?.remove();
 
@@ -763,12 +764,12 @@ function mountSymboles(el) {
 }
 
 // ---------- Activité 3 : conducteur ou isolant ? ----------
-const icone = (o, taille = 40) => (o.svg ? `<svg viewBox="0 0 64 64" width="${taille}" height="${taille}" aria-hidden="true">${ICONES[o.svg]}</svg>` : `<span class="el-emoji" style="font-size:${taille * 0.85}px">${o.ico}</span>`);
+const icone = (o, taille = 40) => (o.svg ? `<svg viewBox="0 0 64 64" width="${taille}" height="${taille}" aria-hidden="true">${ICONES[o.svg]}</svg>` : `<img class="el-emoji illu" src="${illuSrc(o.ico)}" alt="" draggable="false" style="width:${taille}px;height:${taille}px">`);
 function testeurSVG(o) {
   const k = o ? (o.c >= 1 ? 1 : o.c > 0 ? 0.25 : 0) : 0;
   const halo = k ? `<circle cx="300" cy="78" r="${40 + 40 * k}" fill="#ffe066" opacity="${0.35 * k + 0.1}"/><circle cx="300" cy="78" r="${32 + 10 * k}" fill="#ffd23a" opacity="${0.4 * k + 0.1}"/>` : "";
   const verre = k ? `rgb(255,${Math.round(250 - 40 * k)},${Math.round(225 - 175 * k)})` : "#eef6ff";
-  const objet = o ? (o.svg ? `<svg x="258" y="214" width="84" height="84" viewBox="0 0 64 64">${ICONES[o.svg]}</svg>` : `<text x="300" y="262" class="el-obj-emoji">${o.ico}</text>`) : `<text x="300" y="258" class="el-t el-pose">Pose un objet ici</text>`;
+  const objet = o ? (o.svg ? `<svg x="258" y="214" width="84" height="84" viewBox="0 0 64 64">${ICONES[o.svg]}</svg>` : illuSvg(o.ico, 300, 256, 78, "el-obj-emoji")) : `<text x="300" y="258" class="el-t el-pose">Pose un objet ici</text>`;
   const pince = (x, d, coul) => `<g transform="translate(${x},262) scale(${d},1)"><path d="M0,-8 L-34,-14 L-40,-6 L-34,0 L0,-2 Z" fill="${coul}" stroke="#0005" stroke-width="2"/><path d="M0,8 L-34,14 L-40,6 L-34,0 L0,2 Z" fill="${coul}" stroke="#0005" stroke-width="2"/><path d="M-6,-6 L6,-3 M-6,6 L6,3" stroke="#aaa" stroke-width="3"/></g>`;
   return `<svg viewBox="0 0 600 330" class="el-testeur" role="img" aria-label="Testeur de conduction : pile, lampe et deux pinces">
     <rect width="600" height="330" fill="#f3e9d9" rx="18"/>

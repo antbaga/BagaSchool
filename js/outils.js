@@ -10,6 +10,7 @@ const pad = (n) => String(n).padStart(2, "0");
 import { dateDuJour, horloge } from "./rituels.js";
 import { MOTS } from "./data/mots.js";
 import { picto } from "./pictos.js";
+import { illu } from "./illus.js";
 
 let audio;
 export function bip(freq = 880, dur = 0.25, when = 0) {
@@ -168,7 +169,7 @@ function voix(el) {
     const v = VOIX[cur];
     el.innerHTML = `
       <div class="voice-wrap">
-        <div class="voice-big" style="background:${v.c}"><div class="voice-emoji">${v.e}</div><div class="voice-n">${v.n}</div><div class="voice-t">${v.t}</div></div>
+        <div class="voice-big" style="background:${v.c}"><div class="voice-emoji">${illu(v.e)}</div><div class="voice-n">${v.n}</div><div class="voice-t">${v.t}</div></div>
         <div class="voice-list">${VOIX.map((x, i) => `<button class="voice-item ${i === cur ? "on" : ""}" data-i="${i}" style="--c:${x.c}"><b>${x.n}</b> ${x.t}</button>`).join("")}</div>
       </div>`;
   };

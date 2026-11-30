@@ -6,6 +6,9 @@
 import { NIVEAUX, esc, shuffle, niveauxHTML, niveauMemo, bravo, dragEtiquettes, clicApresDrag } from "./kit.js";
 import { PERIODES, BORNES, CATEGORIES as CAT, REPERES, FRISES } from "../data/decouvrir/histoire-reperes.js";
 import { picto } from "../pictos.js";
+import { illu } from "../illus.js";
+for (const c of Object.values(CAT)) c.ico = illu(c.ico);
+for (const p of PERIODES) p.emo = illu(p.emo);
 
 const NI = (n) => NIVEAUX.indexOf(n);
 const PAR_ID = Object.fromEntries(REPERES.map((r) => [r.id, r]));
