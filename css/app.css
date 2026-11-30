@@ -1468,6 +1468,14 @@ body.projection .ec-space{max-height:calc(100vh - 120px)}
 .jtable tr.ip-touche{opacity:.55}
 .jt-report{margin-top:6px;font-size:14px;font-weight:700;color:#c0721f}.jt-report.hint{color:var(--muted);font-weight:400}
 .jt-sugg{margin-top:6px;font-size:14px;background:#fff8e6;border-radius:10px;padding:6px 10px}
+/* v0.47 : compétences proposées par le programme */
+.sugg-prog{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0 10px;font-size:14px}
+.sugg-prog .sugg-t{color:var(--muted,#6b6580);display:inline-flex;align-items:center;gap:4px}
+.sugg-prog .sugg-c{background:#fff;border:1.5px dashed #c9c2e0;border-radius:16px;padding:5px 12px;font-size:14px;text-align:left;color:var(--ink);min-height:0;line-height:1.3}
+.sugg-prog .sugg-c:hover{background:var(--primary-soft);border-style:solid}
+.sugg-n{font-weight:400;font-size:13px;color:var(--muted,#6b6580);margin-left:6px;display:inline-flex;align-items:center;gap:3px}
+.comp-sugg{background:#fff8e6}
+.sugg-prog .link{color:var(--primary);font-weight:700;background:none;padding:4px 6px;min-height:0}
 .banner-ip{background:#fff1e6;border-radius:12px;padding:8px 12px;margin:6px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .banner-ip .link{margin-left:auto}
 @media (max-width:700px){.jtable tr{grid-template-columns:64px 1fr}.jtable td.jt-done{grid-column:1/-1;display:flex;justify-content:flex-end}}

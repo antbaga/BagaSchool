@@ -1,5 +1,6 @@
 import * as db from "./db.js";
 import { COMPETENCES, SOURCES, NIVEAUX, DISCIPLINES } from "./competences.js";
+import { suggerer, niveauxDe, domainesRef } from "./suggestions.js";
 import { OUTILS as OUTILS_CLASSE } from "./outils.js";
 import { DECOUVRIR } from "./decouvrir.js";
 import { DECOUVRIR_THEMES, DECOUVRIR_PLUS } from "./decouvrir/index.js";
@@ -35,7 +36,7 @@ import { grilleHoraire, fusionQLM, SOURCE_HORAIRES, LIEN_HORAIRES, TOTAL_HEBDO }
 import { initInstallation, estInstallee, contenuInstallation, lancerInstallation, plateforme } from "./installer.js";
 import { picto } from "./pictos.js";
 
-export const VERSION = "0.46";
+export const VERSION = "0.47";
 
 // ---------- état ----------
 let state = {};
@@ -84,8 +85,15 @@ modal.addEventListener("click", (e) => { if (e.target === modal || e.target.clos
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !modal.hidden) closeModal(); });
 
 // ---------- sélecteur de compétences ----------
-function pickCompetences(selected, onDone) {
+// ctx (facultatif) : { discipline, niveaux, suggeres } : la modale s'ouvre sur la bonne discipline et le bon niveau,
+// avec les suggestions en tête.
+function pickCompetences(selected, onDone, ctx = null) {
   const sel = new Set(selected);
+  if (ctx) {
+    if (ctx.discipline && ALL_COMP.some((c) => c.discipline === ctx.discipline)) pickCompetences.disc = ctx.discipline;
+    if (ctx.niveaux?.length) pickCompetences.niveau = ctx.niveaux.length === 1 && ALL_COMP.some((c) => c.niveau === ctx.niveaux[0]) ? ctx.niveaux[0] : "";
+  }
+  const suggeres = (ctx?.suggeres ?? []).filter((c) => !sel.has(c.id));
   openModal(`
     <h2>Insérer des compétences</h2>
     <div class="row">
@@ -102,7 +110,9 @@ function pickCompetences(selected, onDone) {
       const n = (pickCompetences.niveau = $("#cn", m).value), d = (pickCompetences.disc = $("#cd", m).value);
       const list = ALL_COMP.filter((c) => (!n || c.niveau === n) && (!d || c.discipline === d) && (!q || (c.texte + c.sousDomaine).toLowerCase().includes(q)));
       let last = "";
-      $("#cl", m).innerHTML = list.map((c) => {
+      const sug = !q && suggeres.length ? `<div class="comp-head comp-sugg">${picto("sparkles")} Proposées pour cette séance</div>${suggeres.map((c) =>
+        `<label class="comp"><input type="checkbox" value="${c.id}" ${sel.has(c.id) ? "checked" : ""}> ${esc(c.texte)} <span class="hint">${esc(c.niveau)} · ${esc(c.sousDomaine)}</span></label>`).join("")}` : "";
+      $("#cl", m).innerHTML = sug + list.map((c) => {
         const head = `${c.niveau} · ${c.discipline === "Français" || c.discipline === "Mathématiques" ? "" : c.discipline + " · "}${c.domaine} · ${c.sousDomaine}`;
         const h = head !== last ? `<div class="comp-head">${esc(head)}</div>` : "";
         last = head;
@@ -112,11 +122,11 @@ function pickCompetences(selected, onDone) {
     };
     m.oninput = (e) => { // la modale est réutilisée : on se débranche dès qu'elle affiche autre chose
       if (!$("#cq", m)) return void (m.oninput = null);
-      if (e.target.type === "checkbox") { e.target.checked ? sel.add(e.target.value) : sel.delete(e.target.value); $("#cc", m).textContent = `${sel.size} sélectionnée(s)`; }
+      if (e.target.type === "checkbox") { e.target.checked ? sel.add(e.target.value) : sel.delete(e.target.value); $$(`input[value="${e.target.value}"]`, m).forEach((x) => (x.checked = e.target.checked)); $("#cc", m).textContent = `${sel.size} sélectionnée(s)`; }
       else draw();
     };
     $("#cok", m).onclick = () => { closeModal(); onDone([...sel]); };
-    $("#cadd", m).onclick = (e) => { e.preventDefault(); importerCompetences(() => pickCompetences([...sel], onDone)); };
+    $("#cadd", m).onclick = (e) => { e.preventDefault(); importerCompetences(() => pickCompetences([...sel], onDone, ctx)); };
     draw();
   });
 }
@@ -125,6 +135,25 @@ const compChips = (ids, removable = false) => ids.map((id) => {
   const t = c ? `${c.niveau} · ${c.texte}` : "(compétence inconnue)";
   return `<span class="chip" title="${esc(c?.sousDomaine)}">${esc(t)}${removable ? ` <button class="x" data-rmcomp="${id}" aria-label="Retirer">×</button>` : ""}</span>`;
 }).join("");
+
+// ---------- SUGGESTIONS DES PROGRAMMES (js/suggestions.js) ----------
+const suggOn = () => state.reglages.suggProg !== false;
+// Compétences déjà utilisées (fiches, cahier journal), de la plus récente à la plus ancienne, jusqu'à dateMax.
+function competencesRecentes(sauf = null, dateMax = "9999") {
+  const L = [];
+  for (const f of state.fiches) if (f !== sauf && f.competences?.length && (f.date || "") <= dateMax) L.push([f.date || "", f.competences]);
+  for (const [d, j] of Object.entries(state.journal ?? {})) if (d <= dateMax) for (const c of Object.values(j.creneaux ?? {})) if (c !== sauf && c.competences?.length) L.push([d, c.competences]);
+  L.sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0));
+  return [...new Set(L.flatMap((x) => [...x[1]].reverse()))];
+}
+const suggestionsPour = (ctx, n = 4) => (suggOn() ? suggerer(ALL_COMP, ctx, n) : []);
+// Ligne discrète de suggestions (un clic = ajout) ; rien si aucune suggestion assez sûre.
+function suggHTML(list, id = "") {
+  if (!list.length) return id ? `<div id="${id}" hidden></div>` : "";
+  return `<div class="sugg-prog no-print"${id ? ` id="${id}"` : ""}><span class="sugg-t">${picto("sparkles")} Proposé par le programme :</span>
+    ${list.map((c) => `<button type="button" class="sugg-c" data-sugg="${c.id}" title="${esc(`${c.niveau} · ${c.domaine} · ${c.sousDomaine}`)}">+ ${esc(c.texte)}</button>`).join("")}
+    <button type="button" class="link" data-suggtout>Voir tout</button></div>`;
+}
 
 // ---------- EMPLOI DU TEMPS ----------
 const JOURS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
@@ -463,6 +492,7 @@ function editSeq(p, pi, s, retour = () => viewProg(p.id)) {
       <label>Titre<input id="st" value="${esc(s.titre)}"></label>
       <label>Compétences visées</label>
       <div class="chips">${compChips(s.competences, true)}</div>
+      ${s.competences.length ? "" : suggHTML(suggestionsPour(ctxSeq()))}
       <button class="ghost small" id="addc">+ Insérer depuis les programmes</button>
       <h3>Séances</h3>
       <ol class="seances">${s.seances.map((se, k) => `
@@ -476,6 +506,12 @@ function editSeq(p, pi, s, retour = () => viewProg(p.id)) {
       <div class="actions"><button class="danger" id="dels">Supprimer la séquence</button><button class="primary" data-close>Fermer</button></div>`;
   };
   const persist = () => { save("programmations"); };
+  // suite logique : séquences précédentes de la programmation d'abord, puis le reste
+  const ctxSeq = () => { const avant = p.periodes.flat(); const k = avant.indexOf(s);
+    const prec = avant.slice(0, k < 0 ? avant.length : k).reverse().flatMap((x) => [...(x.competences ?? [])].reverse());
+    return { discipline: p.discipline, niveaux: niveauxDe(p.niveau), annee: p.annee, exclus: s.competences,
+      texte: [s.titre === "Nouvelle séquence" ? "" : s.titre, ...s.seances.map((se) => `${se.titre} ${se.objectif ?? ""}`)].join(" "),
+      recents: [...new Set([...prec, ...competencesRecentes()])] }; };
   openModal("", (m) => {
     draw(m);
     m.oninput = (e) => {
@@ -490,7 +526,8 @@ function editSeq(p, pi, s, retour = () => viewProg(p.id)) {
     };
     m.onclick = (e) => {
       const t = e.target;
-      if (t.id === "addc") return pickCompetences(s.competences, (ids) => { s.competences = ids; persist(); editSeq(p, pi, s, retour); });
+      if (t.id === "addc" || t.dataset.suggtout !== undefined) { const x = ctxSeq(); return pickCompetences(s.competences, (ids) => { s.competences = ids; persist(); editSeq(p, pi, s, retour); }, { ...x, suggeres: suggestionsPour(x, 6) }); }
+      if (t.dataset.sugg) { s.competences = [...s.competences, t.dataset.sugg]; persist(); return draw(m); }
       if (t.dataset.rmcomp) { s.competences = s.competences.filter((x) => x !== t.dataset.rmcomp); persist(); return draw(m); }
       if (t.id === "addse") { s.seances.push({ id: uid(), titre: `Séance ${s.seances.length + 1}`, objectif: "" }); persist(); return draw(m); }
       if (t.dataset.rmse) { s.seances.splice(+t.dataset.rmse, 1); persist(); return draw(m); }
@@ -557,6 +594,7 @@ function minutesDe(t) {
 const totalPhases = (f) => f.phases.reduce((n, ph) => n + minutesDe(ph.duree), 0);
 function normFiche(f) {
   f.phases ??= []; f.competences ??= [];
+  if (f.niveau && !NIVEAUX.includes(f.niveau)) { const n = niveauxDe(f.niveau); if (n.length === 1 && f.niveau.trim().toUpperCase() === n[0]) f.niveau = n[0]; }
   for (const ph of f.phases) {
     if (ph.phase == null) continue;
     const txt = String(ph.phase).trim(), n = sansAccents(txt);
@@ -685,8 +723,14 @@ function viewFiches() {
 function periodeCourante() {
   try { const c = calendrierCourant(); const t = isoLocal(new Date()); const p = c?.periodes.find((x) => t <= x.fin); return p ? `P${p.n}` : ""; } catch { return ""; }
 }
-function domainesPour(disc) {
-  return [...new Set([...(DOMAINES_BASE[disc] ?? []), ...ALL_COMP.filter((c) => c.discipline === disc).map((c) => c.domaine).filter(Boolean)])];
+function domainesPour(disc, niveaux = []) {
+  return [...new Set([...(DOMAINES_BASE[disc] ?? []), ...domainesRef(ALL_COMP, disc, niveaux)])];
+}
+// Niveaux proposés dans une fiche : ceux de la classe d'abord (et leur combinaison), puis les autres.
+function optsNiveau(v) {
+  const cl = niveauxClasse(), list = [...new Set([...(cl.length > 1 ? [cl.join("-")] : []), ...cl, ...NIVEAUX])];
+  if (v && !list.includes(v)) list.unshift(v);
+  return opts(list, v ?? "", "—");
 }
 function viewFiche(id) {
   let f = state.fiches.find((x) => x.id === id), coll = "fiches";
@@ -697,6 +741,19 @@ function viewFiche(id) {
   setTitle(modele ? "Modèle de fiche" : "Fiche de préparation");
   const sauver = () => save(coll);
   const ouverts = new Set(); // champs facultatifs dépliés à la demande : "k:champ"
+  const nivFiche = () => { const n = niveauxDe(f.niveau); return n.length ? n : niveauxClasse(); };
+  const ctxFiche = () => ({ discipline: f.discipline, niveaux: nivFiche(), domaine: f.domaine, annee: ficheAnnee(f), exclus: f.competences,
+    texte: [f.titre === "Nouvelle fiche" ? "" : f.titre, f.objectif, f.sequence].join(" "), recents: competencesRecentes(f, f.date || "9999") });
+  const suggFiche = () => (f.competences.length ? "" : suggHTML(suggestionsPour(ctxFiche()), "fsugg"));
+  let tSugg = 0;
+  const majSugg = () => { clearTimeout(tSugg); tSugg = setTimeout(() => { const el = $("#fsugg"); if (el) el.outerHTML = suggFiche() || `<div id="fsugg" hidden></div>`; }, 350); };
+  const ajouterComp = (ids) => {
+    f.competences = ids;
+    const c = compById[ids[0]]; // première compétence : propose matière et domaine s'ils sont vides
+    if (c && !f.discipline && DISCIPLINES.includes(c.discipline)) f.discipline = c.discipline;
+    if (c && !f.domaine?.trim() && c.discipline === f.discipline) f.domaine = c.domaine ?? "";
+    sauver(); draw();
+  };
   const phaseHTML = (ph, k) => {
     const T = phaseType(ph.type), o = outilDe(ph.outil);
     const vus = CHAMPS_PHASE.filter(([c]) => ph[c]?.trim() || ouverts.has(`${k}:${c}`));
@@ -730,10 +787,10 @@ function viewFiche(id) {
         <div class="grid4">
           <label>Discipline<select name="discipline">${opts(DISCIPLINES, f.discipline)}</select></label>
           <label>Domaine<input name="domaine" list="doms" value="${esc(f.domaine ?? "")}" placeholder="ex. Calcul mental"></label>
-          <label>Niveau<input name="niveau" value="${esc(f.niveau)}" placeholder="ex. CM1"></label>
+          <label>Niveau<select name="niveau">${optsNiveau(f.niveau)}</select></label>
           ${modele ? "" : `<label>Période<select name="periode">${opts(["P1", "P2", "P3", "P4", "P5"], f.periode ?? "")}</select></label>`}
         </div>
-        <datalist id="doms">${domainesPour(f.discipline).map((d) => `<option value="${esc(d)}">`).join("")}</datalist>
+        <datalist id="doms">${domainesPour(f.discipline, niveauxDe(f.niveau)).map((d) => `<option value="${esc(d)}">`).join("")}</datalist>
         <div class="grid4">
           <label>Séquence<input name="sequence" value="${esc(f.sequence ?? "")}" placeholder="ex. Les fractions"></label>
           <label>Séance n°<input name="numSeance" value="${esc(f.numSeance ?? "")}" inputmode="numeric"></label>
@@ -744,6 +801,7 @@ function viewFiche(id) {
         <label>${picto("target")} Objectif de la séance<textarea name="objectif" rows="2" placeholder="Ce que les élèves vont apprendre">${esc(f.objectif)}</textarea></label>
         <div class="label-row"><span>Compétences des programmes officiels</span><button type="button" class="ghost small" id="addc">+ Insérer</button></div>
         <div class="chips">${compChips(f.competences, true) || `<span class="hint">Aucune.</span>`}</div>
+        ${suggFiche()}
         <label>${picto("shopping-basket")} Matériel<textarea name="materiel" rows="2" placeholder="Pour l'enseignant·e, pour les élèves">${esc(f.materiel)}</textarea></label>
         <div class="label-row"><span>Déroulement${tot ? ` · <span id="tot">${minutesTxt(tot)}</span> au total` : ""}</span></div>
         <div class="fphases">${f.phases.map(phaseHTML).join("")}</div>
@@ -763,10 +821,11 @@ function viewFiche(id) {
     else if (t.name) f[t.name] = t.value;
     else return;
     sauver();
+    if (["titre", "objectif", "domaine", "sequence"].includes(t.name)) majSugg();
   };
   app.onchange = (e) => {
     const t = e.target;
-    if (t.dataset.f === "type" || t.name === "discipline") { app.oninput(e); draw(); }
+    if (t.dataset.f === "type" || t.name === "discipline" || t.name === "niveau") { app.oninput(e); draw(); }
   };
   app.onclick = (e) => {
     const t = e.target.closest("button, a"); if (!t) return;
@@ -789,13 +848,8 @@ function viewFiche(id) {
     else if (t.id === "addph") { f.phases.push({ type: "", titre: "", duree: "10 min", modalite: "Collectif", forme: "", deroulement: "" }); sauver(); draw(); $(`.fphase:last-child select`)?.focus(); }
     else if (t.dataset.outil) { const k = +t.dataset.outil; choisirOutil(f.discipline || "Français", (ref) => { f.phases[k].outil = ref; sauver(); draw(); }); }
     else if (t.dataset.rmoutil) { delete ph(t.dataset.rmoutil).outil; sauver(); draw(); }
-    else if (t.id === "addc") pickCompetences(f.competences, (ids) => {
-      f.competences = ids;
-      const c = compById[ids[0]]; // première compétence : propose matière et domaine s'ils sont vides
-      if (c && !f.discipline && DISCIPLINES.includes(c.discipline)) f.discipline = c.discipline;
-      if (c && !f.domaine?.trim() && c.discipline === f.discipline) f.domaine = c.domaine ?? "";
-      sauver(); draw();
-    });
+    else if (t.id === "addc" || t.dataset.suggtout !== undefined) { const x = ctxFiche(); pickCompetences(f.competences, ajouterComp, { ...x, suggeres: suggestionsPour(x, 6) }); }
+    else if (t.dataset.sugg) ajouterComp([...f.competences, t.dataset.sugg]);
     else if (t.dataset.rmcomp) { f.competences = f.competences.filter((x) => x !== t.dataset.rmcomp); sauver(); draw(); }
     else if (t.id === "imp") imprimerAvec("fiche", (c) => { $("#fpPrint").innerHTML = ficheImprimable(f, c); });
     else if (t.id === "mod") { enregistrerModele(f); t.textContent = "✓ Modèle enregistré"; t.disabled = true; }
@@ -1093,6 +1147,9 @@ async function viewReglages() {
       <h2>Affichage</h2>
       <label class="check"><input type="checkbox" id="animR" ${animReduites() ? "checked" : ""}> Réduire les animations</label>
       <p class="hint">Pour cet appareil seulement. Utile si le TBI ou l'ordinateur est lent, ou si un élève est gêné par ce qui bouge.${matchMedia("(prefers-reduced-motion: reduce)").matches ? " Ton système demande déjà moins d'animations : elles sont coupées." : ""}</p>
+      <h2>Préparation</h2>
+      <label class="check"><input type="checkbox" id="suggR" ${suggOn() ? "checked" : ""}> Proposer des compétences des programmes</label>
+      <p class="hint">Dans les fiches, le cahier journal et les séquences, quand aucune compétence n'est choisie : quelques objectifs du programme adaptés à la discipline et au niveau, à ajouter d'un clic. Rien n'est ajouté tout seul.</p>
       <h2>Sauvegarde</h2>
       <p>Tes données sont enregistrées <strong>sur cet appareil</strong>, dans ce navigateur.${compte.configure() ? " Avec un compte, tes préparations sont aussi copiées sur le serveur et synchronisées ; les élèves, les évaluations et l'appel restent uniquement ici." : ""}
       Pour ne rien perdre, exporte régulièrement un fichier de sauvegarde.</p>
@@ -1116,6 +1173,7 @@ async function viewReglages() {
       <p class="hint">BagaSchool version ${VERSION}</p>
     </div>`;
   $("#animR").onchange = (e) => setAnimReduites(e.target.checked);
+  $("#suggR").onchange = (e) => { if (e.target.checked) delete state.reglages.suggProg; else state.reglages.suggProg = false; save("reglages"); };
   $("#exp").onclick = () => {
     const blob = new Blob([exportJSON()], { type: "application/json" });
     const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `bagaschool-${new Date().toISOString().slice(0, 10)}.json` });
@@ -1799,12 +1857,18 @@ function viewJournal(dateISO) {
     const list = [...state.fiches].sort((a, b) => (b.discipline === disc) - (a.discipline === disc));
     return `<option value="">— Aucune fiche —</option>` + list.map((f) => `<option value="${f.id}" ${f.id === sel ? "selected" : ""}>${esc(f.titre)}${f.discipline ? ` (${esc(f.discipline)})` : ""}</option>`).join("");
   };
-  const peda = (c) => {
+  const recentsJ = competencesRecentes(null, date);
+  const ctxCreneau = (s, c) => { const f = state.fiches.find((x) => x.id === c.ficheId), d = disciplineDe(s);
+    return { discipline: d, niveaux: s.niveau ? [s.niveau] : niveauxClasse(), domaine: [s.discipline !== d ? s.discipline : "", s.libelle].join(" "),
+      texte: [c.notes, c.objectif, f?.titre, f?.domaine].join(" "), annee: anneeDeDate(date), exclus: c.competences ?? [], recents: recentsJ }; };
+  const peda = (c, s) => {
     const rempli = c.objectif?.trim() || c.competences?.length || c.differenciation?.trim();
-    return `<details class="jt-peda${rempli ? "" : " vide"}" ${rempli ? "open" : ""}><summary>${picto("target")} Objectif, compétences, différenciation</summary>
+    const sg = c.competences?.length ? [] : suggestionsPour(ctxCreneau(s, c), 3);
+    return `<details class="jt-peda${rempli ? "" : " vide"}" ${rempli ? "open" : ""}><summary>${picto("target")} Objectif, compétences, différenciation${!rempli && sg.length ? ` <span class="sugg-n">${picto("sparkles")} ${sg.length} proposée${sg.length > 1 ? "s" : ""}</span>` : ""}</summary>
       <label>Objectif<textarea data-p="objectif" rows="1" placeholder="À la fin de la séance, les élèves sauront…">${esc(c.objectif ?? "")}</textarea></label>
       <div class="label-row"><span>Compétences</span><button type="button" class="ghost small no-print" data-addc>+ Insérer</button></div>
       <div class="chips">${compChips(c.competences ?? [], true) || `<span class="hint no-print">Aucune.</span>`}</div>
+      ${suggHTML(sg)}
       <label>Différenciation<textarea data-p="differenciation" rows="1" placeholder="Aides, groupes, adaptations…">${esc(c.differenciation ?? "")}</textarea></label></details>`;
   };
   const prevues = progressionSemaine(date).filter((x) => x.se);
@@ -1851,7 +1915,7 @@ function viewJournal(dateISO) {
               <textarea data-note="${s.id}" rows="2" placeholder="Contenu, remarques…">${esc(c.notes ?? "")}</textarea>
               ${suggestionHTML(s, c)}
               ${supportsHTML(c)}
-              ${peda(c)}
+              ${peda(c, s)}
               ${statut === "reporter" ? `<div class="jt-report no-print">${c.reporteVers ? `↪ Reportée au <a href="#/journal/${c.reporteVers}">${fmtLong(c.reporteVers)}</a>` : contenuVide(c) ? "↪ À reporter" : `↪ À reporter <button class="pill" data-decaler="${s.id}">Décaler au prochain cours de ${esc(s.discipline)}</button>`}</div>` : ""}
               ${c.reporteDe ? `<div class="hint jt-report">↩ Reportée du <a href="#/journal/${c.reporteDe}">${fmtLong(c.reporteDe)}</a></div>` : ""}</td>
             <td class="no-print jt-done"><div class="jt-statut">${STATUTS.map(([k, ico, t]) => `<button type="button" data-st="${k}" class="${statut === k ? "on" : ""}" title="${t}" aria-label="${t}" aria-pressed="${statut === k}">${ico}</button>`).join("")}</div></td></tr>`; }).join("")}
@@ -1914,11 +1978,13 @@ function viewJournal(dateISO) {
     const t = e.target.closest("button"); if (!t) return;
     if (t.dataset.dvadd || t.dataset.dvrm) return;
     const sid = t.closest("tr")?.dataset.s;
-    if (t.dataset.addc !== undefined) { const c = C(sid); pickCompetences(c.competences ?? [], (ids) => { c.competences = ids; persist(); redraw(); }); }
+    if (t.dataset.addc !== undefined || (t.dataset.suggtout !== undefined && sid)) { const c = C(sid), x = ctxCreneau(slots.find((y) => y.id === sid), c);
+      pickCompetences(c.competences ?? [], (ids) => { c.competences = ids; persist(); redraw(); }, { ...x, suggeres: suggestionsPour(x, 6) }); }
+    if (t.dataset.sugg && sid) { const c = C(sid); c.competences = [...(c.competences ?? []), t.dataset.sugg]; persist(); redraw(); }
     if (t.dataset.rmcomp) { const c = C(sid); c.competences = (c.competences ?? []).filter((x) => x !== t.dataset.rmcomp); persist(); redraw(); }
     if (t.dataset.newfiche) {
       const s = slots.find((x) => x.id === t.dataset.newfiche), c = C(s.id);
-      const f = newFiche({ titre: `${s.discipline}${s.libelle ? " – " + s.libelle : ""}`, discipline: DISCIPLINES.includes(s.discipline) ? s.discipline : "", date,
+      const f = newFiche({ titre: `${s.discipline}${s.libelle ? " – " + s.libelle : ""}`, discipline: DISCIPLINES.includes(s.discipline) ? s.discipline : disciplineDe(s) || "", niveau: s.niveau || (niveauxClasse().length === 1 ? niveauxClasse()[0] : ""), date,
         objectif: c.objectif ?? "", competences: [...(c.competences ?? [])], differenciation: c.differenciation ?? "" });
       c.ficheId = f.id; persist(); location.hash = `#/fiches/${f.id}`;
     }
