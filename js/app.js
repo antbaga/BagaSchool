@@ -35,8 +35,9 @@ import { viewPartager, viewVoir } from "./partage.js";
 import { grilleHoraire, fusionQLM, SOURCE_HORAIRES, LIEN_HORAIRES, TOTAL_HEBDO } from "./data/horaires.js";
 import { initInstallation, estInstallee, contenuInstallation, lancerInstallation, plateforme } from "./installer.js";
 import { picto } from "./pictos.js";
+import { viewMonTableau } from "./montableau.js";
 
-export const VERSION = "0.49.1";
+export const VERSION = "0.50";
 
 // ---------- état ----------
 let state = {};
@@ -1368,6 +1369,7 @@ function viewOutils() {
     ? `<button type="button" data-n="">${esc(mesNiveaux)}</button>${prim.length > 1 ? prim.map((n) => `<button type="button" data-n="${n}">${n}</button>`).join("") : ""}<button type="button" data-n="*">Tout</button>`
     : `${NIVEAUX_CLASSE.map((n) => `<button type="button" data-n="${n}">${n}</button>`).join("")}<button type="button" data-n="">Tous</button>`;
   app.innerHTML = `
+    <a class="mt-entree" href="#/montableau"><span class="ic">${ico("sec-tableau")}</span><span><b>Mon tableau</b><small>Ton espace de projection : tes outils côte à côte, un dock en bas, plusieurs tableaux.</small></span><span class="go">Ouvrir ${picto("arrow-right")}</span></a>
     <div class="outils-filtres">
       <input type="search" id="outilsQ" placeholder="Chercher un outil : minuteur, frise, conjugaison…" value="${esc(filtreOutils.q)}" autocomplete="off">
       <div class="seg" id="outilsNiv" role="group" aria-label="Niveau">${boutonsNiv}</div>
@@ -1398,6 +1400,8 @@ function ctxBarre() {
   const pres = state.eleves.filter((e) => a?.[demi]?.[e.id] !== "A");
   return { presents: () => pres.map((e) => e.prenom), absents: state.eleves.length - pres.length };
 }
+// Ce que reçoit un outil quand on le monte (page d'outil ou zone de Mon tableau).
+const ctxMontage = (imprimer) => ({ imprimer, eleves: state.eleves, esc, decks: state.decks, saveDecks: () => save("decks"), cahier: state.cahier, saveCahier: () => save("cahier"), fluence: state.fluence, saveFluence: () => save("fluence") });
 function viewOutil(id) {
   const o = OUTILS.find((x) => x.id === id);
   if (!o) return notFound();
@@ -1419,7 +1423,7 @@ function viewOutil(id) {
     retourOutil = { cible: `#/imprimer/${gen}`, hash: location.hash };
     location.hash = `#/imprimer/${gen}`;
   };
-  const finOutil = o.mount($("#tool"), { imprimer, eleves: state.eleves, esc, decks: state.decks, saveDecks: () => save("decks"), cahier: state.cahier, saveCahier: () => save("cahier"), fluence: state.fluence, saveFluence: () => save("fluence") }) || null;
+  const finOutil = o.mount($("#tool"), ctxMontage(imprimer)) || null;
   const finAnnot = installerAnnotation($("#board")), finTap = tapFiable($("#board")), finBarre = installerBarre($("#board"), ctxBarre);
   toolCleanup = () => { finBarre(); finAnnot(); finTap(); finOutil?.(); };
   surveiller();
@@ -2388,7 +2392,7 @@ function majEtatSync(e) {
 let rafraichirEnAttente = false;
 function rafraichir() {
   const v = document.body.dataset.view;
-  if (["outils", "imprimer", "telecommande", "connexion", "inscription", "bienvenue", "admin"].includes(v)) return;
+  if (["outils", "montableau", "imprimer", "telecommande", "connexion", "inscription", "bienvenue", "admin"].includes(v)) return;
   const f = document.activeElement;
   const ecrit = f && app.contains(f) && (f.matches("input:not([type=checkbox]):not([type=radio]),textarea,select") );
   if (ecrit || !modal.hidden) { rafraichirEnAttente = true; return; }
@@ -3454,7 +3458,7 @@ function brancherDemarrage() {
 // les pages de la section active apparaissent dessous (PC) et en onglets en haut de page.
 const SECTIONS = [
   { id: "aujourdhui", ico: ico("sec-aujourdhui"), nom: "Aujourd'hui", accueil: "accueil", pages: [["accueil", "Ma journée"], ["journal", "Cahier journal"], ["appel", "Appel"], ["devoirs", "Devoirs"]], aussi: ["partager"] },
-  { id: "tableau", ico: ico("sec-tableau"), nom: "Au tableau", accueil: "outils", pages: [["outils", "Outils"], ["ressources", "Mes documents"], ["telecommande", "Télécommande"]] },
+  { id: "tableau", ico: ico("sec-tableau"), nom: "Au tableau", accueil: "outils", pages: [["montableau", "Mon tableau"], ["outils", "Outils"], ["ressources", "Mes documents"], ["telecommande", "Télécommande"]] },
   { id: "preparer", ico: ico("sec-preparer"), nom: "Préparer", accueil: "preparer", pages: [["programmations", "Programmations"], ["edt", "Emploi du temps"], ["fiches", "Fiches de prép"], ["imprimer", "À imprimer"]] },
   { id: "eleves", ico: ico("sec-eleves"), nom: "Mes élèves", accueil: "classe", pages: [["classe", "Élèves"], ["evaluations", "Évaluations"], ["suivi", "Résultats"], ["comportement", "Comportement"], ["apc", "APC"]] },
   { id: "moi", ico: ico("sec-moi"), nom: "Moi", accueil: "moi", pages: [["remplacements", "Mes remplacements"], ["calendrier", "Calendrier"], ["competences", "Compétences"], ["reglages", "Réglages et compte"], ["aide", "Installer et projeter"]], aussi: ["connexion", "admin"] },
@@ -3502,7 +3506,7 @@ function viewMoi() {
 }
 
 // ---------- routeur ----------
-const TITLES = { accueil: "Aujourd'hui", outils: "Au tableau", imprimer: "À imprimer", edt: "Emploi du temps", programmations: "Programmations", fiches: "Fiches de préparation", evaluations: "Évaluations", classe: "Mes élèves", competences: "Compétences", reglages: "Réglages", journal: "Cahier journal", appel: "Appel et cantine", calendrier: "Calendrier", telecommande: "Télécommande", lier: "Lier un appareil", devoirs: "Devoirs", suivi: "Résultats de la classe", comportement: "Comportement", preparer: "Préparer", moi: "Moi", apc: "APC", aide: "Installer et projeter", remplacements: "Mes remplacements", ressources: "Mes documents", partager: "Partager ma journée", voir: "Journée de classe", connexion: "Se connecter", inscription: "Créer mon compte", bienvenue: "Bienvenue", admin: "Administration" };
+const TITLES = { accueil: "Aujourd'hui", outils: "Au tableau", montableau: "Mon tableau", imprimer: "À imprimer", edt: "Emploi du temps", programmations: "Programmations", fiches: "Fiches de préparation", evaluations: "Évaluations", classe: "Mes élèves", competences: "Compétences", reglages: "Réglages", journal: "Cahier journal", appel: "Appel et cantine", calendrier: "Calendrier", telecommande: "Télécommande", lier: "Lier un appareil", devoirs: "Devoirs", suivi: "Résultats de la classe", comportement: "Comportement", preparer: "Préparer", moi: "Moi", apc: "APC", aide: "Installer et projeter", remplacements: "Mes remplacements", ressources: "Mes documents", partager: "Partager ma journée", voir: "Journée de classe", connexion: "Se connecter", inscription: "Créer mon compte", bienvenue: "Bienvenue", admin: "Administration" };
 function setTitle(t) { $("#viewTitle").textContent = t; document.title = `${t} · BagaSchool`; }
 function notFound() { app.innerHTML = `<p>Élément introuvable. <a href="#/accueil">Retour</a></p>`; }
 function route(doux = false) {
@@ -3524,6 +3528,14 @@ function route(doux = false) {
     accueil: viewAccueil,
     preparer: viewPreparer, moi: viewMoi,
     outils: () => (id ? viewOutil(id) : viewOutils()),
+    montableau: () => {
+      if (!state.reglages._outilEssaye) { state.reglages._outilEssaye = true; save("reglages"); }
+      toolCleanup = viewMonTableau(app, {
+        outils: OUTILS, reglages: () => state.reglages, save: () => save("reglages"), esc, openModal, closeModal, catOutil, cats: CATS_OUTILS,
+        monter: (el, o) => o.mount(el, ctxMontage((gen, reglages) => { state.reglages.imprimer ??= {}; state.reglages.imprimer[gen] = { ...state.reglages.imprimer[gen], ...reglages }; save("reglages"); location.hash = `#/imprimer/${gen}`; })),
+        installerBarre, installerAnnotation, tapFiable, ctxBarre, quitter: () => { location.hash = "#/outils"; },
+      });
+    },
     imprimer: () => (id ? viewGenerateur(id) : viewImprimer()),
     edt: viewEdt,
     programmations: () => (id ? viewProg(id, sub) : viewProgList()),
@@ -3539,7 +3551,7 @@ function route(doux = false) {
   document.body.dataset.view = name;
   if (name !== "outils" && ecran.actif) surveiller();
   (views[name] ?? notFound)();
-  if (!doux && !(name === "outils" && id)) entree(app);
+  if (!doux && !(name === "outils" && id) && name !== "montableau") entree(app);
 }
 initInstallation();
 initAnimations();

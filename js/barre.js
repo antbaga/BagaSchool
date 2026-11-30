@@ -315,13 +315,15 @@ function majMenu() {
 function basculerMenu(depuis) {
   if (menu.classList.toggle("ouvert")) {
     const r = depuis.getBoundingClientRect(); ancre = r;
-    menu.style.top = Math.round(r.bottom + 8) + "px";
+    // sous le bouton, ou au-dessus s'il est en bas de l'écran (dock de Mon tableau)
+    menu.style.top = Math.round(r.bottom + 8 + 360 > innerHeight ? Math.max(8, r.top - 8 - menu.offsetHeight) : r.bottom + 8) + "px";
     menu.style.right = Math.round(Math.max(8, innerWidth - r.right)) + "px";
     majMenu();
   }
 }
 
-export function installerBarre(board, ctx) {
+// tete : où mettre la vignette (par défaut la barre de titre de l'outil ; le dock de Mon tableau).
+export function installerBarre(board, ctx, tete = board.querySelector(".board-head")) {
   if (ctx) ctxCourant = ctx;
   if (!calque) {
     calque = document.createElement("div");
@@ -341,7 +343,6 @@ export function installerBarre(board, ctx) {
   }
   board.appendChild(calque);
   // Deux vignettes : dans la barre de titre, et dans le coin du tableau quand la barre est masquée (projection).
-  const tete = board.querySelector(".board-head");
   const enTete = document.createElement("button");
   enTete.className = "round-btn qt-lanceur"; enTete.title = "Outils de classe : feu, minuteur, chrono, bruit…"; enTete.setAttribute("aria-label", "Outils de classe"); enTete.innerHTML = picto("toolbox");
   tete?.insertBefore(enTete, tete.querySelector("#annotBtn") || tete.querySelector("#fs"));

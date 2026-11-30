@@ -33,8 +33,8 @@ export function tapFiable(zone) {
   return () => { zone.removeEventListener("click", clic, true); zone.removeEventListener("pointerdown", down, true); zone.removeEventListener("pointerup", up, true); zone.removeEventListener("pointercancel", cancel, true); };
 }
 
-export function installerAnnotation(board) {
-  const corps = board.querySelector(".board-body"), tete = board.querySelector(".board-head");
+// opts { corps, tete } : pour un espace sans .board-body / .board-head (Mon tableau).
+export function installerAnnotation(board, { corps = board.querySelector(".board-body"), tete = board.querySelector(".board-head") } = {}) {
   const btn = document.createElement("button");
   btn.className = "round-btn"; btn.id = "annotBtn"; btn.title = "Écrire par-dessus l'outil"; btn.setAttribute("aria-label", "Annoter"); btn.innerHTML = picto("pencil");
   tete.insertBefore(btn, tete.querySelector("#fs"));
