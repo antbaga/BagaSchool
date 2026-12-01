@@ -114,7 +114,7 @@ body.mt-on .topbar,body.mt-on .sidebar,body.mt-on .tabbar,body.mt-on .subnav,bod
 .mt-contraste{background:#cfc9de;--muted:#4f4866}
 /* gamma > 1 : le blanc reste blanc, le noir reste noir, mais les pastels et les traits gris foncent */
 .mt-filtres{position:absolute;width:0;height:0}
-.mt-contraste .mt-corps{filter:url(#mtGamma) saturate(1.5)}
+.mt-contraste .mt-corps{filter:url(#mtGamma) saturate(var(--mt-sat,1.5))}
 .mt-contraste .mt-zone{box-shadow:0 0 0 2px #3b335566}
 
 .mt-btn{min-height:40px;padding:6px 12px;background:#f4f1fb}
@@ -176,3 +176,5 @@ body.mt-on .topbar,body.mt-on .sidebar,body.mt-on .tabbar,body.mt-on .subnav,bod
 .mt-aff .seg button{min-height:34px;padding:4px 10px;border-radius:9px;background:none;font-size:14px}
 .mt-aff .seg button.on{background:#fff;color:var(--primary);box-shadow:0 1px 4px #3b335522;font-weight:800}
 .mt-aff select{min-height:38px;border-radius:10px;max-width:240px}
+.mt-aff-contraste input{width:170px;accent-color:var(--primary);min-height:34px}
+.mt-aff-contraste output{min-width:58px;font-weight:800;color:var(--primary);font-variant-numeric:tabular-nums}

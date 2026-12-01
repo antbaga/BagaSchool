@@ -35,8 +35,13 @@ export const MODELES = [
 
 const VERTICAL = (b) => b === "gauche" || b === "droite";
 let echelleUI = 1; // taille de l'interface (ronds, boutons, coins), réglée par tableau
-const GOUT = 58; // px réservés le long d'un bord qui porte des ronds (le contenu n'est jamais caché), à l'échelle 1
+const GOUT = 58; // bande minimale le long d'un bord qui porte des ronds (le contenu n'est jamais caché), à l'échelle 1
 const gouttiere = () => Math.round(GOUT * echelleUI);
+const marge = () => Math.round(5 * echelleUI); // espace entre un bloc et le bord de l'écran, et entre le bloc et les zones
+// Bande réelle de chaque bord : mesurée sur le bloc le plus épais posé sur ce bord, pour que les blocs restent
+// toujours entièrement dans la bande, quelle que soit la taille de l'interface, la police ou le navigateur.
+let bandes = {};
+const bande = (bord) => bandes[bord] ?? gouttiere();
 // Affichage par tableau : taille de l'interface, taille du contenu des zones, police du contenu.
 const TAILLES_UI = [[0.85, "S"], [1, "M"], [1.2, "L"], [1.4, "XL"]];
 const TAILLES_TEXTE = [[0.85, "85 %"], [1, "100 %"], [1.15, "115 %"], [1.3, "130 %"], [1.5, "150 %"]];
@@ -198,7 +203,6 @@ export function viewMonTableau(app, ctx) {
     if (!ids.has(actif)) actif = feuilles(t.racine)[0].id;
     majActif();
     root.querySelector("#mtNom").textContent = t.nom;
-    root.classList.toggle("mt-contraste", !!t.contraste);
     appliquerAffichage(t);
     rendreDock();
     zonesEl.classList.toggle("mt-une", ids.size === 1 || !!plein);
@@ -246,8 +250,13 @@ export function viewMonTableau(app, ctx) {
     root.querySelector(".mt-d[data-a=perso]").classList.toggle("on", perso);
     // gouttières : un bord qui porte des ronds garde une bande libre, le contenu n'est jamais dessous
     const occupes = new Set(t.groupes.filter((g) => g.type || garder(g.outils).length).map((g) => g.bord));
-    zonesEl.style.padding = ["haut", "droite", "bas", "gauche"].map((b) => (occupes.has(b) ? gouttiere() : 4) + "px").join(" ");
-    if (!posPerso) Object.assign(persoEl.style, { top: (occupes.has("haut") ? gouttiere() + 8 : 12) + "px", left: "", transform: "" });
+    bandes = {};
+    for (const el of flot.querySelectorAll(":scope>.mt-grp[data-bord]:not(.mt-aimant)")) {
+      const b = el.dataset.bord, ep = VERTICAL(b) ? el.offsetWidth : el.offsetHeight;
+      if (ep) bandes[b] = Math.max(bandes[b] ?? 0, ep + 2 * marge());
+    }
+    zonesEl.style.padding = ["haut", "droite", "bas", "gauche"].map((b) => (occupes.has(b) ? bande(b) : 4) + "px").join(" ");
+    if (!posPerso) Object.assign(persoEl.style, { top: (occupes.has("haut") ? bande("haut") + 8 : 12) + "px", left: "", transform: "" });
     rendreLib();
     for (const x of avant.values()) x.remove();
     // un groupe neuf apparaît directement à sa place, sans traverser l'écran
@@ -273,11 +282,12 @@ export function viewMonTableau(app, ctx) {
     }
   };
   const placerGroupe = (el, bord, pos, W = root.clientWidth, H = root.clientHeight, m = 6) => {
-    const w = el.offsetWidth, h = el.offsetHeight, ep = (gouttiere() - (VERTICAL(bord) ? w : h)) / 2;
+    // centré dans la bande de son bord (la bande est mesurée sur le bloc le plus épais, donc jamais trop étroite)
+    const w = el.offsetWidth, h = el.offsetHeight, ep = Math.max(2, Math.round((bande(bord) - (VERTICAL(bord) ? w : h)) / 2));
     const borne = (v, max) => Math.round(Math.min(max - m, Math.max(m, v)));
     let x, y;
-    if (VERTICAL(bord)) { y = borne(pos * H - h / 2, H - h); x = bord === "gauche" ? Math.max(m, ep) : W - w - Math.max(m, ep); }
-    else { x = borne(pos * W - w / 2, W - w); y = bord === "haut" ? Math.max(m, ep) : H - h - Math.max(m, ep); }
+    if (VERTICAL(bord)) { y = borne(pos * H - h / 2, H - h); x = bord === "gauche" ? ep : W - w - ep; }
+    else { x = borne(pos * W - w / 2, W - w); y = bord === "haut" ? ep : H - h - ep; }
     el.style.transform = `translate(${x}px, ${y}px)`;
   };
   // bord le plus proche d'un point, et position le long de ce bord
@@ -308,6 +318,16 @@ export function viewMonTableau(app, ctx) {
     chargerPolice(p[2]);
     root.classList.toggle("mt-police", !!p[0]);
     if (p[0]) root.style.setProperty("--mt-police", `"${p[0]}", "Nunito", system-ui, sans-serif`);
+    appliquerContraste(niveauContraste(t));
+  };
+  // Contraste (vidéoprojecteur pâle) : 0 = normal, 1 = maximum. Avant la v0.60 c'était un oui/non.
+  const niveauContraste = (t) => (t.contraste === true ? 0.6 : Math.min(1, Math.max(0, Number(t.contraste) || 0)));
+  const appliquerContraste = (k) => {
+    root.classList.toggle("mt-contraste", k > 0);
+    // gamma > 1 : le blanc reste blanc, le noir reste noir, les pastels et les traits gris foncent
+    const g = (1 + k * 1.5).toFixed(2);
+    root.querySelectorAll("#mtGamma feComponentTransfer > *").forEach((f) => f.setAttribute("exponent", g));
+    root.style.setProperty("--mt-sat", (1 + k * 0.8).toFixed(2));
   };
   const rendreAffichage = () => {
     const a = tab().affichage ?? {};
@@ -315,7 +335,8 @@ export function viewMonTableau(app, ctx) {
     root.querySelector("#mtAff").innerHTML = `
       <label><span>Interface</span>${seg("ui", TAILLES_UI, a.ui ?? 1)}</label>
       <label><span>Contenu</span>${seg("texte", TAILLES_TEXTE, a.texte ?? 1)}</label>
-      <label><span>Police</span><select data-aff="police">${POLICES.map(([f, l]) => `<option value="${esc(f)}" ${f === (a.police ?? "") ? "selected" : ""} style="font-family:${f ? `'${f}'` : "inherit"}">${esc(l)}</option>`).join("")}</select></label>`;
+      <label><span>Police</span><select data-aff="police">${POLICES.map(([f, l]) => `<option value="${esc(f)}" ${f === (a.police ?? "") ? "selected" : ""} style="font-family:${f ? `'${f}'` : "inherit"}">${esc(l)}</option>`).join("")}</select></label>
+      <label class="mt-aff-contraste" title="Pour un vidéoprojecteur pâle : les couleurs et les traits fins ressortent mieux"><span>Contraste</span><input type="range" min="0" max="100" step="5" data-aff="contraste" value="${Math.round(niveauContraste(tab()) * 100)}" aria-label="Contraste"><output>${niveauContraste(tab()) ? `+${Math.round(niveauContraste(tab()) * 100)} %` : "Normal"}</output></label>`;
   };
   const changerAffichage = (cle, v) => {
     const t = tab(); t.affichage = { ...t.affichage, [cle]: v };
@@ -323,7 +344,17 @@ export function viewMonTableau(app, ctx) {
     requestAnimationFrame(() => dispatchEvent(new Event("resize")));
   };
   root.querySelector("#mtAff").addEventListener("click", (e) => { const b = e.target.closest("button[data-aff]"); if (b) changerAffichage(b.dataset.aff, Number(b.dataset.v)); });
-  root.querySelector("#mtAff").addEventListener("change", (e) => { if (e.target.dataset.aff === "police") changerAffichage("police", e.target.value); });
+  root.querySelector("#mtAff").addEventListener("change", (e) => {
+    if (e.target.dataset.aff === "police") changerAffichage("police", e.target.value);
+    if (e.target.dataset.aff === "contraste") { tab().contraste = Number(e.target.value) / 100; sauver(); }
+  });
+  // le curseur agit en direct, on enregistre au lâcher (change)
+  root.querySelector("#mtAff").addEventListener("input", (e) => {
+    if (e.target.dataset.aff !== "contraste") return;
+    const k = Number(e.target.value) / 100;
+    appliquerContraste(k);
+    e.target.nextElementSibling.textContent = k ? `+${Math.round(k * 100)} %` : "Normal";
+  });
 
   // ---------- bibliothèque (fenêtre Personnaliser le tableau) ----------
   const persoEl = root.querySelector("#mtPerso"), lib = root.querySelector("#mtLib"), libQ = root.querySelector(".mt-perso-q");
@@ -529,7 +560,6 @@ export function viewMonTableau(app, ctx) {
       <button data-m="nouveau">${picto("plus")} Nouveau tableau</button>
       <button data-m="renommer">${picto("pencil")} Renommer</button>
       <button data-m="dupliquer">${picto("copy")} Dupliquer</button>
-      <button data-m="contraste" class="${tab().contraste ? "on" : ""}" title="Pour un vidéoprojecteur peu contrasté">${picto("contrast")} Contraste renforcé${tab().contraste ? ` ${picto("check")}` : ""}</button>
       <button data-m="supprimer" ${c.tableaux.length > 1 ? "" : "disabled"}>${picto("trash-2")} Supprimer ce tableau</button>`,
     depuis, (e) => {
       const b = e.target.closest("button"); if (!b) return;
@@ -537,7 +567,6 @@ export function viewMonTableau(app, ctx) {
       if (b.dataset.t) { if (b.dataset.t !== c.actif) changerTableau(b.dataset.t); return; }
       const m = b.dataset.m, t = tab();
       if (m === "nouveau") nouveauTableau();
-      if (m === "contraste") { t.contraste = !t.contraste; sauver(); rendre(); }
       if (m === "renommer") nommer("Renommer le tableau", t.nom, (nom) => { t.nom = nom; sauver(); rendre(); });
       if (m === "dupliquer") { const d = { ...structuredClone(t), id: uid(), nom: `${t.nom} (copie)` }; d.racine = copieArbre(t.racine); c.tableaux.push(d); changerTableau(d.id); }
       if (m === "supprimer" && confirm(`Supprimer le tableau « ${t.nom} » ?`)) { c.tableaux = c.tableaux.filter((x) => x !== t); c.actif = c.tableaux[0].id; changerTableau(c.actif); }
@@ -660,7 +689,7 @@ export function viewMonTableau(app, ctx) {
       if (grp && grp.dataset.g !== geste.gid) return { type: "bloc", gid: grp.dataset.g, el: grp, avant: sous.closest(".mt-ic")?.dataset.k };
       if (grp && geste.gid && grp.dataset.g === geste.gid && garder(t.groupes.find((g) => g.id === geste.gid).outils).length > 1) return { type: "bloc", gid: grp.dataset.g, el: grp, avant: sous.closest(".mt-ic")?.dataset.k };
       const a = aimanter(x, y);
-      if (a.dist < gouttiere() + 10) return { type: "bord", ...a };
+      if (a.dist < Math.max(bande(a.bord), gouttiere()) + 10) return { type: "bord", ...a };
     }
     const z = sous?.closest(".mt-zone");
     if (!z) return null;
@@ -752,8 +781,8 @@ export function viewMonTableau(app, ctx) {
     { cible: () => zones.get(actif)?.el.querySelector(".mt-coin") ?? root.querySelector(".mt-coin"), icone: picto("columns-2"), titre: "Le coin d'une zone", texte: "Touche-le pour le menu de la zone. Glisse-le vers l'intérieur pour diviser la zone, ou vers la zone d'à côté pour les fusionner." },
     { cible: q(".mt-sep"), icone: picto("arrow-left-right"), titre: "Changer la taille", texte: "Glisse la barre entre deux zones pour agrandir l'une ou l'autre. Deux appuis rapides : moitié-moitié." },
     { cible: q("[data-a=diviser]"), icone: picto("columns-2"), titre: "Diviser en deux", texte: "L'outil ouvert passe à droite, une place libre apparaît à gauche." },
-    { cible: q(".mt-sys [data-a=perso]"), icone: picto("settings"), titre: "Personnaliser", texte: "La bibliothèque de tous les outils, à glisser où tu veux. Tu y règles aussi la taille de l'interface, du texte et la police." },
-    { cible: q("[data-a=tableaux]"), icone: picto("layout-dashboard"), titre: "Tes tableaux", texte: "Un tableau par matière ou par moment de la journée. Tu en changes ici, même pendant la projection. Le contraste renforcé est aussi dans ce menu." },
+    { cible: q(".mt-sys [data-a=perso]"), icone: picto("settings"), titre: "Personnaliser", texte: "La bibliothèque de tous les outils, à glisser où tu veux. Tu y règles aussi la taille de l'interface, du texte, la police et le contraste." },
+    { cible: q("[data-a=tableaux]"), icone: picto("layout-dashboard"), titre: "Tes tableaux", texte: "Un tableau par matière ou par moment de la journée. Tu en changes ici, même pendant la projection." },
     { cible: q("[data-a=plein]"), icone: picto("maximize"), titre: "Plein écran", texte: "Pour projeter sans rien autour." },
     { cible: q("[data-a=aide]"), icone: picto("circle-help"), titre: "Revoir la visite", texte: "Ce bouton relance ce petit tour quand tu veux." },
   ];
