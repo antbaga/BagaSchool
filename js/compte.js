@@ -34,7 +34,7 @@ export function messageErreur(e) {
   if (/failed to fetch|network|load failed/i.test(m)) return "Pas de connexion internet. Réessaie quand tu es en ligne.";
   if (/LIAISON_utilise/.test(m)) return "Ce QR code a déjà servi. Affiche-en un nouveau sur l'autre appareil.";
   if (/LIAISON_expire/.test(m)) return "Ce QR code a expiré (il dure 3 minutes). Affiche-en un nouveau sur l'autre appareil.";
-  if (/LIAISON_|appairage|appairer/i.test(m)) return "La liaison par QR code n'est pas encore activée sur le serveur. Connecte-toi avec ton e-mail et ton mot de passe.";
+  if (/LIAISON_|appairage|appairer/i.test(m)) return "La liaison par QR code ne répond pas pour l'instant. Affiche un nouveau code pour réessayer, ou connecte-toi avec ton e-mail et ton mot de passe.";
   if (/ADMIN_SEULEMENT/.test(m)) return "Réservé à l'administratrice.";
   if (/TROP_DE_PARTAGES/.test(m)) return "Tu as déjà 30 liens de partage actifs. Supprimes-en un pour en créer un nouveau.";
   if (/creer_partage|lire_partage|relation .*partages/i.test(m)) return "Le partage n'est pas encore activé sur le serveur (script supabase/partages.sql à lancer).";
