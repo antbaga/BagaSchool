@@ -79,7 +79,7 @@ function openModal(html, onMount, onClose = null) {
   first?.focus();
 }
 function closeModal(silent = false) {
-  modal.hidden = true; modal.firstElementChild.innerHTML = "";
+  modal.hidden = true; modal.firstElementChild.innerHTML = ""; modal.firstElementChild.classList.remove("modal-large");
   const cb = onModalClose; onModalClose = null;
   if (cb && !silent) cb();
 }
@@ -189,7 +189,7 @@ function viewEdt() {
     <p class="intro">Ton emploi du temps type, valable toute l'année : place tes matières une seule fois. Il remplit chaque jour du <a href="#/journal">cahier journal</a> avec les horaires et les matières. Pour un jour particulier (sortie, piscine…), modifie les horaires directement dans le cahier journal.${multiNiveaux() ? " Classe à plusieurs niveaux : indique le niveau d'un créneau pour faire deux matières en parallèle." : ""}</p>
     <div class="toolbar">
       <div class="days-pick">${JOURS.map((d) => `<label><input type="checkbox" value="${d}" ${days.includes(d) ? "checked" : ""}> ${d.slice(0, 3)}</label>`).join("")}</div>
-      <button class="ghost" onclick="print()">Imprimer</button>
+      <button class="ghost" id="edtImp">${picto("printer")} Imprimer ou PDF</button>
     </div>
     <div class="week" style="--n:${days.length}">${cols}</div>
     ${volumesHTML(days)}`;
@@ -202,7 +202,59 @@ function viewEdt() {
     const ed = e.target.closest("[data-edit]"); if (ed) return editSlot(state.edt.find((s) => s.id === ed.dataset.edit));
     const nv = e.target.closest("[data-volniv]"); if (nv) { volNiveau = nv.dataset.volniv; return viewEdt(); }
     if (e.target.closest("#volProfil")) return ouvrirProfil();
+    if (e.target.closest("#edtImp")) return imprimerEdt();
   };
+}
+// Impression de l'emploi du temps : grille horaire (les heures alignées d'un jour à l'autre) ou colonnes.
+function imprimerEdt() {
+  const affiches = state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"];
+  const avecCours = JOURS.filter((d) => affiches.includes(d) || state.edt.some((s) => s.jour === d));
+  const nivs = niveauxClasse();
+  ouvrirImpression({
+    kind: "edt", titre: "Imprimer l'emploi du temps",
+    defauts: { vue: "grille", titre: "Emploi du temps", sous: [nivs.join("-"), anneeScolaire()].filter(Boolean).join(" · "), jours: affiches, horaires: true, duree: false, precision: true, niveau: true, pauses: true },
+    nom: (c) => [c.titre || "Emploi du temps", c.sous].filter(Boolean).join(" - "),
+    champs: [
+      { t: "texte", k: "titre", label: "Titre", placeholder: "Emploi du temps" },
+      { t: "texte", k: "sous", label: "Sous-titre", placeholder: "ex. CE1-CE2 · Mme Martin · 2026-2027" },
+      { t: "cases", k: "jours", label: "Jours", options: avecCours.map((d) => [d, d.slice(0, 3)]) },
+      { t: "seg", k: "vue", label: "Présentation", options: [["grille", picto("calendar-days") + " Grille horaire"], ["colonnes", picto("columns-3") + " Colonnes"]] },
+      { t: "bascules", label: "Afficher", items: [["horaires", "Horaires"], ["duree", "Durées"], ["precision", "Précisions (ex. Lecture)"], ["niveau", "Niveaux", () => multiNiveaux()], ["pauses", "Récréations et pauses"]] },
+    ],
+    feuille: (c) => ({ classe: "ep-edt", tete: `<h1>${esc(c.titre)}</h1>${c.sous ? `<p>${esc(c.sous)}</p>` : ""}`, blocs: [edtImprimable(c)] }),
+  });
+}
+function edtImprimable(c) {
+  const jours = JOURS.filter((d) => (c.jours ?? []).includes(d));
+  if (!jours.length) return `<p class="hint">Coche au moins un jour.</p>`;
+  const garder = (s) => jours.includes(s.jour) && (c.pauses || disciplineDe(s) !== "pause");
+  const slots = state.edt.filter(garder);
+  if (!slots.length) return `<p class="hint">Aucun créneau pour ces jours.</p>`;
+  const contenu = (s, court) => {
+    const t = [c.horaires && `${esc(s.debut)}–${esc(s.fin)}`, c.duree && dureeTxt(s.debut, s.fin)].filter(Boolean).join(" · ");
+    const nom = `<b>${esc(s.discipline || "")}</b>${c.niveau && s.niveau ? ` <span class="ep-niv">${esc(s.niveau)}</span>` : ""}`;
+    if (court) return `<div class="ep-l">${nom}${t ? ` <span class="ep-t">${t}</span>` : ""}</div>`;
+    return `${t ? `<div class="ep-t">${t}</div>` : ""}<div class="ep-l">${nom}</div>${c.precision && s.libelle ? `<div class="ep-p">${esc(s.libelle)}</div>` : ""}`;
+  };
+  const fond = (s) => `--c:${s.couleur || "#e5e5e5"}`;
+  if (c.vue === "colonnes") {
+    return `<div class="ep-cols" style="--n:${jours.length}">${jours.map((d) => `<section><h2>${d}</h2>${enParallele(slots.filter((s) => s.jour === d)).map((g) =>
+      `<div class="ep-par">${g.map((s) => `<div class="ep-slot" style="${fond(s)}">${contenu(s, false)}</div>`).join("")}</div>`).join("")}</section>`).join("")}</div>`;
+  }
+  const t0 = Math.floor(Math.min(...slots.map((s) => hm2min(s.debut))) / 15) * 15;
+  const t1 = Math.ceil(Math.max(...slots.map((s) => hm2min(s.fin))) / 15) * 15;
+  const tot = t1 - t0 || 60, pc = (m) => ((m - t0) / tot) * 100;
+  const pleines = []; for (let h = Math.ceil(t0 / 60) * 60; h <= t1; h += 60) pleines.push(h);
+  const heures = pleines.map((h) => `<span style="top:${pc(h)}%">${String(h / 60).padStart(2, "0")} h</span>`).join("");
+  const lignes = pleines.map((h) => `<i style="top:${pc(h)}%"></i>`).join("");
+  const col = (d) => enParallele(slots.filter((s) => s.jour === d)).flatMap((g) => g.map((s, k) => {
+    const dur = hm2min(s.fin) - hm2min(s.debut), court = dur / tot < 0.065;
+    return `<div class="ep-slot${court ? " court" : ""}" style="${fond(s)};top:${pc(hm2min(s.debut))}%;height:${(dur / tot) * 100}%;left:${(k / g.length) * 100}%;width:${100 / g.length}%">${contenu(s, court)}</div>`;
+  })).join("");
+  return `<div class="ep-grille" style="--n:${jours.length}">
+    <div class="ep-jours"><span></span>${jours.map((d) => `<h2>${d}</h2>`).join("")}</div>
+    <div class="ep-zone"><div class="ep-heures">${heures}</div>${jours.map((d) => `<div class="ep-jour">${lignes}${col(d)}</div>`).join("")}</div>
+  </div>`;
 }
 // ---------- volumes horaires : emploi du temps comparé aux horaires officiels ----------
 // Les libellés sont libres : on range « Lecture », « Calcul mental »… dans la bonne discipline.
@@ -356,11 +408,11 @@ function semainesPeriode(annee, pi) {
 const progTabs = (p, vue) => `<div class="seg prog-tabs"><a href="#/programmations/${p.id}" class="btn ${vue === "annee" ? "on" : ""}">${picto("clipboard-list")} Programmation <span class="hint">l'année</span></a><a href="#/programmations/${p.id}/progression" class="btn ${vue === "semaines" ? "on" : ""}">${picto("calendar-days")} Progression <span class="hint">semaine par semaine</span></a></div>`;
 const progHead = (p) => `<div class="toolbar no-print"><a href="#/programmations" class="ghost btn">← Programmations</a>
       <span class="grow"><strong>${esc(p.discipline)}</strong> · ${esc(p.niveau)} · ${esc(p.annee)}</span>
-      <button class="ghost" id="dupp">Dupliquer</button><button class="ghost" id="printp">${picto("printer")} Imprimer</button><button class="danger" id="delp">Supprimer</button></div>
+      <button class="ghost" id="dupp">Dupliquer</button><button class="ghost" id="printp">${picto("printer")} Imprimer ou PDF</button><button class="danger" id="delp">Supprimer</button></div>
     <h2 class="print-only prog-print-t">${esc(p.discipline)} · ${esc(p.niveau)} · ${esc(p.annee)}</h2>`;
 function progActionsCommunes(p, e) {
   if (e.target.id === "dupp") { dupliquerProgrammation(p); return true; }
-  if (e.target.id === "printp") { imprimerAvec("prog"); return true; }
+  if (e.target.closest("#printp")) { imprimerProg(p, location.hash.includes("/progression") ? "semaines" : "annee"); return true; }
   if (e.target.id === "delp" && confirm("Supprimer cette programmation ?")) {
     state.programmations = state.programmations.filter((x) => x.id !== p.id); save("programmations"); location.hash = "#/programmations"; return true;
   }
@@ -391,6 +443,52 @@ function viewProg(id, sub) {
     if (per) progPer[p.id] = +per.dataset.per;
     progActionsCommunes(p, e);
   };
+}
+
+// Impression d'une programmation : l'année (périodes en colonnes ou en lignes) ou la progression semaine par semaine.
+function imprimerProg(p, quoi) {
+  const cal = calendrierPour(p.annee);
+  ouvrirImpression({
+    kind: "prog", titre: "Imprimer la programmation", force: { quoi },
+    defauts: { vue: "colonnes", periodes: ["0", "1", "2", "3", "4"], dates: true, seances: true, competences: false, notes: true, vides: true },
+    nom: (c) => `${c.quoi === "semaines" ? "Progression" : "Programmation"} ${p.discipline} ${p.niveau} ${p.annee}`,
+    champs: [
+      { t: "seg", k: "quoi", label: "Quoi ?", options: [["annee", picto("clipboard-list") + " Programmation de l'année"], ["semaines", picto("calendar-days") + " Progression semaine par semaine"]] },
+      { t: "texte", k: "titre", label: "Titre", placeholder: `${p.discipline} · ${p.niveau}` },
+      { t: "texte", k: "sous", label: "Sous-titre", placeholder: `ex. ${p.annee} · Mme Martin` },
+      { t: "cases", k: "periodes", label: "Périodes", options: PERIODES.map((n, i) => [String(i), n.replace("Période ", "P")]) },
+      { t: "seg", k: "vue", label: "Présentation", si: (c) => c.quoi !== "semaines", options: [["colonnes", picto("columns-3") + " Périodes en colonnes"], ["lignes", picto("rows-3") + " Périodes en lignes"]] },
+      { t: "bascules", label: "Afficher", items: [["dates", cal ? "Dates" : "Numéros de semaine"], ["seances", "Titres des séances", (c) => c.quoi !== "semaines"], ["competences", "Compétences", (c) => c.quoi !== "semaines"], ["notes", "Notes de semaine", (c) => c.quoi === "semaines"], ["vides", "Périodes sans séquence"]] },
+    ],
+    feuille: (c) => {
+      const tete = `<h1>${esc(c.titre || `${p.discipline} · ${p.niveau}`)}</h1><p>${esc(c.sous || `${c.quoi === "semaines" ? "Progression" : "Programmation"} · ${p.annee}`)}</p>`;
+      const pers = (c.periodes ?? []).map(Number).sort().filter((i) => c.vides || p.periodes[i]?.length);
+      if (!pers.length) return { tete, blocs: [`<p class="hint">Aucune période à imprimer.</p>`] };
+      return { classe: "ep-prog", tete, blocs: c.quoi === "semaines" ? pers.map((i) => progSemainesImprimable(p, i, c)) : progAnneeImprimable(p, pers, c) };
+    },
+  });
+}
+function progAnneeImprimable(p, pers, c) {
+  const cal = calendrierPour(p.annee);
+  const enTete = (i) => `<h2>${PERIODES[i]}${c.dates && cal?.periodes[i] ? `<small>${fmtCourt(cal.periodes[i].debut)} → ${fmtCourt(cal.periodes[i].fin)} · ${semainesPeriode(p.annee, i).liste.length} sem.</small>` : ""}</h2>`;
+  const seq = (s, k) => `<div class="ep-seq" style="--c:${SEQ_COUL[k % SEQ_COUL.length]}"><b>${esc(s.titre)}</b>${s.seances.length ? ` <span class="ep-t">${s.seances.length} séance${s.seances.length > 1 ? "s" : ""}</span>` : ""}
+    ${c.seances && s.seances.length ? `<ol>${s.seances.map((se, j) => `<li>${esc(se.titre || `Séance ${j + 1}`)}</li>`).join("")}</ol>` : ""}
+    ${c.competences && s.competences.length ? `<ul class="ep-comp">${s.competences.map((id) => `<li>${esc(compById[id]?.texte ?? id)}</li>`).join("")}</ul>` : ""}</div>`;
+  const contenu = (i) => p.periodes[i].map(seq).join("") || `<p class="ep-vide">Rien de prévu.</p>`;
+  if (c.vue === "lignes") return pers.map((i) => `<section class="ep-ligne ep-p${i}">${enTete(i)}<div class="ep-seqs">${contenu(i)}</div></section>`);
+  return [`<div class="ep-cols" style="--n:${pers.length}">${pers.map((i) => `<section class="ep-p${i}">${enTete(i)}${contenu(i)}</section>`).join("")}</div>`];
+}
+function progSemainesImprimable(p, i, c) {
+  const { dates, liste, per } = semainesPeriode(p.annee, i);
+  const seqs = p.periodes[i], W = liste.length;
+  const items = seqs.flatMap((s, k) => s.seances.map((se, j) => ({ s, k, se, j })));
+  const sem = (wi) => items.filter(({ se }) => Number.isInteger(se.semaine) && Math.min(se.semaine, W - 1) === wi);
+  const reste = items.filter(({ se }) => !Number.isInteger(se.semaine));
+  const puce = ({ s, k, se, j }) => `<span class="ep-puce" style="--c:${SEQ_COUL[k % SEQ_COUL.length]}"><b>${esc(s.titre)}</b> · ${esc(se.titre || `Séance ${j + 1}`)}</span>`;
+  return `<section class="ep-sem ep-p${i}"><h2>${PERIODES[i]}${c.dates && per ? `<small>${fmtCourt(per.debut)} → ${fmtCourt(per.fin)} · ${W} semaines</small>` : ""}</h2>
+    ${seqs.length ? `<table><tbody>${liste.map((w, wi) => `<tr><th>S${wi + 1}${c.dates && dates ? `<small>${fmtCourt(w.du)} → ${fmtCourt(w.au)}</small>` : ""}${w.off?.length ? `<small class="ep-off">${w.off.map((f) => esc(f.nom)).join(", ")}</small>` : ""}</th>
+      <td>${sem(wi).map(puce).join("") || `<span class="ep-vide">—</span>`}${c.notes && p.semNotes?.[`${i}:${wi}`]?.trim() ? `<div class="ep-note">${esc(p.semNotes[`${i}:${wi}`])}</div>` : ""}</td></tr>`).join("")}</tbody></table>
+    ${reste.length ? `<p class="ep-reste"><b>À répartir :</b> ${reste.map(puce).join("")}</p>` : ""}` : `<p class="ep-vide">Aucune séquence prévue.</p>`}</section>`;
 }
 
 // ---------- PROGRESSION : la programmation répartie semaine par semaine ----------
@@ -904,39 +1002,150 @@ function ficheImprimable(f, { o }) {
   </article>`;
 }
 
-// ---------- IMPRESSION : sens de la page et style (fiche, cahier journal, programmation, progression) ----------
-// Le choix est mémorisé par type de document (reglages.impression). La page est réglée par une règle @page
-// ajoutée le temps de l'impression ; les classes imp-portrait/paysage et imp-couleur/sobre sur <body> pilotent le CSS.
-const IMP_DEF = { fiche: { o: "portrait", s: "couleur" }, journal: { o: "portrait", s: "couleur" }, prog: { o: "paysage", s: "couleur" } };
-// portee (facultatif) : [[valeur, libellé]…], ex. ce jour / toute la semaine ; prepare reçoit c.p
-function imprimerAvec(kind, prepare, portee = null) {
+// ---------- IMPRESSION : une seule fenêtre de réglages pour tous les documents ----------
+// ouvrirImpression(cfg) : sens de la page, style couleur/sobre, champs propres au document, puis Imprimer ou PDF.
+// Deux familles :
+//  - cfg.feuille(c) → { tete, blocs[] } : feuilles A4 construites par l'app (emploi du temps, programmation…).
+//    Aperçu fidèle dans la fenêtre ; les blocs qui débordent passent à la feuille suivante, un bloc seul trop
+//    grand est réduit. Imprimer = ces feuilles seules, sans marges du navigateur (donc sans date ni adresse) ;
+//    PDF = fichier téléchargé directement (js/pdf.js).
+//  - cfg.prepare(c) : la page à l'écran est mise en forme par le CSS d'impression (fiche, cahier journal).
+//    PDF = fenêtre d'impression du navigateur, avec un nom de fichier prêt.
+// Les choix sont mémorisés par type de document dans reglages.impression[kind].
+// Champs : { t: "seg"|"texte"|"cases"|"bascules", k, label, options: [[v, libellé]] | items: [[k, libellé]], si?(c) }
+const IMP_DEF = { fiche: { o: "portrait", s: "couleur" }, journal: { o: "portrait", s: "couleur" }, prog: { o: "paysage", s: "couleur" }, edt: { o: "paysage", s: "couleur" } };
+const MM = 96 / 25.4;
+function ouvrirImpression(cfg) {
   const r = (state.reglages.impression ??= {});
-  const c = { ...IMP_DEF[kind], ...r[kind], p: portee?.[0][0] };
-  const seg = (g, liste) => `<div class="seg imp-seg" data-g="${g}">${liste.map(([v, l]) => `<button type="button" data-v="${v}" class="${c[g] === v ? "on" : ""}">${l}</button>`).join("")}</div>`;
-  openModal(`<h2>${picto("printer")} Imprimer</h2>
-    ${portee ? `<div class="field"><span class="field-label">Quoi ?</span>${seg("p", portee)}</div>` : ""}
-    <div class="field"><span class="field-label">Sens de la page</span>${seg("o", [["portrait", `<i class="imp-page"></i>Portrait`], ["paysage", `<i class="imp-page large"></i>Paysage`]])}</div>
-    <div class="field"><span class="field-label">Style</span>${seg("s", [["couleur", "" + picto("palette") + " En couleurs"], ["sobre", "" + picto("circle") + " Sobre, moins d'encre"]])}</div>
-    <p class="hint">Pour un PDF, choisis « Enregistrer au format PDF » à la place de l'imprimante. Si les couleurs n'apparaissent pas, coche « Graphiques d'arrière-plan » dans les options d'impression.</p>
-    <div class="actions"><button data-close class="ghost">Annuler</button><button class="primary" id="go">${picto("printer")} Imprimer</button></div>`, (m) => {
-    m.onclick = (e) => {
+  const c = { ...IMP_DEF[cfg.kind], ...cfg.defauts, ...r[cfg.kind], ...cfg.force };
+  const feuilles = !!cfg.feuille;
+  const seg = (k, liste) => `<div class="seg wrap imp-seg" data-g="${k}">${liste.map(([v, l]) => `<button type="button" data-v="${esc(v)}" class="${String(c[k]) === String(v) ? "on" : ""}">${l}</button>`).join("")}</div>`;
+  const champ = (f) => {
+    if (f.si && !f.si(c)) return "";
+    const tete = `<span class="field-label">${f.label}</span>`;
+    if (f.t === "seg") return `<div class="field">${tete}${seg(f.k, f.options)}</div>`;
+    if (f.t === "texte") return `<label class="field imp-txt">${tete}<input data-t="${f.k}" value="${esc(c[f.k] ?? "")}" placeholder="${esc(f.placeholder ?? "")}"></label>`;
+    if (f.t === "cases") return `<div class="field">${tete}<div class="days-pick imp-cases">${f.options.map(([v, l]) => `<label><input type="checkbox" data-c="${f.k}" value="${esc(v)}" ${(c[f.k] ?? []).includes(v) ? "checked" : ""}> ${l}</label>`).join("")}</div></div>`;
+    if (f.t === "bascules") return `<div class="field">${tete}<div class="imp-bascules">${f.items.filter((x) => !x[2] || x[2](c)).map(([k, l]) => `<label class="check"><input type="checkbox" data-b="${k}" ${c[k] ? "checked" : ""}> ${l}</label>`).join("")}</div></div>`;
+    return "";
+  };
+  const options = () => `${(cfg.champs ?? []).map(champ).join("")}
+    ${cfg.sens === false ? "" : `<div class="field"><span class="field-label">Sens de la page</span>${seg("o", [["portrait", `<i class="imp-page"></i>Portrait`], ["paysage", `<i class="imp-page large"></i>Paysage`]])}</div>`}
+    <div class="field"><span class="field-label">Style</span>${seg("s", [["couleur", picto("palette") + " En couleurs"], ["sobre", picto("circle") + " Sobre, moins d'encre"]])}</div>`;
+  const aide = feuilles
+    ? `« PDF » enregistre directement un fichier. « Imprimer » ouvre la fenêtre de ton navigateur.`
+    : `« PDF » ouvre la fenêtre d'impression : choisis « Enregistrer au format PDF » comme destination. Si les couleurs manquent, coche « Graphiques d'arrière-plan ».`;
+  openModal(`<h2>${picto("printer")} ${esc(cfg.titre ?? "Imprimer")}</h2>
+    <div class="${feuilles ? "imp-dlg" : ""}">
+      <div class="imp-opts">${options()}</div>
+      ${feuilles ? `<div class="imp-apercu" aria-label="Aperçu"></div>` : ""}
+    </div>
+    <p class="hint">${aide}</p>
+    <div class="actions"><span class="hint imp-etat" aria-live="polite"></span><button data-close class="ghost">Annuler</button>
+      <button class="ghost" id="impPdf">${picto("download")} PDF</button><button class="primary" id="go">${picto("printer")} Imprimer</button></div>`, (m) => {
+    if (feuilles) m.classList.add("modal-large");
+    const ap = $(".imp-apercu", m);
+    const dessiner = () => { if (ap) composerFeuilles(ap, cfg.feuille(c), c); };
+    const changer = (k) => { if ((cfg.champs ?? []).some((f) => f.si)) { $(".imp-opts", m).innerHTML = options(); } dessiner(); };
+    m.onclick = async (e) => {
       const b = e.target.closest("[data-v]");
-      if (b) { c[b.parentNode.dataset.g] = b.dataset.v; $$("button", b.parentNode).forEach((x) => x.classList.toggle("on", x === b)); }
-      if (e.target.closest("#go")) { r[kind] = { o: c.o, s: c.s }; save("reglages"); closeModal(true); lancerImpression(c, prepare); }
+      if (b) { const k = b.parentNode.dataset.g; c[k] = b.dataset.v; $$("button", b.parentNode).forEach((x) => x.classList.toggle("on", x === b)); return changer(k); }
+      const go = e.target.closest("#go"), pdf = e.target.closest("#impPdf");
+      if (!go && !pdf) return;
+      r[cfg.kind] = Object.fromEntries(Object.entries(c).filter(([k]) => !(cfg.force && k in cfg.force) && k !== "p")); save("reglages");
+      const nom = cfg.nom?.(c) ?? document.title;
+      if (feuilles && pdf) {
+        const etat = $(".imp-etat", m), btns = $$("#go, #impPdf", m); btns.forEach((x) => (x.disabled = true));
+        try { await (await import("./pdf.js")).pagesEnPDF($$(".page", ap), nom, (i, n) => { etat.textContent = n > 1 ? `Création du PDF… page ${i + 1}/${n}` : "Création du PDF…"; }); closeModal(true); }
+        catch (err) { etat.textContent = `PDF impossible : ${err.message || err}`; btns.forEach((x) => (x.disabled = false)); }
+        return;
+      }
+      if (feuilles) { const pages = $$(".page", ap).map((p) => p.cloneNode(true)); closeModal(true); return imprimerFeuilles(pages, c, nom); }
+      closeModal(true);
+      if (pdf && !state.reglages._astucePdf) return astucePdf(() => lancerImpression(c, cfg.prepare, nom));
+      lancerImpression(c, cfg.prepare, pdf ? nom : null);
     };
+    m.oninput = (e) => {
+      const t = e.target;
+      if (t.dataset.t) c[t.dataset.t] = t.value;
+      else if (t.dataset.b) c[t.dataset.b] = t.checked;
+      else if (t.dataset.c) c[t.dataset.c] = $$(`[data-c="${t.dataset.c}"]:checked`, m).map((x) => x.value);
+      else return;
+      if (t.dataset.t) dessiner(); else changer(t.dataset.b || t.dataset.c);
+    };
+    dessiner();
   });
 }
-function lancerImpression(c, prepare) {
+// Ancienne signature, gardée pour la fiche, le cahier journal, la progression…
+// portee (facultatif) : [[valeur, libellé]…], ex. ce jour / toute la semaine ; prepare reçoit c.p
+function imprimerAvec(kind, prepare, portee = null, nom = null) {
+  ouvrirImpression({ kind, prepare, nom: nom && (() => nom), force: portee ? { p: portee[0][0] } : null,
+    champs: portee ? [{ t: "seg", k: "p", label: "Quoi ?", options: portee }] : [] });
+}
+// Remplit l'aperçu : une feuille A4 (.page) par groupe de blocs qui tient, mise à l'échelle de la fenêtre.
+function composerFeuilles(ap, { tete = "", blocs = [], classe = "" }, c) {
+  const pays = c.o === "paysage", pw = (pays ? 297 : 210) * MM;
+  ap.innerHTML = "";
+  const s = Math.min(0.62, (ap.clientWidth - 6) / pw) || 0.4;
+  ap.style.setProperty("--s", s);
+  const nouvelle = () => {
+    const w = document.createElement("div"); w.className = `page-wrap${pays ? " paysage" : ""}`;
+    w.innerHTML = `<div class="page ep ep-${c.s}${pays ? " paysage" : ""} ${classe}">${tete ? `<header class="ep-tete">${tete}</header>` : ""}<div class="ep-corps"></div></div>`;
+    ap.append(w); return $(".ep-corps", w);
+  };
+  const deborde = (el) => el.scrollHeight > el.clientHeight + 1;
+  let corps = nouvelle();
+  for (const h of blocs) {
+    corps.insertAdjacentHTML("beforeend", h);
+    if (deborde(corps) && corps.children.length > 1) { const dernier = corps.lastElementChild; corps = nouvelle(); corps.append(dernier); }
+  }
+  // Un bloc seul trop grand : on réduit le texte de sa feuille (jusqu'à 55 %).
+  for (const el of $$(".ep-corps", ap)) for (let f = 1; deborde(el) && f > 0.56; ) { f -= 0.05; el.parentNode.style.setProperty("--fs", f.toFixed(2)); }
+  const trop = $$(".ep-corps", ap).some(deborde);
+  const n = ap.children.length;
+  ap.insertAdjacentHTML("beforeend", `<p class="hint center">${n > 1 ? `${n} pages` : "1 page"}${trop ? " · trop de contenu : une partie sera coupée, retire des éléments ou passe en paysage." : ""}</p>`);
+}
+function imprimerFeuilles(pages, c, nom) {
+  const box = document.createElement("div"); box.id = "impFeuilles";
+  pages.forEach((p) => box.append(p));
+  document.body.append(box);
+  const st = document.createElement("style");
+  st.textContent = `@page{size:A4 ${c.o === "paysage" ? "landscape" : "portrait"};margin:0}`; // sans marge : le navigateur n'ajoute ni date ni adresse
+  document.head.append(st);
+  document.body.classList.add("imp-feuilles");
+  const titre = document.title; if (nom) document.title = nom;
+  const fin = () => { window.removeEventListener("afterprint", fin); st.remove(); box.remove(); document.body.classList.remove("imp-feuilles"); document.title = titre; };
+  window.addEventListener("afterprint", fin);
+  setTimeout(() => window.print(), 60);
+}
+function lancerImpression(c, prepare, nom = null) {
   const st = document.createElement("style");
   st.textContent = `@page{size:A4 ${c.o === "paysage" ? "landscape" : "portrait"};margin:9mm}`;
   document.head.append(st);
   const cls = ["imp", `imp-${c.o}`, `imp-${c.s}`];
   document.body.classList.add(...cls);
+  const titre = document.title; if (nom) document.title = nom; // nom proposé pour le fichier PDF
   const fin = prepare?.(c);
-  const nettoyer = () => { window.removeEventListener("afterprint", nettoyer); st.remove(); document.body.classList.remove(...cls); fin?.(); };
+  const nettoyer = () => { window.removeEventListener("afterprint", nettoyer); st.remove(); document.body.classList.remove(...cls); document.title = titre; fin?.(); };
   window.addEventListener("afterprint", nettoyer);
   setTimeout(() => window.print(), 60); // laisse la modale se fermer avant l'aperçu
 }
+// PDF par la fenêtre du navigateur : la première fois, on explique où choisir « Enregistrer au format PDF ».
+function astucePdf(suite) {
+  openModal(`<h2>${picto("download")} Enregistrer en PDF</h2>
+    <p>La fenêtre d'impression va s'ouvrir. Dans <b>Destination</b> (ou Imprimante), choisis <b>« Enregistrer au format PDF »</b>, puis <b>Enregistrer</b>.</p>
+    <p class="hint">Ton navigateur s'en souviendra pour la prochaine fois.</p>
+    <div class="actions"><button data-close class="ghost">Annuler</button><button class="primary" id="ok">J'ai compris</button></div>`, (m) => {
+    $("#ok", m).onclick = () => { state.reglages._astucePdf = true; save("reglages"); closeModal(true); suite(); };
+  });
+}
+// Boutons « PDF » à côté des impressions simples (data-pdf="nom du fichier") : même principe.
+function pdfNavigateur(nom) {
+  const go = () => { const t = document.title; document.title = nom || t; const fin = () => { document.title = t; window.removeEventListener("afterprint", fin); }; window.addEventListener("afterprint", fin); setTimeout(() => window.print(), 60); };
+  state.reglages._astucePdf ? go() : astucePdf(go);
+}
+const boutonPdf = (nom = "") => `<button class="ghost no-print" data-pdf="${esc(nom)}" title="Enregistrer en PDF">${picto("download")} PDF</button>`;
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-pdf]"); if (b) pdfNavigateur(b.dataset.pdf); });
 
 // ---------- ÉVALUATIONS ----------
 const CODES = [
@@ -991,7 +1200,7 @@ function viewEval(id, tab = "prep") {
     app.innerHTML = `
       <div class="toolbar no-print"><a href="#/evaluations" class="ghost btn">← Évaluations</a>
         <div class="tabs grow"><button class="${tab === "prep" ? "on" : ""}" data-tab="prep">1. Compétences</button><button class="${tab === "res" ? "on" : ""}" data-tab="res">2. Saisir les résultats</button></div>
-        <button class="ghost" onclick="print()">Imprimer</button><button class="danger" id="del">Supprimer</button></div>
+        <button class="ghost" onclick="print()">Imprimer</button>${boutonPdf()}<button class="danger" id="del">Supprimer</button></div>
       ${tab === "prep" ? `
       <form class="sheet" id="f">
         <input class="title-input" name="titre" value="${esc(ev.titre)}" aria-label="Titre">
@@ -1482,8 +1691,9 @@ async function viewGenerateur(id) {
         <div class="gen-actions">
           ${g.aleatoire ? `<button class="big-btn soft" id="reroll">${picto("shuffle")} Nouvelle série</button>` : ""}
           <button class="big-btn" id="print">${picto("printer")} Imprimer</button>
+          <button class="big-btn soft" id="genPdf">${picto("download")} Télécharger le PDF</button>
         </div>
-        <p class="hint">Pour un PDF : choisis « Enregistrer en PDF » dans la fenêtre d'impression.</p>
+        <p class="hint gen-etat" aria-live="polite"></p>
       </aside>
       <section class="gen-preview" id="preview"></section>
     </div>`;
@@ -1522,6 +1732,12 @@ async function viewGenerateur(id) {
     if (t.dataset.multi) { const arr = p[t.dataset.multi]; const i = arr.indexOf(t.dataset.v); i >= 0 ? arr.splice(i, 1) : arr.push(t.dataset.v); persist(); drawFields(); draw(); }
     if (t.id === "reroll") { seed = Math.floor(Math.random() * 1e9); persist(); draw(); }
     if (t.id === "print") window.print();
+    if (t.id === "genPdf") {
+      const etat = $(".gen-etat"); t.disabled = true;
+      import("./pdf.js").then((m) => m.pagesEnPDF($$(".page", prev), g.nom, (i, n) => { etat.textContent = n > 1 ? `Création du PDF… page ${i + 1}/${n}` : "Création du PDF…"; }))
+        .then(() => { etat.textContent = ""; }, (err) => { etat.textContent = `PDF impossible : ${err.message || err}`; })
+        .finally(() => { t.disabled = false; });
+    }
   };
 }
 
@@ -2082,7 +2298,7 @@ function viewAppelBilan() {
       return { e, a, r, c };
     });
     app.innerHTML = `
-      <div class="toolbar"><a class="pill" href="#/appel">← Appel</a><input type="month" id="mo" value="${ym}" style="width:auto"><span class="grow"></span><button class="ghost" onclick="print()">${picto("printer")} Imprimer</button></div>
+      <div class="toolbar"><a class="pill" href="#/appel">← Appel</a><input type="month" id="mo" value="${ym}" style="width:auto"><span class="grow"></span><button class="ghost" onclick="print()">${picto("printer")} Imprimer</button>${boutonPdf()}</div>
       <div class="sheet"><h2>Bilan ${new Date(ym + "-15").toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}</h2>
       <p class="hint">${jours.length} jour(s) d'appel enregistrés. Les absences sont comptées en demi-journées.</p>
       <table><thead><tr><th>Élève</th><th>Demi-journées d'absence</th><th>Retards</th><th>Repas à la cantine</th></tr></thead>
@@ -2159,7 +2375,7 @@ function viewEleve(id, sub) {
   for (const x of Object.values(state.appel)) for (const k of ["matin", "aprem"]) { if (x[k]?.[id] === "A") absA++; if (x[k]?.[id] === "R") absR++; }
   el.observations ??= "";
   app.innerHTML = `
-    <div class="toolbar no-print"><a class="pill" href="#/classe">← Mes élèves</a>${onglets}<button class="ghost" onclick="print()">${picto("printer")} Imprimer le bilan</button></div>
+    <div class="toolbar no-print"><a class="pill" href="#/classe">← Mes élèves</a>${onglets}<button class="ghost" onclick="print()">${picto("printer")} Imprimer le bilan</button>${boutonPdf()}</div>
     <div class="sheet">
       <h2>${esc(el.prenom)}</h2>
       <div class="stats"><div><b>${evs.length}</b><span>évaluation(s)</span></div><div><b>${total ? Math.round(((counts.A + counts.D) / total) * 100) + " %" : "—"}</b><span>items atteints ou dépassés</span></div><div><b>${absA}</b><span>demi-journée(s) d'absence</span></div><div><b>${absR}</b><span>retard(s)</span></div></div>
@@ -2185,7 +2401,7 @@ function viewFicheEleve(el, onglets) {
     const notes = [...f.notes].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
     const bilans = [...f.bilans].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
     app.innerHTML = `
-    <div class="toolbar no-print"><a class="pill" href="#/classe">← Mes élèves</a>${onglets}<button class="ghost" onclick="print()">${picto("printer")} Imprimer la fiche</button></div>
+    <div class="toolbar no-print"><a class="pill" href="#/classe">← Mes élèves</a>${onglets}<button class="ghost" onclick="print()">${picto("printer")} Imprimer la fiche</button>${boutonPdf()}</div>
     <p class="notice no-print">${picto("lock")} <b>Informations sensibles.</b> Cette fiche reste sur cet appareil : elle n'est jamais envoyée sur le serveur ni synchronisée. Elle figure en revanche dans le fichier de sauvegarde que tu exportes : range-le en lieu sûr. Note ce qui sert en classe plutôt que des diagnostics détaillés, et évite d'afficher cette page au tableau.</p>
     <div class="sheet fiche-eleve">
       <h2>${esc(el.prenom)} <span class="hint print-only">· fiche élève, confidentiel</span></h2>
@@ -2804,7 +3020,7 @@ function viewDevoirs(dateISO) {
         <a class="round-btn ghost" href="#/devoirs/${addDays(lundi, -7)}" aria-label="Semaine précédente">‹</a>
         <b>Semaine du ${fmtCourt(lundi)}</b>
         <a class="round-btn ghost" href="#/devoirs/${addDays(lundi, 7)}" aria-label="Semaine suivante">›</a>
-        <span class="grow"></span><button class="ghost" onclick="print()">${picto("printer")} Imprimer</button>
+        <span class="grow"></span><button class="ghost" onclick="print()">${picto("printer")} Imprimer</button>${boutonPdf()}
         <button class="primary" id="proj">${picto("tv")} Afficher au tableau</button>
       </div>
       <p class="hint no-print">Les devoirs sont rangés par jour où ils sont à faire. Tu peux aussi les saisir depuis le cahier journal.</p>
@@ -2900,7 +3116,7 @@ function viewComportementEleve(el, onglets) {
   const pos = parCat("+"), neg = parCat("-"), np = l.filter((c) => c.signe === "+").length;
   const libPeriode = { semaine: "cette semaine", mois: "ce mois-ci", annee: "depuis la rentrée", tout: "depuis le début" }[periodeCompo];
   app.innerHTML = `
-    <div class="toolbar no-print"><a class="pill" href="#/classe">← Mes élèves</a>${onglets}<button class="ghost" onclick="print()">${picto("printer")} Bilan pour les parents</button></div>
+    <div class="toolbar no-print"><a class="pill" href="#/classe">← Mes élèves</a>${onglets}<button class="ghost" onclick="print()">${picto("printer")} Bilan pour les parents</button>${boutonPdf()}</div>
     <div class="sheet cp-eleve">
       <h2>${esc(el.prenom)} <span class="hint">· comportement ${libPeriode}</span></h2>
       <div class="seg no-print">${[["semaine", "Semaine"], ["mois", "Mois"], ["annee", "Année scolaire"], ["tout", "Tout"]].map(([k, n]) => `<button data-per="${k}" class="${periodeCompo === k ? "on" : ""}">${n}</button>`).join("")}</div>
@@ -2932,7 +3148,7 @@ function viewApcList() {
   const nom = (id) => state.eleves.find((e) => e.id === id)?.prenom;
   app.innerHTML = `
     <p class="intro no-print">Note chaque séance d'APC : le jour, les élèves présents, l'objectif, la compétence travaillée et les supports utilisés. Tout reste sur cet appareil.</p>
-    <div class="toolbar no-print"><button class="primary" id="add">+ Nouvelle séance</button><span class="grow"></span><span class="hint">${liste.length} séance(s) · ${minutesTxt(total)} au total</span><button class="ghost" onclick="print()">${picto("printer")} Imprimer</button></div>
+    <div class="toolbar no-print"><button class="primary" id="add">+ Nouvelle séance</button><span class="grow"></span><span class="hint">${liste.length} séance(s) · ${minutesTxt(total)} au total</span><button class="ghost" onclick="print()">${picto("printer")} Imprimer</button>${boutonPdf()}</div>
     <div class="list">${liste.map((a) => `
       <a class="item" href="#/apc/${a.id}"><strong>${a.date ? capit(fmtLong(a.date)) : "Date à préciser"} <span class="hint">· ${minutesTxt(+a.duree || 0)}</span></strong>
       <span>${esc(a.objectif || "Objectif à préciser")}</span>
@@ -2957,7 +3173,7 @@ function viewApc(id) {
       return `<li class="apc-sup"><a class="apc-vig" href="#/ressources/${f.id}">${vig}</a><a href="#/ressources/${f.id}">${esc(f.nom)}</a><button class="ghost small no-print" data-rms="${i}" aria-label="Retirer">×</button></li>`;
     };
     app.innerHTML = `
-      <div class="toolbar no-print"><a href="#/apc" class="ghost btn">← Séances d'APC</a><span class="grow"></span><button class="ghost" onclick="print()">Imprimer</button><button class="danger" id="del">Supprimer</button></div>
+      <div class="toolbar no-print"><a href="#/apc" class="ghost btn">← Séances d'APC</a><span class="grow"></span><button class="ghost" onclick="print()">Imprimer</button>${boutonPdf()}<button class="danger" id="del">Supprimer</button></div>
       <div class="sheet apc" id="apcDrop">
         <h2>APC <span class="hint">${a.date ? capit(fmtLong(a.date)) : ""}</span></h2>
         <div class="grid2"><label>Date<input type="date" name="date" value="${esc(a.date)}"></label>
@@ -3039,7 +3255,7 @@ function viewSuivi(disc) {
   const comps = d ? resultatsParCompetence(d) : [];
   app.innerHTML = `
     <p class="intro no-print">Le dernier résultat de chaque élève pour chaque compétence évaluée. Pour ajouter des résultats, crée une évaluation (elle peut porter sur n'importe quelle matière) et remplis sa grille.</p>
-    <div class="toolbar no-print">${discs.length ? `<div class="seg wrap">${discs.map((x) => `<a class="${x === d ? "on" : ""} seg-link" href="#/suivi/${encodeURIComponent(x)}">${esc(x)}</a>`).join("")}</div>` : ""}<span class="grow"></span><a class="primary btn" href="#/evaluations/new">+ Évaluation</a><button class="ghost" onclick="print()">${picto("printer")} Imprimer</button></div>
+    <div class="toolbar no-print">${discs.length ? `<div class="seg wrap">${discs.map((x) => `<a class="${x === d ? "on" : ""} seg-link" href="#/suivi/${encodeURIComponent(x)}">${esc(x)}</a>`).join("")}</div>` : ""}<span class="grow"></span><a class="primary btn" href="#/evaluations/new">+ Évaluation</a><button class="ghost" onclick="print()">${picto("printer")} Imprimer</button>${boutonPdf()}</div>
     ${comps.length && state.eleves.length ? carteDomaines(d) : ""}
     ${comps.length && state.eleves.length ? `<h3 class="suivi-h">Détail par compétence</h3><div class="suivi-wrap"><table class="suivi"><thead><tr><th>Élève</th>${comps.map((c, i) => `<th title="${esc(c.texte)}"><span>${i + 1}</span></th>`).join("")}<th>Acquis</th></tr></thead>
       <tbody>${state.eleves.map((el) => { const vals = comps.map((c) => c.res[el.id]); const ok = vals.filter((v) => v && (v.code === "A" || v.code === "D")).length, n = vals.filter(Boolean).length;
