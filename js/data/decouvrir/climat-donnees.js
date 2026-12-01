@@ -306,10 +306,7 @@ export const FIEVRE_TXT = [
   "Le corps humain reste à 37 °C : +2 °C, c'est déjà la fièvre. La température moyenne de la Terre a très peu varié depuis 10 000 ans, la période où sont apparues l'agriculture et les villes. Une moyenne, c'est très stable : +2 °C partout et toute l'année, c'est une énorme quantité de chaleur en plus.",
 ];
 
-// Vitesse : courbe simplifiée de la température moyenne (écart à 1850-1900, °C) sur 22 000 ans.
-// Forme approximative d'après les reconstructions citées par le GIEC (AR6) ; dernier point : OMM 2025.
-export const COURBE = [[-22000, -6], [-19000, -6], [-17500, -5.7], [-16000, -5], [-14700, -4], [-13000, -3.5], [-12000, -3.7], [-11000, -2.4], [-10000, -1.3], [-8500, -0.5], [-7000, -0.1], [-4000, 0.1], [-1000, -0.1], [1850, 0], [2025, 1.4]];
-export const ZOOM = [[1850, 0], [1900, 0], [1940, 0.3], [1960, 0.25], [1980, 0.45], [2000, 0.75], [2015, 1.05], [2025, 1.4]];
+// Vitesse : trois barres sur la même échelle de durée (GIEC AR6 ; OMM 2025 pour +1,4 °C ; 2100 = scénario SSP5-8.5).
 export const DEG_POINTS = [
   { id: "glaciation", ico: "🦣", an: -20000, T: -6, t: 0, nom: ["Au temps des mammouths", "La dernière glaciation", "La dernière glaciation"], txt: [
     "Il y a très longtemps, au temps des mammouths, il faisait beaucoup plus froid. De la glace recouvrait le nord de l'Europe.",
@@ -325,8 +322,12 @@ export const DEG_POINTS = [
     "Depuis 10 000 ans, la température moyenne est restée stable. Agriculture, villes, écriture : toute notre civilisation s'est développée dans ce climat."] },
   { id: "vite", ico: "🚀", an: 2025, T: 1.4, t: 0, nom: ["Aujourd'hui : très vite !", "Aujourd'hui : très vite", "Aujourd'hui : environ 10 fois plus vite"], txt: [
     "Aujourd'hui, la Terre se réchauffe très, très vite, à cause des gaz que nous rejetons. Les plantes et les animaux n'ont pas le temps de s'habituer.",
-    "Depuis 150 ans, la Terre a déjà gagné 1,4 °C. C'est environ 10 fois plus vite qu'à la fin de la glaciation. Les forêts, les animaux et les humains ont du mal à s'adapter aussi vite.",
-    "La Terre a gagné 1,4 °C en 150 ans, environ 10 fois plus vite qu'à la sortie de la glaciation. Selon le GIEC, un réchauffement aussi rapide n'a pas eu lieu depuis au moins 2 000 ans. +2 ou +3 °C en un ou deux siècles, c'est la moitié d'une glaciation à l'envers, en un clin d'œil."] },
+    "Depuis 1850, la Terre a déjà gagné 1,4 °C. C'est environ 10 fois plus vite qu'à la fin de la glaciation. Les forêts, les animaux et les humains ont du mal à s'adapter aussi vite.",
+    "La Terre a gagné 1,4 °C en 175 ans, environ 10 fois plus vite qu'à la sortie de la glaciation. Selon le GIEC, un réchauffement aussi rapide n'a pas eu lieu depuis au moins 2 000 ans. +2 ou +3 °C en un ou deux siècles, c'est la moitié d'une glaciation à l'envers, en un clin d'œil."] },
+  { id: "futur", ico: "🔥", t: 0, nom: ["Si on ne fait rien", "Si on continue", "Si les émissions augmentent encore"], txt: [
+    "Si on continue à rejeter autant de gaz, la Terre va se réchauffer encore plus, et toujours aussi vite.",
+    "Si on rejette de plus en plus de gaz, la Terre pourrait gagner jusqu'à environ 4 °C d'ici 2100. Si on les réduit vite, on peut rester vers +1,5 à +2 °C.",
+    "Selon le GIEC, si les émissions continuent d'augmenter, le réchauffement atteindrait environ +4,4 °C en 2100 (entre 3,3 et 5,7 °C). En les réduisant très vite, il resterait vers +1,4 à +1,8 °C."] },
 ];
 
 // Canicules : chaleur extrême qui arrivait 1 fois en 50 ans dans le climat de 1850-1900 (GIEC AR6, RID, figure SPM.6 : ×4,8 à +1 °C, ×8,6 à +1,5 °C, ×13,9 à +2 °C, ×39,2 à +4 °C).
@@ -334,7 +335,7 @@ export const CANICULES = [
   { nom: "Avant 1900", n: 1 }, { nom: "+1 °C", n: 5 }, { nom: "+1,5 °C", n: 9 }, { nom: "+2 °C", n: 14 }, { nom: "+4 °C", n: 39 },
 ];
 export const CANICULES_TXT = [
-  "Chaque case, c'est une année. 🔥, c'est une chaleur très, très forte. Autrefois, elle arrivait 1 seule fois en 50 ans. Bouge le curseur : avec quelques degrés de plus, elle arrive bien plus souvent !",
+  "Une chaleur très, très forte arrivait autrefois 1 seule fois en 50 ans. Regarde les barres : avec quelques degrés de plus, elle revient bien plus souvent !",
   "Une chaleur extrême, qui arrivait environ 1 fois en 50 ans avant 1900, arrive déjà environ 5 fois en 50 ans. À +2 °C, ce serait environ 14 fois. La moyenne monte un peu, mais les jours extrêmes deviennent beaucoup plus fréquents.",
   "Une chaleur extrême qui arrivait 1 fois en 50 ans dans le climat de 1850-1900 arrive environ 5 fois à +1 °C, 9 fois à +1,5 °C, 14 fois à +2 °C et 39 fois à +4 °C (GIEC). Et la moyenne mondiale cache des écarts : les continents se réchauffent plus que les océans (la France est déjà à +1,7 °C) et l'Arctique se réchauffe environ 4 fois plus vite que la moyenne.",
 ];

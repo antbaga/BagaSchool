@@ -4,7 +4,7 @@
 // Trois versions de texte : CP-CE1, CE2, CM1-CM2 (palier 0, 1, 2). Contenus : js/data/decouvrir/climat-donnees.js.
 import { NIVEAUX, esc, shuffle, niveauxHTML, niveauMemo, bravo, dragEtiquettes, clicApresDrag, scoreHTML } from "./kit.js";
 import { moinsAnim, entree } from "../anim.js";
-import { SERRE, SERRE_INTRO, CAUSES, CAUSES_INTRO, SECTEURS_FR, EPOQUES, EPOQUES_TXT, CONSEQUENCES, GESTES, ENSEMBLE, ENSEMBLE_MSG, QUIZ, ENSEIGNANT, INFOS_SERRE, DEG_VUES, FIEVRE_CORPS, FIEVRE_TERRE, FIEVRE_TXT, COURBE, ZOOM, DEG_POINTS, CANICULES, CANICULES_TXT } from "../data/decouvrir/climat-donnees.js";
+import { SERRE, SERRE_INTRO, CAUSES, CAUSES_INTRO, SECTEURS_FR, EPOQUES, EPOQUES_TXT, CONSEQUENCES, GESTES, ENSEMBLE, ENSEMBLE_MSG, QUIZ, ENSEIGNANT, INFOS_SERRE, DEG_VUES, FIEVRE_CORPS, FIEVRE_TERRE, FIEVRE_TXT, DEG_POINTS, CANICULES, CANICULES_TXT } from "../data/decouvrir/climat-donnees.js";
 import { picto } from "../pictos.js";
 import { illu, illuSvg, illuSrc, illuTexte } from "../illus.js";
 
@@ -17,7 +17,6 @@ const NS = "http://www.w3.org/2000/svg";
 const mix = (a, b, k) => { const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); const A = p(a), B = p(b); return "#" + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, "0")).join(""); };
 // Pseudo-hasard stable (positions des molécules, des arbres) : même dessin à chaque affichage.
 const alea = (s) => { let x = s; return () => { x = (x * 16807) % 2147483647; return (x - 1) / 2147483646; }; };
-const melange = (n, graine) => { const r = alea(graine), a = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 // Bulle d'info posée dans la scène, à côté du point (x, y) de l'image (viewBox 800 × 460). r = rayon de l'élément visé.
 function bulle(scene, x, y, html, r = 36) {
@@ -83,7 +82,9 @@ export function mountClimat(el) {
         <div class="explore-main cl-scene rc-board"><svg viewBox="0 0 800 460" class="cl-svg" aria-label="Modèle de l'effet de serre">
           <defs><linearGradient id="clEsp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1640"/><stop offset="1" stop-color="#26458f"/></linearGradient>
             <linearGradient id="clCiel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd0ff"/><stop offset="1" stop-color="#dff3ff"/></linearGradient>
-            <radialGradient id="clSol"><stop offset="0" stop-color="#fff6b0"/><stop offset=".6" stop-color="#ffd34d"/><stop offset="1" stop-color="#ffb02e"/></radialGradient></defs>
+            <radialGradient id="clSol"><stop offset="0" stop-color="#fff6b0"/><stop offset=".6" stop-color="#ffd34d"/><stop offset="1" stop-color="#ffb02e"/></radialGradient>
+            <marker id="clFlJ" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M0,0 L10,5 L0,10Z" fill="#ffb800"/></marker>
+            <marker id="clFlR" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M0,0 L10,5 L0,10Z" fill="#e8402f"/></marker></defs>
           <rect width="800" height="${ATM[0]}" fill="url(#clEsp)"/>
           ${[[300, 20], [420, 50], [520, 18], [690, 40], [610, 70], [240, 62]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8" fill="#fff" opacity=".8"/>`).join("")}
           <text x="790" y="22" class="cl-zone d">${t ? "Espace" : "L'espace"}</text>
@@ -98,6 +99,8 @@ export function mountClimat(el) {
           <rect y="${G - 60}" width="800" height="${460 - G + 60}" class="cl-chaud" id="clChaud"/>
           <text x="400" y="${G + 52}" class="cl-zone c">${["Le sol", "Le sol se réchauffe", "Le sol chauffé émet des infrarouges"][t]}</text>
           <g id="clPh"></g>
+          <g class="cl-etape-leg"><rect x="200" y="10" width="400" height="${reduit() ? 40 : 66}" rx="16"/><text x="400" y="38" id="clLeg"></text>
+            ${reduit() ? "" : [0, 1, 2, 3, 4].map((i) => `<g class="cl-pt" data-phase="${i}" transform="translate(${336 + i * 32},58)" role="button" aria-label="Étape ${i + 1}"><circle r="11"/><text y="1">${i + 1}</text></g>`).join("")}</g>
           <g transform="translate(735,232)" class="cl-thermo cl-info" data-info="thermo"><rect x="-13" y="0" width="26" height="128" rx="13" fill="#fff" stroke="#c9c2dc" stroke-width="3"/>
             <rect x="-6" id="clTf" width="12" rx="6"/><circle cy="140" r="20" id="clTb" stroke="#c9c2dc" stroke-width="3"/>
             <image y="-64" x="-22" width="44" height="44" class="cl-visage" id="clVis"/><text y="-8" class="cl-temp" id="clTv"></text></g>
@@ -113,7 +116,7 @@ export function mountClimat(el) {
       const s = SERRE[cran];
       svg.querySelector("#clAtm").style.opacity = 0.12 + cran * 0.14;
       svg.querySelector("#clChaud").style.opacity = [0, 0.04, 0.1, 0.22][cran];
-      svg.querySelector("#clMol").innerHTML = mols.slice(0, s.mol).map(([x, y], i) => t === 2
+      svg.querySelector("#clMol").innerHTML = mols.slice(0, Math.round(s.mol * 0.6)).map(([x, y], i) => t === 2
         ? `<g transform="translate(${x.toFixed(0)},${y.toFixed(0)})" class="cl-co2"><circle cx="-9" r="5.5"/><circle r="6.5" class="c"/><circle cx="9" r="5.5"/>${i === 0 ? `<text y="-11">CO₂</text>` : ""}</g>`
         : `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="7" class="cl-gaz"/>`).join("");
       const k = (s.temp + 20) / 40;
@@ -127,33 +130,73 @@ export function mountClimat(el) {
         <h3>${illu(s.visage)} ${esc(P(s.nom, t))}</h3>${t ? `<p class="cl-gros">${s.affiche} <span class="muted">en moyenne sur Terre</span></p>` : ""}<p>${esc(s.txt[t])}</p>
         <div class="cl-legende"><span><i class="j"></i>${t === 2 ? "Lumière du Soleil" : "Chaleur du Soleil"}</span><span><i class="r"></i>${t === 2 ? "Infrarouge (chaleur) émis par le sol" : "Chaleur renvoyée par le sol"}</span></div><p class="muted cl-petit">${picto("pointer")} Touche le Soleil, l'air, le sol ou le thermomètre pour en savoir plus.</p>`;
     };
-    // Flèches de lumière et de chaleur : modèle simplifié (pas une mesure).
-    let ph = [], acc = 0, play = true;
-    const V = 230;
-    const nouveau = (k, x, y, vx, vy) => { const l = document.createElementNS(NS, "line"); l.setAttribute("class", k === "sol" ? "cl-ph j" : "cl-ph r"); gPh.appendChild(l); const p = { k, x, y, vx, vy, l, h: 0 }; ph.push(p); return p; };
-    const monter = (p) => { const a = (Math.random() - 0.5) * 0.9; p.k = "ir"; p.vx = Math.sin(a) * V; p.vy = -Math.cos(a) * V; p.h = ATM[0] + 10 + Math.random() * (ATM[1] - ATM[0] - 20); p.dec = false; p.l.setAttribute("class", "cl-ph r"); };
-    const pas = (dt) => {
-      acc += dt;
-      while (acc > 0.42) { acc -= 0.42; if (ph.length < 70) { const tx = 180 + Math.random() * 500, x = 96 + Math.random() * 20, y = 60, d = Math.hypot(tx - x, G - y); nouveau("sol", x, y, ((tx - x) / d) * V, ((G - y) / d) * V); } }
-      const ret = SERRE[cran].retour;
-      ph = ph.filter((p) => {
-        p.x += p.vx * dt; p.y += p.vy * dt;
-        if (p.k === "sol" && p.y >= G) { p.y = G; monter(p); }
-        else if (p.k === "ir" && p.vy < 0 && !p.dec && p.y <= p.h) { p.dec = true; if (Math.random() < ret) p.vy = -p.vy; }
-        else if (p.k === "ir" && p.vy > 0 && p.y >= G) { p.y = G; monter(p); }
-        if (p.y < -30 || p.x < -30 || p.x > 830) { p.l.remove(); return false; }
-        return true;
-      });
+    // Histoire en 5 étapes, une chose à la fois et lentement (modèle simplifié, pas une mesure) :
+    // 1 la lumière arrive, 2 le sol chauffe, 3 la chaleur monte, 4 une partie est renvoyée par les gaz, 5 il fait plus chaud.
+    const PH = [0, 3.2, 4.8, 8, 11.2, 14, 15.5]; // début de chaque étape, fin de l'étape 5, fin de la boucle (s)
+    const SOL = [[250, G], [420, G], [590, G]], MONTEES = [180, 300, 420, 540, 650], ORDRE_RET = [1, 3, 0, 4, 2];
+    const ligne = (cls) => { const l = document.createElementNS(NS, "line"); l.setAttribute("class", cls); gPh.appendChild(l); return l; };
+    const lerp = (a, b, k) => a + (b - a) * k, cl01 = (v) => Math.max(0, Math.min(1, v));
+    const doux = (k) => k * k * (3 - 2 * k);
+    let fl = null, T = 0, play = true;
+    const construire = () => {
+      gPh.innerHTML = "";
+      const nRet = [0, 2, 3, 4][cran], ret = new Set(ORDRE_RET.slice(0, nRet));
+      fl = {
+        jaunes: SOL.map(([x, y]) => ({ x0: 112, y0: 66, x1: x, y1: y - 4, l: ligne("cl-fl j") })),
+        rouges: MONTEES.map((x, i) => ({ x0: x, y0: G - 6, xb: x + 22, yb: 150, ret: ret.has(i), up: ligne("cl-fl r"), suite: ligne("cl-fl r"),
+          mol: ret.has(i) ? (() => { const c = document.createElementNS(NS, "circle"); c.setAttribute("class", "cl-gaz-on"); c.setAttribute("cx", x + 22); c.setAttribute("cy", 150); c.setAttribute("r", 9); gPh.appendChild(c); return c; })() : null })),
+      };
     };
-    const dessiner = () => ph.forEach((p) => { const n = Math.hypot(p.vx, p.vy) || 1, L = p.k === "sol" ? 30 : 24; p.l.setAttribute("x1", p.x.toFixed(1)); p.l.setAttribute("y1", p.y.toFixed(1)); p.l.setAttribute("x2", (p.x - (p.vx / n) * L).toFixed(1)); p.l.setAttribute("y2", (p.y - (p.vy / n) * L).toFixed(1)); });
-    const figer = () => { ph.forEach((p) => p.l.remove()); ph = []; acc = 0; for (let i = 0; i < 260; i++) pas(0.05); dessiner(); };
+    const montrer = (l, x0, y0, x1, y1, k, op = 1) => {
+      if (k <= 0) { l.style.display = "none"; return; }
+      l.style.display = ""; l.style.opacity = op;
+      l.setAttribute("x1", x0); l.setAttribute("y1", y0); l.setAttribute("x2", lerp(x0, x1, k).toFixed(1)); l.setAttribute("y2", lerp(y0, y1, k).toFixed(1));
+    };
+    const etapeDe = (t) => Math.min(4, PH.findIndex((p, i) => t < PH[i + 1]));
+    const LEG = [
+      ["Le Soleil chauffe le sol", "Le Soleil chauffe le sol", "La lumière du Soleil chauffe le sol"],
+      ["Le sol devient chaud", "Le sol se réchauffe", "Le sol se réchauffe"],
+      ["Le sol renvoie de la chaleur vers le ciel", "Le sol renvoie de la chaleur vers le ciel", "Le sol émet des infrarouges vers le ciel"],
+      () => cran ? ["L'air en renvoie une partie vers le sol", "Les gaz en renvoient une partie vers le sol", "Les gaz à effet de serre en renvoient une partie"] : ["Toute la chaleur repart dans l'espace", "Toute la chaleur repart dans l'espace", "Tout l'infrarouge repart vers l'espace"],
+      () => [["Il fait très froid", "La Terre reste gelée"], ["Il fait bon", "Une partie de la chaleur reste : il fait bon"], ["Il fait plus chaud", "Plus de gaz : plus de chaleur gardée"], ["Il fait trop chaud", "Encore plus de chaleur gardée : il fait trop chaud"]][cran],
+    ];
+    const legende = (i) => { const v = typeof LEG[i] === "function" ? LEG[i]() : LEG[i]; return P(v, t); };
+    let derniere = -1;
+    // Légende de l'étape, cadre ajusté au texte.
+    const poserLeg = (txt) => { const l = svg.querySelector("#clLeg"); l.textContent = txt; const w = Math.min(620, Math.max(260, l.getBBox().width + 40)); const r = svg.querySelector(".cl-etape-leg rect"); r.setAttribute("x", 400 - w / 2); r.setAttribute("width", w); };
+    const rendre = (t0) => {
+      const k = (a, b) => doux(cl01((t0 - a) / (b - a)));
+      const e = etapeDe(t0), estompe = e >= 2 ? 0.35 : 1;
+      fl.jaunes.forEach((r, i) => montrer(r.l, r.x0, r.y0, r.x1, r.y1, k(PH[0] + i * 0.5, PH[0] + i * 0.5 + 2.2), estompe));
+      svg.querySelector("#clChaud").style.opacity = ([0, 0.04, 0.1, 0.22][cran]) * (e === 1 ? 1 + 1.5 * Math.sin(Math.PI * cl01((t0 - PH[1]) / (PH[2] - PH[1]))) : 1);
+      fl.rouges.forEach((r, i) => {
+        const kUp = k(PH[2] + i * 0.35, PH[2] + i * 0.35 + 2), kSuite = k(PH[3] + i * 0.3, PH[3] + i * 0.3 + 2.2);
+        const fini = e >= 4 && !r.ret ? 0.35 : 1;
+        montrer(r.up, r.x0, r.y0, r.xb, r.yb, kUp, kSuite > 0 && !r.ret ? fini : e >= 4 ? 0.55 : 1);
+        if (r.ret) montrer(r.suite, r.xb, r.yb, r.xb + 40, G - 6, kSuite);
+        else montrer(r.suite, r.xb, r.yb, r.xb + 30, -20, kSuite, fini);
+        if (r.mol) { r.mol.style.opacity = kSuite > 0 ? 1 : 0; r.mol.classList.toggle("flash", kSuite > 0 && kSuite < 0.6); }
+      });
+      const th = svg.querySelector(".cl-thermo");
+      th.classList.toggle("vu", e === 4);
+      if (e !== derniere) {
+        derniere = e;
+        poserLeg(`${e + 1}. ${legende(e)}`);
+        svg.querySelectorAll("[data-phase]").forEach((d) => d.classList.toggle("on", +d.dataset.phase === e));
+      }
+    };
     let raf = 0, last = performance.now();
-    const boucle = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (play) { pas(dt); dessiner(); } raf = requestAnimationFrame(boucle); };
-    maj();
-    if (reduit()) figer(); else { for (let i = 0; i < 120; i++) pas(0.05); dessiner(); raf = requestAnimationFrame(boucle); }
-    const choisir = (v) => { cran = Math.max(0, Math.min(3, v)); corps.querySelector("#clGes").value = cran; maj(); if (reduit()) figer(); };
+    const boucle = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (play) { T += dt; if (T >= PH[6]) T = 0; rendre(T); } raf = requestAnimationFrame(boucle); };
+    const figer = () => { construire(); derniere = -1; rendre(PH[5] - 0.01); poserLeg(legende(4)); };
+    maj(); construire();
+    if (reduit()) figer(); else { rendre(0); raf = requestAnimationFrame(boucle); }
+    const choisir = (v) => {
+      cran = Math.max(0, Math.min(3, v)); corps.querySelector("#clGes").value = cran; maj(); construire(); derniere = -1;
+      if (reduit()) figer(); else { T = Math.max(T, PH[2]); if (T >= PH[5]) T = PH[2]; rendre(T); } // on revoit la chaleur monter avec le nouveau réglage
+    };
     saisie = (e) => { if (e.target.id === "clGes") choisir(+e.target.value); };
     clic = (e) => {
+      const ph = e.target.closest("[data-phase]"); if (ph && !reduit()) { T = PH[+ph.dataset.phase]; derniere = -1; return rendre(T); }
       const z = e.target.closest("[data-info]");
       if (z) { const inf = INFOS_SERRE[z.dataset.info], [x, y] = z.classList.contains("cl-i") ? z.getAttribute("transform").match(/[\d.]+/g).map(Number) : ptSVG(svg, e); return bulle(corps.querySelector(".cl-scene"), x, y, bulleHTML(inf.ico, P(inf.nom, t), P(inf.txt, t)), 14); }
       const c = e.target.closest("[data-cran]"); if (c) return choisir(+c.dataset.cran);
@@ -213,7 +256,7 @@ export function mountClimat(el) {
   }
 
   // ---------- +2 °C ? Pourquoi quelques degrés, c'est beaucoup ----------
-  let vueDeg = "fievre", degPlus = 2, canic = 1, degSel = null, ptsVitesse = [];
+  let vueDeg = "fievre", degPlus = 2, canic = 3, degSel = null, ptsVitesse = [];
   function degres(partiel = false) {
     const seuil = (l, v) => l.find(([s]) => v <= s);
     let scene = "", curseur = "", carteH = "";
@@ -238,57 +281,62 @@ export function mountClimat(el) {
         <div class="cl-crans">${[0, 1, 2, 3, 4].map((d) => `<span data-deg="${d}" class="${d === degPlus ? "on" : ""}">+${d} °C</span>`).join("")}</div></div></div>`;
       carteH = `<h3>${picto("thermometer")} Comme une fièvre</h3><p>${esc(FIEVRE_TXT[t])}</p>`;
     } else if (vueDeg === "vitesse") {
-      const X = (an) => 70 + ((an + 22000) / 24100) * 690, Y = (T) => 50 + ((5 - T) / 12) * 340;
-      const chemin = COURBE.map(([a, T], i) => `${i ? "L" : "M"}${X(a).toFixed(1)},${Y(T).toFixed(1)}`).join("");
-      const ZX = (an) => 110 + ((an - 1850) / 250) * 250, ZY = (T) => 196 - ((T + 0.2) / 4.8) * 92;
-      const zoom = ZOOM.map(([a, T], i) => `${i ? "L" : "M"}${ZX(a).toFixed(1)},${ZY(T).toFixed(1)}`).join("");
-      const pts = (ptsVitesse = DEG_POINTS.map((p) => ({ ...p, x: p.id === "vite" ? 720 : X(p.an), y: p.id === "vite" ? 150 : Y(p.T) })));
-      scene = `<svg viewBox="0 0 800 460" class="cl-svg" aria-label="Température de la Terre sur 22 000 ans">
+      // Même règle pour les trois barres : longueur = durée du réchauffement (0 → 10 000 ans).
+      const X0 = 60, L = 700, W = (ans) => Math.max(10, (ans / 10000) * L);
+      const lignes = [
+        { id: "lent", y: 92, ans: 10000, coul: "b", val: ["Des milliers d'années", "+6 °C en 10 000 ans", "+6 °C en 10 000 ans"], nom: ["Avant : la fin de la glaciation", "Fin de la glaciation", "Fin de la dernière glaciation"] },
+        { id: "vite", y: 196, ans: 175, coul: "r", val: ["Très peu de temps !", "+1,4 °C en 175 ans", "+1,4 °C en 175 ans"], nom: ["Aujourd'hui", "Depuis 1850", "Depuis 1850 (aujourd'hui)"] },
+        { id: "futur", y: 300, ans: 250, coul: "f", val: ["Encore plus chaud, très vite", "jusqu'à +4,4 °C en 250 ans", "jusqu'à +4,4 °C en 250 ans (2100)"], nom: ["Si on ne fait rien", "Si on continue", "Si les émissions augmentent encore"] },
+      ];
+      ptsVitesse = lignes.map((l) => { const p = DEG_POINTS.find((d) => d.id === l.id); return { ...p, x: X0 + W(l.ans) / 2, y: l.y + 64 }; });
+      scene = `<svg viewBox="0 0 800 460" class="cl-svg" aria-label="Vitesse du réchauffement">
         <rect width="800" height="460" fill="#f7f9ff"/>
-        ${[4, 2, 0, -2, -4, -6].map((T) => `<line x1="70" x2="770" y1="${Y(T)}" y2="${Y(T)}" class="cl-grille ${T === 0 ? "zero" : ""}"/>${t ? `<text x="62" y="${Y(T) + 5}" class="cl-ax e">${T > 0 ? "+" : T < 0 ? "−" : ""}${Math.abs(T)} °C</text>` : ""}`).join("")}
-        ${t ? "" : `${illuSvg("🥵", 48, Y(4), 28)}${illuSvg("🥶", 48, Y(-6), 28)}`}
-        ${[[-20000, t ? "il y a 20 000 ans" : "il y a très longtemps"], [-10000, t ? "il y a 10 000 ans" : ""], [2025, "aujourd'hui"]].map(([a, l]) => l ? `<text x="${X(a)}" y="420" class="cl-ax ${a > 0 ? "e" : "c"}">${l}</text>` : "").join("")}
-        <path d="${chemin}" class="cl-courbe ${reduit() ? "" : "anim"}" pathLength="1"/>
-        <path d="M${X(2025)},${Y(1.4)} L${X(2100)},${Y(4.4)}" class="cl-futur haut"/><path d="M${X(2025)},${Y(1.4)} L${X(2100)},${Y(1.8)}" class="cl-futur bas"/>
-        <g class="cl-zoom"><rect x="96" y="56" width="284" height="166" rx="12"/><text x="110" y="78" class="cl-zoom-t">${t ? "Zoom sur 1850 → 2100" : "Zoom sur la fin"}</text>
-          <path d="${zoom}" class="cl-courbe z"/><path d="M${ZX(2025)},${ZY(1.4)} L${ZX(2100)},${ZY(4.4)}" class="cl-futur haut"/><path d="M${ZX(2025)},${ZY(1.4)} L${ZX(2100)},${ZY(1.8)}" class="cl-futur bas"/>
-          ${t ? `<text x="${ZX(2100) - 8}" y="${ZY(4.4) + 2}" class="cl-ax e r">+4,4 °C</text><text x="${ZX(2100) - 4}" y="${ZY(1.8) + 20}" class="cl-ax e v">+1,8 °C</text>` : `${illuSvg("🔥", ZX(2100) - 20, ZY(4.4) - 4, 26)}${illuSvg("🌱", ZX(2100) - 16, ZY(1.8) + 14, 26)}`}
-          <text x="110" y="210" class="cl-ax">1850</text><text x="${ZX(2025)}" y="210" class="cl-ax c">2025</text></g>
-        ${pts.map((p) => spot(p, t, p.id === degSel, false)).join("")}
-        <text x="770" y="452" class="cl-zone fin">Courbe simplifiée · moyenne mondiale par rapport à 1850-1900</text></svg>`;
-      curseur = `<div class="tool-top cl-legende-l"><span><i class="cl-l-h"></i>${t ? "2100 si les émissions augmentent" : "Si on ne fait rien"}</span><span><i class="cl-l-b"></i>${t ? "2100 si on les réduit vite" : "Si on agit vite"}</span>${reduit() ? "" : `<button class="pill" data-act="retracer">${picto("rotate-ccw")} Retracer la courbe</button>`}</div>`;
-      carteH = `<h3>${picto("snail")} → ${picto("rocket")} Trop vite</h3><p>${esc(DEG_POINTS.find((p) => p.id === "vite").txt[t])}</p><p class="muted">${picto("pointer")} Touche les images sur la courbe pour lire son histoire.</p>`;
+        <text x="400" y="50" class="cl-titre-s">${["Avant : très lentement. Aujourd'hui : très vite !", "Aujourd'hui : environ 10 fois plus vite", "Aujourd'hui : environ 10 fois plus vite"][t]}</text>
+        ${lignes.map((l) => { const w = W(l.ans), p = ptsVitesse.find((x) => x.id === l.id), long = w > 300;
+          return `<g class="cl-v-ligne ${l.id === degSel ? "on" : ""}" data-spot="${l.id}" role="button" tabindex="0" aria-label="${esc(P(p.nom, t))}">
+            <rect x="${X0 - 10}" y="${l.y - 6}" width="${L + 20}" height="98" rx="14" class="cl-v-fond"/>
+            ${illuSvg(p.ico, X0 + 16, l.y + 16, 34)}<text x="${X0 + 42}" y="${l.y + 24}" class="cl-v-nom">${esc(P(l.nom, t))}</text>
+            <rect x="${X0}" y="${l.y + 40}" width="${w.toFixed(1)}" height="46" rx="10" class="cl-v-barre ${l.coul}"/>
+            <text x="${long ? X0 + 20 : X0 + w + 16}" y="${l.y + 72}" class="cl-v-val ${long ? "dedans" : l.coul}">${esc(P(l.val, t))}</text></g>`; }).join("")}
+        <line x1="${X0}" x2="${X0 + L}" y1="404" y2="404" class="cl-v-axe"/>
+        ${(t ? [0, 2500, 5000, 7500, 10000] : [0, 10000]).map((a) => `<line x1="${X0 + (a / 10000) * L}" x2="${X0 + (a / 10000) * L}" y1="398" y2="410" class="cl-v-axe"/><text x="${X0 + (a / 10000) * L}" y="430" class="cl-ax ${a === 0 ? "" : a === 10000 ? "e" : "c"}">${t ? (a ? `${a.toLocaleString("fr-FR")} ans` : "0") : a ? "très long" : "départ"}</text>`).join("")}
+        <text x="400" y="452" class="cl-zone c fin">${t ? "Longueur de la barre = durée · moyenne mondiale par rapport à 1850-1900 (GIEC)" : "Plus la barre est courte, plus ça va vite"}</text></svg>`;
+      carteH = `<h3>${picto("snail")} → ${picto("rocket")} Trop vite</h3><p>${esc(DEG_POINTS.find((p) => p.id === "vite").txt[t])}</p><p class="muted">${picto("pointer")} Touche une barre pour en savoir plus.</p>`;
     } else {
-      const c = CANICULES[canic], ordre = melange(50, 5), chaud = new Set(ordre.slice(0, c.n));
-      scene = `<svg viewBox="0 0 800 460" class="cl-svg" aria-label="Canicules extrêmes en 50 ans">
+      // Diagramme en barres : combien de fois en 50 ans revient une chaleur extrême (GIEC, SPM.6).
+      const c = CANICULES[canic], B = 380, K = 262 / 39;
+      const sous = [["", "", ""], ["", "déjà dépassé", "déjà dépassé"], ["", "≈ aujourd'hui", "≈ aujourd'hui"], ["", "limite de Paris", "limite de Paris"], ["", "si rien ne change", "si rien ne change"]];
+      scene = `<svg viewBox="0 0 800 460" class="cl-svg" aria-label="Chaleurs extrêmes en 50 ans">
         <rect width="800" height="460" fill="#fff8f0"/>
-        <text x="400" y="40" class="cl-titre-s">${t ? `${c.n} chaleur${c.n > 1 ? "s" : ""} extrême${c.n > 1 ? "s" : ""} en 50 ans` : `× ${c.n}`}</text>${t ? "" : illuSvg("🔥", 360, 32, 34)}
-        ${Array.from({ length: 50 }, (_, i) => { const x = 50 + (i % 10) * 71, y = 64 + Math.floor(i / 10) * 72, on = chaud.has(i); return `<g transform="translate(${x},${y})"><rect width="62" height="62" rx="12" class="cl-an ${on ? "on" : ""}"/>${on ? illuSvg("🔥", 31, 31, 40, "cl-an-f") : `<text x="31" y="36" class="cl-an-n">${i + 1}</text>`}</g>`; }).join("")}
-        <text x="400" y="440" class="cl-zone c fin">${t ? "Chaque case = 1 année · chaleur extrême qui arrivait 1 fois en 50 ans avant 1900 (GIEC)" : "Chaque case = 1 année"}</text></svg>`;
-      curseur = `<div class="tool-top cl-curseur"><div class="cl-cur"><label class="cl-cur-l" for="clCan">${picto("globe")} Réchauffement de la Terre</label><input type="range" id="clCan" min="0" max="4" step="1" value="${canic}" class="wide-range" aria-label="Réchauffement">
-        <div class="cl-crans">${CANICULES.map((x, i) => `<span data-can="${i}" class="${i === canic ? "on" : ""}">${esc(x.nom)}</span>`).join("")}</div></div></div>`;
-      carteH = `<h3>${picto("flame")} Les canicules</h3>${t ? `<p class="cl-gros">${c.nom} : ${c.n} fois en 50 ans</p>` : ""}<p>${illuTexte(esc(CANICULES_TXT[t]))}</p>`;
+        <text x="400" y="46" class="cl-titre-s">${t ? "Une chaleur extrême : combien de fois en 50 ans ?" : "Une très forte chaleur revient de plus en plus souvent"}</text>
+        <line x1="40" x2="760" y1="${B}" y2="${B}" class="cl-c-base"/>
+        ${CANICULES.map((x, i) => { const cx = 120 + i * 140, h = Math.max(8, x.n * K), on = i === canic;
+          return `<g class="cl-c-barre ${on ? "on" : ""}" data-can="${i}" role="button" tabindex="0" aria-label="${esc(x.nom)} : ${x.n} fois en 50 ans">
+            <rect x="${cx - 58}" y="70" width="116" height="${B - 70 + 66}" class="cl-c-zone"/>
+            <rect x="${cx - 46}" y="${(B - h).toFixed(1)}" width="92" height="${h.toFixed(1)}" rx="8" class="cl-c-rect"/>
+            <text x="${cx}" y="${(B - h - 14).toFixed(1)}" class="cl-c-n">${x.n}<tspan class="cl-c-fois"> fois</tspan></text>
+            <text x="${cx}" y="${B + 30}" class="cl-c-nom">${esc(x.nom)}</text>${sous[i][t] ? `<text x="${cx}" y="${B + 50}" class="cl-c-sous">${esc(sous[i][t])}</text>` : ""}</g>`; }).join("")}
+        <text x="400" y="452" class="cl-zone c fin">${t ? "Chaleur extrême = celle qui arrivait 1 fois en 50 ans avant 1900 · GIEC" : ""}</text></svg>`;
+      carteH = `<h3>${picto("flame")} Les canicules</h3>${t ? `<p class="cl-gros">${c.nom} : ${c.n} fois en 50 ans</p>` : ""}<p>${illuTexte(esc(CANICULES_TXT[t]))}</p><p class="muted">${picto("pointer")} Touche une barre pour la comparer.</p>`;
     }
     remplacer(`<div class="explore cl-explore"><div class="cl-gauche">
         <div class="tool-top"><div class="seg cl-vues" role="group" aria-label="Explication">${DEG_VUES.map(([id, ico, nom]) => `<button data-vue="${id}" class="${id === vueDeg ? "on" : ""}">${illu(ico)} ${nom}</button>`).join("")}</div></div>
         <div class="explore-main cl-scene rc-board">${scene}</div>${curseur}</div>
       <aside class="explore-card" id="clCard"><p class="cl-intro">${esc(["Pourquoi quelques degrés, c'est beaucoup ?", "Pourquoi 2 ou 3 degrés de plus, c'est beaucoup ?", "Pourquoi +2 ou +3 °C, c'est énorme ?"][t])}</p>${carteH}</aside></div>`, partiel);
-    surFermeture = () => { degSel = null; corps.querySelectorAll(".cl-spot.on").forEach((x) => x.classList.remove("on")); };
+    surFermeture = () => { degSel = null; corps.querySelectorAll(".cl-spot.on, .cl-v-ligne.on").forEach((x) => x.classList.remove("on")); };
     saisie = (e) => {
       if (e.target.id === "clDeg") { degPlus = +e.target.value; degres(true); }
-      if (e.target.id === "clCan") { canic = +e.target.value; degres(true); }
     };
     clic = (e) => {
       const v = e.target.closest("[data-vue]"); if (v) { vueDeg = v.dataset.vue; degSel = null; return degres(); }
       const d = e.target.closest("[data-deg]"); if (d) { degPlus = +d.dataset.deg; return degres(); }
       const c = e.target.closest("[data-can]"); if (c) { canic = +c.dataset.can; return degres(); }
       const s = e.target.closest("[data-spot]");
-      if (s) { // pas de nouveau rendu : la courbe animée reste tracée
+      if (s) {
         degSel = s.dataset.spot; const p = ptsVitesse.find((x) => x.id === degSel);
-        corps.querySelectorAll(".cl-spot").forEach((x) => x.classList.toggle("on", x === s));
+        corps.querySelectorAll(".cl-v-ligne").forEach((x) => x.classList.toggle("on", x === s));
         return bulle(corps.querySelector(".cl-scene"), p.x, p.y, bulleHTML(p.ico, P(p.nom, t), P(p.txt, t)));
       }
-      if (e.target.closest("[data-act='retracer']")) { degSel = null; degres(); }
     };
   }
 
