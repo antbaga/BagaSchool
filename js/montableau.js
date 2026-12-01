@@ -772,7 +772,7 @@ export function viewMonTableau(app, ctx) {
   rendre();
   const finTap = ctx.tapFiable(root);
   const finBarre = ctx.installerBarre(root, ctx.ctxBarre, actions);
-  const finAnnot = ctx.installerAnnotation(root, { corps: zonesEl, tete: actions });
+  const finAnnot = ctx.installerAnnotation(root, { corps: zonesEl, tete: actions, bulle: true });
 
   return () => {
     clearTimeout(premiereVisite); finVisite?.();
