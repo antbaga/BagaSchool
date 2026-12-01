@@ -33,6 +33,6 @@ Liens : https://www.ipcc.ch/report/ar6/syr/ · https://wmo.int/news/media-centre
 - Liens avec les programmes 2026 de sciences (BO n°24 du 11 juin 2026) : non vérifiés en détail, intitulés indicatifs.
 - Canicule 2003 (≈ 15 000 décès) et vendanges « plusieurs semaines plus tôt » : ordres de grandeur courants, non revérifiés.
 - Gestes alimentaires (viande rouge, fruits de saison) : à présenter sans juger les familles.
-- Étape « +2 °C ? » : courbe sur 22 000 ans simplifiée (forme approximative) ; « 10 fois plus vite » est un ordre de grandeur.
+- Étape « +2 °C ? » : « 10 fois plus vite » est un ordre de grandeur (1,4 °C en 175 ans contre ≈ 6 °C en 10 000 ans). La barre « 2100 » utilise le scénario haut SSP5-8.5.
 - L'animation de l'effet de serre est un modèle : la part de flèches renvoyées n'est pas une mesure.
 - Les chiffres datés (2025) sont à mettre à jour chaque année.
