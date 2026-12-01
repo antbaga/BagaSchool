@@ -348,9 +348,14 @@ export function barreEncre(encre, { vertical = false, extra = "" } = {}) {
     panneau.className = "encre-panneau"; panneau.dataset.type = type;
     panneau.innerHTML = contenuPanneau(type);
     barre.appendChild(panneau);
-    const rb = barre.getBoundingClientRect(), rd = depuis.getBoundingClientRect();
+    const rb = barre.getBoundingClientRect(), rd = depuis.getBoundingClientRect(), vertical = barre.classList.contains("vert");
     if (vertical) { panneau.style.left = rb.width + 6 + "px"; panneau.style.top = Math.max(0, rd.top - rb.top - 8) + "px"; }
     else { panneau.style.top = rb.height + 6 + "px"; panneau.style.left = Math.max(0, Math.min(rd.left - rb.left - 8, rb.width - 230)) + "px"; }
+    // reste dans l'écran : bascule de l'autre côté de la barre, ou remonte
+    const rp = panneau.getBoundingClientRect();
+    if (vertical && rp.right > innerWidth - 4) panneau.style.left = -(rp.width + 6) + "px";
+    if (!vertical && rp.bottom > innerHeight - 4) panneau.style.top = -(rp.height + 6) + "px";
+    else if (rp.bottom > innerHeight - 4) panneau.style.top = parseFloat(panneau.style.top) - (rp.bottom - innerHeight + 8) + "px";
   };
   // Les choix réagissent dès qu'on pose le stylet (pas besoin d'un « clic » propre au TBI),
   // sans voler le curseur du texte en cours de frappe.
