@@ -318,6 +318,8 @@ create table if not exists public.appairages (
 );
 alter table public.appairages enable row level security;
 revoke all on public.appairages from anon, authenticated;
+-- La fonction Edge lit et marque les codes avec la clé de service (pas de droits par défaut sur les nouvelles tables).
+grant select, update on public.appairages to service_role;
 
 create or replace function public.creer_appairage() returns text
 language plpgsql security definer set search_path = public, extensions as $$
@@ -336,7 +338,9 @@ begin
   if auth.uid() is null then raise exception 'NON_CONNECTE'; end if;
   if p_code !~ '^[a-z0-9]{16,64}$' then return false; end if;
   insert into public.appairages (code, user_id) values (p_code, auth.uid()) on conflict (code) do nothing;
-  return found;
+  if found then return true; end if;
+  -- même compte qui scanne une deuxième fois le même code encore valable : pas une erreur
+  return exists (select 1 from public.appairages where code = p_code and user_id = auth.uid() and utilise_le is null and expire_le > now());
 end $$;
 
 -- L'appareil qui a affiché le code sait quand l'autre l'a utilisé.
