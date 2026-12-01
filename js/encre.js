@@ -28,6 +28,7 @@ const escE = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", 
 // HTML tapé : on ne garde que la mise en forme utile (gras, souligné, barré, couleur, surligné).
 const BALISES = new Set(["B", "STRONG", "I", "EM", "U", "S", "STRIKE", "SPAN", "FONT", "BR", "DIV", "P"]);
 const STYLES = ["color", "background-color", "font-weight", "font-style", "text-decoration-line", "text-decoration"];
+const FAMILLES = ["Playwrite FR Trad", "Andika", "Nunito"];
 export function nettoyerHTML(html) {
   const tpl = document.createElement("template"); tpl.innerHTML = String(html ?? "");
   const propre = (n) => {
@@ -35,6 +36,10 @@ export function nettoyerHTML(html) {
       if (c.nodeType === 3) continue;
       if (c.nodeType !== 1 || !BALISES.has(c.tagName)) { if (c.nodeType === 1) { propre(c); c.replaceWith(...c.childNodes); } else c.remove(); continue; }
       const garde = STYLES.map((k) => [k, c.style?.getPropertyValue(k)]).filter(([, v]) => v && !/url|expression/i.test(v));
+      // écriture et taille choisies pour une partie du texte (cahier) : seulement nos polices, tailles en em
+      const ff = c.style?.getPropertyValue("font-family"), fs = c.style?.getPropertyValue("font-size");
+      if (ff && FAMILLES.some((f) => ff.replace(/["']/g, "").startsWith(f))) garde.push(["font-family", ff]);
+      if (fs && /^\d(\.\d+)?em$/.test(fs)) garde.push(["font-size", fs]);
       const couleur = c.tagName === "FONT" ? c.getAttribute("color") : null;
       for (const a of [...c.attributes]) c.removeAttribute(a.name);
       garde.forEach(([k, v]) => c.style.setProperty(k, v));

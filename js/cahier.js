@@ -1,0 +1,465 @@
+// Cahier au tableau : une page de cahier qui remplit l'écran (outil seul ou zone de « Mon tableau »).
+//
+// - Un menu complet en haut (ou en bas, au choix) : outils, mise en forme, insertion, page.
+// - Texte tapé : on touche n'importe où sur la page pour écrire. L'écriture (cursive, script, capitales,
+//   arrondie) et la taille s'appliquent à la sélection, sinon à toute la page : plusieurs écritures par page.
+// - Encre du tableau (encre.js) : stylo, surligneur, formes, gomme.
+// - Zones de dessin : des cadres blancs à déplacer et redimensionner, chacun avec son propre dessin.
+// - Mettre au propre : on écrit au stylet, l'écriture est reconnue et devient du texte tapé.
+//   Reconnaissance : celle du navigateur si elle existe (hors ligne, Chromebook), sinon le service
+//   de reconnaissance d'écriture de Google (en ligne ; seuls les traits sont envoyés).
+import { creerEncre, nettoyerHTML, POLICES, COULEURS, SURLIGNEURS } from "./encre.js";
+
+// Pictos Lucide v1.85 (licence ISC, https://lucide.dev), trait, couleur du texte.
+const ICONES = {
+  "type": `<path d="M12 4v16"/><path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2"/><path d="M9 20h6"/>`,
+  "pencil": `<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>`,
+  "highlighter": `<path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>`,
+  "eraser": `<path d="M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21"/><path d="m5.082 11.09 8.828 8.828"/>`,
+  "ruler": `<path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/>`,
+  "circle": `<circle cx="12" cy="12" r="10"/>`,
+  "square": `<rect width="18" height="18" x="3" y="3" rx="2"/>`,
+  "arrow-up-right": `<path d="M7 7h10v10"/><path d="M7 17 17 7"/>`,
+  "undo-2": `<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>`,
+  "redo-2": `<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"/>`,
+  "trash-2": `<path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>`,
+  "file-plus": `<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M9 15h6"/><path d="M12 18v-6"/>`,
+  "chevron-left": `<path d="m15 18-6-6 6-6"/>`,
+  "chevron-right": `<path d="m9 18 6-6-6-6"/>`,
+  "chevron-down": `<path d="m6 9 6 6 6-6"/>`,
+  "panel-bottom": `<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 15h18"/>`,
+  "panel-top": `<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/>`,
+  "wand-sparkles": `<path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/>`,
+  "bold": `<path d="M6 12h9a4 4 0 010 8H7a1 1 0 01-1-1V5a1 1 0 011-1h7a4 4 0 010 8"/>`,
+  "underline": `<path d="M6 4v6a6 6 0 0 0 12 0V4"/><line x1="4" x2="20" y1="20" y2="20"/>`,
+  "strikethrough": `<path d="M16 4H9a3 3 0 0 0-2.83 4"/><path d="M14 12a4 4 0 0 1 0 8H6"/><line x1="4" x2="20" y1="12" y2="12"/>`,
+  "baseline": `<path d="M4 20h16"/><path d="m6 16 6-12 6 12"/><path d="M8 12h8"/>`,
+  "case-upper": `<path d="M15 11h4.5a1 1 0 0 1 0 5h-4a.5.5 0 0 1-.5-.5v-9a.5.5 0 0 1 .5-.5h3a1 1 0 0 1 0 5"/><path d="m2 16 4.039-9.69a.5.5 0 0 1 .923 0L11 16"/><path d="M3.304 13h6.392"/>`,
+  "image-plus": `<path d="M16 5h6"/><path d="M19 2v6"/><path d="M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/><circle cx="9" cy="9" r="2"/>`,
+  "grip-vertical": `<circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/>`,
+  "x": `<path d="M18 6 6 18"/><path d="m6 6 12 12"/>`,
+  "check": `<path d="M20 6 9 17l-5-5"/>`,
+  "remove-formatting": `<path d="M4 7V4h16v3"/><path d="M5 20h6"/><path d="M13 4 8 20"/><path d="m15 15 5 5"/><path d="m20 15-5 5"/>`,
+  "a-arrow-up": `<path d="m14 11 4-4 4 4"/><path d="M18 16V7"/><path d="m2 16 4.039-9.69a.5.5 0 0 1 .923 0L11 16"/><path d="M3.304 13h6.392"/>`,
+  "a-arrow-down": `<path d="m14 12 4 4 4-4"/><path d="M18 16V7"/><path d="m2 16 4.039-9.69a.5.5 0 0 1 .923 0L11 16"/><path d="M3.304 13h6.392"/>`,
+  "shapes": `<path d="M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z"/><rect x="3" y="14" width="7" height="7" rx="1"/><circle cx="17.5" cy="17.5" r="3.5"/>`,
+  "file-x": `<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="m14.5 12.5-5 5"/><path d="m9.5 12.5 5 5"/>`,
+};
+const ic = (n) => `<svg class="pi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[n] ?? ""}</svg>`;
+
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const dateLongue = (d = new Date()) => { const s = d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }); return s.charAt(0).toUpperCase() + s.slice(1); };
+
+const PAPIERS = [["seyes", "Seyès"], ["carreaux", "Petits carreaux"], ["blanc", "Blanc"]];
+const TAILLES_PAGE = [["Petite", 0.75], ["Normale", 1], ["Grande", 1.35], ["Très grande", 1.75]];
+const TAILLES_SEL = [["Petite", "0.75em"], ["Normale", "1em"], ["Grande", "1.35em"], ["Très grande", "1.75em"]];
+const COULEURS_TEXTE = [["#1d3a8a", "Bleu"], ["#d0342c", "Rouge"], ["#1f8a4c", "Vert"], ["#1f2a44", "Noir"], ["#f29a12", "Orange"], ["#8a3fd1", "Violet"]];
+const EPAISSEURS = ["Fin", "Moyen", "Épais", "Très épais"];
+const FORMES = [["trait", "ruler", "Trait à la règle"], ["ellipse", "circle", "Entourer"], ["rect", "square", "Encadrer"], ["fleche", "arrow-up-right", "Flèche"]];
+const OUTILS = [["texte", "type", "Texte"], ["stylo", "pencil", "Stylo"], ["surligneur", "highlighter", "Surligneur"], ["forme", "shapes", "Formes"], ["gomme", "eraser", "Gomme"], ["propre", "wand-sparkles", "Au propre"]];
+const CLE_BARRE = "bagaschool-cahier-barre";
+const REF = 1000; // largeur de la page en unités (comme encre.js)
+
+// ---------- reconnaissance d'écriture ----------
+// traits : [[[x…], [y…]], …] en pixels ; renvoie une liste de propositions (la meilleure d'abord).
+export async function reconnaitreEcriture(traits, largeur, hauteur) {
+  if ("createHandwritingRecognizer" in navigator) {
+    try {
+      const ok = await navigator.queryHandwritingRecognizer?.({ languages: ["fr"] });
+      if (ok !== null) {
+        const rec = await navigator.createHandwritingRecognizer({ languages: ["fr"] });
+        const dessin = rec.startDrawing({ recognitionType: "text", inputType: "stylus", alternatives: 4 });
+        for (const [xs, ys] of traits) {
+          const st = new HandwritingStroke();
+          xs.forEach((x, k) => st.addPoint({ x, y: ys[k], t: k * 12 }));
+          dessin.addStroke(st);
+        }
+        const res = (await dessin.getPrediction()).map((p) => p.text).filter(Boolean);
+        dessin.clear(); rec.finish();
+        if (res.length) return res;
+      }
+    } catch {}
+  }
+  if (!navigator.onLine) throw new Error("hors-ligne");
+  const r = await fetch("https://inputtools.google.com/request?itc=fr-t-i0-handwrit&app=bagaschool", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ options: "enable_pre_space", requests: [{ writing_guide: { writing_area_width: Math.round(largeur), writing_area_height: Math.round(hauteur) }, ink: traits.map(([xs, ys]) => [xs, ys, []]), language: "fr", max_num_results: 5, max_completions: 0 }] }),
+  });
+  const j = await r.json();
+  if (j?.[0] !== "SUCCESS") throw new Error("service");
+  return (j[1]?.[0]?.[1] ?? []).filter(Boolean);
+}
+
+// ---------- l'outil ----------
+export function cahier(el, ctx) {
+  const pages = ctx.cahier;
+  const vierge = (p = {}) => ({ id: uid(), date: dateLongue(), titre: "", texte: "", papier: p.papier ?? "seyes", ecriture: p.ecriture ?? "cursive", taille: p.taille ?? 1, dessin: "", encre: null, zones: [] });
+  if (!pages.length) pages.push(vierge());
+  const R = { outil: "texte", forme: "trait", couleur: COULEURS[1][0], surligneur: SURLIGNEURS[0][0], ep: 1, couleurTexte: COULEURS_TEXTE[0][0] };
+  let i = 0, timer = null, plage = null, panneau = null, derniere = null, bas = localStorage.getItem(CLE_BARRE) === "bas";
+  let encre = null, manuscrit = null, ro = null, attente = null, propositions = null;
+  const zonesVues = new Map(); // id -> { el, encre }
+  const P = () => pages[i];
+  const sauver = () => { clearTimeout(timer); timer = setTimeout(() => ctx.saveCahier(), 500); };
+  const champ = (p, f) => (p.html?.[f] != null ? nettoyerHTML(p.html[f]) : esc(p[f]).replace(/\n/g, "<br>"));
+  const toutesEncres = () => [encre, ...[...zonesVues.values()].map((z) => z.encre)].filter(Boolean);
+
+  // ----- menu -----
+  const bouton = (attrs, icone, libelle, extra = "") => `<button ${attrs} class="ch-b ${extra}" title="${esc(libelle)}" aria-label="${esc(libelle)}">${icone}<span>${esc(libelle)}</span></button>`;
+  const ff = (k) => POLICES.find((p) => p[0] === k)?.[2] ?? POLICES[0][2];
+  const nomEcriture = (k) => POLICES.find((p) => p[0] === k)?.[1] ?? "Cursive";
+  const menuHTML = () => {
+    const p = P(), texte = R.outil === "texte", encreOutil = ["stylo", "surligneur", "forme", "propre"].includes(R.outil);
+    const pastille = R.outil === "surligneur" ? R.surligneur : texte ? R.couleurTexte : R.couleur;
+    return `
+      <div class="ch-groupe" aria-label="Outils">
+        ${OUTILS.map(([k, icone, nom]) => bouton(`data-outil="${k}" ${k === "forme" ? `data-p="formes"` : ""}`, k === "forme" ? ic(FORMES.find((f) => f[0] === R.forme)[1]) : ic(icone), nom, R.outil === k ? "on" : "")).join("")}
+      </div>
+      <div class="ch-groupe" aria-label="Annuler">
+        ${bouton(`data-a="annuler"`, ic("undo-2"), "Annuler")}
+        ${bouton(`data-a="retablir"`, ic("redo-2"), "Rétablir")}
+      </div>
+      <div class="ch-groupe" aria-label="${texte ? "Mise en forme du texte" : "Réglages du trait"}">
+        ${texte ? `
+          <button data-p="ecriture" class="ch-b ch-large" title="Écriture" aria-label="Écriture"><b style="font-family:${ff(p.ecriture)}">${esc(nomEcriture(p.ecriture))}</b><span>Écriture ${ic("chevron-down")}</span></button>
+          ${bouton(`data-p="taille"`, ic("a-arrow-up"), "Taille")}
+          ${bouton(`data-cmd="bold"`, ic("bold"), "Gras")}
+          ${bouton(`data-cmd="underline"`, ic("underline"), "Souligner")}
+          ${bouton(`data-cmd="strikeThrough"`, ic("strikethrough"), "Barrer")}
+          ${bouton(`data-cmd="hiliteColor" data-v="#ffe873"`, ic("highlighter"), "Surligner")}
+          ${bouton(`data-p="couleur"`, `<i class="ch-dot" style="background:${pastille}"></i>`, "Couleur")}
+          ${bouton(`data-cmd="removeFormat"`, ic("remove-formatting"), "Effacer forme")}`
+        : `
+          ${bouton(`data-p="couleur"`, `<i class="ch-dot" style="background:${pastille}"></i>`, "Couleur")}
+          ${encreOutil ? bouton(`data-p="epaisseur"`, `<i class="ch-ep" style="height:${3 + R.ep * 3}px"></i>`, "Épaisseur") : ""}`}
+      </div>
+      <div class="ch-groupe" aria-label="Insérer">
+        ${bouton(`data-a="zone"`, ic("image-plus"), "Zone de dessin")}
+      </div>
+      <span class="ch-grow"></span>
+      <div class="ch-groupe" aria-label="Page">
+        ${bouton(`data-p="papier"`, `<i class="ch-pap pap-${p.papier}"></i>`, PAPIERS.find((x) => x[0] === p.papier)?.[1] ?? "Papier")}
+        <button data-a="prec" class="ch-b ch-fl" aria-label="Page précédente" ${i ? "" : "disabled"}>${ic("chevron-left")}</button>
+        <span class="ch-num">Page<b>${i + 1} / ${pages.length}</b></span>
+        <button data-a="suiv" class="ch-b ch-fl" aria-label="Page suivante" ${i < pages.length - 1 ? "" : "disabled"}>${ic("chevron-right")}</button>
+        ${bouton(`data-a="nouvelle"`, ic("file-plus"), "Nouvelle page")}
+        ${bouton(`data-p="page"`, ic("trash-2"), "Effacer")}
+      </div>
+      <button data-a="barre" class="ch-b ch-fl ch-pos" title="${bas ? "Mettre le menu en haut" : "Mettre le menu en bas"}" aria-label="${bas ? "Mettre le menu en haut" : "Mettre le menu en bas"}">${ic(bas ? "panel-top" : "panel-bottom")}</button>`;
+  };
+  const panneauHTML = (type) => {
+    const p = P(), sel = selectionTexte();
+    if (type === "formes") return `<div class="ch-p-titre">Formes</div>${FORMES.map(([k, icone, nom]) => `<button class="ch-ligne ${R.forme === k ? "on" : ""}" data-forme="${k}">${ic(icone)}${nom}</button>`).join("")}`;
+    if (type === "ecriture") return `<div class="ch-p-titre">${sel ? "Écriture du texte sélectionné" : "Écriture de la page"}</div>${POLICES.map(([k, nom, f]) => `<button class="ch-ligne ${!sel && p.ecriture === k ? "on" : ""}" data-ecr="${k}" style="font-family:${f}">${nom}</button>`).join("")}`;
+    if (type === "taille") return `<div class="ch-p-titre">${sel ? "Taille du texte sélectionné" : "Taille de l'écriture de la page"}</div>${TAILLES_PAGE.map(([nom], k) => `<button class="ch-ligne ${!sel && (p.taille ?? 1) === k ? "on" : ""}" data-taille="${k}"><b style="font-size:${14 + k * 5}px">A</b>${nom}</button>`).join("")}`;
+    if (type === "couleur") {
+      const hl = R.outil === "surligneur", liste = hl ? SURLIGNEURS : R.outil === "texte" ? COULEURS_TEXTE : COULEURS, cur = hl ? R.surligneur : R.outil === "texte" ? R.couleurTexte : R.couleur;
+      return `<div class="ch-p-titre">${R.outil === "texte" ? (sel ? "Couleur du texte sélectionné" : "Couleur du texte") : "Couleur du trait"}</div><div class="ch-grille">${liste.map(([c, n]) => `<button class="ch-c ${c === cur ? "on" : ""}" data-c="${c}" aria-label="${n}" title="${n}"><i class="ch-dot" style="background:${c}"></i></button>`).join("")}</div>`;
+    }
+    if (type === "epaisseur") return `<div class="ch-p-titre">Épaisseur</div>${EPAISSEURS.map((nom, k) => `<button class="ch-ligne ${R.ep === k ? "on" : ""}" data-ep="${k}"><i class="ch-ep" style="height:${3 + k * 3}px"></i>${nom}</button>`).join("")}`;
+    if (type === "papier") return `<div class="ch-p-titre">Papier</div>${PAPIERS.map(([k, nom]) => `<button class="ch-ligne ${p.papier === k ? "on" : ""}" data-pap="${k}"><i class="ch-pap pap-${k}"></i>${nom}</button>`).join("")}`;
+    if (type === "page") return `<div class="ch-p-titre">Effacer</div>
+      <button class="ch-ligne" data-a="vider-stylo">${ic("eraser")}Tout le stylet de la page</button>
+      <button class="ch-ligne" data-a="vider-zones">${ic("x")}Les zones de dessin</button>
+      <button class="ch-ligne ch-danger" data-a="supprimer">${ic("file-x")}Supprimer la page</button>`;
+    return "";
+  };
+  const fermerPanneau = () => { panneau?.remove(); panneau = null; };
+  const ouvrirPanneau = (type, depuis) => {
+    if (panneau?.dataset.type === type) return fermerPanneau();
+    fermerPanneau();
+    panneau = document.createElement("div");
+    panneau.className = "ch-panneau"; panneau.dataset.type = type;
+    panneau.innerHTML = panneauHTML(type);
+    const menu = el.querySelector(".ch-menu"); menu.appendChild(panneau);
+    const rm = menu.getBoundingClientRect(), rd = depuis.getBoundingClientRect();
+    panneau.style.left = Math.max(4, Math.min(rd.left - rm.left, rm.width - panneau.offsetWidth - 4)) + "px";
+    if (bas) panneau.style.bottom = rm.bottom - rd.top + 6 + "px"; else panneau.style.top = rd.bottom - rm.top + 6 + "px";
+  };
+  const majMenu = () => {
+    const menu = el.querySelector(".ch-menu"); if (!menu) return;
+    const t = panneau?.dataset.type; fermerPanneau();
+    menu.innerHTML = menuHTML();
+    const a = el.querySelector("[data-a=annuler]"), r = el.querySelector("[data-a=retablir]");
+    if (R.outil !== "texte") { a.disabled = !derniere?.peutAnnuler(); r.disabled = !derniere?.peutRetablir(); }
+    serrer();
+    if (t) { const src = menu.querySelector(`[data-p="${t}"]`); if (src) ouvrirPanneau(t, src); }
+  };
+  // Si le menu passe sur deux lignes, on resserre les boutons (les libellés restent).
+  const serrer = () => {
+    const menu = el.querySelector(".ch-menu"); if (!menu) return;
+    menu.classList.remove("serre");
+    const ligne = menu.firstElementChild?.offsetTop ?? 0;
+    if ([...menu.children].some((g) => g.classList.contains("ch-groupe") && g.offsetTop > ligne + 10)) menu.classList.add("serre");
+  };
+
+  // ----- page -----
+  const render = () => {
+    finir();
+    const p = P(), k = TAILLES_PAGE[p.taille ?? 1]?.[1] ?? 1;
+    p.zones ??= [];
+    el.innerHTML = `
+      <div class="ch ${bas ? "bas" : ""}" data-outil="${R.outil}">
+        <div class="ch-menu" role="toolbar" aria-label="Cahier">${menuHTML()}</div>
+        <div class="ch-feuille">
+          <div class="cahier pap-${p.papier} ecr-${p.ecriture}" id="pg" style="--k:${k}">
+            <div class="cahier-txt">
+              <div class="cahier-date" contenteditable="true" spellcheck="false" data-f="date">${champ(p, "date")}</div>
+              <div class="cahier-titre" contenteditable="true" spellcheck="false" data-f="titre" data-ph="Titre">${champ(p, "titre")}</div>
+              <div class="cahier-corps" contenteditable="true" spellcheck="false" data-f="texte" data-ph="Écris ici…">${champ(p, "texte")}</div>
+            </div>
+            ${p.dessin ? `<img class="cahier-dessin" src="${esc(p.dessin)}" alt="">` : ""}
+            <div class="cahier-encre rc-board"></div>
+            <div class="ch-zones"></div>
+            <div class="ch-manuscrit rc-board"></div>
+          </div>
+        </div>
+      </div>`;
+    const pg = el.querySelector("#pg");
+    encre = creerEncre(pg.querySelector(".cahier-encre"), { ecouterClavier: false, onChange: () => { P().encre = encre.donnees(); sauver(); majAnnuler(); } });
+    encre.charger(p.encre);
+    encre.el.addEventListener("pointerdown", () => { derniere = encre; }, true);
+    manuscrit = creerEncre(pg.querySelector(".ch-manuscrit"), { ecouterClavier: false, onChange: () => programmerReconnaissance() });
+    manuscrit.regler({ outil: "stylo", couleur: "#7a6cf0", ep: 1 });
+    derniere = encre;
+    for (const z of p.zones) creerZone(z);
+    ro = new ResizeObserver(() => { placerZones(); serrer(); }); ro.observe(pg);
+    appliquerOutil();
+  };
+  const finir = () => {
+    ro?.disconnect(); ro = null; clearTimeout(attente); propositions?.remove(); propositions = null;
+    encre?.detruire(); manuscrit?.detruire(); encre = manuscrit = null;
+    zonesVues.forEach((z) => z.encre.detruire()); zonesVues.clear();
+    fermerPanneau();
+  };
+  const appliquerOutil = () => {
+    const ch = el.querySelector(".ch"); ch.dataset.outil = R.outil;
+    const encreActive = !["texte", "propre"].includes(R.outil);
+    const reg = { outil: R.outil === "propre" ? "stylo" : R.outil, forme: R.forme, couleur: R.couleur, surligneur: R.surligneur, ep: R.ep };
+    for (const e of toutesEncres()) { if (encreActive) e.regler(reg); e.activer(encreActive); }
+    manuscrit.activer(R.outil === "propre");
+    el.querySelectorAll("#pg [data-f]").forEach((n) => { n.contentEditable = R.outil === "texte" ? "true" : "false"; });
+    if (R.outil !== "propre") { clearTimeout(attente); propositions?.remove(); propositions = null; }
+    majMenu();
+  };
+  const majAnnuler = () => {
+    const a = el.querySelector("[data-a=annuler]"), r = el.querySelector("[data-a=retablir]");
+    if (a && R.outil !== "texte") { a.disabled = !derniere?.peutAnnuler(); r.disabled = !derniere?.peutRetablir(); }
+  };
+
+  // ----- zones de dessin -----
+  const unite = () => (el.querySelector("#pg")?.getBoundingClientRect().width || REF) / REF;
+  const creerZone = (z) => {
+    const pg = el.querySelector("#pg"), box = document.createElement("div");
+    box.className = "ch-zone"; box.dataset.id = z.id;
+    box.innerHTML = `<div class="ch-zone-barre"><span class="ch-zone-poignee" title="Déplacer la zone">${ic("grip-vertical")}<span>Zone de dessin</span></span><button class="ch-zone-x" aria-label="Supprimer la zone" title="Supprimer la zone">${ic("x")}</button></div>
+      <div class="ch-zone-dessin"></div><div class="ch-zone-redim" title="Agrandir ou réduire"></div>`;
+    pg.querySelector(".ch-zones").appendChild(box);
+    const e = creerEncre(box.querySelector(".ch-zone-dessin"), { ecouterClavier: false, onChange: () => { z.encre = e.donnees(); sauver(); majAnnuler(); } });
+    e.charger(z.encre);
+    e.el.addEventListener("pointerdown", () => { derniere = e; }, true);
+    zonesVues.set(z.id, { el: box, encre: e, z });
+    placerZone(z);
+    box.querySelector(".ch-zone-x").addEventListener("click", () => {
+      if (!e.vide() && !confirm("Supprimer cette zone et son dessin ?")) return;
+      e.detruire(); box.remove(); zonesVues.delete(z.id); P().zones = P().zones.filter((x) => x !== z); if (derniere === e) derniere = encre; sauver(); majAnnuler();
+    });
+    glisserZone(box.querySelector(".ch-zone-poignee"), z, "deplacer");
+    glisserZone(box.querySelector(".ch-zone-redim"), z, "taille");
+    return e;
+  };
+  const placerZone = (z) => {
+    const v = zonesVues.get(z.id); if (!v) return;
+    const u = unite();
+    Object.assign(v.el.style, { left: z.x * u + "px", top: z.y * u + "px", width: z.w * u + "px", height: z.h * u + "px" });
+  };
+  const placerZones = () => P().zones?.forEach(placerZone);
+  const glisserZone = (poignee, z, mode) => {
+    let g = null;
+    poignee.addEventListener("pointerdown", (ev) => {
+      if (ev.target.closest("button")) return;
+      ev.preventDefault(); ev.stopPropagation();
+      try { poignee.setPointerCapture(ev.pointerId); } catch {}
+      g = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, z: { ...z } };
+      zonesVues.get(z.id)?.el.classList.add("bouge");
+    });
+    poignee.addEventListener("pointermove", (ev) => {
+      if (!g || ev.pointerId !== g.id) return;
+      const u = unite(), dx = (ev.clientX - g.x) / u, dy = (ev.clientY - g.y) / u;
+      const hPage = (el.querySelector("#pg")?.getBoundingClientRect().height || 800) / u;
+      if (mode === "deplacer") { z.x = Math.max(0, Math.min(REF - z.w, g.z.x + dx)); z.y = Math.max(0, Math.min(hPage - 40, g.z.y + dy)); }
+      else { z.w = Math.max(120, Math.min(REF - z.x, g.z.w + dx)); z.h = Math.max(90, g.z.h + dy); }
+      placerZone(z);
+    });
+    const lacher = (ev) => { if (!g || ev.pointerId !== g.id) return; g = null; zonesVues.get(z.id)?.el.classList.remove("bouge"); z.x = Math.round(z.x); z.y = Math.round(z.y); z.w = Math.round(z.w); z.h = Math.round(z.h); sauver(); };
+    for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) poignee.addEventListener(t, lacher);
+  };
+  const ajouterZone = () => {
+    const f = el.querySelector(".ch-feuille"), u = unite();
+    const z = { id: uid(), x: 560, y: Math.round((f.scrollTop + 80) / u), w: 380, h: 280, encre: null };
+    P().zones.push(z); creerZone(z); sauver();
+    if (["texte", "propre", "gomme"].includes(R.outil)) R.outil = "stylo";
+    appliquerOutil();
+  };
+
+  // ----- texte : sélection, écriture et taille par morceau -----
+  const editable = (n) => n?.nodeType === 3 ? n.parentElement?.closest("#pg [data-f]") : n?.closest?.("#pg [data-f]");
+  const selectionTexte = () => plage && !plage.collapsed && editable(plage.commonAncestorContainer) ? plage : null;
+  const memoSel = () => { const s = getSelection(); if (s.rangeCount && editable(s.anchorNode)) plage = s.getRangeAt(0).cloneRange(); };
+  document.addEventListener("selectionchange", memoSel);
+  const restaurer = () => {
+    if (!plage) return null;
+    const champ = editable(plage.commonAncestorContainer) ?? editable(plage.startContainer); if (!champ) return null;
+    champ.focus({ preventScroll: true });
+    const s = getSelection(); s.removeAllRanges(); s.addRange(plage);
+    document.execCommand("styleWithCSS", false, true);
+    return champ;
+  };
+  const enregistrerChamp = (n) => {
+    const f = n.dataset.f, p = P();
+    p[f] = f === "texte" ? n.innerText.replace(/\n$/, "") : n.innerText.trim();
+    (p.html ??= {})[f] = nettoyerHTML(n.innerHTML);
+    sauver();
+  };
+  const appliquer = (cmd, v) => {
+    const champ = restaurer(); if (!champ) return;
+    if (cmd === "hiliteColor" && /255, 232, 115|ffe873/i.test(document.queryCommandValue("hiliteColor"))) v = "transparent"; // re-toucher enlève le surlignage
+    document.execCommand(cmd, false, v ?? null);
+    enregistrerChamp(champ);
+  };
+  // Taille d'un morceau : le navigateur ne sait poser que des tailles fixes ; on les remplace par des em
+  // pour que le texte suive la taille de la page.
+  const tailleSelection = (em) => {
+    const champ = restaurer(); if (!champ) return;
+    document.execCommand("fontSize", false, "7");
+    champ.querySelectorAll('font[size="7"]').forEach((f) => { const s = document.createElement("span"); s.style.fontSize = em; s.append(...f.childNodes); f.replaceWith(s); });
+    champ.querySelectorAll("span").forEach((s) => { if (/xxx-large|-webkit-xxx-large/.test(s.style.fontSize)) s.style.fontSize = em; });
+    enregistrerChamp(champ);
+  };
+  const ecritureSelection = (k) => {
+    const champ = restaurer(); if (!champ) return;
+    if (k === "capitales") { document.execCommand("insertText", false, getSelection().toString().toUpperCase()); }
+    else document.execCommand("fontName", false, ff(k));
+    enregistrerChamp(champ);
+  };
+
+  // ----- mettre au propre : stylet -> texte -----
+  const programmerReconnaissance = () => {
+    clearTimeout(attente); propositions?.remove(); propositions = null;
+    if (manuscrit.vide()) return;
+    attente = setTimeout(lancerReconnaissance, 1300);
+  };
+  const traitsManuscrit = () => {
+    const u = unite();
+    return manuscrit.donnees().o.filter((o) => o.k === "s" || o.k === "l").map((o) => (o.k === "s" ? o.p : [[o.p[0], o.p[1]], [o.p[2], o.p[3]]])).map((pts) => [pts.map((q) => Math.round(q[0] * u)), pts.map((q) => Math.round(q[1] * u))]);
+  };
+  const lancerReconnaissance = async () => {
+    const traits = traitsManuscrit(); if (!traits.length) return;
+    const xs = traits.flatMap((t) => t[0]), ys = traits.flatMap((t) => t[1]);
+    const boite = { x1: Math.min(...xs), y1: Math.min(...ys), x2: Math.max(...xs), y2: Math.max(...ys) };
+    montrerPropositions(boite, null);
+    try {
+      const pg = el.querySelector("#pg"), r = pg.getBoundingClientRect();
+      const res = await reconnaitreEcriture(traits, r.width, r.height);
+      if (manuscrit && traitsManuscrit().length === traits.length) montrerPropositions(boite, res.length ? res : []);
+    } catch (err) {
+      montrerPropositions(boite, err.message === "hors-ligne" ? "Mettre au propre a besoin d'internet sur cet ordinateur." : "La reconnaissance n'a pas répondu. Réessaie.");
+    }
+  };
+  const montrerPropositions = (boite, res) => {
+    propositions?.remove();
+    const pg = el.querySelector("#pg"); if (!pg) return;
+    propositions = document.createElement("div");
+    propositions.className = "ch-props";
+    propositions.innerHTML = res === null ? `<span class="ch-props-att">Lecture de l'écriture…</span>`
+      : typeof res === "string" ? `<span class="ch-props-att">${esc(res)}</span><button data-props="effacer" aria-label="Effacer l'écriture">${ic("x")}</button>`
+      : res.length ? `${res.slice(0, 4).map((t, k) => `<button data-props="mot" data-t="${esc(t)}" class="${k ? "" : "on"}">${esc(t)}</button>`).join("")}<button data-props="effacer" aria-label="Effacer l'écriture" title="Effacer">${ic("x")}</button>`
+      : `<span class="ch-props-att">Écriture non reconnue.</span><button data-props="effacer" aria-label="Effacer l'écriture">${ic("x")}</button>`;
+    pg.appendChild(propositions);
+    const top = boite.y2 + 10 + propositions.offsetHeight < pg.clientHeight ? boite.y2 + 10 : Math.max(0, boite.y1 - propositions.offsetHeight - 10);
+    propositions.style.left = Math.max(4, Math.min(boite.x1, pg.clientWidth - propositions.offsetWidth - 4)) + "px";
+    propositions.style.top = top + "px";
+    propositions.dataset.x = boite.x1; propositions.dataset.y = (boite.y1 + boite.y2) / 2;
+  };
+  // Le texte reconnu s'insère là où on a écrit (dans le titre ou le texte), sinon à la fin du texte.
+  const insererReconnu = (texte, x, y) => {
+    const pg = el.querySelector("#pg"), r = pg.getBoundingClientRect();
+    el.querySelectorAll("#pg [data-f]").forEach((n) => { n.contentEditable = "true"; });
+    let range = document.caretRangeFromPoint?.(r.left + x, r.top + y);
+    if (!range && document.caretPositionFromPoint) { const c = document.caretPositionFromPoint(r.left + x, r.top + y); if (c) { range = document.createRange(); range.setStart(c.offsetNode, c.offset); } }
+    let champ = range && editable(range.startContainer);
+    const corps = pg.querySelector(".cahier-corps");
+    if (!champ) {
+      champ = corps; range = document.createRange(); range.selectNodeContents(corps); range.collapse(false);
+      if (corps.textContent.trim()) texte = "\n" + texte;
+    } else {
+      const avant = range.startContainer.nodeType === 3 ? range.startContainer.textContent.slice(0, range.startOffset) : "";
+      if (avant && !/\s$/.test(avant)) texte = " " + texte;
+    }
+    champ.focus({ preventScroll: true });
+    const s = getSelection(); s.removeAllRanges(); s.addRange(range);
+    document.execCommand("insertText", false, texte);
+    enregistrerChamp(champ);
+    s.removeAllRanges();
+    appliquerOutil();
+  };
+
+  // ----- événements -----
+  el.addEventListener("pointerdown", (e) => {
+    // Les boutons du menu gardent la sélection du texte (sinon « Gras » n'aurait plus rien à mettre en gras).
+    if (e.target.closest(".ch-menu button, .ch-props button")) e.preventDefault();
+    if (panneau && !e.target.closest(".ch-panneau, [data-p]")) fermerPanneau();
+  }, true);
+  el.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b || !el.contains(b)) return;
+    const d = b.dataset, p = P();
+    if (d.props === "mot") { const x = +propositions.dataset.x, y = +propositions.dataset.y; propositions.remove(); propositions = null; manuscrit.charger(null); insererReconnu(d.t, x, y); return; }
+    if (d.props === "effacer") { propositions?.remove(); propositions = null; manuscrit.charger(null); return; }
+    if (!b.closest(".ch-menu")) return;
+    if (d.p === "formes" && R.outil !== "forme") { R.outil = "forme"; appliquerOutil(); ouvrirPanneau("formes", el.querySelector('[data-p="formes"]')); return; }
+    if (d.p) return ouvrirPanneau(d.p, b);
+    if (d.outil) { R.outil = d.outil; fermerPanneau(); appliquerOutil(); return; }
+    if (d.cmd) return appliquer(d.cmd, d.v);
+    if (d.forme) { R.forme = d.forme; R.outil = "forme"; fermerPanneau(); appliquerOutil(); return; }
+    if (d.ecr) { if (selectionTexte()) ecritureSelection(d.ecr); else { p.ecriture = d.ecr; sauver(); render(); } fermerPanneau(); return; }
+    if (d.taille) { if (selectionTexte()) tailleSelection(TAILLES_SEL[+d.taille][1]); else { p.taille = +d.taille; sauver(); render(); } fermerPanneau(); return; }
+    if (d.c) {
+      if (R.outil === "surligneur") R.surligneur = d.c;
+      else if (R.outil === "texte") { R.couleurTexte = d.c; if (selectionTexte()) appliquer("foreColor", d.c); }
+      else R.couleur = d.c;
+      fermerPanneau(); appliquerOutil(); return;
+    }
+    if (d.ep) { R.ep = +d.ep; fermerPanneau(); appliquerOutil(); return; }
+    if (d.pap) { p.papier = d.pap; sauver(); render(); return; }
+    const a = d.a;
+    if (a === "zone") return ajouterZone();
+    if (a === "prec" && i > 0) { i--; render(); }
+    if (a === "suiv" && i < pages.length - 1) { i++; render(); }
+    if (a === "nouvelle") { pages.push(vierge(p)); i = pages.length - 1; sauver(); render(); }
+    if (a === "vider-stylo") { fermerPanneau(); if (confirm("Effacer tout ce qui est écrit au stylet sur cette page ?")) { p.dessin = ""; p.encre = null; sauver(); render(); } }
+    if (a === "vider-zones") { fermerPanneau(); if (p.zones.length && confirm("Supprimer toutes les zones de dessin de cette page ?")) { p.zones = []; sauver(); render(); } }
+    if (a === "supprimer") { fermerPanneau(); if (confirm("Supprimer cette page ?")) { pages.splice(i, 1); if (!pages.length) pages.push(vierge()); i = Math.min(i, pages.length - 1); sauver(); render(); } }
+    if (a === "annuler") { if (R.outil === "texte") { restaurer(); document.execCommand("undo"); } else derniere?.annuler(); }
+    if (a === "retablir") { if (R.outil === "texte") { restaurer(); document.execCommand("redo"); } else derniere?.retablir(); }
+    if (a === "barre") { bas = !bas; localStorage.setItem(CLE_BARRE, bas ? "bas" : "haut"); el.querySelector(".ch").classList.toggle("bas", bas); majMenu(); }
+  });
+  el.addEventListener("input", (e) => { const n = e.target.closest?.("#pg [data-f]"); if (n) enregistrerChamp(n); });
+  // Coller : le texte seul (pas les couleurs et polices d'une page web).
+  el.addEventListener("paste", (e) => { if (!e.target.closest?.("#pg [data-f]")) return; e.preventDefault(); document.execCommand("insertText", false, e.clipboardData.getData("text/plain")); });
+  // Toucher la page sous le texte place le curseur à la fin, comme dans un vrai cahier.
+  el.addEventListener("pointerup", (e) => {
+    if (R.outil !== "texte" || e.target.closest("[data-f], .ch-zone, .ch-menu, .ch-props")) return;
+    const corps = el.querySelector(".cahier-corps"); if (!corps || !e.target.closest("#pg")) return;
+    corps.focus(); const r = document.createRange(); r.selectNodeContents(corps); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+  });
+  const clavier = (e) => {
+    if (!el.isConnected || e.target.closest?.("[contenteditable=true], input, textarea")) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? derniere?.retablir() : derniere?.annuler(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); derniere?.retablir(); }
+  };
+  document.addEventListener("keydown", clavier);
+
+  render();
+  return () => { finir(); document.removeEventListener("selectionchange", memoSel); document.removeEventListener("keydown", clavier); clearTimeout(timer); ctx.saveCahier(); };
+}
