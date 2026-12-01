@@ -1,7 +1,9 @@
 // Cahier au tableau : une page de cahier qui remplit l'écran (outil seul ou zone de « Mon tableau »).
 //
 // - Un menu complet en haut (ou en bas, au choix) : outils, mise en forme, insertion, page.
-// - Texte tapé : on touche n'importe où sur la page pour écrire. L'écriture (cursive, script, capitales,
+// - Texte tapé, comme sur du papier : on touche n'importe où pour poser un bloc de texte ; toucher un bloc
+//   le modifie ; un bloc se déplace (poignée), s'élargit (bord droit) et s'aligne à gauche, au centre ou à droite.
+//   Les blocs se calent sur les lignes du cahier. Toucher n'importe où sur la page pour écrire. L'écriture (cursive, script, capitales,
 //   arrondie) et la taille s'appliquent à la sélection, sinon à toute la page : plusieurs écritures par page.
 // - Encre du tableau (encre.js) : stylo, surligneur, formes, gomme.
 // - Zones de dessin : des cadres blancs à déplacer et redimensionner, chacun avec son propre dessin.
@@ -35,6 +37,10 @@ const ICONES = {
   "strikethrough": `<path d="M16 4H9a3 3 0 0 0-2.83 4"/><path d="M14 12a4 4 0 0 1 0 8H6"/><line x1="4" x2="20" y1="12" y2="12"/>`,
   "baseline": `<path d="M4 20h16"/><path d="m6 16 6-12 6 12"/><path d="M8 12h8"/>`,
   "case-upper": `<path d="M15 11h4.5a1 1 0 0 1 0 5h-4a.5.5 0 0 1-.5-.5v-9a.5.5 0 0 1 .5-.5h3a1 1 0 0 1 0 5"/><path d="m2 16 4.039-9.69a.5.5 0 0 1 .923 0L11 16"/><path d="M3.304 13h6.392"/>`,
+  "text-align-start": `<path d="M21 5H3"/><path d="M15 12H3"/><path d="M17 19H3"/>`,
+  "text-align-center": `<path d="M21 5H3"/><path d="M17 12H7"/><path d="M19 19H5"/>`,
+  "text-align-end": `<path d="M21 5H3"/><path d="M21 12H9"/><path d="M21 19H7"/>`,
+  "move": `<path d="M12 2v20"/><path d="m15 19-3 3-3-3"/><path d="m19 9 3 3-3 3"/><path d="M2 12h20"/><path d="m5 9-3 3 3 3"/><path d="m9 5 3-3 3 3"/>`,
   "calendar": `<path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/>`,
   "image-plus": `<path d="M16 5h6"/><path d="M19 2v6"/><path d="M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/><circle cx="9" cy="9" r="2"/>`,
   "grip-vertical": `<circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/>`,
@@ -95,7 +101,19 @@ export async function reconnaitreEcriture(traits, largeur, hauteur) {
 // ---------- l'outil ----------
 export function cahier(el, ctx) {
   const pages = ctx.cahier;
-  const vierge = (p = {}) => ({ id: uid(), date: dateLongue(), titre: "", texte: "", papier: p.papier ?? "seyes", ecriture: p.ecriture ?? "cursive", taille: p.taille ?? 1, dessin: "", encre: null, zones: [] });
+  const vierge = (p = {}) => ({ id: uid(), texte: "", papier: p.papier ?? "seyes", ecriture: p.ecriture ?? "cursive", taille: p.taille ?? 1, dessin: "", encre: null, zones: [], blocs: [] });
+  // Pages d'avant les blocs : la date, le titre et le texte deviennent des blocs à leur place habituelle.
+  const migrer = (p) => {
+    if (p.blocs) { p.blocs = p.blocs.filter((b) => (b.html ?? "").replace(/<[^>]*>|&nbsp;/g, "").trim()); return; } // les blocs restés vides disparaissent
+
+    const html = (f) => (p.html?.[f] != null ? nettoyerHTML(p.html[f]) : esc(p[f] ?? "").replace(/\n/g, "<br>"));
+    const b = []; let ligne = 0;
+    if (p.avecDate && (p.date ?? "").trim()) b.push({ id: uid(), role: "date", x: 480, ligne: ligne++, w: 500, align: "right", html: html("date") });
+    if ((p.titre ?? "").trim()) b.push({ id: uid(), role: "titre", x: 105, ligne: ligne++, w: 870, align: "left", html: html("titre") });
+    else if (b.length || (p.texte ?? "").trim()) ligne++;
+    if ((p.texte ?? "").trim()) b.push({ id: uid(), x: 75, ligne, w: 900, align: "left", html: html("texte") });
+    p.blocs = b;
+  };
   if (!pages.length) pages.push(vierge());
   const R = { outil: "texte", forme: "trait", couleur: COULEURS[1][0], surligneur: SURLIGNEURS[0][0], ep: 1, couleurTexte: COULEURS_TEXTE[0][0] };
   let i = 0, timer = null, plage = null, panneau = null, derniere = null, bas = localStorage.getItem(CLE_BARRE) === "bas";
@@ -136,7 +154,7 @@ export function cahier(el, ctx) {
           ${encreOutil ? bouton(`data-p="epaisseur"`, `<i class="ch-ep" style="height:${3 + R.ep * 3}px"></i>`, "Épaisseur") : ""}`}
       </div>
       <div class="ch-groupe" aria-label="Insérer">
-        ${bouton(`data-a="date"`, ic("calendar"), "Date", p.avecDate ? "on" : "")}
+        ${bouton(`data-a="date"`, ic("calendar"), "Date", p.blocs?.some((b) => b.role === "date") ? "on" : "")}
         ${bouton(`data-a="zone"`, ic("image-plus"), "Zone de dessin")}
       </div>
       <span class="ch-grow"></span>
@@ -200,16 +218,19 @@ export function cahier(el, ctx) {
   const render = () => {
     finir();
     const p = P(), k = TAILLES_PAGE[p.taille ?? 1]?.[1] ?? 1;
-    p.zones ??= [];
+    p.zones ??= []; migrer(p);
     el.innerHTML = `
       <div class="ch ${bas ? "bas" : ""}" data-outil="${R.outil}">
         <div class="ch-menu" role="toolbar" aria-label="Cahier">${menuHTML()}</div>
         <div class="ch-feuille">
           <div class="cahier pap-${p.papier} ecr-${p.ecriture}" id="pg" style="--k:${k}">
-            <div class="cahier-txt">
-              ${p.avecDate ? `<div class="cahier-date" contenteditable="true" spellcheck="false" data-f="date">${champ(p, "date")}</div>` : ""}
-              <div class="cahier-titre" contenteditable="true" spellcheck="false" data-f="titre" data-ph="Titre">${champ(p, "titre")}</div>
-              <div class="cahier-corps" contenteditable="true" spellcheck="false" data-f="texte" data-ph="Écris ici…">${champ(p, "texte")}</div>
+            <div class="ch-blocs"></div>
+            <div class="ch-bloc-outils" hidden>
+              <span class="ch-bo-poignee" title="Déplacer le texte" aria-label="Déplacer le texte">${ic("move")}</span>
+              <button data-align="left" title="Aligner à gauche" aria-label="Aligner à gauche">${ic("text-align-start")}</button>
+              <button data-align="center" title="Centrer" aria-label="Centrer">${ic("text-align-center")}</button>
+              <button data-align="right" title="Aligner à droite" aria-label="Aligner à droite">${ic("text-align-end")}</button>
+              <button data-bo="suppr" title="Supprimer ce texte" aria-label="Supprimer ce texte">${ic("trash-2")}</button>
             </div>
             ${p.dessin ? `<img class="cahier-dessin" src="${esc(p.dessin)}" alt="">` : ""}
             <div class="cahier-encre rc-board"></div>
@@ -226,7 +247,9 @@ export function cahier(el, ctx) {
     manuscrit.regler({ outil: "stylo", couleur: "#7a6cf0", ep: 1 });
     derniere = encre;
     for (const z of p.zones) creerZone(z);
-    ro = new ResizeObserver(() => { placerZones(); serrer(); }); ro.observe(pg);
+    for (const b of p.blocs) creerBloc(b);
+    initOutilsBloc();
+    ro = new ResizeObserver(() => { placerZones(); placerBlocs(); serrer(); }); ro.observe(pg);
     appliquerOutil();
   };
   const finir = () => {
@@ -241,7 +264,8 @@ export function cahier(el, ctx) {
     const reg = { outil: R.outil === "propre" ? "stylo" : R.outil, forme: R.forme, couleur: R.couleur, surligneur: R.surligneur, ep: R.ep };
     for (const e of toutesEncres()) { if (encreActive) e.regler(reg); e.activer(encreActive); }
     manuscrit.activer(R.outil === "propre");
-    el.querySelectorAll("#pg [data-f]").forEach((n) => { n.contentEditable = R.outil === "texte" ? "true" : "false"; });
+    el.querySelectorAll("#pg [data-bloc]").forEach((n) => { n.contentEditable = R.outil === "texte" ? "true" : "false"; });
+    if (R.outil !== "texte") desactiverBloc();
     if (R.outil !== "propre") { clearTimeout(attente); propositions?.remove(); propositions = null; }
     majMenu();
   };
@@ -306,7 +330,7 @@ export function cahier(el, ctx) {
   };
 
   // ----- texte : sélection, écriture et taille par morceau -----
-  const editable = (n) => n?.nodeType === 3 ? n.parentElement?.closest("#pg [data-f]") : n?.closest?.("#pg [data-f]");
+  const editable = (n) => n?.nodeType === 3 ? n.parentElement?.closest("#pg [data-bloc]") : n?.closest?.("#pg [data-bloc]");
   const selectionTexte = () => plage && !plage.collapsed && editable(plage.commonAncestorContainer) ? plage : null;
   const memoSel = () => { const s = getSelection(); if (s.rangeCount && editable(s.anchorNode)) plage = s.getRangeAt(0).cloneRange(); };
   document.addEventListener("selectionchange", memoSel);
@@ -318,12 +342,105 @@ export function cahier(el, ctx) {
     document.execCommand("styleWithCSS", false, true);
     return champ;
   };
+  // Texte brut de la page (lu par le reste de l'application), dans l'ordre de lecture des blocs.
+  const majTexte = () => { const p = P(); p.texte = [...p.blocs].sort((u, v) => u.ligne - v.ligne || u.x - v.x).map((x) => el.querySelector(`[data-bloc="${x.id}"]`)?.innerText ?? "").filter((t) => t.trim()).join("\n"); };
   const enregistrerChamp = (n) => {
-    const f = n.dataset.f, p = P();
-    p[f] = f === "texte" ? n.innerText.replace(/\n$/, "") : n.innerText.trim();
-    (p.html ??= {})[f] = nettoyerHTML(n.innerHTML);
-    sauver();
+    const p = P(), b = p.blocs.find((x) => x.id === n.dataset.bloc); if (!b) return;
+    b.html = nettoyerHTML(n.innerHTML);
+    majTexte(); sauver(); ajusterHauteur(); placerOutilsBloc();
   };
+
+  // ----- blocs de texte posés sur la page -----
+  // Position : x en unités de page (largeur 1000), « ligne » = numéro de ligne du cahier (le texte reste sur les lignes).
+  const hLigne = () => 48 * (TAILLES_PAGE[P().taille ?? 1]?.[1] ?? 1);
+  let blocActif = null;
+  const vueBloc = (id) => el.querySelector(`.ch-bloc[data-id="${id}"]`);
+  const creerBloc = (b) => {
+    const box = document.createElement("div");
+    box.className = `ch-bloc ${b.role ? "ch-" + b.role : ""}`; box.dataset.id = b.id;
+    box.innerHTML = `<div class="ch-bloc-txt" data-bloc="${b.id}" contenteditable="${R.outil === "texte"}" spellcheck="false">${nettoyerHTML(b.html)}</div><span class="ch-bloc-larg" title="Élargir ou rétrécir"></span>`;
+    el.querySelector(".ch-blocs").appendChild(box);
+    placerBloc(b);
+    glisserBloc(box.querySelector(".ch-bloc-larg"), b, "largeur");
+    return box;
+  };
+  const placerBloc = (b) => {
+    const v = vueBloc(b.id); if (!v) return;
+    const u = unite(), L = hLigne();
+    Object.assign(v.style, { left: b.x * u + "px", top: (b.ligne + 1) * L + "px", width: b.w * u + "px", textAlign: b.align || "left" });
+  };
+  const placerBlocs = () => { P().blocs?.forEach(placerBloc); ajusterHauteur(); placerOutilsBloc(); };
+  // La page s'allonge si des textes ou des zones descendent plus bas que l'écran.
+  const ajusterHauteur = () => {
+    const pg = el.querySelector("#pg"); if (!pg) return;
+    let bas = 0;
+    pg.querySelectorAll(".ch-bloc, .ch-zone").forEach((n) => { bas = Math.max(bas, n.offsetTop + n.offsetHeight); });
+    pg.style.minHeight = `max(100%, ${Math.round(bas + hLigne() * 3)}px)`;
+  };
+  const outilsBloc = () => el.querySelector(".ch-bloc-outils");
+  const placerOutilsBloc = () => {
+    const o = outilsBloc(), v = blocActif && vueBloc(blocActif.id); if (!o) return;
+    if (!v || R.outil !== "texte") { o.hidden = true; return; }
+    o.hidden = false;
+    const h = o.offsetHeight || 46;
+    o.style.left = Math.max(0, Math.min(v.offsetLeft, el.querySelector("#pg").clientWidth - o.offsetWidth)) + "px";
+    o.style.top = (v.offsetTop - h - 6 >= 0 ? v.offsetTop - h - 6 : v.offsetTop + v.offsetHeight + 6) + "px";
+    o.querySelectorAll("[data-align]").forEach((x) => x.classList.toggle("on", (blocActif.align || "left") === x.dataset.align));
+  };
+  const activerBloc = (b) => {
+    const avant = blocActif;
+    if (avant && avant.id !== b?.id) { el.querySelectorAll(".ch-bloc.actif").forEach((n) => n.classList.remove("actif")); if (!(vueBloc(avant.id)?.innerText ?? "").trim()) { blocActif = null; supprimerBloc(avant); } }
+    blocActif = b; if (b) vueBloc(b.id)?.classList.add("actif");
+    placerOutilsBloc();
+  };
+  const desactiverBloc = () => {
+    const b = blocActif; activerBloc(null);
+    // un bloc laissé vide disparaît
+    if (b && !(vueBloc(b.id)?.innerText ?? "").trim()) supprimerBloc(b);
+  };
+  const supprimerBloc = (b) => {
+    const p = P(); vueBloc(b.id)?.remove(); p.blocs = p.blocs.filter((x) => x !== b);
+    if (blocActif === b) activerBloc(null);
+    majTexte(); sauver(); ajusterHauteur(); majMenu();
+  };
+  const nouveauBloc = (x, ligne, html = "", extra = {}) => {
+    const p = P(), b = { id: uid(), x: Math.round(Math.max(0, Math.min(REF - 120, x))), ligne: Math.max(0, ligne), w: 0, align: "left", html, ...extra };
+    b.w = extra.w ?? Math.max(200, REF - b.x - 15);
+    if (b.x + b.w > REF) b.x = REF - b.w;
+    p.blocs.push(b); creerBloc(b); majTexte(); sauver(); ajusterHauteur();
+    return b;
+  };
+  const focaliserFin = (n) => { n.focus({ preventScroll: true }); const r = document.createRange(); r.selectNodeContents(n); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r); };
+  const glisserBloc = (poignee, bRef, mode) => {
+    let g = null;
+    poignee.addEventListener("pointerdown", (ev) => {
+      const b = typeof bRef === "function" ? bRef() : bRef; if (!b) return;
+      ev.preventDefault(); ev.stopPropagation();
+      try { poignee.setPointerCapture(ev.pointerId); } catch {}
+      g = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, b, o: { ...b } };
+      vueBloc(b.id)?.classList.add("bouge");
+    });
+    poignee.addEventListener("pointermove", (ev) => {
+      if (!g || ev.pointerId !== g.id) return;
+      const u = unite(), dx = (ev.clientX - g.x) / u, b = g.b;
+      if (mode === "deplacer") { b.x = Math.round(Math.max(0, Math.min(REF - b.w, g.o.x + dx))); b.ligne = Math.max(0, g.o.ligne + Math.round((ev.clientY - g.y) / hLigne())); }
+      else b.w = Math.round(Math.max(120, Math.min(REF - b.x, g.o.w + dx)));
+      placerBloc(b); placerOutilsBloc();
+    });
+    const lacher = (ev) => { if (!g || ev.pointerId !== g.id) return; vueBloc(g.b.id)?.classList.remove("bouge"); g = null; sauver(); ajusterHauteur(); };
+    for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) poignee.addEventListener(t, lacher);
+  };
+  const initOutilsBloc = () => {
+    const o = outilsBloc();
+    glisserBloc(o.querySelector(".ch-bo-poignee"), () => blocActif, "deplacer");
+    o.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) e.preventDefault(); });
+    o.addEventListener("click", (e) => {
+      const t = e.target.closest("button"); if (!t || !blocActif) return;
+      if (t.dataset.align) { blocActif.align = t.dataset.align; placerBloc(blocActif); placerOutilsBloc(); sauver(); }
+      if (t.dataset.bo === "suppr") supprimerBloc(blocActif);
+    });
+  };
+
   const appliquer = (cmd, v) => {
     const champ = restaurer(); if (!champ) return;
     if (cmd === "hiliteColor" && /255, 232, 115|ffe873/i.test(document.queryCommandValue("hiliteColor"))) v = "transparent"; // re-toucher enlève le surlignage
@@ -382,30 +499,32 @@ export function cahier(el, ctx) {
     const top = boite.y2 + 10 + propositions.offsetHeight < pg.clientHeight ? boite.y2 + 10 : Math.max(0, boite.y1 - propositions.offsetHeight - 10);
     propositions.style.left = Math.max(4, Math.min(boite.x1, pg.clientWidth - propositions.offsetWidth - 4)) + "px";
     propositions.style.top = top + "px";
-    propositions.dataset.x = boite.x1; propositions.dataset.y = (boite.y1 + boite.y2) / 2;
+    propositions.dataset.x = boite.x1; propositions.dataset.y = (boite.y1 + boite.y2) / 2; propositions.dataset.yb = boite.y2;
   };
   // Le texte reconnu s'insère là où on a écrit (dans le titre ou le texte), sinon à la fin du texte.
-  const insererReconnu = (texte, x, y) => {
+  const insererReconnu = (texte, x, y, yBas) => {
     const pg = el.querySelector("#pg"), r = pg.getBoundingClientRect();
-    el.querySelectorAll("#pg [data-f]").forEach((n) => { n.contentEditable = "true"; });
+    el.querySelectorAll("#pg [data-bloc]").forEach((n) => { n.contentEditable = "true"; });
+    el.querySelector(".ch").dataset.outil = "texte"; // les textes redeviennent touchables le temps de trouver l'endroit visé
     let range = document.caretRangeFromPoint?.(r.left + x, r.top + y);
     if (!range && document.caretPositionFromPoint) { const c = document.caretPositionFromPoint(r.left + x, r.top + y); if (c) { range = document.createRange(); range.setStart(c.offsetNode, c.offset); } }
-    let champ = range && editable(range.startContainer);
-    const corps = pg.querySelector(".cahier-corps");
-    if (!champ) {
-      champ = corps; range = document.createRange(); range.selectNodeContents(corps); range.collapse(false);
-      if (corps.textContent.trim()) texte = "\n" + texte;
-    } else {
+    const champ = range && editable(range.startContainer);
+    if (champ) {
+      // écrit par-dessus un texte : on l'insère à cet endroit
       const avant = range.startContainer.nodeType === 3 ? range.startContainer.textContent.slice(0, range.startOffset) : "";
       if (avant && !/\s$/.test(avant)) texte = " " + texte;
+      champ.focus({ preventScroll: true });
+      const s = getSelection(); s.removeAllRanges(); s.addRange(range);
+      document.execCommand("insertText", false, texte);
+      enregistrerChamp(champ); s.removeAllRanges();
+    } else {
+      // ailleurs : un nouveau bloc, posé sur la ligne où l'on a écrit
+      const L = hLigne(), ligne = Math.max(0, Math.round((yBas - 0.72 * L) / L) - 1);
+      nouveauBloc(x / unite(), ligne, esc(texte));
     }
-    champ.focus({ preventScroll: true });
-    const s = getSelection(); s.removeAllRanges(); s.addRange(range);
-    document.execCommand("insertText", false, texte);
-    enregistrerChamp(champ);
-    s.removeAllRanges();
     appliquerOutil();
   };
+
 
   // ----- événements -----
   el.addEventListener("pointerdown", (e) => {
@@ -416,7 +535,7 @@ export function cahier(el, ctx) {
   el.addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b || !el.contains(b)) return;
     const d = b.dataset, p = P();
-    if (d.props === "mot") { const x = +propositions.dataset.x, y = +propositions.dataset.y; propositions.remove(); propositions = null; manuscrit.charger(null); insererReconnu(d.t, x, y); return; }
+    if (d.props === "mot") { const x = +propositions.dataset.x, y = +propositions.dataset.y, yb = +propositions.dataset.yb; propositions.remove(); propositions = null; manuscrit.charger(null); insererReconnu(d.t, x, y, yb); return; }
     if (d.props === "effacer") { propositions?.remove(); propositions = null; manuscrit.charger(null); return; }
     if (!b.closest(".ch-menu")) return;
     if (d.p === "formes" && R.outil !== "forme") { R.outil = "forme"; appliquerOutil(); ouvrirPanneau("formes", el.querySelector('[data-p="formes"]')); return; }
@@ -437,7 +556,11 @@ export function cahier(el, ctx) {
     const a = d.a;
     if (a === "zone") return ajouterZone();
     // La date n'est plus imposée : le bouton Date l'ajoute (date du jour si elle était vide) ou la retire.
-    if (a === "date") { p.avecDate = !p.avecDate; if (p.avecDate && !p.date?.trim()) { p.date = dateLongue(); if (p.html) delete p.html.date; } sauver(); render(); return; }
+    if (a === "date") {
+      const d = p.blocs.find((b) => b.role === "date");
+      if (d) supprimerBloc(d); else { nouveauBloc(480, 0, esc(dateLongue()), { role: "date", w: 500, align: "right" }); if (R.outil !== "texte") { R.outil = "texte"; appliquerOutil(); } }
+      majMenu(); return;
+    }
     if (a === "prec" && i > 0) { i--; render(); }
     if (a === "suiv" && i < pages.length - 1) { i++; render(); }
     if (a === "nouvelle") { pages.push(vierge(p)); i = pages.length - 1; sauver(); render(); }
@@ -448,14 +571,25 @@ export function cahier(el, ctx) {
     if (a === "retablir") { if (R.outil === "texte") { restaurer(); document.execCommand("redo"); } else derniere?.retablir(); }
     if (a === "barre") { bas = !bas; localStorage.setItem(CLE_BARRE, bas ? "bas" : "haut"); el.querySelector(".ch").classList.toggle("bas", bas); majMenu(); }
   });
-  el.addEventListener("input", (e) => { const n = e.target.closest?.("#pg [data-f]"); if (n) enregistrerChamp(n); });
+  el.addEventListener("input", (e) => { const n = e.target.closest?.("#pg [data-bloc]"); if (n) enregistrerChamp(n); });
+  el.addEventListener("focusin", (e) => { const n = e.target.closest?.("#pg [data-bloc]"); if (n && R.outil === "texte") activerBloc(P().blocs.find((b) => b.id === n.dataset.bloc)); });
+  el.addEventListener("focusout", (e) => {
+    const n = e.target.closest?.("#pg [data-bloc]"); if (!n) return;
+    setTimeout(() => { if (!el.contains(document.activeElement) || !document.activeElement.closest?.(`[data-bloc="${n.dataset.bloc}"]`)) { if (blocActif?.id === n.dataset.bloc) desactiverBloc(); } }, 0);
+  });
   // Coller : le texte seul (pas les couleurs et polices d'une page web).
-  el.addEventListener("paste", (e) => { if (!e.target.closest?.("#pg [data-f]")) return; e.preventDefault(); document.execCommand("insertText", false, e.clipboardData.getData("text/plain")); });
-  // Toucher la page sous le texte place le curseur à la fin, comme dans un vrai cahier.
+  el.addEventListener("paste", (e) => { if (!e.target.closest?.("#pg [data-bloc]")) return; e.preventDefault(); document.execCommand("insertText", false, e.clipboardData.getData("text/plain")); });
+  // Toucher la page hors d'un texte pose un nouveau bloc à cet endroit, comme on écrit n'importe où sur une feuille.
+  let appuiPage = null;
+  el.addEventListener("pointerdown", (e) => { appuiPage = R.outil === "texte" && e.target.closest("#pg") && !e.target.closest(".ch-bloc, .ch-zone, .ch-bloc-outils, .ch-props") ? { x: e.clientX, y: e.clientY } : null; });
   el.addEventListener("pointerup", (e) => {
-    if (R.outil !== "texte" || e.target.closest("[data-f], .ch-zone, .ch-menu, .ch-props")) return;
-    const corps = el.querySelector(".cahier-corps"); if (!corps || !e.target.closest("#pg")) return;
-    corps.focus(); const r = document.createRange(); r.selectNodeContents(corps); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    if (!appuiPage || Math.hypot(e.clientX - appuiPage.x, e.clientY - appuiPage.y) > 12) { appuiPage = null; return; }
+    appuiPage = null;
+    if (blocActif) desactiverBloc(); // un bloc resté vide disparaît, le nouveau se pose où l'on vient de toucher
+    const pg = el.querySelector("#pg"), r = pg.getBoundingClientRect(), u = unite(), L = hLigne();
+    const ligne = Math.max(0, Math.floor((e.clientY - r.top) / L) - 1);
+    const b = nouveauBloc((e.clientX - r.left) / u - 4, ligne);
+    requestAnimationFrame(() => { const n = el.querySelector(`[data-bloc="${b.id}"]`); if (n) { focaliserFin(n); activerBloc(b); } });
   });
   const clavier = (e) => {
     if (!el.isConnected || e.target.closest?.("[contenteditable=true], input, textarea")) return;
