@@ -33,6 +33,8 @@ create table if not exists public.profils (
 );
 -- Date d'envoi du mail de bienvenue (fonction Edge « bienvenue ») : un seul mail par compte.
 alter table public.profils add column if not exists bienvenue_le timestamptz;
+-- La fonction Edge lit l'e-mail et pose la date (les nouvelles tables n'ont pas de droits service_role par défaut ici).
+grant select, update (bienvenue_le) on public.profils to service_role;
 
 create table if not exists public.admins (
   user_id uuid primary key references auth.users (id) on delete cascade
