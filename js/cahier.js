@@ -35,6 +35,7 @@ const ICONES = {
   "strikethrough": `<path d="M16 4H9a3 3 0 0 0-2.83 4"/><path d="M14 12a4 4 0 0 1 0 8H6"/><line x1="4" x2="20" y1="12" y2="12"/>`,
   "baseline": `<path d="M4 20h16"/><path d="m6 16 6-12 6 12"/><path d="M8 12h8"/>`,
   "case-upper": `<path d="M15 11h4.5a1 1 0 0 1 0 5h-4a.5.5 0 0 1-.5-.5v-9a.5.5 0 0 1 .5-.5h3a1 1 0 0 1 0 5"/><path d="m2 16 4.039-9.69a.5.5 0 0 1 .923 0L11 16"/><path d="M3.304 13h6.392"/>`,
+  "calendar": `<path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/>`,
   "image-plus": `<path d="M16 5h6"/><path d="M19 2v6"/><path d="M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/><circle cx="9" cy="9" r="2"/>`,
   "grip-vertical": `<circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/>`,
   "x": `<path d="M18 6 6 18"/><path d="m6 6 12 12"/>`,
@@ -135,6 +136,7 @@ export function cahier(el, ctx) {
           ${encreOutil ? bouton(`data-p="epaisseur"`, `<i class="ch-ep" style="height:${3 + R.ep * 3}px"></i>`, "Épaisseur") : ""}`}
       </div>
       <div class="ch-groupe" aria-label="Insérer">
+        ${bouton(`data-a="date"`, ic("calendar"), "Date", p.avecDate ? "on" : "")}
         ${bouton(`data-a="zone"`, ic("image-plus"), "Zone de dessin")}
       </div>
       <span class="ch-grow"></span>
@@ -205,7 +207,7 @@ export function cahier(el, ctx) {
         <div class="ch-feuille">
           <div class="cahier pap-${p.papier} ecr-${p.ecriture}" id="pg" style="--k:${k}">
             <div class="cahier-txt">
-              <div class="cahier-date" contenteditable="true" spellcheck="false" data-f="date">${champ(p, "date")}</div>
+              ${p.avecDate ? `<div class="cahier-date" contenteditable="true" spellcheck="false" data-f="date">${champ(p, "date")}</div>` : ""}
               <div class="cahier-titre" contenteditable="true" spellcheck="false" data-f="titre" data-ph="Titre">${champ(p, "titre")}</div>
               <div class="cahier-corps" contenteditable="true" spellcheck="false" data-f="texte" data-ph="Écris ici…">${champ(p, "texte")}</div>
             </div>
@@ -434,6 +436,8 @@ export function cahier(el, ctx) {
     if (d.pap) { p.papier = d.pap; sauver(); render(); return; }
     const a = d.a;
     if (a === "zone") return ajouterZone();
+    // La date n'est plus imposée : le bouton Date l'ajoute (date du jour si elle était vide) ou la retire.
+    if (a === "date") { p.avecDate = !p.avecDate; if (p.avecDate && !p.date?.trim()) { p.date = dateLongue(); if (p.html) delete p.html.date; } sauver(); render(); return; }
     if (a === "prec" && i > 0) { i--; render(); }
     if (a === "suiv" && i < pages.length - 1) { i++; render(); }
     if (a === "nouvelle") { pages.push(vierge(p)); i = pages.length - 1; sauver(); render(); }
