@@ -16,6 +16,7 @@
 import { picto } from "./pictos.js";
 import { ico } from "./icones.js";
 import { lancerVisite } from "./visite.js";
+import { ajusterZone } from "./ajuster.js";
 
 const uid = () => Math.random().toString(36).slice(2, 9);
 const F = (o = null) => ({ id: uid(), o });
@@ -149,7 +150,7 @@ export function viewMonTableau(app, ctx) {
   const zones = new Map(); // id → { el, corps, coin, o, fin }
   let actif = null, plein = null, perso = false;
 
-  const demonter = (z) => { try { z.fin?.(); } catch {} z.fin = null; };
+  const demonter = (z) => { try { z.fin?.(); } catch {} z.fin = null; z.finAjuste?.(); z.finAjuste = null; };
   const viderCorps = (z) => {
     const o = outil(z.o);
     z.el.style.setProperty("--tile", o?.couleur ?? "#f4f1fb");
@@ -164,6 +165,7 @@ export function viewMonTableau(app, ctx) {
     if (!o) { z.corps.classList.add("mt-vide"); z.corps.innerHTML = choixVide(); return; }
     try { z.fin = ctx.monter(z.corps, o) || null; }
     catch (e) { console.warn(e); z.corps.innerHTML = `<p class="hint">Cet outil ne s'ouvre pas dans une zone pour l'instant (${esc(e.message)}).</p>`; }
+    z.finAjuste = ajusterZone(z.el, z.corps);
   };
   const choixVide = () => `<div class="mt-choix"><button type="button" class="mt-plus-zone" data-a="autre" aria-label="Choisir un outil">${picto("plus")}</button>
     <p>Glisse un outil ici, ou touche +</p></div>`;
