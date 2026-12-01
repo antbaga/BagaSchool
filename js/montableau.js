@@ -32,7 +32,34 @@ export const MODELES = [
 ];
 
 const VERTICAL = (b) => b === "gauche" || b === "droite";
-const GOUTTIERE = 58; // px réservés le long d'un bord qui porte des ronds (le contenu n'est jamais caché)
+let echelleUI = 1; // taille de l'interface (ronds, boutons, coins), réglée par tableau
+const GOUT = 58; // px réservés le long d'un bord qui porte des ronds (le contenu n'est jamais caché), à l'échelle 1
+const gouttiere = () => Math.round(GOUT * echelleUI);
+// Affichage par tableau : taille de l'interface, taille du contenu des zones, police du contenu.
+const TAILLES_UI = [[0.85, "S"], [1, "M"], [1.2, "L"], [1.4, "XL"]];
+const TAILLES_TEXTE = [[0.85, "85 %"], [1, "100 %"], [1.15, "115 %"], [1.3, "130 %"], [1.5, "150 %"]];
+// [famille, libellé, paramètre Google Fonts (null = déjà chargée par l'appli ou police du système)]
+const POLICES = [
+  ["", "Nunito (par défaut)", null],
+  ["Andika", "Andika (écriture scolaire)", null],
+  ["Atkinson Hyperlegible", "Atkinson Hyperlegible (très lisible)", "Atkinson+Hyperlegible:wght@400;700"],
+  ["Lexend", "Lexend (lecture fluide)", "Lexend:wght@400;600;800"],
+  ["Comic Neue", "Comic Neue", "Comic+Neue:wght@400;700"],
+  ["Fredoka", "Fredoka (ronde)", "Fredoka:wght@400;500;600"],
+  ["Quicksand", "Quicksand (fine et ronde)", "Quicksand:wght@500;700"],
+  ["Lato", "Lato (sobre)", "Lato:wght@400;700;900"],
+  ["Playwrite FR Trad", "Cursive (Playwrite FR)", null],
+  ["Arial", "Arial (système)", null],
+  ["Verdana", "Verdana (système, large)", null],
+];
+const policesChargees = new Set();
+const chargerPolice = (param) => {
+  if (!param || policesChargees.has(param)) return;
+  policesChargees.add(param);
+  const l = document.createElement("link");
+  l.rel = "stylesheet"; l.href = `https://fonts.googleapis.com/css2?family=${param}&display=swap`;
+  document.head.appendChild(l);
+};
 // au départ : un rond par outil, côte à côte au milieu du bas (on les regroupe ensuite si on veut)
 const groupesDepuis = (dock) => [
   { id: uid(), type: "nav", bord: "bas", pos: 0, outils: [] },
@@ -80,10 +107,17 @@ export function viewMonTableau(app, ctx) {
   app.innerHTML = `
     <section class="mt" id="mt">
       <div class="mt-zones" id="mtZones"></div>
-      <div class="mt-perso" id="mtPerso" hidden>
-        <b>Personnaliser</b><span>Glisse les ronds le long des bords, sur un autre rond pour faire un bloc, ou hors d'un bloc pour l'en sortir. La poignée d'un bloc le déplace en entier.</span>
-        <button type="button" class="mt-btn" data-a="ajouter">${picto("plus")} Ajouter un outil</button>
-        <button type="button" class="mt-btn primaire" data-a="perso">${picto("check")} Terminé</button>
+      <div class="mt-perso" id="mtPerso" hidden role="dialog" aria-label="Personnaliser le tableau">
+        <div class="mt-perso-tete">
+          <span class="mt-perso-poignee" title="Déplacer cette fenêtre">${picto("grip")}</span>
+          <b>Personnaliser le tableau</b>
+          <button type="button" class="mt-btn" data-a="noms" title="Afficher le nom des outils">${picto("tag")} Noms</button>
+          <input type="search" class="mt-perso-q" placeholder="Chercher un outil" autocomplete="off">
+          <button type="button" class="mt-btn primaire" data-a="perso">${picto("check")} Terminé</button>
+        </div>
+        <div class="mt-aff" id="mtAff"></div>
+        <div class="mt-lib" id="mtLib"></div>
+        <p class="mt-perso-aide">Glisse un outil sur une zone, sur le bord d'une zone pour la diviser, sur un bord de l'écran pour en faire un rond, ou sur un rond pour faire un bloc. Toucher un outil l'ajoute en bas.</p>
       </div>
       <div class="mt-flot" id="mtFlot">
         <div class="mt-grp mt-sys" data-type="nav">
@@ -97,6 +131,8 @@ export function viewMonTableau(app, ctx) {
         </div>
       </div>
       <div class="mt-pop" id="mtPop" hidden role="menu"></div>
+      <svg class="mt-filtres" aria-hidden="true" width="0" height="0"><filter id="mtGamma" color-interpolation-filters="sRGB"><feComponentTransfer>
+        <feFuncR type="gamma" exponent="1.9"/><feFuncG type="gamma" exponent="1.9"/><feFuncB type="gamma" exponent="1.9"/></feComponentTransfer></filter></svg>
     </section>`;
   const root = app.querySelector("#mt"), zonesEl = root.querySelector("#mtZones"), pop = root.querySelector("#mtPop");
   const actions = root.querySelector("#mtActions"), flot = root.querySelector("#mtFlot");
@@ -159,6 +195,8 @@ export function viewMonTableau(app, ctx) {
     if (!ids.has(actif)) actif = feuilles(t.racine)[0].id;
     majActif();
     root.querySelector("#mtNom").textContent = t.nom;
+    root.classList.toggle("mt-contraste", !!t.contraste);
+    appliquerAffichage(t);
     rendreDock();
     zonesEl.classList.toggle("mt-une", ids.size === 1 || !!plein);
     // les outils qui se calent sur la fenêtre (canvas, cartes) se redimensionnent
@@ -201,12 +239,13 @@ export function viewMonTableau(app, ctx) {
       if (!avecPoignee) poignee?.remove();
     }
     root.classList.toggle("mt-edition", perso);
-    root.querySelector("#mtPerso").hidden = !perso;
+    persoEl.hidden = !perso;
     root.querySelector(".mt-d[data-a=perso]").classList.toggle("on", perso);
     // gouttières : un bord qui porte des ronds garde une bande libre, le contenu n'est jamais dessous
     const occupes = new Set(t.groupes.filter((g) => g.type || garder(g.outils).length).map((g) => g.bord));
-    zonesEl.style.padding = ["haut", "droite", "bas", "gauche"].map((b) => (occupes.has(b) ? GOUTTIERE : 4) + "px").join(" ");
-    root.querySelector("#mtPerso").style.top = (occupes.has("haut") ? GOUTTIERE + 8 : 12) + "px";
+    zonesEl.style.padding = ["haut", "droite", "bas", "gauche"].map((b) => (occupes.has(b) ? gouttiere() : 4) + "px").join(" ");
+    if (!posPerso) Object.assign(persoEl.style, { top: (occupes.has("haut") ? gouttiere() + 8 : 12) + "px", left: "", transform: "" });
+    rendreLib();
     for (const x of avant.values()) x.remove();
     // un groupe neuf apparaît directement à sa place, sans traverser l'écran
     for (const x of neufs) x.style.transition = "none";
@@ -231,7 +270,7 @@ export function viewMonTableau(app, ctx) {
     }
   };
   const placerGroupe = (el, bord, pos, W = root.clientWidth, H = root.clientHeight, m = 6) => {
-    const w = el.offsetWidth, h = el.offsetHeight, ep = (GOUTTIERE - (VERTICAL(bord) ? w : h)) / 2;
+    const w = el.offsetWidth, h = el.offsetHeight, ep = (gouttiere() - (VERTICAL(bord) ? w : h)) / 2;
     const borne = (v, max) => Math.round(Math.min(max - m, Math.max(m, v)));
     let x, y;
     if (VERTICAL(bord)) { y = borne(pos * H - h / 2, H - h); x = bord === "gauche" ? Math.max(m, ep) : W - w - Math.max(m, ep); }
@@ -256,6 +295,72 @@ export function viewMonTableau(app, ctx) {
   };
   const coucou = (zid) => { const el = zones.get(zid)?.el; if (!el) return; el.classList.remove("coucou"); void el.offsetWidth; el.classList.add("coucou"); };
 
+  // ---------- affichage du tableau (taille de l'interface, du contenu, police) ----------
+  const appliquerAffichage = (t) => {
+    const a = t.affichage ?? {};
+    echelleUI = a.ui ?? 1;
+    root.style.setProperty("--mt-ui", echelleUI);
+    root.style.setProperty("--mt-texte", a.texte ?? 1);
+    const p = POLICES.find(([f]) => f === (a.police ?? "")) ?? POLICES[0];
+    chargerPolice(p[2]);
+    root.classList.toggle("mt-police", !!p[0]);
+    if (p[0]) root.style.setProperty("--mt-police", `"${p[0]}", "Nunito", system-ui, sans-serif`);
+  };
+  const rendreAffichage = () => {
+    const a = tab().affichage ?? {};
+    const seg = (cle, liste, val) => `<div class="seg" role="group">${liste.map(([v, l]) => `<button type="button" data-aff="${cle}" data-v="${v}" class="${v === val ? "on" : ""}">${l}</button>`).join("")}</div>`;
+    root.querySelector("#mtAff").innerHTML = `
+      <label><span>Interface</span>${seg("ui", TAILLES_UI, a.ui ?? 1)}</label>
+      <label><span>Contenu</span>${seg("texte", TAILLES_TEXTE, a.texte ?? 1)}</label>
+      <label><span>Police</span><select data-aff="police">${POLICES.map(([f, l]) => `<option value="${esc(f)}" ${f === (a.police ?? "") ? "selected" : ""} style="font-family:${f ? `'${f}'` : "inherit"}">${esc(l)}</option>`).join("")}</select></label>`;
+  };
+  const changerAffichage = (cle, v) => {
+    const t = tab(); t.affichage = { ...t.affichage, [cle]: v };
+    sauver(); appliquerAffichage(t); rendreAffichage(); rendreDock();
+    requestAnimationFrame(() => dispatchEvent(new Event("resize")));
+  };
+  root.querySelector("#mtAff").addEventListener("click", (e) => { const b = e.target.closest("button[data-aff]"); if (b) changerAffichage(b.dataset.aff, Number(b.dataset.v)); });
+  root.querySelector("#mtAff").addEventListener("change", (e) => { if (e.target.dataset.aff === "police") changerAffichage("police", e.target.value); });
+
+  // ---------- bibliothèque (fenêtre Personnaliser le tableau) ----------
+  const persoEl = root.querySelector("#mtPerso"), lib = root.querySelector("#mtLib"), libQ = root.querySelector(".mt-perso-q");
+  const CLE_NOMS = "bagaschool-mt-noms";
+  const sansAcc = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const rendreLib = () => {
+    if (!perso) return;
+    if (!root.querySelector("#mtAff").childElementCount) rendreAffichage();
+    const noms = localStorage.getItem(CLE_NOMS) === "1", dans = new Set(outilsDu(tab())), q = sansAcc(libQ.value.trim());
+    persoEl.classList.toggle("mt-noms", noms);
+    persoEl.querySelector("[data-a=noms]").classList.toggle("on", noms);
+    const btn = (o) => `<button type="button" class="mt-ic mt-lib-ic ${dans.has(o.id) ? "dans" : ""}" data-k="${o.id}" title="${esc(o.nom)}" aria-label="${esc(o.nom)}" data-mv-ignore>${o.icone}<span class="mt-lib-nom">${esc(o.nom)}</span></button>`;
+    if (q) {
+      const r = ctx.outils.filter((o) => sansAcc(`${o.nom} ${o.desc ?? ""}`).includes(q));
+      lib.innerHTML = r.length ? `<div class="mt-lib-g">${r.map(btn).join("")}</div>` : `<p class="hint">Aucun outil trouvé.</p>`;
+      return;
+    }
+    lib.innerHTML = ctx.cats.map(([c, ic, nom]) => { const l = ctx.outils.filter((o) => ctx.catOutil(o) === c); return l.length ? `<h4>${ic} ${nom}</h4><div class="mt-lib-g">${l.map(btn).join("")}</div>` : ""; }).join("");
+  };
+  libQ.addEventListener("input", rendreLib);
+  const ajouterOutil = (id) => {
+    const t = tab();
+    if (outilsDu(t).includes(id)) { const el = flot.querySelector(`.mt-grp .mt-ic[data-k="${id}"]`); el?.classList.remove("coucou"); void el?.offsetWidth; el?.classList.add("coucou"); return; }
+    t.groupes.push({ id: uid(), bord: "bas", pos: 0.5, outils: [id] });
+    sauver(); rendreDock();
+  };
+  // la fenêtre se déplace par sa poignée
+  let posPerso = null;
+  persoEl.querySelector(".mt-perso-poignee").addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    const h = e.currentTarget; h.setPointerCapture(e.pointerId);
+    const r = persoEl.getBoundingClientRect(), R = root.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+    const bouge = (ev) => {
+      posPerso = { x: Math.min(R.width - 80, Math.max(-r.width + 120, ev.clientX - R.left - dx)), y: Math.min(R.height - 50, Math.max(0, ev.clientY - R.top - dy)) };
+      Object.assign(persoEl.style, { left: posPerso.x + "px", top: posPerso.y + "px", transform: "none" });
+    };
+    const fin = () => { h.removeEventListener("pointermove", bouge); h.removeEventListener("pointerup", fin); h.removeEventListener("pointercancel", fin); };
+    h.addEventListener("pointermove", bouge); h.addEventListener("pointerup", fin); h.addEventListener("pointercancel", fin);
+  });
+
   // ---------- opérations sur les zones ----------
   const diviser = (zid, d, r = 0.5, nouvelleAvant = false) => {
     const t = tab(), { n, parent } = trouver(t.racine, zid) ?? {};
@@ -273,19 +378,49 @@ export function viewMonTableau(app, ctx) {
     if (!parent) t.racine = c; else parent[parent.a === n ? "a" : "b"] = c;
     plein = null; actif = neuve.id; sauver(); rendre();
   };
-  const voisine = (zid) => {
-    const { n, parent } = trouver(tab().racine, zid) ?? {};
-    if (!parent) return null;
-    const v = parent.a === n ? parent.b : parent.a;
-    return v.d ? null : v;
+  // Fusion à la Blender : deux zones fusionnent dès qu'elles partagent un bord entier (même hauteur côte à
+  // côte, ou même largeur l'une sur l'autre), même si elles ne viennent pas de la même division. On calcule
+  // le rectangle de chaque zone, on remplace les deux par leur union, puis on reconstruit l'arbre des coupes.
+  const proche = (a, b) => Math.abs(a - b) < 1e-4;
+  const rectangles = (n, x = 0, y = 0, w = 1, h = 1, out = new Map()) => {
+    if (!n.d) { out.set(n.id, { f: n, x, y, w, h }); return out; }
+    if (n.d === "row") { rectangles(n.a, x, y, w * n.r, h, out); rectangles(n.b, x + w * n.r, y, w * (1 - n.r), h, out); }
+    else { rectangles(n.a, x, y, w, h * n.r, out); rectangles(n.b, x, y + h * n.r, w, h * (1 - n.r), out); }
+    return out;
   };
-  // zid prend la place de sa voisine (comme dans Blender : la zone qu'on tire absorbe l'autre)
-  const fusionner = (zid) => {
-    const t = tab(), { n, parent } = trouver(t.racine, zid) ?? {};
-    if (!parent || !voisine(zid)) return false;
-    const gp = trouver(t.racine, parent.id).parent;
-    if (!gp) t.racine = n; else gp[gp.a === parent ? "a" : "b"] = n;
-    actif = n.id; sauver(); rendre(); return true;
+  const bordCommun = (A, B) =>
+    (proche(A.y, B.y) && proche(A.h, B.h) && (proche(A.x + A.w, B.x) || proche(B.x + B.w, A.x))) ||
+    (proche(A.x, B.x) && proche(A.w, B.w) && (proche(A.y + A.h, B.y) || proche(B.y + B.h, A.y)));
+  const voisines = (zid) => {
+    const R = rectangles(tab().racine), A = R.get(zid);
+    return A ? [...R.values()].filter((r) => r.f.id !== zid && bordCommun(A, r)).map((r) => r.f) : [];
+  };
+  // arbre de coupes à partir de rectangles qui pavent la région (null si aucune coupe droite n'est possible)
+  const reconstruire = (liste, x, y, w, h) => {
+    if (liste.length === 1) return liste[0].f;
+    for (const d of ["row", "col"]) {
+      const debut = d === "row" ? x : y, fin = d === "row" ? x + w : y + h;
+      const fins = [...new Set(liste.map((r) => (d === "row" ? r.x + r.w : r.y + r.h)))].filter((c) => c > debut + 1e-4 && c < fin - 1e-4);
+      for (const c of fins) {
+        const a = liste.filter((r) => (d === "row" ? r.x + r.w : r.y + r.h) <= c + 1e-4), b = liste.filter((r) => (d === "row" ? r.x : r.y) >= c - 1e-4);
+        if (a.length + b.length !== liste.length) continue;
+        const A = d === "row" ? reconstruire(a, x, y, c - x, h) : reconstruire(a, x, y, w, c - y);
+        const B = d === "row" ? reconstruire(b, c, y, x + w - c, h) : reconstruire(b, x, c, w, y + h - c);
+        if (A && B) return C(d, (c - debut) / (fin - debut), A, B);
+      }
+    }
+    return null;
+  };
+  // zid absorbe bid (la zone qu'on tire garde son outil, comme dans Blender)
+  const fusionner = (zid, bid = voisines(zid)[0]?.id) => {
+    const t = tab(), R = rectangles(t.racine), A = R.get(zid), B = R.get(bid);
+    if (!A || !B || !bordCommun(A, B)) return false;
+    const x = Math.min(A.x, B.x), y = Math.min(A.y, B.y);
+    R.delete(bid);
+    R.set(zid, { f: A.f, x, y, w: Math.max(A.x + A.w, B.x + B.w) - x, h: Math.max(A.y + A.h, B.y + B.h) - y });
+    const r = reconstruire([...R.values()], 0, 0, 1, 1);
+    if (!r) return false;
+    t.racine = r; plein = null; actif = zid; sauver(); rendre(); return true;
   };
 
   // Coin de zone : appui = menu ; glisser dedans = diviser ; glisser dans la voisine = fusionner.
@@ -313,8 +448,7 @@ export function viewMonTableau(app, ctx) {
         } else {
           const sous = document.elementFromPoint(x, y)?.closest(".mt-zone");
           if (!sous || sous === z.el) return;
-          const v = voisine(zid);
-          geste = { type: v && sous.dataset.z === v.id ? "fusion" : "refus" };
+          geste = { type: voisines(zid).some((v) => v.id === sous.dataset.z) ? "fusion" : "refus", cible: sous.dataset.z };
           sous.classList.add(geste.type === "fusion" ? "mt-absorbe" : "mt-refus");
           cibleF = sous;
         }
@@ -327,8 +461,8 @@ export function viewMonTableau(app, ctx) {
         if (ev.type === "pointercancel") return;
         if (!geste) { actif = zid; majActif(); menuZone(zid, z.coin); return; }
         if (geste.type === "diviser") diviser(zid, geste.d, geste.r, true);
-        else if (geste.type === "fusion") fusionner(zid);
-        else if (cibleF) message("On fusionne deux zones voisines de même taille, comme deux moitiés. Fusionne d'abord l'autre côté.");
+        else if (geste.type === "fusion") fusionner(zid, geste.cible);
+        else if (cibleF) message("Pour fusionner, les deux zones doivent partager un bord entier : même hauteur côte à côte, ou même largeur l'une sur l'autre.");
       };
       z.coin.addEventListener("pointermove", bouge);
       z.coin.addEventListener("pointerup", fin);
@@ -356,7 +490,7 @@ export function viewMonTableau(app, ctx) {
     setTimeout(() => m.remove(), 3800);
   };
   const menuZone = (zid, depuis) => {
-    const f = trouver(tab().racine, zid).n, o = outil(f.o), v = voisine(zid), seule = !trouver(tab().racine, zid).parent;
+    const f = trouver(tab().racine, zid).n, o = outil(f.o), v = voisines(zid).length > 0, seule = !trouver(tab().racine, zid).parent;
     ouvrirPop(`<div class="mt-pop-t">${o ? `${o.icone} ${esc(o.nom)}` : "Zone vide"}</div>
       <button data-z="outil">${picto("search")} ${o ? "Changer d'outil" : "Choisir un outil"}</button>
       <button data-z="row">${picto("columns-2")} Diviser : côte à côte</button>
@@ -365,7 +499,7 @@ export function viewMonTableau(app, ctx) {
       ${seule ? "" : `<button data-z="plein">${plein ? `${picto("minimize-2")} Revenir aux zones` : `${picto("maximize-2")} Agrandir cette zone`}</button>`}
       ${o ? `<button data-z="vider">${picto("x")} Retirer l'outil</button>` : ""}
       ${seule ? "" : `<button data-z="fermer">${picto("trash-2")} Supprimer la zone</button>`}
-      ${v || seule ? "" : `<p class="mt-pop-h">Pour fusionner, la zone d'à côté doit être une seule zone : fusionne d'abord ses parties.</p>`}`,
+      ${v || seule ? "" : `<p class="mt-pop-h">Aucune zone ne partage un bord entier avec celle-ci.</p>`}`,
     depuis, (e) => {
       const a = e.target.closest("button")?.dataset.z; if (!a) return;
       fermerPop();
@@ -374,7 +508,7 @@ export function viewMonTableau(app, ctx) {
       if (a === "fusion") fusionner(zid);
       if (a === "plein") { plein = plein ? null : zid; rendre(); }
       if (a === "vider") { f.o = null; sauver(); rendre(); }
-      if (a === "fermer") { const w = voisine(zid); const { parent } = trouver(tab().racine, zid); const autre = parent.a.id === zid ? parent.b : parent.a; if (w) fusionner(w.id); else supprimerSousArbre(parent, autre); }
+      if (a === "fermer") { const w = voisines(zid)[0]; const { parent } = trouver(tab().racine, zid); const autre = parent.a.id === zid ? parent.b : parent.a; if (!(w && fusionner(w.id, zid))) supprimerSousArbre(parent, autre); }
     });
   };
   // supprimer une zone dont la voisine est elle-même divisée : la voisine (sous-arbre) prend toute la place
@@ -392,6 +526,7 @@ export function viewMonTableau(app, ctx) {
       <button data-m="nouveau">${picto("plus")} Nouveau tableau</button>
       <button data-m="renommer">${picto("pencil")} Renommer</button>
       <button data-m="dupliquer">${picto("copy")} Dupliquer</button>
+      <button data-m="contraste" class="${tab().contraste ? "on" : ""}" title="Pour un vidéoprojecteur peu contrasté">${picto("contrast")} Contraste renforcé${tab().contraste ? ` ${picto("check")}` : ""}</button>
       <button data-m="supprimer" ${c.tableaux.length > 1 ? "" : "disabled"}>${picto("trash-2")} Supprimer ce tableau</button>`,
     depuis, (e) => {
       const b = e.target.closest("button"); if (!b) return;
@@ -399,6 +534,7 @@ export function viewMonTableau(app, ctx) {
       if (b.dataset.t) { if (b.dataset.t !== c.actif) changerTableau(b.dataset.t); return; }
       const m = b.dataset.m, t = tab();
       if (m === "nouveau") nouveauTableau();
+      if (m === "contraste") { t.contraste = !t.contraste; sauver(); rendre(); }
       if (m === "renommer") nommer("Renommer le tableau", t.nom, (nom) => { t.nom = nom; sauver(); rendre(); });
       if (m === "dupliquer") { const d = { ...structuredClone(t), id: uid(), nom: `${t.nom} (copie)` }; d.racine = copieArbre(t.racine); c.tableaux.push(d); changerTableau(d.id); }
       if (m === "supprimer" && confirm(`Supprimer le tableau « ${t.nom} » ?`)) { c.tableaux = c.tableaux.filter((x) => x !== t); c.actif = c.tableaux[0].id; changerTableau(c.actif); }
@@ -450,14 +586,6 @@ export function viewMonTableau(app, ctx) {
       liste.onclick = (e) => { const b = e.target.closest("[data-o]"); if (!b) return; ctx.closeModal(true); ok(b.dataset.o); };
     });
   };
-  const ajouterAuDock = () => choisirOutil("Ajouter un outil", (id) => {
-    const t = tab();
-    if (!outilsDu(t).includes(id)) {
-      const g = t.groupes.find((x) => !x.type && garder(x.outils).length);
-      if (g) g.outils.push(id); else t.groupes.push({ id: uid(), bord: "bas", pos: 0.5, outils: [id] });
-    }
-    sauver(); rendreDock();
-  });
   const retirerOutil = (id) => {
     const t = tab();
     for (const g of t.groupes) g.outils = g.outils.filter((x) => x !== id);
@@ -474,6 +602,8 @@ export function viewMonTableau(app, ctx) {
     const x = e.target.closest("[data-retirer]");
     if (x) { e.stopPropagation(); retirerOutil(x.dataset.retirer); sauver(); rendreDock(); return; }
     if (performance.now() < sansClicJusqua) return; // clic qui suit un glisser
+    const li = e.target.closest(".mt-lib-ic");
+    if (li) { ajouterOutil(li.dataset.k); return; }
     const ic = e.target.closest(".mt-ic");
     if (ic) { if (!perso) placer(ic.dataset.k); return; }
     const a = e.target.closest("[data-a]")?.dataset.a;
@@ -481,9 +611,9 @@ export function viewMonTableau(app, ctx) {
     if (a === "autre") { const zid = e.target.closest(".mt-zone").dataset.z; choisirOutil("Choisir un outil", (id) => placer(id, zid)); }
     if (a === "quitter") ctx.quitter();
     if (a === "tableaux") { if (pop.hidden) menuTableaux(e.target.closest("[data-a]")); else fermerPop(); }
-    if (a === "perso") { perso = !perso; rendreDock(); }
+    if (a === "perso") { perso = !perso; if (!perso) libQ.value = ""; else rendreAffichage(); rendreDock(); }
+    if (a === "noms") { localStorage.setItem(CLE_NOMS, localStorage.getItem(CLE_NOMS) === "1" ? "0" : "1"); rendreLib(); }
     if (a === "diviser") diviser(actif, "row", 0.5, true);
-    if (a === "ajouter") ajouterAuDock();
     if (a === "plein") {
       if (document.fullscreenElement) document.exitFullscreen?.();
       else { try { document.documentElement.requestFullscreen?.()?.catch?.(() => {}); } catch {} }
@@ -524,9 +654,9 @@ export function viewMonTableau(app, ctx) {
     if (perso) {
       const grp = sous?.closest(".mt-grp:not(.mt-sys)");
       if (grp && grp.dataset.g !== geste.gid) return { type: "bloc", gid: grp.dataset.g, el: grp, avant: sous.closest(".mt-ic")?.dataset.k };
-      if (grp && grp.dataset.g === geste.gid && garder(t.groupes.find((g) => g.id === geste.gid).outils).length > 1) return { type: "bloc", gid: grp.dataset.g, el: grp, avant: sous.closest(".mt-ic")?.dataset.k };
+      if (grp && geste.gid && grp.dataset.g === geste.gid && garder(t.groupes.find((g) => g.id === geste.gid).outils).length > 1) return { type: "bloc", gid: grp.dataset.g, el: grp, avant: sous.closest(".mt-ic")?.dataset.k };
       const a = aimanter(x, y);
-      if (a.dist < GOUTTIERE + 10) return { type: "bord", ...a };
+      if (a.dist < gouttiere() + 10) return { type: "bord", ...a };
     }
     const z = sous?.closest(".mt-zone");
     if (!z) return null;
@@ -556,8 +686,9 @@ export function viewMonTableau(app, ctx) {
     const grip = perso && e.target.closest(".mt-grip"), ic = !grip && e.target.closest(".mt-ic[data-k]");
     if (!grip && !ic) return;
     if (e.target.closest("[data-retirer]")) return;
-    const grp = (grip || ic).closest(".mt-grp");
-    geste = { id: e.pointerId, x0: e.clientX, y0: e.clientY, src: grip ? grp : ic, grp, gid: grp.dataset.g, k: ic ? ic.dataset.k : null, bloc: !!grip, parti: false };
+    const grp = (grip || ic).closest(".mt-grp"); // null pour un outil de la bibliothèque
+    if (!grp && !ic.closest(".mt-lib")) return;
+    geste = { id: e.pointerId, x0: e.clientX, y0: e.clientY, src: grip ? grp : ic, grp, gid: grp?.dataset.g ?? null, k: ic ? ic.dataset.k : null, bloc: !!grip, parti: false, lib: !grp };
     if (grip) e.preventDefault();
   });
   root.addEventListener("pointermove", (e) => {
@@ -569,8 +700,9 @@ export function viewMonTableau(app, ctx) {
       const r = g.src.getBoundingClientRect();
       g.ox = g.x0 - r.left; g.oy = g.y0 - r.top;
       if (!g.bloc) {
-        g.fant = g.src.cloneNode(true); g.fant.querySelector(".mt-ic-x")?.remove();
-        g.fant.classList.add("mt-fantome"); g.fant.style.width = r.width + "px"; g.fant.style.height = r.height + "px";
+        g.fant = g.src.cloneNode(true); g.fant.querySelector(".mt-ic-x")?.remove(); g.fant.querySelector(".mt-lib-nom")?.remove();
+        if (g.lib) { g.ox = g.oy = 24; g.fant.classList.remove("mt-lib-ic"); g.fant.style.width = g.fant.style.height = "48px"; } // un rond sous le doigt
+        g.fant.classList.add("mt-fantome"); if (!g.lib) { g.fant.style.width = r.width + "px"; g.fant.style.height = r.height + "px"; }
         document.body.appendChild(g.fant); g.src.classList.add("mt-parti");
       } else g.grp.classList.add("mt-bouge");
       document.documentElement.classList.add("glisse-actif");
@@ -587,7 +719,7 @@ export function viewMonTableau(app, ctx) {
     geste = null;
     if (!g.parti) return; // simple appui : le clic fait le reste
     sansClicJusqua = performance.now() + 300;
-    nettoyerApercu(); g.fant?.remove(); g.src.classList.remove("mt-parti"); g.grp.classList.remove("mt-bouge");
+    nettoyerApercu(); g.fant?.remove(); g.src.classList.remove("mt-parti"); g.grp?.classList.remove("mt-bouge");
     document.documentElement.classList.remove("glisse-actif");
     if (e.type === "pointercancel") { rendreDock(); return; }
     const t = tab(), c = g.cible;

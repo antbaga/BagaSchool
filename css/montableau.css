@@ -88,10 +88,35 @@ body.mt-on .topbar,body.mt-on .sidebar,body.mt-on .tabbar,body.mt-on .subnav,bod
 .mt-ap-gauche{right:50%}.mt-ap-droite{left:50%}.mt-ap-haut{bottom:50%}.mt-ap-bas{top:50%}
 
 /* Bandeau de personnalisation */
-.mt-perso{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:45;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;
-  width:min(760px,calc(100vw - 140px));background:#fff;border-radius:16px;padding:10px 12px;box-shadow:0 10px 30px #3b335533}
+.mt-perso{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:45;display:flex;flex-direction:column;gap:8px;
+  width:min(640px,calc(100vw - 140px));max-height:calc(100vh - 150px);background:#fff;border-radius:18px;padding:10px 12px;box-shadow:0 12px 40px #3b335540}
 .mt-perso[hidden]{display:none}
-.mt-perso span{flex:1 1 300px;font-size:14px;color:var(--muted)}
+.mt-perso-tete{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mt-perso-tete b{font-size:16px;margin-right:auto}
+.mt-perso-poignee{display:grid;place-items:center;width:32px;height:40px;color:var(--muted);cursor:grab;touch-action:none;flex:none}
+.mt-perso-poignee .pi{width:20px;height:20px;pointer-events:none}
+.mt-perso-q{flex:1 1 160px;min-width:120px;min-height:40px}
+.mt-perso .mt-btn.on{background:var(--primary-soft);color:var(--primary)}
+.mt-lib{overflow:auto;min-height:0;flex:1;padding:2px 4px 4px}
+.mt-lib h4{margin:10px 0 6px;font-size:14px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.mt-lib-g{display:flex;flex-wrap:wrap;gap:8px}
+.mt-lib .mt-ic{box-shadow:0 2px 8px #3b335522}
+.mt-lib .mt-ic.dans{box-shadow:0 0 0 3px var(--primary-soft),0 2px 8px #3b335522}
+.mt-lib-nom{display:none}
+.mt-noms .mt-lib-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.mt-noms .mt-lib .mt-ic{width:auto;height:auto;min-height:48px;border-radius:24px;justify-content:flex-start;gap:8px;padding:4px 12px 4px 6px;font-size:30px;text-align:left}
+.mt-noms .mt-lib-nom{display:block;font-size:14px;line-height:1.15}
+.mt-perso-aide{margin:0;font-size:13px;color:var(--muted)}
+.mt-ic.coucou{animation:mtCoucouIc .6s}
+@keyframes mtCoucouIc{40%{transform:scale(1.25)}}
+
+/* Contraste renforcé (vidéoprojecteur pâle) : couleurs plus franches, textes plus sombres */
+.mt-contraste{background:#cfc9de;--muted:#4f4866}
+/* gamma > 1 : le blanc reste blanc, le noir reste noir, mais les pastels et les traits gris foncent */
+.mt-filtres{position:absolute;width:0;height:0}
+.mt-contraste .mt-corps{filter:url(#mtGamma) saturate(1.5)}
+.mt-contraste .mt-zone{box-shadow:0 0 0 2px #3b335566}
+
 .mt-btn{min-height:40px;padding:6px 12px;background:#f4f1fb}
 .mt-btn.primaire{background:var(--primary);color:#fff}
 
@@ -131,3 +156,23 @@ body.mt-on .topbar,body.mt-on .sidebar,body.mt-on .tabbar,body.mt-on .subnav,bod
 @media (max-width:700px){
   .mt-nom b{display:none}
 }
+
+/* Affichage du tableau (Personnaliser) : taille de l'interface, du contenu, police */
+.mt{--u:calc(var(--mt-ui,1) * 1px)}
+.mt .mt-grp .mt-ic{width:calc(48 * var(--u));height:calc(48 * var(--u));font-size:calc(32 * var(--u))}
+.mt .mt-d,.mt .mt-sys .round-btn{width:calc(42 * var(--u));height:calc(42 * var(--u))}
+.mt .mt-d .pi{width:calc(21 * var(--u));height:calc(21 * var(--u))}
+.mt .mt-nom{height:calc(42 * var(--u));font-size:calc(15 * var(--u))}
+.mt .mt-v .mt-nom{width:calc(42 * var(--u))}
+.mt .mt-grip{width:calc(30 * var(--u));height:calc(30 * var(--u))}
+.mt .mt-coin{width:calc(38 * var(--u));height:calc(38 * var(--u))}
+.mt .mt-pop button{min-height:calc(46 * var(--u));font-size:calc(15 * var(--u))}
+.mt .mt-corps{zoom:var(--mt-texte,1)}
+.mt.mt-police .mt-corps{--font:var(--mt-police);font-family:var(--mt-police)}
+.mt-aff{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:2px 4px 8px;border-bottom:1px solid #ebe7f7}
+.mt-aff label{display:flex;align-items:center;gap:8px;font-size:14px}
+.mt-aff label>span{color:var(--muted);font-weight:700}
+.mt-aff .seg{display:flex;background:#f4f1fb;border-radius:12px;padding:3px;gap:2px}
+.mt-aff .seg button{min-height:34px;padding:4px 10px;border-radius:9px;background:none;font-size:14px}
+.mt-aff .seg button.on{background:#fff;color:var(--primary);box-shadow:0 1px 4px #3b335522;font-weight:800}
+.mt-aff select{min-height:38px;border-radius:10px;max-width:240px}
