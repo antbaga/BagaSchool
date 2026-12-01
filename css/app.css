@@ -1161,6 +1161,10 @@ body[data-view=bienvenue] main{margin-left:0!important}
 .bv-opt.prim span{background:#ffffff2e;color:#fff}
 .bv-opt.prim small{color:#ffffffd0}
 .bv-sans{margin-top:4px}
+.bv-visite{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--primary-soft);border-radius:16px;padding:12px 14px;margin:14px 0 4px}
+.bv-visite>span{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:#fff;color:var(--primary)}
+.bv-visite>div{flex:1;min-width:180px;display:flex;flex-direction:column}
+.bv-visite small{color:var(--muted)}
 .li-grille{display:grid;grid-template-columns:minmax(0,260px) 1fr;gap:18px;align-items:center;margin:10px 0}
 .li-qr-bloc{text-align:center}
 .li-qr{width:100%;min-height:200px;margin:0 auto;box-shadow:0 0 0 2px var(--line)}
