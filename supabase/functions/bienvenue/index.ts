@@ -34,31 +34,31 @@ Belle découverte, et bonne classe !
 L'équipe BagaSchool`;
 const HTML = `<!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bienvenue sur BagaSchool</title></head>
-<body style="margin:0;padding:0;background:#fff7ef;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fff7ef;font-family:Nunito,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#3b3355;">
+<body bgcolor="#fff7ef" style="margin:0;padding:0;background-color:#fff7ef;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#fff7ef" style="background-color:#fff7ef;font-family:Nunito,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#3b3355;">
 <tr><td align="center" style="padding:28px 12px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;">
 
 <tr><td align="center" style="padding:0 0 18px;">
   <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-    <td style="background:#ffe1e8;border-radius:14px;padding:6px;"><img src="cid:logo" width="36" height="36" alt="" style="display:block;border:0;"></td>
+    <td bgcolor="#ffe1e8" style="background-color:#ffe1e8;border-radius:14px;padding:6px;"><img src="cid:logo" width="36" height="36" alt="" style="display:block;border:0;"></td>
     <td style="padding-left:10px;font-size:22px;font-weight:900;color:#3b3355;">BagaSchool</td>
   </tr></table>
 </td></tr>
 
-<tr><td style="background:#ffffff;border:1px solid #f0e4d8;border-radius:18px;padding:34px 30px 30px;">
+<tr><td bgcolor="#ffffff" style="background-color:#ffffff;border:1px solid #f0e4d8;border-radius:18px;padding:34px 30px 30px;">
   <h1 style="margin:0 0 6px;font-size:26px;line-height:1.25;font-weight:900;color:#3b3355;">Bienvenue, tu es inscrit·e&nbsp;!</h1>
   <p style="margin:0 0 20px;font-size:16px;line-height:1.6;color:#8a829c;">Ton compte BagaSchool est prêt. Merci de faire partie des premiers à tester l'app.</p>
 
   <p style="margin:0 0 22px;font-size:16px;line-height:1.6;">Garde ce mail sous la main&nbsp;: le bouton ci-dessous ouvre BagaSchool sur ton téléphone comme sur ton ordinateur. Connecte-toi avec l'adresse et le mot de passe choisis à l'inscription, et tes préparations te suivent d'un appareil à l'autre.</p>
 
   <table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto 26px;"><tr>
-    <td align="center" style="background:#7a6cf0;border-radius:14px;box-shadow:0 3px 0 #5b4fd0;">
-      <a href="https://antbaga.github.io/BagaSchool/#/connexion" style="display:inline-block;padding:15px 30px;font-size:17px;font-weight:800;color:#ffffff;text-decoration:none;">Ouvrir BagaSchool</a>
+    <td align="center" bgcolor="#7a6cf0" style="background-color:#7a6cf0;border-radius:14px;border-bottom:3px solid #5b4fd0;">
+      <a href="https://antbaga.github.io/BagaSchool/#/connexion" style="display:inline-block;padding:15px 30px;font-size:17px;font-weight:800;color:#ffffff;text-decoration:none;background-color:#7a6cf0;border-radius:14px;">Ouvrir BagaSchool</a>
     </td>
   </tr></table>
 
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ece9ff;border-radius:14px;margin:0 0 24px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ece9ff" style="background-color:#ece9ff;border-radius:14px;margin:0 0 24px;">
     <tr><td style="padding:16px 18px;font-size:15px;line-height:1.55;color:#3b3355;">
       <b>Astuce&nbsp;:</b> installe-la comme une vraie app, en plein écran et même sans internet. Sur téléphone, ouvre le lien puis choisis «&nbsp;Ajouter à l'écran d'accueil&nbsp;». Sur ordinateur, clique sur l'icône d'installation à droite de la barre d'adresse (Chrome ou Edge).
     </td></tr>
