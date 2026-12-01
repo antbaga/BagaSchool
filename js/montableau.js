@@ -14,6 +14,8 @@
 // Ronds et blocs : groupes [{ id, bord: "bas"|"haut"|"gauche"|"droite", pos (0-1 le long du bord),
 //   outils: [ids] }] ; deux groupes système (type "nav" : quitter + tableaux ; type "act" : boutons).
 import { picto } from "./pictos.js";
+import { ico } from "./icones.js";
+import { lancerVisite } from "./visite.js";
 
 const uid = () => Math.random().toString(36).slice(2, 9);
 const F = (o = null) => ({ id: uid(), o });
@@ -127,6 +129,7 @@ export function viewMonTableau(app, ctx) {
         <div class="mt-grp mt-sys" data-type="act" id="mtActions">
           <button type="button" class="mt-d" data-a="perso" title="Personnaliser les ronds et les zones" aria-label="Personnaliser">${picto("settings")}</button>
           <button type="button" class="mt-d" data-a="diviser" title="Diviser en deux : l'outil passe à droite, une place libre à gauche" aria-label="Diviser en deux">${picto("columns-2")}</button>
+          <button type="button" class="mt-d" data-a="aide" title="Visite guidée de Mon tableau" aria-label="Visite guidée">${picto("circle-help")}</button>
           <button type="button" class="mt-d" id="fs" data-a="plein" title="Plein écran" aria-label="Plein écran">${picto("maximize")}</button>
         </div>
       </div>
@@ -614,6 +617,7 @@ export function viewMonTableau(app, ctx) {
     if (a === "perso") { perso = !perso; if (!perso) libQ.value = ""; else rendreAffichage(); rendreDock(); }
     if (a === "noms") { localStorage.setItem(CLE_NOMS, localStorage.getItem(CLE_NOMS) === "1" ? "0" : "1"); rendreLib(); }
     if (a === "diviser") diviser(actif, "row", 0.5, true);
+    if (a === "aide") visite();
     if (a === "plein") {
       if (document.fullscreenElement) document.exitFullscreen?.();
       else { try { document.documentElement.requestFullscreen?.()?.catch?.(() => {}); } catch {} }
@@ -737,6 +741,29 @@ export function viewMonTableau(app, ctx) {
   };
   root.addEventListener("pointerup", finGeste);
   root.addEventListener("pointercancel", finGeste);
+  // ---------- visite guidée (première ouverture, puis bouton ?) ----------
+  const CLE_VISITE = "bagaschool-mt-visite";
+  let finVisite = null;
+  const q = (sel) => () => root.querySelector(sel);
+  const ETAPES = [
+    { icone: ico("sec-tableau"), titre: "Bienvenue dans Mon tableau", texte: "Ton espace pour projeter : plusieurs outils à l'écran en même temps, rangés comme tu veux. Petit tour en une minute." },
+    { cible: q(".mt-zone"), icone: picto("layout-dashboard"), titre: "Les zones", texte: "Chaque zone affiche un outil. L'écran peut en avoir une seule ou plusieurs, côte à côte ou l'une sur l'autre." },
+    { cible: q(".mt-grp:not(.mt-sys)"), icone: picto("pointer"), titre: "Tes outils", texte: "Touche un rond pour l'ouvrir dans la zone active. Glisse-le sur une zone pour l'y mettre, ou sur le bord d'une zone pour la couper en deux." },
+    { cible: () => zones.get(actif)?.el.querySelector(".mt-coin") ?? root.querySelector(".mt-coin"), icone: picto("columns-2"), titre: "Le coin d'une zone", texte: "Touche-le pour le menu de la zone. Glisse-le vers l'intérieur pour diviser la zone, ou vers la zone d'à côté pour les fusionner." },
+    { cible: q(".mt-sep"), icone: picto("arrow-left-right"), titre: "Changer la taille", texte: "Glisse la barre entre deux zones pour agrandir l'une ou l'autre. Deux appuis rapides : moitié-moitié." },
+    { cible: q("[data-a=diviser]"), icone: picto("columns-2"), titre: "Diviser en deux", texte: "L'outil ouvert passe à droite, une place libre apparaît à gauche." },
+    { cible: q(".mt-sys [data-a=perso]"), icone: picto("settings"), titre: "Personnaliser", texte: "La bibliothèque de tous les outils, à glisser où tu veux. Tu y règles aussi la taille de l'interface, du texte et la police." },
+    { cible: q("[data-a=tableaux]"), icone: picto("layout-dashboard"), titre: "Tes tableaux", texte: "Un tableau par matière ou par moment de la journée. Tu en changes ici, même pendant la projection. Le contraste renforcé est aussi dans ce menu." },
+    { cible: q("[data-a=plein]"), icone: picto("maximize"), titre: "Plein écran", texte: "Pour projeter sans rien autour." },
+    { cible: q("[data-a=aide]"), icone: picto("circle-help"), titre: "Revoir la visite", texte: "Ce bouton relance ce petit tour quand tu veux." },
+  ];
+  const visite = () => {
+    finVisite?.(); fermerPop();
+    if (perso) { perso = false; libQ.value = ""; rendreDock(); }
+    finVisite = lancerVisite(ETAPES, { fin: () => { localStorage.setItem(CLE_VISITE, "1"); finVisite = null; } });
+  };
+  const premiereVisite = localStorage.getItem(CLE_VISITE) ? 0 : setTimeout(() => { if (root.isConnected) visite(); }, 700);
+
   const surResize = () => positionner();
   addEventListener("resize", surResize);
   const echap = (e) => { if (e.key === "Escape" && !pop.hidden) fermerPop(); };
@@ -748,6 +775,7 @@ export function viewMonTableau(app, ctx) {
   const finAnnot = ctx.installerAnnotation(root, { corps: zonesEl, tete: actions });
 
   return () => {
+    clearTimeout(premiereVisite); finVisite?.();
     finAnnot(); finBarre(); finTap();
     removeEventListener("resize", surResize);
     document.removeEventListener("keydown", echap);

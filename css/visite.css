@@ -1,0 +1,34 @@
+/* Visite guidée (js/visite.js) : voile sombre, lumière sur l'élément, bulle, grosse flèche */
+.vg{position:fixed;inset:0;z-index:10050;touch-action:none}
+.vg-lumiere{position:absolute;border-radius:18px;pointer-events:none;box-shadow:0 0 0 200vmax #140f24d6;
+  transition:left .45s cubic-bezier(.34,1.3,.64,1),top .45s cubic-bezier(.34,1.3,.64,1),width .45s cubic-bezier(.34,1.3,.64,1),height .45s cubic-bezier(.34,1.3,.64,1)}
+.vg-lumiere::after{content:"";position:absolute;inset:-4px;border-radius:22px;border:3px solid #ffd84d;animation:vgPouls 1.6s ease-in-out infinite}
+@keyframes vgPouls{0%,100%{opacity:.9;transform:scale(1)}50%{opacity:.35;transform:scale(1.03)}}
+.vg-fleche{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.vg-fleche path{fill:none;stroke:#ffd84d;stroke-width:9;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 3px 6px #0006)}
+.vg-fleche:not(.on){display:none}
+.vg-fleche.on .vg-f-trait{stroke-dasharray:var(--long);animation:vgTrace .5s .15s cubic-bezier(.2,.8,.2,1) backwards}
+.vg-fleche.on .vg-f-tete{animation:vgTete .25s .55s ease-out backwards}
+.vg-fleche.on .vg-f-g{animation:vgVa 1s 1s ease-in-out infinite alternate}
+@keyframes vgTrace{from{stroke-dashoffset:var(--long)}to{stroke-dashoffset:0}}
+@keyframes vgTete{from{opacity:0}to{opacity:1}}
+@keyframes vgVa{to{transform:translate(var(--vx),var(--vy))}}
+.vg-bulle{position:absolute;width:min(440px,calc(100vw - 24px));background:#fff;color:var(--ink);border-radius:24px;padding:18px 20px 16px;
+  box-shadow:0 18px 50px #0007;outline:none;transition:left .45s cubic-bezier(.34,1.3,.64,1),top .45s cubic-bezier(.34,1.3,.64,1)}
+.vg-tete{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.vg-ic{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:var(--primary-soft);color:var(--primary);flex:none}
+.vg-ic:empty{display:none}
+.vg-ic .pi{width:28px;height:28px}
+.vg-ic .ico{width:46px;height:46px}
+.vg-titre{margin:0;font-size:24px;font-weight:900;line-height:1.15}
+.vg-texte{margin:0 0 14px;font-size:18px;line-height:1.45}
+.vg-pied{display:flex;align-items:center;gap:8px}
+.vg-points{margin-right:auto;font-size:15px;font-weight:800;color:var(--muted);white-space:nowrap}
+.vg-btn{min-height:50px;min-width:50px;padding:6px 14px;border-radius:14px;background:#f4f1fb;font-size:17px;font-weight:800;gap:6px}
+.vg-btn[hidden]{display:none}
+.vg-btn.primaire{background:var(--primary);color:#fff;padding:6px 18px}
+.vg-passer{background:none;color:var(--muted)}
+.vg-btn .pi{width:20px;height:20px}
+.anim-reduites .vg-lumiere,.anim-reduites .vg-bulle{transition:none}
+.anim-reduites .vg-lumiere::after,.anim-reduites .vg-fleche.on *{animation:none}
+@media (prefers-reduced-motion:reduce){.vg-lumiere,.vg-bulle{transition:none}.vg-lumiere::after,.vg-fleche.on *{animation:none}}
