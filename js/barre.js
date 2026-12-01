@@ -317,7 +317,7 @@ function basculerMenu(depuis) {
     const r = depuis.getBoundingClientRect(); ancre = r;
     // sous le bouton, ou au-dessus s'il est en bas de l'écran (dock de Mon tableau)
     menu.style.top = Math.round(r.bottom + 8 + 360 > innerHeight ? Math.max(8, r.top - 8 - menu.offsetHeight) : r.bottom + 8) + "px";
-    menu.style.right = Math.round(Math.max(8, innerWidth - r.right)) + "px";
+    menu.style.right = Math.round(Math.max(8, Math.min(innerWidth - r.right, innerWidth - menu.offsetWidth - 8))) + "px";
     majMenu();
   }
 }
