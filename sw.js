@@ -24,6 +24,8 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   if (url.origin !== location.origin) return;
+  // Site de présentation (dossier site/) : ce n'est pas l'app, on ne l'intercepte pas et on ne le met pas en cache.
+  if (url.pathname.startsWith(new URL("site/", self.registration.scope).pathname)) return;
   e.respondWith(fetch(e.request).then((r) => {
     const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); return r;
   }).catch(() => caches.match(e.request, { ignoreSearch: true })));

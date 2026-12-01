@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fff7ef">
+<title>BagaSchool : toute ta classe dans une seule app</title>
+<meta name="description" content="BagaSchool, l'app des professeurs des écoles : projeter au tableau, préparer ses séances, suivre ses élèves. Sur l'ordinateur de la classe et sur le téléphone.">
+<link rel="icon" href="img/icon-192.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="nav">
+  <div class="wrap">
+    <a class="logo" href="./"><span><img src="img/ico/bienvenue.webp" alt=""></span>BagaSchool</a>
+    <nav class="nav-liens" aria-label="Pages">
+      <a href="./" aria-current="page">Accueil</a>
+      <a href="fonctionnalites.html">Fonctionnalités</a>
+      <a href="installer.html">Installer</a>
+    </nav>
+    <a class="btn btn-p btn-s" href="installer.html" data-i="download">Installer</a>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <div class="ico-app monte"><img src="img/ico/bienvenue.webp" alt=""></div>
+      <p class="surtitre monte">Pour les professeurs des écoles</p>
+      <h1 class="monte d1">Toute ta classe,<br><em>dans une seule app.</em></h1>
+      <p class="chapo monte d2">Projeter au tableau, préparer tes séances, suivre tes élèves. Sur l'ordinateur de la classe comme sur ton téléphone.</p>
+      <div class="cta monte d3">
+        <a class="btn btn-p btn-l" href="installer.html" data-i="download">Installer BagaSchool</a>
+        <a class="btn btn-g btn-l" href="../">L'ouvrir dans le navigateur</a>
+      </div>
+      <p class="mention monte d3">Gratuit pendant la phase de test. Sans publicité.</p>
+      <div class="hero-scene">
+        <div class="hero-ecran ecran"><img src="img/accueil.webp" width="2400" height="1500" alt="L'écran d'accueil de BagaSchool : la journée heure par heure, les outils favoris et les dernières fiches."></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="manifeste">
+    <div class="wrap">
+      <p>Les outils dont tu te sers chaque jour, réunis au même endroit. Pensés pour être projetés, et lus du fond de la classe.</p>
+    </div>
+  </section>
+
+  <section class="sec sombre" id="tableau">
+    <div class="wrap">
+      <div class="sec-tete monte">
+        <p class="etiquette"><img src="img/ico/sec-tableau.webp" alt="">Au tableau</p>
+        <h2>Ton tableau, à ta façon.</h2>
+        <p>Mon tableau découpe l'écran en zones. Le cahier d'un côté, le minuteur de l'autre, et tes outils à portée de main sur les bords.</p>
+      </div>
+      <div class="ecran monte"><img src="img/mon-tableau.webp" width="2400" height="1500" loading="lazy" alt="Mon tableau : un cahier Seyès à gauche, un minuteur à droite, les raccourcis d'outils en bas de l'écran."></div>
+      <div class="points">
+        <div class="monte"><h3 data-i="layout-dashboard">Découpe l'écran</h3><p>Tire depuis le coin d'une zone pour la couper en deux. Rassemble deux zones voisines pour n'en faire qu'une.</p></div>
+        <div class="monte d1"><h3 data-i="sparkles">Tes outils sur les bords</h3><p>Des raccourcis ronds, rangés sur le bord de l'écran que tu préfères. Un toucher, et l'outil s'ouvre dans la zone.</p></div>
+        <div class="monte d2"><h3 data-i="notebook">Un tableau par matière</h3><p>Garde un tableau pour les maths, un autre pour le français, et passe de l'un à l'autre.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sombre" style="padding-bottom:clamp(90px,12vw,150px)">
+    <div class="wrap">
+      <div class="sec-tete monte" style="margin-bottom:36px">
+        <h2>Des outils prêts à projeter.</h2>
+        <p>Gérer la classe, rituels, français, maths, anglais, découverte du monde, jeux. Les outils se trient selon le niveau de ta classe.</p>
+      </div>
+    </div>
+    <div class="defile" id="defileOutils">
+      <figure class="carte-outil" style="margin:0"><img src="img/outil-minuteur.webp" width="1600" height="1048" loading="lazy" alt="Le minuteur, un grand cercle jaune qui affiche 5:00."><div><b>Minuteur</b><span>Un compte à rebours visible de toute la classe.</span></div></figure>
+      <figure class="carte-outil" style="margin:0"><img src="img/outil-horloge.webp" width="1600" height="1048" loading="lazy" alt="L'horloge, avec l'heure écrite en chiffres et en lettres."><div><b>Horloge</b><span>Manipuler, lire l'heure, placer les aiguilles, calculer des durées.</span></div></figure>
+      <figure class="carte-outil" style="margin:0"><img src="img/outil-calcul-pose.webp" width="1600" height="1048" loading="lazy" alt="Une addition posée sur un cahier Seyès."><div><b>Calcul posé</b><span>Les quatre opérations sur Seyès, avec les retenues.</span></div></figure>
+      <figure class="carte-outil" style="margin:0"><img src="img/outil-globe.webp" width="1600" height="1048" loading="lazy" alt="Un globe terrestre en 3D avec les noms des continents et des océans."><div><b>Globe</b><span>Un globe en 3D à faire tourner du doigt, avec un quiz.</span></div></figure>
+      <figure class="carte-outil" style="margin:0"><img src="img/outil-systeme-solaire.webp" width="1600" height="1048" loading="lazy" alt="Le système solaire en 3D, avec la fiche de la Terre."><div><b>Système solaire</b><span>Les planètes autour du Soleil, en 3D.</span></div></figure>
+      <figure class="carte-outil" style="margin:0"><img src="img/outil-rituels.webp" width="1600" height="1048" loading="lazy" alt="Les rituels du matin : la date à compléter avec des étiquettes."><div><b>Rituels du matin</b><span>Date, nombre du jour, mot du jour, horloge, grammaire.</span></div></figure>
+    </div>
+    <div class="wrap">
+      <div class="defile-nav" data-defile="defileOutils">
+        <a class="btn btn-s" style="color:#b3a9ff;margin-right:auto;padding-left:0" href="fonctionnalites.html#tableau">Voir tous les outils</a>
+        <button type="button" data-sens="g" aria-label="Outils précédents" data-i="chevron-left"></button>
+        <button type="button" data-sens="d" aria-label="Outils suivants" data-i="chevron-right"></button>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="aujourdhui">
+    <div class="wrap duo">
+      <div class="duo-texte monte">
+        <p class="sec-tete" style="margin:0 0 14px;text-align:left"><span class="etiquette" style="margin:0"><img src="img/ico/sec-aujourdhui.webp" alt="">Aujourd'hui</span></p>
+        <h3>Ta journée, déjà prête.</h3>
+        <p>Ton emploi du temps remplit le cahier journal tout seul. Il ne reste qu'à noter ce que tu fais dans chaque créneau.</p>
+        <ul class="liste">
+          <li data-i="circle-check"><span>Fait, à reporter ou modifié : une séance pas faite se décale au cours suivant.</span></li>
+          <li data-i="calendar"><span>Un imprévu ? Absence, sortie ou école fermée, la journée s'adapte.</span></li>
+          <li data-i="share"><span>Partage ta journée avec ton ou ta remplaçante par un simple lien.</span></li>
+        </ul>
+      </div>
+      <div class="duo-visuel monte d1"><div class="ecran"><img src="img/zoom-journal.webp" width="1600" height="1078" loading="lazy" alt="Le cahier journal du mardi 1er décembre, avec les séances prévues dans les progressions."></div></div>
+    </div>
+  </section>
+
+  <section class="sec blanc" id="preparer">
+    <div class="wrap">
+      <div class="sec-tete monte">
+        <p class="etiquette"><img src="img/ico/sec-preparer.webp" alt="">Préparer</p>
+        <h2>De l'année à la séance.</h2>
+        <p>Ta programmation devient une progression semaine par semaine, puis des fiches de prép. Chaque étape nourrit la suivante.</p>
+      </div>
+      <div class="mosaique">
+        <article class="tuile t-large monte" style="background:var(--bg)"><h3>La progression, semaine par semaine.</h3><p>Glisse tes séances dans les semaines de chaque période, calées sur le calendrier de ta zone.</p><div class="vue"><img src="img/zoom-progression.webp" loading="lazy" alt="La progression de mathématiques CE1, période 2, semaine par semaine."></div></article>
+        <article class="tuile t-petite monte d1" style="background:var(--bg)"><h3>L'emploi du temps.</h3><p>Comparé aux horaires officiels.</p><div class="vue"><img src="img/zoom-edt.webp" loading="lazy" alt="L'emploi du temps de la semaine."></div></article>
+        <article class="tuile t-moy monte" style="background:var(--bg)"><h3>Des fiches de prép claires.</h3><p>Des phases en couleur, les critères de réussite, la différenciation, et l'outil à ouvrir pendant la phase.</p><div class="vue"><img src="img/zoom-fiche.webp" loading="lazy" alt="Une fiche de préparation de mathématiques : centaines, dizaines, unités."></div></article>
+        <article class="tuile t-moy monte d1" style="background:var(--bg)"><h3>Tout s'imprime.</h3><p>Fiches, cahier journal, progressions, et des exercices générés prêts à distribuer.</p><div class="vue"><img src="img/zoom-imprimer.webp" loading="lazy" alt="La page À imprimer : calcul posé, calcul en ligne, lire l'heure, droite graduée et d'autres."></div></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="eleves">
+    <div class="wrap duo inv">
+      <div class="duo-texte monte">
+        <p class="sec-tete" style="margin:0 0 14px;text-align:left"><span class="etiquette" style="margin:0"><img src="img/ico/sec-eleves.webp" alt="">Mes élèves</span></p>
+        <h3>L'appel en un geste.</h3>
+        <p>Touche un prénom pour passer de présent à absent, puis en retard. La cantine se compte au passage.</p>
+        <ul class="liste">
+          <li data-i="clipboard-list"><span>Évaluations par compétences et résultats de chaque élève.</span></li>
+          <li data-i="book-open"><span>Lecture chronométrée, cahier de comportement, APC.</span></li>
+          <li data-i="users"><span>Plusieurs classes si tu en as besoin.</span></li>
+        </ul>
+      </div>
+      <div class="duo-visuel tel-centre monte d1"><div class="tel"><img src="img/tel-appel.webp" width="780" height="1328" loading="lazy" alt="L'appel sur téléphone : chaque élève est une étiquette verte, présent."></div></div>
+    </div>
+  </section>
+
+  <section class="sec sombre" id="appareils">
+    <div class="wrap">
+      <div class="sec-tete monte">
+        <h2>L'ordinateur et le téléphone, ensemble.</h2>
+        <p>Avec ton compte, tes préparations te suivent partout. Relie tes appareils avec un QR code, et pilote le tableau depuis ta poche.</p>
+      </div>
+      <div class="appareils monte">
+        <div class="ecran"><img src="img/fiche.webp" width="2400" height="1500" loading="lazy" alt="Une fiche de préparation sur l'ordinateur."></div>
+        <div class="tel"><img src="img/tel-journal.webp" width="780" height="1328" loading="lazy" alt="Le cahier journal sur le téléphone."></div>
+      </div>
+      <div class="points">
+        <div class="monte"><h3 data-i="camera">Un QR code et c'est relié</h3><p>Scanne le code affiché sur l'ordinateur avec ton téléphone, ou l'inverse. Pas de mot de passe à retaper.</p></div>
+        <div class="monte d1"><h3 data-i="smartphone">La télécommande</h3><p>Les boutons de l'outil projeté passent sur ton téléphone. Au tableau, il ne reste que l'essentiel.</p></div>
+        <div class="monte d2"><h3 data-i="wifi-off">Même sans internet</h3><p>Une fois installée, l'app s'ouvre aussi quand le réseau de l'école ne suit pas.</p></div>
+      </div>
+      <p class="muted centre" style="margin-top:44px;font-weight:600;font-size:15px">Pendant la phase de test, les comptes s'ouvrent avec un code d'invitation. Sans compte, l'app fonctionne sur un seul appareil.</p>
+    </div>
+  </section>
+
+  <section class="final">
+    <div class="wrap">
+      <h2 class="monte">Essaie-la demain<br>en classe.</h2>
+      <p class="monte d1">Elle s'installe en quelques secondes, sur l'ordinateur de la classe et sur ton téléphone.</p>
+      <div class="cta monte d2">
+        <a class="btn btn-p btn-l" href="installer.html" data-i="download">Installer BagaSchool</a>
+        <a class="btn btn-g btn-l" href="fonctionnalites.html">Voir les fonctionnalités</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="pied">
+  <div class="wrap">
+    <a class="logo" href="./" style="font-size:16px"><span><img src="img/ico/bienvenue.webp" alt=""></span>BagaSchool</a>
+    <span>En phase de test.</span>
+    <nav aria-label="Pied de page"><a href="./">Accueil</a><a href="fonctionnalites.html">Fonctionnalités</a><a href="installer.html">Installer</a><a href="../">Ouvrir l'app</a></nav>
+  </div>
+</footer>
+<script src="site.js"></script>
+</body>
+</html>
