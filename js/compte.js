@@ -62,6 +62,8 @@ export async function inscrire(email, mdp, code) {
   if (String(mdp).length < 8) throw new Error("Mot de passe trop court : 8 caractères minimum.");
   if (!(await codeValide(code))) throw new Error("INVITATION_INVALIDE");
   const data = verif(await c.auth.signUp({ email: email.trim(), password: mdp, options: { data: { invitation: code.trim().toUpperCase() } } }));
+  // Mail de bienvenue avec le lien de l'app (fonction Edge « bienvenue ») : sans attendre, un échec ne bloque pas l'inscription.
+  if (data.session) c.functions.invoke("bienvenue").catch(() => {});
   return { session: data.session, aConfirmer: !data.session };
 }
 export async function connecter(email, mdp) {
