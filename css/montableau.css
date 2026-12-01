@@ -13,7 +13,7 @@ body.mt-on .topbar,body.mt-on .sidebar,body.mt-on .tabbar,body.mt-on .subnav,bod
 .mt-zones.mt-une .mt-zone.actif{box-shadow:0 0 0 1px #3b335514}
 .mt-zone.coucou{animation:mtCoucou .6s}
 @keyframes mtCoucou{40%{box-shadow:0 0 0 5px var(--primary)}}
-.mt .mt-corps{flex:1;min-height:0;overflow:auto;padding:8px;gap:10px}
+.mt .mt-corps{flex:1;min-height:0;overflow:auto;padding:8px;gap:10px;container:outil/size}
 .mt .mt-zone .board-body{display:flex;flex-direction:column}
 
 /* Coin de zone (en bas à gauche, là où les outils ont le moins de boutons) : menu, diviser, fusionner. Grand pour le doigt et le stylet. */
@@ -167,7 +167,9 @@ body.mt-on .topbar,body.mt-on .sidebar,body.mt-on .tabbar,body.mt-on .subnav,bod
 .mt .mt-grip{width:calc(30 * var(--u));height:calc(30 * var(--u))}
 .mt .mt-coin{width:calc(38 * var(--u));height:calc(38 * var(--u))}
 .mt .mt-pop button{min-height:calc(46 * var(--u));font-size:calc(15 * var(--u))}
-.mt .mt-corps{zoom:var(--mt-texte,1)}
+.mt .mt-corps{zoom:calc(var(--mt-texte,1) * var(--mt-fit,1))}
+/* Zone couchée (js/ajuster.js) : pas de mise en page « téléphone » empilée, qui ne tiendrait pas en hauteur */
+.mt .mt-corps.mt-couche{container-name:mt-couche}
 .mt.mt-police .mt-corps{--font:var(--mt-police);font-family:var(--mt-police)}
 .mt-aff{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:2px 4px 8px;border-bottom:1px solid #ebe7f7}
 .mt-aff label{display:flex;align-items:center;gap:8px;font-size:14px}
@@ -178,3 +180,16 @@ body.mt-on .topbar,body.mt-on .sidebar,body.mt-on .tabbar,body.mt-on .subnav,bod
 .mt-aff select{min-height:38px;border-radius:10px;max-width:240px}
 .mt-aff-contraste input{width:170px;accent-color:var(--primary);min-height:34px}
 .mt-aff-contraste output{min-width:58px;font-weight:800;color:var(--primary);font-variant-numeric:tabular-nums}
+
+
+/* Outils dans une zone (v0.61) : l'outil se cale dans la hauteur de la zone (js/ajuster.js règle le zoom).
+   Un contenu plus petit que la zone est centré au lieu d'être collé en haut ; s'il déborde, il repart du haut. */
+.mt .mt-corps{justify-content:safe center}
+/* zone couchée : la scène et sa fiche côte à côte, à la hauteur de la zone (empilées, la scène garde sa taille) */
+.mt .mt-corps.mt-couche .explore{grid-template-rows:minmax(0,1fr);min-height:0}
+.mt .mt-corps .explore-main{min-height:0}
+.mt .mt-corps .explore-card{min-height:0;overflow:auto}
+.mt .mt-corps.mt-couche .water-scene{height:100%}
+/* plateau d'activité (énoncé, choix) centré dans la hauteur libre, pas collé en haut */
+.mt .mt-corps>.rc-board{justify-content:safe center}
+.mt .mt-corps .particles{min-height:120px}

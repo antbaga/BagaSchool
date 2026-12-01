@@ -50,7 +50,7 @@
 .hi-gbar{display:flex;gap:3px;align-items:stretch}
 .hi-gper{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:120px;padding:10px 6px;border-radius:14px;
   background:var(--pc);color:var(--pf);border:3px solid transparent;font:800 18px/1.15 var(--font);text-align:center;cursor:pointer;position:relative}
-.hi-gper>b{font-size:clamp(16px,1.6vw,24px)}
+.hi-gper>b{font-size:clamp(16px,1.6cqw,24px)}
 .hi-gper small{font-size:13px;font-weight:700;opacity:.85}
 .hi-gemo{font-size:30px;line-height:1}
 .hi-gper.on{border-color:var(--pf);box-shadow:0 6px 16px color-mix(in srgb,var(--pf) 35%,transparent);transform:translateY(-3px)}
@@ -74,7 +74,7 @@
 .hi-fleche{color:#c23a50!important;font-weight:900!important}
 .hi-loupe-titre{text-align:center;font-weight:800;color:var(--primary);margin:6px 0;background:var(--primary-soft);border-radius:12px;padding:6px}
 .hi-loupe .hi-gper{min-height:96px}
-.hi-loupe .hi-gper>b{font-size:clamp(14px,1.4vw,20px)}
+.hi-loupe .hi-gper>b{font-size:clamp(14px,1.4cqw,20px)}
 .hi-legende{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:2px}
 .hi-legende button{min-height:34px;padding:4px 12px;border-radius:999px;background:#fff;box-shadow:var(--shadow);font-size:14px;color:var(--pf)}
 .hi-legende i{display:inline-block;width:16px;height:16px;border-radius:5px;background:var(--pc);border:2px solid var(--pf)}
@@ -160,7 +160,7 @@
 .hi-carte.hi-grande b{display:block;margin-bottom:2px}
 .hi-carte.hi-grande.good{border-top-color:#2f9e63}.hi-carte.hi-grande.bad{border-top-color:#e0556a}
 
-@media (max-width:600px){
+@container outil (max-width:600px){
   .hi-actions .big-btn{font-size:16px;padding:8px 14px}
   .hi-fbar{flex-wrap:wrap}
   .hi-fiche{font-size:16px}
@@ -174,5 +174,5 @@
 .hi-gbornes:has(.hi-slotb) .hi-gb0{display:none}
 .hi-gbornes:has(.hi-slotb) .hi-gbn{top:24px}
 .hi-gbornes:has(.hi-slotb) .hi-gbn::before{top:-28px;height:26px}
-@media (max-width:600px){.hi-gf{min-width:660px;padding:0 36px}.hi-gper{min-height:104px}.hi-gemo{font-size:24px}}
-@media (max-width:600px){.hi-chip{min-height:32px;font-size:13px;padding:3px 10px}.hi-zoomb button{width:40px;height:40px}.hi-ftitre{font-size:18px}}
+@container outil (max-width:600px){.hi-gf{min-width:660px;padding:0 36px}.hi-gper{min-height:104px}.hi-gemo{font-size:24px}}
+@container outil (max-width:600px){.hi-chip{min-height:32px;font-size:13px;padding:3px 10px}.hi-zoomb button{width:40px;height:40px}.hi-ftitre{font-size:18px}}

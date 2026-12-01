@@ -3,11 +3,11 @@
 .en-img{display:block;width:100px;height:100px;object-fit:contain;user-select:none;-webkit-user-drag:none;-webkit-touch-callout:none;pointer-events:none;filter:drop-shadow(0 6px 6px #00000014)}
 .en-emo-txt{font-size:inherit;line-height:1}
 /* Flashcards / mot au hasard : grande image nette au TBI (source 256 px). */
-.en-flash{min-height:min(52vh,560px)}
-.en-emo.xl .en-img{width:min(46vh,340px);height:min(46vh,340px)}
+.en-flash{min-height:min(52cqh,560px)}
+.en-emo.xl .en-img{width:min(46cqh,340px);height:min(46cqh,340px)}
 /* arbres de famille (aunt, uncle, cousin) : plus grands, les autres membres doivent rester lisibles au fond de la classe */
-.en-emo.xl .en-img[src*="family-tree-"]{width:min(60vh,540px);height:min(60vh,540px)}
-.en-flash{min-height:min(58vh,600px)}
+.en-emo.xl .en-img[src*="family-tree-"]{width:min(60cqh,540px);height:min(60cqh,540px)}
+.en-flash{min-height:min(58cqh,600px)}
 /* Memory, morpion, What's missing? : plus petites, proportionnelles à la case. */
 .en-carte,.en-case{padding:6px}
 .en-carte .en-emo{width:80%}
@@ -26,6 +26,6 @@
 .en-kim-it .en-num{font-size:44px}
 @media (min-width:1400px){.en-kim{width:min(1000px,100%)}.en-kim-it{width:190px;height:190px}.en-kim-it .en-img{width:130px;height:130px}.en-kim-it:has(.en-mot) .en-img{width:110px;height:110px}}
 .en-credit{font-size:12px;color:var(--muted);text-align:center;margin:10px 0 0;opacity:.75}
-@media (max-width:700px){.en-flash{min-height:44vh}.en-emo.xl .en-img{width:min(30vh,230px);height:min(30vh,230px)}.en-carte .en-emo{width:88%}.en-carte .en-num{font-size:24px}.en-case .en-num{font-size:34px}.en-img{width:80px;height:80px}.en-kim-it{width:120px;height:120px}.en-kim-it:has(.en-mot) .en-img{width:64px;height:64px}}
+@container outil (max-width:700px){.en-flash{min-height:44cqh}.en-emo.xl .en-img{width:min(30cqh,230px);height:min(30cqh,230px)}.en-carte .en-emo{width:88%}.en-carte .en-num{font-size:24px}.en-case .en-num{font-size:34px}.en-img{width:80px;height:80px}.en-kim-it{width:120px;height:120px}.en-kim-it:has(.en-mot) .en-img{width:64px;height:64px}}
 /* illustrations générées : fond déjà inclus dans l'image, pas d'ombre portée */
 .en-img[src*="anglais/ia/"]{filter:none;border-radius:12%}
