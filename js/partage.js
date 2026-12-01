@@ -6,7 +6,7 @@
 // - Sans compte : tout l'instantané est dans la partie « # » du lien (rien n'est envoyé nulle part) ;
 //   il affiche « expiré » après la date choisie mais ne peut pas être supprimé.
 // - Les élèves : prénoms seulement, et seulement ceux que l'enseignant coche. Les besoins particuliers sont
-//   notés sur l'appareil (collection « eleves », jamais synchronisée).
+//   notés dans la collection « eleves » (synchronisée avec le compte pendant la phase de test).
 import { picto } from "./pictos.js";
 
 // ---------- encodage ----------
@@ -71,7 +71,7 @@ const PRESETS = {
 
 // ---------- écran de l'enseignant : #/partager/<date> ----------
 export function viewPartager(ctx, dateISO) {
-  const { app, state, save, esc, $, $$, fmtLong, capit, addDays, isoLocal, JOURS_JS, prochainJourClasse, fmtCourt, compte, creneauxDuJour, compById } = ctx;
+  const { app, state, eleves, save, esc, $, $$, fmtLong, capit, addDays, isoLocal, JOURS_JS, prochainJourClasse, fmtCourt, compte, creneauxDuJour, compById } = ctx;
   const date = dateISO || isoLocal(new Date());
   const P = (state.reglages.partage ??= {});
   P.pour ??= "remplacant"; P.heures ??= 48;
@@ -83,16 +83,16 @@ export function viewPartager(ctx, dateISO) {
   const dispo = (e) => e.fiche?.dispositifs ?? [];
   const note = (e) => e.besoins ?? e.fiche?.amenagements ?? "";
   const aBesoins = (e) => note(e).trim() || dispo(e).length;
-  const coches = new Set(state.eleves.filter(aBesoins).map((e) => e.id)), ajoutes = new Set();
+  const coches = new Set(eleves().filter(aBesoins).map((e) => e.id)), ajoutes = new Set();
 
   const rendreEleves = () => {
-    const liste = state.eleves.filter((e) => aBesoins(e) || ajoutes.has(e.id));
-    const autres = state.eleves.filter((e) => !liste.includes(e));
+    const liste = eleves().filter((e) => aBesoins(e) || ajoutes.has(e.id));
+    const autres = eleves().filter((e) => !liste.includes(e));
     return `${liste.map((e) => `<div class="pt-eleve">
         <label class="pt-check"><input type="checkbox" data-incl="${e.id}" ${coches.has(e.id) ? "checked" : ""}> <b>${esc(e.prenom)}</b>${dispo(e).map((d) => ` <span class="pt-dispo">${esc(d)}</span>`).join("")}</label>
         <textarea data-besoin="${e.id}" rows="2" placeholder="ex. Placé devant, consignes reformulées à l'oral. PAI : ventoline dans le tiroir du bureau.">${esc(note(e))}</textarea>
       </div>`).join("") || `<p class="hint">Aucun élève noté pour l'instant.</p>`}
-      ${state.eleves.length ? (autres.length ? `<div class="row"><select id="ptAjout"><option value="">+ Ajouter un élève…</option>${autres.map((e) => `<option value="${e.id}">${esc(e.prenom)}</option>`).join("")}</select></div>` : "")
+      ${eleves().length ? (autres.length ? `<div class="row"><select id="ptAjout"><option value="">+ Ajouter un élève…</option>${autres.map((e) => `<option value="${e.id}">${esc(e.prenom)}</option>`).join("")}</select></div>` : "")
         : `<p class="hint">Ajoute d'abord tes élèves dans <a href="#/classe">Mes élèves</a> (prénoms seulement).</p>`}`;
   };
 
@@ -112,14 +112,14 @@ export function viewPartager(ctx, dateISO) {
       </div>
       <label>Consignes de la classe (gardées pour les prochaines fois)<textarea id="ptConsignes" rows="5" placeholder="ex. Les clés sont dans le tiroir du bureau. Service de cour le mardi matin. Sortie à 16 h 30 par le portail bleu. Le cahier de liaison est dans le casier.">${esc(P.consignes || "")}</textarea></label>
       <label>Pour ce jour-là<textarea id="ptJour" rows="3" placeholder="ex. Sortie bibliothèque à 14 h, la maman de Léa accompagne.">${esc(J.pourRemplacant || "")}</textarea></label>
-      <p class="hint">Les informations sur les élèves vont dans la partie « Élèves » ci-dessous : elles restent sur cet appareil.</p>
+      <p class="hint">Les informations sur les élèves vont dans la partie « Élèves » ci-dessous.</p>
 
       <h3>Ce que le lien contient</h3>
       <div class="pt-inclure">${INCLURE.map(([k, v]) => `<label class="pt-check"><input type="checkbox" data-inc="${k}" ${P.inclure[k] ? "checked" : ""}> ${v}</label>`).join("")}</div>
 
       <div id="ptBesoinsBox" ${P.inclure.besoins ? "" : "hidden"}>
         <h3>Élèves à besoins particuliers</h3>
-        <p class="hint">Prénoms seulement. Repris de la fiche de chaque élève (dispositifs, aménagements) ; tu peux adapter le texte pour ce lien. Il reste sur cet appareil ; seuls les élèves cochés vont dans le lien.</p>
+        <p class="hint">Prénoms seulement. Repris de la fiche de chaque élève (dispositifs, aménagements) ; tu peux adapter le texte pour ce lien. Il est gardé avec la fiche de l'élève ; seuls les élèves cochés vont dans le lien.</p>
         <div id="ptEleves">${rendreEleves()}</div>
       </div>
 
@@ -175,8 +175,8 @@ export function viewPartager(ctx, dateISO) {
         };
       }) : [],
       devoirs: I.devoirs ? { pour: devoirsPour, liste: (state.devoirs[devoirsPour] ?? []).map((d) => ({ discipline: d.discipline || "", texte: d.texte })) } : null,
-      besoins: I.besoins ? state.eleves.filter((e) => coches.has(e.id) && aBesoins(e)).map((e) => ({ prenom: e.prenom, dispositifs: dispo(e), besoins: note(e).trim() })) : [],
-      eleves: I.classe ? state.eleves.map((e) => e.prenom) : [],
+      besoins: I.besoins ? eleves().filter((e) => coches.has(e.id) && aBesoins(e)).map((e) => ({ prenom: e.prenom, dispositifs: dispo(e), besoins: note(e).trim() })) : [],
+      eleves: I.classe ? eleves().map((e) => e.prenom) : [],
     };
   };
 
