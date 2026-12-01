@@ -1242,8 +1242,9 @@ body[data-view=bienvenue] main{margin-left:0!important}
 .rs-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;border-radius:18px;transition:background .15s}
 .rs-grille.survol{background:var(--primary-soft);outline:3px dashed var(--primary)}
 .rs-carte{background:var(--panel);border-radius:16px;box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column}
-.rs-vig{height:130px;display:grid;place-items:center;background:#f7f4ff;text-decoration:none}
-.rs-vig img{width:100%;height:100%;object-fit:cover}
+.rs-vig{height:130px;display:grid;place-items:center;background:#f7f4ff;text-decoration:none;position:relative;overflow:hidden}
+.rs-vig img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.rs-vig img.rs-vig-pdf{object-fit:contain;background:#fff}
 .rs-ico{font-size:52px}.rs-ico.big{font-size:90px}
 .rs-info{padding:10px 12px 4px;display:flex;flex-direction:column;gap:2px}
 .rs-nom{font-weight:800;color:var(--ink);text-decoration:none;word-break:break-word}
@@ -1255,6 +1256,49 @@ body[data-view=bienvenue] main{margin-left:0!important}
 .board:fullscreen .rs-pdf{min-height:calc(100vh - 90px)}
 .rs-pdf-aide{margin:4px 0 0}
 .rs-autre{max-width:620px;text-align:center}
+/* Rangements (v0.62) */
+.rs-import{align-items:center;gap:10px}
+.rs-rangs{margin:6px 0 4px}
+.rs-rangs .pi,.rs-import .pi,.rs-rang .pi,.rs-choix .pi{width:1.05em;height:1.05em;vertical-align:-.15em}
+.rs-rang{display:inline-flex;align-items:center;gap:3px;font-weight:800;padding:1px 7px;border-radius:999px;background:#efeaff;color:#5a4bb0}
+.rs-rang-cours{background:#e3f1ff;color:#255a92}
+.rs-rang-prive{background:#f1eef3;color:#6b6480}
+.rs-choix{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.rs-choix .rp-btn{width:100%}
+.rs-visio{padding:8px}
+
+/* Projeter un document (js/documents.js) */
+.dc{flex:1;display:flex;flex-direction:column;gap:6px;min-height:0;height:100%}
+.dc-haut{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dc-nom{flex:1;min-width:6em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px}
+.dc-btn{display:inline-flex;align-items:center;gap:6px;min-height:46px;min-width:46px;justify-content:center;border-radius:14px;background:#f4f1fb;font-weight:800;padding:0 12px}
+.dc-btn .pi{width:22px;height:22px}
+.dc-btn.on{background:var(--primary-soft);box-shadow:inset 0 0 0 2px var(--primary)}
+.dc-btn:disabled{opacity:.35}
+.dc-pages{display:inline-flex;align-items:center;gap:4px}
+.dc-num{font-weight:900;min-width:4.2em;text-align:center;font-variant-numeric:tabular-nums}
+.dc-outils{display:flex;justify-content:center}
+.dc-outils[hidden]{display:none}
+.dc-scene{flex:1 1 0;min-height:240px;position:relative;overflow:hidden;border-radius:14px;background:#ece8f4}
+.dc-page{position:absolute;inset:0;margin:auto;background:#fff;box-shadow:0 4px 18px #3b335530}
+.dc-rendu{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-drag:none}
+.dc-msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;margin:0;padding:20px}
+.dc-msg[hidden]{display:none}
+.dc-iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+.dc-video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.dc-audio{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px}
+.dc-liste{display:flex;flex-direction:column;gap:12px}
+.dc-tete{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dc-tete .pi{width:1.1em;height:1.1em;vertical-align:-.17em}
+.dc-import{cursor:pointer}
+.dc-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(170px,40cqw),1fr));gap:12px}
+.dc-carte{display:flex;flex-direction:column;align-items:stretch;background:var(--panel);border-radius:16px;box-shadow:var(--shadow);overflow:hidden;padding:0;text-align:left}
+.dc-vig{height:clamp(90px,22cqw,170px);display:grid;place-items:center;background:#f7f4ff;position:relative;overflow:hidden}
+.dc-vig img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff}
+.dc-titre{padding:8px 10px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dc-pied{margin:0}
+.dc-pied .pi{width:1em;height:1em;vertical-align:-.12em}
+.board:fullscreen .dc-scene,body.projection .dc-scene{min-height:0}
 
 /* ===== v0.10 : sciences en 3D, pensées pour le TBI ===== */
 .space-main{background:#0b0d26}

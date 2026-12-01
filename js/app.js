@@ -15,7 +15,10 @@ import { ESPAGNOL as ES_CONJUGAISON, NIVEAUX_ES, CLE_NIV_ES } from "./espagnol.j
 import { GRAMATICA } from "./espagnol-gramatica.js";
 const ESPAGNOL = [...ES_CONJUGAISON, ...GRAMATICA];
 import { choisirNiveau, niveauJeux } from "./niveau.js";
-const OUTILS = [...OUTILS_CLASSE, ...OUTILS2, ...FRANCAIS, ...FLUENCE, ...MESURES, ...GEO, ...ANGLAIS, ...ESPAGNOL, ...DECOUVRIR, ...DECOUVRIR_PLUS, ...JEUX];
+import { projeterDocument, visionneuse, vignettePdf } from "./documents.js";
+// Projeter un document de Mes documents (icône img/ico/documents.webp, comme la page Mes documents).
+const DOCUMENTS = [{ id: "documents", nom: "Projeter un document", couleur: "#e8e3ff", desc: "Tes PDF et images, on écrit par-dessus", mount: projeterDocument, encre: true }];
+const OUTILS = [...OUTILS_CLASSE, ...DOCUMENTS, ...OUTILS2, ...FRANCAIS, ...FLUENCE, ...MESURES, ...GEO, ...ANGLAIS, ...ESPAGNOL, ...DECOUVRIR, ...DECOUVRIR_PLUS, ...JEUX];
 import { GENERATEURS, seeded } from "./imprimer.js";
 import { ico, appliquerIcones } from "./icones.js";
 appliquerIcones(OUTILS, GENERATEURS);
@@ -39,7 +42,7 @@ import { viewMonTableau } from "./montableau.js";
 import { panneauLiaison, scanner, viewLier, autreAppareil } from "./liaison.js";
 import { lancerVisite } from "./visite.js";
 
-export const VERSION = "0.61";
+export const VERSION = "0.62";
 
 // ---------- état ----------
 let state = {};
@@ -1578,7 +1581,7 @@ const CATS_OUTILS = [
 ];
 const CAT_PAR_ID = {
   minuteur: "gestion", tirage: "gestion", groupes: "gestion", voix: "gestion", feu: "gestion",
-  date: "rituels", rituels: "rituels", cahier: "rituels", ardoise: "rituels",
+  date: "rituels", rituels: "rituels", cahier: "rituels", ardoise: "rituels", documents: "rituels",
   pendu: "francais", des: "maths", calcul: "maths", horloge: "maths", cadre: "maths", droite: "maths", fractions: "maths",
   pose: "maths", "fractions-img": "maths", geometrie: "maths",
 };
@@ -1601,7 +1604,7 @@ const toolTile = (o, desc = false, etoile = false) => {
   return `<div class="tile-wrap">${a}<button type="button" class="tile-star ${fav ? "on" : ""}" data-fav="${o.id}" aria-pressed="${fav}" aria-label="${fav ? "Retirer de mes outils" : "Ajouter à mes outils"}" title="${fav ? "Retirer de mes outils" : "Ajouter à mes outils"}">${fav ? "★" : "☆"}</button></div>`;
 };
 // Outils utiles quel que soit le niveau (affichés aussi à un prof de collège).
-const OUTILS_GENERAUX = new Set(["minuteur", "tirage", "groupes", "voix", "feu", "ardoise", "cahier"]);
+const OUTILS_GENERAUX = new Set(["minuteur", "tirage", "groupes", "voix", "feu", "ardoise", "cahier", "documents"]);
 function viewOutils() {
   retourOutil = null;
   // Filtre de niveau (bagaschool-niveau-outils) : "" = mes niveaux (ou tout, sans profil), "*" = tout, "CE1" = ce niveau.
@@ -1711,8 +1714,9 @@ function viewOutil(id) {
     location.hash = `#/imprimer/${gen}`;
   };
   const finOutil = o.mount($("#tool"), ctxMontage(imprimer)) || null;
-  const finAnnot = installerAnnotation($("#board")), finTap = tapFiable($("#board")), finBarre = installerBarre($("#board"), ctxBarre);
-  toolCleanup = () => { finBarre(); finAnnot(); finTap(); finOutil?.(); };
+  // Un outil qui a sa propre encre (Projeter un document : encre posée sur la page) n'a pas le crayon d'annotation.
+  const finAnnot = o.encre ? null : installerAnnotation($("#board")), finTap = tapFiable($("#board")), finBarre = installerBarre($("#board"), ctxBarre);
+  toolCleanup = () => { finBarre(); finAnnot?.(); finTap(); finOutil?.(); };
   surveiller();
   $("#fs").onclick = () => {
     const b = $("#board");
@@ -3597,69 +3601,103 @@ function jourRempl(iso, finInit = iso) {
 }
 
 // ---------- MES RESSOURCES (PDF, images, vidéos, diapos importés) ----------
-let filtreDossier = "";
+// Rangements (v0.62) : « À projeter », « Cours », « Privé » (ressources.js). « Tout » n'affiche jamais le privé :
+// la page peut être ouverte au tableau. Les dossiers restent un classement libre à l'intérieur.
+let filtreDossier = "", filtreRang = "";
 async function viewRessources() {
   let liste = [];
   try { liste = await res.lister(); } catch (e) { app.innerHTML = `<div class="sheet"><p class="err">Impossible d'ouvrir le stockage des fichiers sur ce navigateur (${esc(e?.message || e)}).</p></div>`; return; }
   if (document.body.dataset.view !== "ressources") return;
-  const dossiers = [...new Set(liste.map((f) => f.dossier).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
+  const dansRang = (f) => (filtreRang ? res.rangement(f) === filtreRang : res.projetable(f));
+  const duRang = liste.filter(dansRang);
+  const dossiers = [...new Set(duRang.map((f) => f.dossier).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
+  const tousDossiers = [...new Set(liste.map((f) => f.dossier).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
   if (filtreDossier && !dossiers.includes(filtreDossier)) filtreDossier = "";
-  const vus = liste.filter((f) => !filtreDossier || f.dossier === filtreDossier);
+  const vus = duRang.filter((f) => !filtreDossier || f.dossier === filtreDossier);
+  const nRang = (k) => liste.filter((f) => res.rangement(f) === k).length;
+  const rangImport = filtreRang || "projeter";
   const pl = await res.place();
   const urls = [];
   const vignette = (f) => { const g = res.genre(f); if (g === "image") { const u = URL.createObjectURL(f.blob); urls.push(u); return `<img src="${u}" alt="" loading="lazy">`; } return `<span class="rs-ico">${res.ICONES[g]}</span>`; };
+  const badge = (f) => { const [k, nom, ic] = res.RANGEMENTS.find(([x]) => x === res.rangement(f)); return `<span class="rs-rang rs-rang-${k}">${ic} ${nom}</span>`; };
   app.innerHTML = `
     <div class="sheet rs-tete">
-      <p>Range ici les fichiers que tu utilises en classe (PDF, images, vidéos, sons…) pour les ouvrir ou les projeter en un clic, sans chercher dans ton ordinateur.</p>
-      <div class="row wrap">
-        <label class="btn primary rs-ajout">＋ Ajouter des fichiers<input type="file" id="rsFile" multiple hidden accept=".pdf,image/*,video/*,audio/*,.ppt,.pptx,.odp,.key,.doc,.docx,.odt,.xls,.xlsx,.ods"></label>
-        <label class="inline">dans le dossier <input id="rsDos" list="rsDosL" value="${esc(filtreDossier)}" placeholder="ex. Maths, Lecture, Anglais"><datalist id="rsDosL">${dossiers.map((d) => `<option value="${esc(d)}">`).join("")}</datalist></label>
+      <p>Range ici les fichiers que tu utilises en classe (PDF, images, vidéos, sons…). Ceux rangés dans « À projeter » ou « Cours » s'ouvrent au tableau avec l'outil <a href="#/outils/documents">Projeter un document</a>, où tu peux écrire par-dessus. Le « Privé » n'y apparaît jamais.</p>
+      <div class="row wrap rs-import">
+        <label class="btn primary rs-ajout">${picto("upload")} Ajouter des fichiers<input type="file" id="rsFile" multiple hidden accept=".pdf,image/*,video/*,audio/*,.ppt,.pptx,.odp,.key,.doc,.docx,.odt,.xls,.xlsx,.ods"></label>
+        <span>rangés dans</span>
+        <div class="seg" id="rsRangImp">${res.RANGEMENTS.map(([k, nom, ic]) => `<button type="button" data-rimp="${k}" class="${rangImport === k ? "on" : ""}">${ic} ${nom}</button>`).join("")}</div>
+        <label class="inline">dossier <input id="rsDos" list="rsDosL" value="${esc(filtreDossier)}" placeholder="ex. Maths, Lecture"><datalist id="rsDosL">${tousDossiers.map((d) => `<option value="${esc(d)}">`).join("")}</datalist></label>
       </div>
       <p class="hint">Tu peux aussi glisser des fichiers ici. Ils restent sur cet appareil : ils ne sont pas copiés dans ton compte ni dans la sauvegarde.${pl?.dispo ? ` Place utilisée : ${res.taille(pl.utilise)} sur ${res.taille(pl.dispo)} disponibles.` : ""}</p>
       <p class="hint">PowerPoint et diaporamas : le navigateur ne sait pas les afficher. Enregistre-les en PDF (dans PowerPoint : Fichier > Exporter > PDF) pour les projeter ici ; sinon l'app les ouvre avec ton logiciel habituel.</p>
     </div>
-    ${dossiers.length ? `<div class="seg wrap rs-filtres"><button data-dos="" class="${!filtreDossier ? "on" : ""}">Tout (${liste.length})</button>${dossiers.map((d) => `<button data-dos="${esc(d)}" class="${filtreDossier === d ? "on" : ""}">${esc(d)} (${liste.filter((f) => f.dossier === d).length})</button>`).join("")}</div>` : ""}
+    <div class="seg wrap rs-rangs"><button data-rang="" class="${!filtreRang ? "on" : ""}" title="Tout sauf le privé">Tout (${liste.filter(res.projetable).length})</button>${res.RANGEMENTS.map(([k, nom, ic]) => `<button data-rang="${k}" class="${filtreRang === k ? "on" : ""}">${ic} ${nom} (${nRang(k)})</button>`).join("")}</div>
+    ${dossiers.length ? `<div class="seg wrap rs-filtres"><button data-dos="" class="${!filtreDossier ? "on" : ""}">Tous les dossiers</button>${dossiers.map((d) => `<button data-dos="${esc(d)}" class="${filtreDossier === d ? "on" : ""}">${esc(d)} (${duRang.filter((f) => f.dossier === d).length})</button>`).join("")}</div>` : ""}
     <div class="rs-grille" id="rsDrop">${vus.map((f) => `
       <div class="rs-carte" data-id="${f.id}">
         <a class="rs-vig" href="#/ressources/${f.id}">${vignette(f)}</a>
-        <div class="rs-info"><a href="#/ressources/${f.id}" class="rs-nom">${esc(f.nom)}</a><span class="hint">${esc(f.dossier || "Sans dossier")} · ${res.taille(f.taille || f.blob?.size || 0)}</span></div>
-        <div class="rs-act"><button class="mini" data-ren="${f.id}">Renommer</button><button class="mini" data-dep="${f.id}">Dossier</button><button class="mini" data-sup="${f.id}">Supprimer</button></div>
-      </div>`).join("") || `<div class="empty"><span>${ico("documents")}</span><p>${liste.length ? "Aucun fichier dans ce dossier." : "Aucun fichier pour l'instant. Ajoute tes PDF, images ou vidéos de classe."}</p></div>`}</div>`;
+        <div class="rs-info"><a href="#/ressources/${f.id}" class="rs-nom">${esc(f.nom)}</a><span class="hint">${badge(f)} ${f.dossier ? `· ${esc(f.dossier)} ` : ""}· ${res.taille(f.taille || f.blob?.size || 0)}</span></div>
+        <div class="rs-act"><button class="mini" data-ranger="${f.id}">Ranger</button><button class="mini" data-ren="${f.id}">Renommer</button><button class="mini" data-sup="${f.id}">Supprimer</button></div>
+      </div>`).join("") || `<div class="empty"><span>${ico("documents")}</span><p>${liste.length ? (filtreRang === "prive" ? "Rien dans « Privé »." : "Aucun fichier ici.") : "Aucun fichier pour l'instant. Ajoute tes PDF, images ou vidéos de classe."}</p></div>`}</div>
+    ${!filtreRang && nRang("prive") ? `<p class="hint center">${picto("lock")} ${nRang("prive")} fichier${nRang("prive") > 1 ? "s" : ""} privé${nRang("prive") > 1 ? "s" : ""} masqué${nRang("prive") > 1 ? "s" : ""} : ouvre l'onglet « Privé » pour ${nRang("prive") > 1 ? "les" : "le"} voir.</p>` : ""}`;
   const ajouter = async (files) => {
-    const dossier = ($("#rsDos")?.value || "").trim();
+    const dossier = ($("#rsDos")?.value || "").trim(), rangement = $("#rsRangImp .on")?.dataset.rimp || "projeter";
     let n = 0;
     for (const file of files) {
-      try { await res.enregistrer({ id: uid(), nom: file.name, type: file.type, taille: file.size, dossier, ajoute: new Date().toISOString(), blob: file }); n++; }
+      try { await res.enregistrer({ id: uid(), nom: file.name, type: file.type, taille: file.size, dossier, rangement, ajoute: new Date().toISOString(), blob: file }); n++; }
       catch (e) { alert(`« ${file.name} » n'a pas pu être enregistré (${/quota/i.test(e?.name + e?.message) ? "plus assez de place sur l'appareil" : e?.message || e}).`); }
     }
-    if (dossier) filtreDossier = dossier;
-    if (n) viewRessources();
+    if (n) { filtreRang = rangement; filtreDossier = dossier; viewRessources(); }
   };
   $("#rsFile").onchange = (e) => ajouter([...e.target.files]);
+  // Vignettes des PDF (première page), une par une.
+  (async () => {
+    for (const f of vus.filter((x) => res.genre(x) === "pdf")) {
+      try { const u = await vignettePdf(f); const a = document.querySelector(`.rs-carte[data-id="${f.id}"] .rs-vig`); if (!a) return; a.innerHTML = `<img src="${u}" alt="" class="rs-vig-pdf">`; } catch { /* reste l'icône */ }
+    }
+  })();
   const zone = app;
   zone.ondragover = (e) => { if ([...(e.dataTransfer?.types || [])].includes("Files")) { e.preventDefault(); $("#rsDrop")?.classList.add("survol"); } };
   zone.ondragleave = (e) => { if (!app.contains(e.relatedTarget)) $("#rsDrop")?.classList.remove("survol"); };
   zone.ondrop = (e) => { if (!e.dataTransfer?.files?.length) return; e.preventDefault(); $("#rsDrop")?.classList.remove("survol"); ajouter([...e.dataTransfer.files]); };
   app.onclick = async (e) => {
     const t = e.target.closest("button"); if (!t) return;
+    if (t.dataset.rimp) { $$("#rsRangImp button").forEach((b) => b.classList.toggle("on", b === t)); return; }
+    if (t.dataset.rang != null) { filtreRang = t.dataset.rang; filtreDossier = ""; return viewRessources(); }
     if (t.dataset.dos != null) { filtreDossier = t.dataset.dos; return viewRessources(); }
-    const id = t.dataset.ren || t.dataset.dep || t.dataset.sup; if (!id) return;
+    const id = t.dataset.ren || t.dataset.ranger || t.dataset.sup; if (!id) return;
     const f = await res.lire(id); if (!f) return;
+    if (t.dataset.ranger) return rangerRessource(f, tousDossiers);
     if (t.dataset.ren) { const n = prompt("Nouveau nom :", f.nom); if (n && n.trim()) { f.nom = n.trim(); await res.enregistrer(f); } }
-    if (t.dataset.dep) { const d = prompt(`Dossier pour « ${f.nom} » (vide = sans dossier). Dossiers existants : ${dossiers.join(", ") || "aucun"}`, f.dossier || ""); if (d != null) { f.dossier = d.trim(); await res.enregistrer(f); } }
     if (t.dataset.sup && confirm(`Supprimer « ${f.nom} » de BagaSchool ? (Le fichier d'origine sur ton ordinateur n'est pas touché.)`)) await res.supprimer(id);
     viewRessources();
   };
   toolCleanup = () => urls.forEach((u) => URL.revokeObjectURL(u));
+}
+// Ranger un fichier : rangement (À projeter, Cours, Privé) et dossier.
+function rangerRessource(f, dossiers) {
+  let r = res.rangement(f);
+  openModal(`<h2>Ranger « ${esc(f.nom)} »</h2>
+    <div class="rs-choix">${res.RANGEMENTS.map(([k, nom, ic]) => `<button type="button" class="rp-btn ${r === k ? "on" : ""}" data-r="${k}">${ic} ${nom}<small>${{ projeter: "Proposé en premier dans l'outil Projeter un document", cours: "Visible aussi dans l'outil, onglet Cours", prive: "Jamais affiché au tableau" }[k]}</small></button>`).join("")}</div>
+    <label>Dossier (facultatif) <input id="rgDos" list="rgDosL" value="${esc(f.dossier || "")}" placeholder="ex. Maths, Lecture"><datalist id="rgDosL">${dossiers.map((d) => `<option value="${esc(d)}">`).join("")}</datalist></label>
+    <div class="actions"><button data-close class="ghost">Annuler</button><button class="primary" id="rgOk">Enregistrer</button></div>`, (m) => {
+    m.onclick = async (e) => {
+      const b = e.target.closest("[data-r]");
+      if (b) { r = b.dataset.r; m.querySelectorAll("[data-r]").forEach((x) => x.classList.toggle("on", x === b)); return; }
+      if (e.target.closest("#rgOk")) { f.rangement = r; f.dossier = m.querySelector("#rgDos").value.trim(); await res.enregistrer(f); closeModal(true); viewRessources(); }
+    };
+  });
 }
 async function viewRessource(id) {
   const f = await res.lire(id).catch(() => null);
   if (!f) return notFound();
   setTitle(f.nom);
   const g = res.genre(f), url = URL.createObjectURL(f.blob);
+  // PDF et images : la visionneuse de l'outil Projeter un document (pages, encre attachée à chaque page).
+  const visio = g === "pdf" || g === "image";
   const ouvrirAilleurs = `<a class="btn ghost" href="${url}" download="${esc(f.nom)}" target="_blank" rel="noopener">Ouvrir avec une autre application</a>`;
-  const contenu = g === "pdf" ? `<iframe class="rs-pdf" src="${url}#view=FitH" title="${esc(f.nom)}"></iframe><p class="hint center rs-pdf-aide">Le PDF ne s'affiche pas ? ${ouvrirAilleurs}</p>`
-    : g === "image" ? `<img class="rs-img" src="${url}" alt="${esc(f.nom)}">`
+  const contenu = visio ? ""
     : g === "video" ? `<video class="rs-img" src="${url}" controls playsinline></video>`
     : g === "audio" ? `<div class="tool-center"><span class="rs-ico big">${picto("music")}</span><audio src="${url}" controls></audio></div>`
     : `<div class="tool-center rs-autre"><span class="rs-ico big">${res.ICONES[g]}</span><p>${g === "diapo" ? "Le navigateur ne peut pas afficher un diaporama PowerPoint ou Keynote. Pour le projeter ici, enregistre-le en PDF (Fichier > Exporter > PDF) et ajoute le PDF. Tu peux aussi l'ouvrir avec ton logiciel :" : "Ce type de fichier ne s'affiche pas dans le navigateur. Tu peux l'ouvrir avec ton logiciel :"}</p>${ouvrirAilleurs}</div>`;
@@ -3668,13 +3706,16 @@ async function viewRessource(id) {
       <header class="board-head">
         <a href="#/ressources" class="round-btn" aria-label="Retour à mes ressources">←</a>
         <h2><span>${res.ICONES[g]}</span> ${esc(f.nom)}</h2>
+        ${visio ? `<a class="round-btn" href="${url}" download="${esc(f.nom)}" target="_blank" rel="noopener" aria-label="Ouvrir avec une autre application" title="Ouvrir avec une autre application">${picto("download")}</a>` : ""}
         <button class="round-btn" id="fs" aria-label="Plein écran" title="Plein écran">${picto("maximize")}</button>
       </header>
-      <div class="board-body rs-corps">${contenu}</div>
+      <div class="board-body rs-corps ${visio ? "rs-visio" : ""}" id="tool">${contenu}</div>
     </section>`;
-  const finAnnot = installerAnnotation($("#board")), finTap = tapFiable($("#board")), finBarre = installerBarre($("#board"), ctxBarre);
+  const finVisio = visio ? visionneuse($("#tool"), f) : null;
+  const finAnnot = visio ? null : installerAnnotation($("#board"));
+  const finTap = tapFiable($("#board")), finBarre = installerBarre($("#board"), ctxBarre);
   $("#fs").onclick = () => { const b = $("#board"); if (document.fullscreenElement) document.exitFullscreen?.(); else { try { (b.requestFullscreen || b.webkitRequestFullscreen)?.call(b)?.catch?.(() => {}); } catch {} } };
-  toolCleanup = () => { finBarre(); finAnnot(); finTap(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+  toolCleanup = () => { finBarre(); finAnnot?.(); finVisio?.(); finTap(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
 }
 
 // ---------- partager ma journée (js/partage.js) ----------
