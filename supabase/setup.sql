@@ -31,6 +31,8 @@ create table if not exists public.profils (
   vu_le timestamptz,
   version_app text
 );
+-- Date d'envoi du mail de bienvenue (fonction Edge « bienvenue ») : un seul mail par compte.
+alter table public.profils add column if not exists bienvenue_le timestamptz;
 
 create table if not exists public.admins (
   user_id uuid primary key references auth.users (id) on delete cascade
