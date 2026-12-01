@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fff7ef">
+<title>Installer BagaSchool sur ordinateur, Android ou iPhone</title>
+<meta name="description" content="Installer BagaSchool pas à pas sur l'ordinateur de la classe, un téléphone Android ou un iPhone, puis projeter au tableau.">
+<link rel="icon" href="img/icon-192.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="nav">
+  <div class="wrap">
+    <a class="logo" href="./"><span><img src="img/ico/bienvenue.webp" alt=""></span>BagaSchool</a>
+    <nav class="nav-liens" aria-label="Pages">
+      <a href="./">Accueil</a>
+      <a href="fonctionnalites.html">Fonctionnalités</a>
+      <a href="installer.html" aria-current="page">Installer</a>
+    </nav>
+    <a class="btn btn-p btn-s" href="../">Ouvrir l'app</a>
+  </div>
+</header>
+
+<main>
+  <section class="page-tete">
+    <div class="wrap">
+      <h1 class="monte">Installe BagaSchool.</h1>
+      <p class="monte d1">Elle s'installe directement depuis le navigateur, sans passer par un store. Ensuite elle s'ouvre comme une vraie app, en plein écran, et se met à jour toute seule.</p>
+      <div class="cta monte d2"><a class="btn btn-p btn-l" href="../" data-i="arrow-right">Ouvrir BagaSchool</a></div>
+      <p class="mention monte d2">Au premier lancement, l'app te propose elle-même de l'installer.</p>
+    </div>
+  </section>
+
+  <section style="padding:30px 0 clamp(80px,10vw,130px)">
+    <div class="wrap">
+      <div class="centre monte">
+        <div class="onglets" role="tablist" aria-label="Appareil">
+          <button type="button" role="tab" data-p="pc" data-i="laptop">Ordinateur</button>
+          <button type="button" role="tab" data-p="android" data-i="smartphone">Android</button>
+          <button type="button" role="tab" data-p="iphone" data-i="smartphone">iPhone et iPad</button>
+        </div>
+        <p class="appareil-detecte"></p>
+      </div>
+
+      <div class="panneau" id="p-pc" role="tabpanel">
+        <ol class="etapes">
+          <li><b>Ouvre BagaSchool dans Chrome ou Edge.</b><p>Sur l'ordinateur de la classe, celui qui est branché au tableau. <a href="../">Ouvrir BagaSchool</a></p></li>
+          <li><b>Clique sur Installer.</b><p>Un bouton <span class="touche">Installer l'app</span> s'affiche dans l'app. Sinon, clique sur l'icône d'installation à droite de la barre d'adresse (un écran avec une flèche), ou sur le menu <span class="touche" data-i="ellipsis-vertical"></span> puis <span class="touche">Installer BagaSchool</span>.</p></li>
+          <li><b>C'est prêt.</b><p>BagaSchool s'ouvre dans sa propre fenêtre et a son icône sur le bureau.</p></li>
+        </ol>
+        <p class="remarque" data-i="info"><span>Firefox ne sait pas installer les applications web sur ordinateur : utilise Chrome ou Edge. Sur Mac avec Safari : menu <b>Fichier</b> puis <b>Ajouter au Dock</b>.</span></p>
+      </div>
+
+      <div class="panneau" id="p-android" role="tabpanel" hidden>
+        <ol class="etapes">
+          <li><b>Ouvre BagaSchool dans Chrome.</b><p>Si tu as reçu le lien dans une messagerie, touche le menu puis « Ouvrir dans le navigateur ». <a href="../">Ouvrir BagaSchool</a></p></li>
+          <li><b>Touche Installer.</b><p>L'app te le propose avec un bouton <span class="touche">Installer l'app</span>. Sinon : menu <span class="touche" data-i="ellipsis-vertical"></span> du navigateur, puis <span class="touche">Installer l'application</span> (ou « Ajouter à l'écran d'accueil »).</p></li>
+          <li><b>C'est prêt.</b><p>L'icône BagaSchool apparaît sur ton écran d'accueil, avec tes autres apps.</p></li>
+        </ol>
+      </div>
+
+      <div class="panneau" id="p-iphone" role="tabpanel" hidden>
+        <ol class="etapes">
+          <li><b>Ouvre BagaSchool dans Safari.</b><p>Sur iPhone et iPad, l'installation se fait depuis Safari. Si tu es dans une autre app, copie le lien et colle-le dans Safari. <a href="../">Ouvrir BagaSchool</a></p></li>
+          <li><b>Touche Partager.</b><p>L'icône <span class="touche" data-i="share">Partager</span> est en bas de l'écran, ou dans le menu <span class="touche">•••</span> à côté de l'adresse.</p></li>
+          <li><b>Touche Sur l'écran d'accueil.</b><p>Fais défiler la liste, touche <span class="touche" data-i="square-plus">Sur l'écran d'accueil</span>, puis <span class="touche">Ajouter</span>. L'icône BagaSchool apparaît avec tes autres apps.</p></li>
+        </ol>
+        <p class="remarque" data-i="info"><span>Sur iPhone, l'app installée ne partage pas la connexion de Safari : si tu as un compte, connecte-toi une fois dans l'app installée.</span></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec sombre">
+    <div class="wrap duo">
+      <div class="duo-texte monte">
+        <p class="etiquette" style="display:inline-flex;align-items:center;gap:10px;font-weight:800;color:#b3a9ff;margin-bottom:14px"><img src="img/ico/sec-tableau.webp" alt="" style="width:34px">Au tableau</p>
+        <h3>Projeter en classe.</h3>
+        <p class="muted">C'est l'ordinateur branché au vidéoprojecteur ou au TBI qui affiche BagaSchool. Le téléphone, lui, peut servir de télécommande.</p>
+        <ol class="etapes" style="margin-top:26px;color:var(--ink)">
+          <li><b>Branche et duplique l'écran.</b><p>Sous Windows : touches <span class="touche">Windows + P</span>, puis Dupliquer. Sur Mac : Réglages Système, Écrans, Recopie vidéo.</p></li>
+          <li><b>Choisis un outil.</b><p>Dans <b>Au tableau</b>, ouvre un outil ou Mon tableau.</p></li>
+          <li><b>Passe en plein écran.</b><p>Bouton en haut à droite de l'outil. Touche <span class="touche">Échap</span> pour sortir. Avec un TBI, touche directement le tableau.</p></li>
+        </ol>
+      </div>
+      <div class="duo-visuel monte d1"><div class="ecran"><img src="img/outil-horloge.webp" width="1600" height="1048" loading="lazy" alt="L'outil Horloge, tel qu'il s'affiche au tableau."></div></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="wrap">
+      <div class="sec-tete monte">
+        <h2>Et ensuite ?</h2>
+        <p>Au premier lancement, l'app te guide. Quatre choses suffisent pour bien démarrer.</p>
+      </div>
+      <div class="fonctions" style="margin-top:0;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+        <div class="fonction monte"><h3><img src="img/ico/sec-moi.webp" alt="">Ma classe</h3><p>Tes niveaux, tes jours de classe et ta zone de vacances.</p></div>
+        <div class="fonction monte d1"><h3><img src="img/ico/edt.webp" alt="">Mon emploi du temps</h3><p>Pour voir ta journée dès l'ouverture de l'app.</p></div>
+        <div class="fonction monte d2"><h3><img src="img/ico/sec-eleves.webp" alt="">Mes élèves</h3><p>Les prénoms suffisent.</p></div>
+        <div class="fonction monte d3"><h3><img src="img/ico/minuteur.webp" alt="">Un outil au tableau</h3><p>Le minuteur, par exemple.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec blanc" style="padding-top:clamp(70px,9vw,120px)">
+    <div class="wrap">
+      <div class="sec-tete monte" style="margin-bottom:30px"><h2>Questions fréquentes</h2></div>
+      <div class="faq monte">
+        <details><summary>Faut-il créer un compte ?<span data-i="chevron-down"></span></summary>
+          <p>Non, pas pour essayer : sans compte, tout fonctionne sur l'appareil que tu utilises. Le compte sert à retrouver tes données sur l'ordinateur et sur le téléphone. Pendant la phase de test, il s'ouvre avec un code d'invitation.</p></details>
+        <details><summary>Où sont enregistrées mes données ?<span data-i="chevron-down"></span></summary>
+          <p>Sans compte, dans le navigateur de l'appareil. Avec un compte, elles sont aussi enregistrées sur un serveur situé en Europe, pour passer d'un appareil à l'autre.</p></details>
+        <details><summary>BagaSchool est-elle sur l'App Store ou Google Play ?<span data-i="chevron-down"></span></summary>
+          <p>Pas pour l'instant. Installée depuis le navigateur, elle a déjà son icône, s'ouvre en plein écran et marche sans internet.</p></details>
+        <details><summary>Comment se font les mises à jour ?<span data-i="chevron-down"></span></summary>
+          <p>Il n'y a rien à faire. Quand l'app s'ouvre avec une connexion, elle récupère la dernière version.</p></details>
+        <details><summary>Et sans internet en classe ?<span data-i="chevron-down"></span></summary>
+          <p>Une fois l'app ouverte au moins une fois, elle se lance aussi hors ligne.</p></details>
+        <details><summary>Combien ça coûte ?<span data-i="chevron-down"></span></summary>
+          <p>BagaSchool est gratuite pendant la phase de test, et sans publicité.</p></details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="pied">
+  <div class="wrap">
+    <a class="logo" href="./" style="font-size:16px"><span><img src="img/ico/bienvenue.webp" alt=""></span>BagaSchool</a>
+    <span>En phase de test.</span>
+    <nav aria-label="Pied de page"><a href="./">Accueil</a><a href="fonctionnalites.html">Fonctionnalités</a><a href="installer.html">Installer</a><a href="../">Ouvrir l'app</a></nav>
+  </div>
+</footer>
+<script src="site.js"></script>
+</body>
+</html>
