@@ -41,8 +41,6 @@
 /* Feuille : remplit toute la hauteur restante, défile à l'intérieur si le texte dépasse */
 .ch-feuille{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;border-radius:10px}
 .ch .cahier{flex:1 0 auto;min-height:100%;display:flex;flex-direction:column}
-.ch .cahier-txt{flex:1 0 auto;display:flex;flex-direction:column}
-.ch .cahier-corps{flex:1 0 auto}
 .ch[data-outil=texte] .cahier{cursor:text}
 .ch:not([data-outil=texte]) .cahier [contenteditable]{cursor:inherit}
 .ch .cahier-encre{pointer-events:none}
@@ -78,3 +76,25 @@
 .ch-menu.serre .ch-b.ch-large{min-width:80px}
 .ch-menu.serre .ch-b.ch-fl{min-width:30px}
 .ch-b.ch-pos{align-self:center;min-height:44px;color:var(--muted)}
+
+/* Blocs de texte posés librement sur la page */
+.ch-blocs{position:absolute;inset:0;z-index:1;pointer-events:none}
+.ch-bloc{position:absolute;pointer-events:auto;color:#1d3a8a;border-radius:6px}
+.ch-bloc-txt{outline:none;white-space:pre-wrap;overflow-wrap:break-word;min-height:var(--l);line-height:var(--l)}
+.ch-titre .ch-bloc-txt{color:#d0342c;text-decoration:underline;text-underline-offset:6px}
+.ch-date .ch-bloc-txt{color:#1d3a8a}
+.ch[data-outil=texte] .ch-bloc:hover{box-shadow:0 0 0 1px #b9b0e6aa}
+.ch-bloc.actif{box-shadow:0 0 0 2px #b9b0e6,0 0 0 6px #b9b0e633}
+.ch-bloc.bouge{box-shadow:0 0 0 2px var(--primary),0 10px 26px #3b335530;background:#ffffffb0}
+.ch-bloc-larg{display:none;position:absolute;top:50%;right:-9px;width:18px;height:40px;margin-top:-20px;border-radius:9px;background:#fff;box-shadow:0 0 0 2px #b9b0e6;cursor:ew-resize;touch-action:none}
+.ch-bloc-larg::after{content:"";position:absolute;left:7px;top:12px;width:4px;height:16px;border-left:1.5px solid #8b80cf;border-right:1.5px solid #8b80cf}
+.ch[data-outil=texte] .ch-bloc.actif .ch-bloc-larg{display:block}
+.ch:not([data-outil=texte]) .ch-bloc{pointer-events:none}
+.ch-bloc-outils{position:absolute;z-index:7;display:flex;align-items:center;gap:2px;background:#fff;border-radius:12px;box-shadow:0 6px 22px #3b335540;padding:3px}
+.ch-bloc-outils[hidden]{display:none}
+.ch-bloc-outils button,.ch-bo-poignee{display:flex;align-items:center;justify-content:center;width:44px;height:44px;min-height:0;padding:0;border-radius:10px;background:transparent;color:var(--ink)}
+.ch-bloc-outils button:hover{background:#f4f1fb}
+.ch-bloc-outils button.on{background:var(--primary-soft);box-shadow:inset 0 0 0 2px var(--primary);color:#4b3fc0}
+.ch-bo-poignee{cursor:grab;touch-action:none;color:var(--muted);border-right:1px solid var(--line);border-radius:10px 0 0 10px}
+.ch-bloc.bouge~.ch-bloc-outils .ch-bo-poignee,.ch-bo-poignee:active{cursor:grabbing}
+.ch-bloc-outils .pi{width:22px;height:22px}
