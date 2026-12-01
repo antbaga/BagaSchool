@@ -37,13 +37,28 @@ import { initInstallation, estInstallee, contenuInstallation, lancerInstallation
 import { picto } from "./pictos.js";
 import { viewMonTableau } from "./montableau.js";
 import { panneauLiaison, scanner, viewLier, autreAppareil } from "./liaison.js";
+import { lancerVisite } from "./visite.js";
 
-export const VERSION = "0.56";
+export const VERSION = "0.59";
 
 // ---------- état ----------
 let state = {};
 const save = (coll) => { const p = db.set(coll, state[coll]); planifierBackup(); marquer(coll); return p; };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+// ---------- classes ----------
+// Plusieurs classes (v0.58) : reglages.classes = [{ id, nom }], chaque élève porte e.classe.
+// Sans liste, il y a une seule classe implicite (CLASSE_DEFAUT). Un élève sans classe (données d'avant)
+// ou dont la classe n'existe plus appartient à la première classe : rien à migrer, rien ne se perd.
+// La classe affichée est propre à l'appareil (localStorage) : changer de classe sur le téléphone ne change pas le TBI.
+const CLASSE_DEFAUT = "defaut";
+const classes = () => (state.reglages?.classes?.length ? state.reglages.classes : [{ id: CLASSE_DEFAUT, nom: "Ma classe" }]);
+const classeActive = () => { const l = classes(), id = localStorage.getItem("bagaschool-classe"); return l.find((c) => c.id === id) ?? l[0]; };
+const classeDe = (e) => { const l = classes(); return l.some((c) => c.id === e.classe) ? e.classe : l[0].id; };
+// Élèves de la classe affichée : à utiliser partout pour les listes (appel, résultats, tirage...).
+const elevesClasse = () => { const id = classeActive().id; return (state.eleves ?? []).filter((e) => classeDe(e) === id); };
+function choisirClasse(id) { localStorage.setItem("bagaschool-classe", id); route(true); }
+// Fixe la liste des classes dans les réglages (la première fois, la classe implicite devient réelle).
+function listeClasses() { if (!state.reglages.classes?.length) state.reglages.classes = classes().map((c) => ({ ...c })); return state.reglages.classes; }
 // Référentiel = textes officiels intégrés + compétences ajoutées par l'utilisatrice
 let ALL_COMP = COMPETENCES, compById = {};
 function rebuildComp() {
@@ -1163,7 +1178,7 @@ function viewEvals() {
   const vus = state.evaluations.filter((e) => !filtreEvals || (e.discipline || "Autre") === filtreEvals);
   const parD = {};
   for (const ev of [...vus].sort((a, b) => (b.date || "9999").localeCompare(a.date || "9999"))) (parD[ev.discipline || "Autre"] ??= []).push(ev);
-  const saisie = (ev) => { const tot = ev.items.length * state.eleves.length; if (!tot) return ""; let n = 0; for (const el of state.eleves) for (let k = 0; k < ev.items.length; k++) if (ev.resultats[el.id]?.[k]) n++; return n === tot ? " · " + picto("circle-check") + " résultats saisis" : n ? ` · résultats ${Math.round((n / tot) * 100)} %` : " · résultats à saisir"; };
+  const saisie = (ev) => { const tot = ev.items.length * elevesClasse().length; if (!tot) return ""; let n = 0; for (const el of elevesClasse()) for (let k = 0; k < ev.items.length; k++) if (ev.resultats[el.id]?.[k]) n++; return n === tot ? " · " + picto("circle-check") + " résultats saisis" : n ? ` · résultats ${Math.round((n / tot) * 100)} %` : " · résultats à saisir"; };
   app.innerHTML = `
     <div class="toolbar"><button class="primary" id="add">+ Nouvelle évaluation</button></div>
     ${discs.length > 1 ? `<div class="seg wrap ev-filtres"><button data-fd="" class="${!filtreEvals ? "on" : ""}">Toutes (${state.evaluations.length})</button>${discs.map((d) => `<button data-fd="${esc(d)}" class="${filtreEvals === d ? "on" : ""}">${esc(d)} (${state.evaluations.filter((e) => (e.discipline || "Autre") === d).length})</button>`).join("")}</div>` : ""}
@@ -1192,10 +1207,10 @@ function viewEval(id, tab = "prep") {
   const ev = state.evaluations.find((x) => x.id === id);
   if (!ev) return notFound();
   setTitle("Évaluation");
-  if (ev.items.length && state.eleves.length && evalJusteCree !== id && tab === "prep" && !viewEval._vu?.has(id)) tab = "res";
+  if (ev.items.length && elevesClasse().length && evalJusteCree !== id && tab === "prep" && !viewEval._vu?.has(id)) tab = "res";
   (viewEval._vu ??= new Set()).add(id);
   const draw = () => {
-    const eleves = state.eleves;
+    const eleves = elevesClasse();
     const sx = $(".scroll-x", app)?.scrollLeft ?? 0;
     app.innerHTML = `
       <div class="toolbar no-print"><a href="#/evaluations" class="ghost btn">← Évaluations</a>
@@ -1286,7 +1301,7 @@ function viewEval(id, tab = "prep") {
       poser(el, k, pinceau ? code : CODES[(CODES.findIndex((c) => c.code === cur) + 1) % CODES.length].code);
       save("evaluations"); draw();
     }
-    else if (t.dataset.col && pinceau) { const k = t.dataset.col; for (const el of state.eleves) if (!code || !ev.resultats[el.id]?.[k]) poser(el.id, k, code); save("evaluations"); draw(); }
+    else if (t.dataset.col && pinceau) { const k = t.dataset.col; for (const el of elevesClasse()) if (!code || !ev.resultats[el.id]?.[k]) poser(el.id, k, code); save("evaluations"); draw(); }
     else if (t.dataset.row && pinceau) { ev.items.forEach((_, k) => poser(t.dataset.row, k, code)); save("evaluations"); draw(); }
     else if (t.id === "del" && confirm("Supprimer cette évaluation ?")) { state.evaluations = state.evaluations.filter((x) => x.id !== id); save("evaluations"); location.hash = "#/evaluations"; }
   };
@@ -1296,18 +1311,79 @@ const itemText = (it) => (it.compId ? compById[it.compId]?.texte ?? "(compétenc
 
 // ---------- CLASSE ----------
 function viewClasse() {
+  const cl = classeActive(), liste = classes(), plusieurs = liste.length > 1;
+  const nb = (c) => state.eleves.filter((e) => classeDe(e) === c.id).length;
+  const els = elevesClasse();
   app.innerHTML = `
-    <p class="intro">Les prénoms restent sur cet appareil. Évite les noms de famille.</p>
-    <form id="f" class="row"><textarea name="noms" rows="2" placeholder="Un ou plusieurs prénoms (un par ligne)" class="grow"></textarea><button class="primary">Ajouter</button></form>
-    <ul class="pupils">${state.eleves.map((e) => `<li><input data-el="${e.id}" value="${esc(e.prenom)}"><a class="pill" href="#/classe/${e.id}">Suivi</a><button class="ghost small" data-rm="${e.id}" aria-label="Retirer">×</button></li>`).join("")}</ul>
-    ${state.eleves.length ? `<p class="hint">${state.eleves.length} élève${state.eleves.length > 1 ? "s" : ""}</p>` : vide(ico("sec-eleves"), "Tape les prénoms de tes élèves ci-dessus. Ils servent à l'appel, au tirage au sort et aux évaluations.")}`;
+    <div class="classes-bar">
+      ${plusieurs ? `<div class="seg" role="tablist" aria-label="Mes classes">${liste.map((c) => `<button type="button" role="tab" data-classe="${c.id}" class="${c.id === cl.id ? "on" : ""}" aria-selected="${c.id === cl.id}">${esc(c.nom)} <span class="cl-n">${nb(c)}</span></button>`).join("")}</div>` : `<b class="cl-nom">${picto("users")} ${esc(cl.nom)}</b>`}
+      <span class="grow"></span>
+      <button type="button" class="ghost small" id="clRen" title="Renommer la classe" aria-label="Renommer la classe">${picto("pencil")}<span class="lbl">Renommer</span></button>
+      ${plusieurs ? `<button type="button" class="ghost small" id="clDel" title="Supprimer la classe" aria-label="Supprimer la classe">${picto("trash-2")}<span class="lbl">Supprimer</span></button>` : ""}
+      <button type="button" class="ghost small" id="clAdd" title="Ajouter une classe" aria-label="Ajouter une classe">${picto("plus")}<span class="lbl">Ajouter une classe</span></button>
+    </div>
+    <p class="intro">Prénoms seulement, évite les noms de famille.${compte.configure() ? " Avec un compte, la liste est synchronisée entre tes appareils." : ""}</p>
+    <form id="f" class="row pupils-add"><textarea name="noms" rows="2" placeholder="Un ou plusieurs prénoms (un par ligne)" class="grow"></textarea><button class="primary">Ajouter${plusieurs ? ` à ${esc(cl.nom)}` : ""}</button></form>
+    ${els.length > 1 ? `<label class="pupils-search">${picto("search")}<input type="search" id="clCherche" placeholder="Rechercher un élève" aria-label="Rechercher un élève" autocomplete="off"></label>` : ""}
+    <ul class="pupils">${els.map((e) => `<li data-nom="${esc(e.prenom.toLowerCase())}"><input data-el="${e.id}" value="${esc(e.prenom)}" aria-label="Prénom">
+      ${plusieurs ? `<select data-dep="${e.id}" aria-label="Changer de classe" title="Changer de classe"><option value="">Déplacer</option>${liste.filter((c) => c.id !== cl.id).map((c) => `<option value="${c.id}">Vers ${esc(c.nom)}</option>`).join("")}</select>` : ""}
+      <a class="btn ghost small" href="#/classe/${e.id}">${picto("chart-column")} Suivi</a>
+      <button type="button" class="ghost small pupil-rm" data-rm="${e.id}" aria-label="Retirer ${esc(e.prenom)}" title="Retirer">${picto("x")}</button></li>`).join("")}</ul>
+    <p class="hint" id="clVide" hidden>Aucun élève ne correspond.</p>
+    ${els.length ? `<p class="hint">${els.length} élève${els.length > 1 ? "s" : ""}</p>` : vide(ico("sec-eleves"), "Tape les prénoms de tes élèves ci-dessus. Ils servent à l'appel, au tirage au sort et aux évaluations.")}`;
   $("#f").onsubmit = (e) => {
     e.preventDefault();
     const noms = e.target.noms.value.split(/\n|,/).map((s) => s.trim()).filter(Boolean);
-    state.eleves.push(...noms.map((prenom) => ({ id: uid(), prenom }))); save("eleves"); viewClasse();
+    // La classe implicite n'est notée sur l'élève que si une liste de classes existe.
+    const classe = state.reglages.classes?.length ? cl.id : undefined;
+    state.eleves.push(...noms.map((prenom) => ({ id: uid(), prenom, ...(classe ? { classe } : {}) }))); save("eleves"); viewClasse();
   };
-  app.oninput = (e) => { const el = state.eleves.find((x) => x.id === e.target.dataset.el); if (el) { el.prenom = e.target.value; save("eleves"); } };
-  app.onclick = (e) => { const id = e.target.dataset.rm; if (id && confirm("Retirer cet élève ?")) { state.eleves = state.eleves.filter((x) => x.id !== id); save("eleves"); viewClasse(); } };
+  const filtrer = () => {
+    const q = $("#clCherche")?.value.trim().toLowerCase() ?? "";
+    let n = 0;
+    for (const li of $$(".pupils li")) { const ok = !q || li.dataset.nom.includes(q); li.hidden = !ok; n += ok; }
+    $("#clVide").hidden = !q || n > 0;
+  };
+  app.oninput = (e) => {
+    if (e.target.id === "clCherche") return filtrer();
+    const el = state.eleves.find((x) => x.id === e.target.dataset.el);
+    if (el) { el.prenom = e.target.value; e.target.closest("li").dataset.nom = el.prenom.toLowerCase(); save("eleves"); }
+  };
+  app.onchange = (e) => {
+    const el = state.eleves.find((x) => x.id === e.target.dataset.dep);
+    if (el && e.target.value) { el.classe = e.target.value; save("eleves"); viewClasse(); }
+  };
+  app.onclick = (e) => {
+    const t = e.target.closest("button"); if (!t) return;
+    if (t.dataset.classe) return choisirClasse(t.dataset.classe);
+    if (t.dataset.rm) { const el = state.eleves.find((x) => x.id === t.dataset.rm); if (el && confirm(`Retirer ${el.prenom} ?`)) { state.eleves = state.eleves.filter((x) => x !== el); save("eleves"); viewClasse(); } return; }
+    if (t.id === "clAdd") return nommerClasse(null);
+    if (t.id === "clRen") return nommerClasse(cl);
+    if (t.id === "clDel") {
+      if (nb(cl)) { alert(`${cl.nom} contient encore ${nb(cl)} élève${nb(cl) > 1 ? "s" : ""}. Change-les de classe ou retire-les d'abord.`); return; }
+      if (!confirm(`Supprimer la classe ${cl.nom} ?`)) return;
+      // Les élèves sans classe vont dans la première classe : on les y fixe avant que la première change.
+      const premiere = classes()[0].id;
+      if (cl.id === premiere) for (const e of state.eleves) if (!e.classe || !classes().some((c) => c.id === e.classe)) e.classe = premiere;
+      state.reglages.classes = classes().filter((c) => c.id !== cl.id);
+      save("eleves"); save("reglages"); localStorage.removeItem("bagaschool-classe"); route(true);
+    }
+  };
+}
+// Nouvelle classe (c = null) ou renommage.
+function nommerClasse(c) {
+  openModal(`<form id="fc"><h2>${c ? "Renommer la classe" : "Nouvelle classe"}</h2>
+    <label>Nom de la classe<input name="nom" required maxlength="40" placeholder="Par exemple CM1 A, 5e B" value="${esc(c?.nom ?? "")}"></label>
+    ${c ? "" : `<p class="hint">Chaque classe a sa liste d'élèves. L'appel, les résultats, le comportement, le tirage au sort et les étiquettes suivent la classe choisie en haut de l'écran.</p>`}
+    <div class="actions"><span class="grow"></span><button type="button" class="ghost" data-close>Annuler</button><button class="primary">${c ? "Enregistrer" : "Créer"}</button></div></form>`, (m) => {
+    $("#fc", m).onsubmit = (e) => {
+      e.preventDefault();
+      const nom = e.target.nom.value.trim(); if (!nom) return;
+      const l = listeClasses();
+      if (c) { const x = l.find((y) => y.id === c.id); if (x) x.nom = nom; save("reglages"); closeModal(true); route(true); return; }
+      const n = { id: uid(), nom }; l.push(n); save("reglages"); closeModal(true); choisirClasse(n.id);
+    };
+  });
 }
 
 // ---------- RÉFÉRENTIEL ----------
@@ -1459,7 +1535,7 @@ function viewAccueil() {
           const cls = s.fin <= hm ? "past" : s.debut <= hm ? "now" : "";
           return `<li class="${cls}" style="--c:${s.couleur}"><span class="today-time">${esc(s.debut)}</span><span class="today-what"><b>${esc(s.discipline)}</b>${s.libelle ? ` · ${esc(s.libelle)}` : ""}</span>${cls === "now" ? `<span class="badge">en cours</span>` : ""}</li>`;
         }).join("")}</ol>` : `<div class="empty"><span>${ico("edt")}</span><p>${state.edt.length ? `Pas de cours prévu ce ${jour.toLowerCase()}.` : "Ton emploi du temps est vide."}</p>${state.edt.length ? "" : `<a class="primary btn" href="#/edt">Remplir mon emploi du temps</a>`}</div>`}
-        <div class="quick" style="margin-top:12px"><a class="quick-btn" href="#/journal"><span>${ico("journal")}</span>Cahier journal</a><a class="quick-btn" href="#/partager/${localISO(now)}"><span>${ico("partager")}</span>Partager ma journée</a>${state.eleves.length ? `<a class="quick-btn" href="#/appel"><span>${ico("appel")}</span>${state.appel[localISO(now)] ? "Appel fait ✓" : "Faire l'appel"}</a>` : ""}${state.reglages.remplacant ? `<a class="quick-btn" href="#/remplacements"><span>${ico("remplacements")}</span>Mes remplacements</a>` : ""}</div>
+        <div class="quick" style="margin-top:12px"><a class="quick-btn" href="#/journal"><span>${ico("journal")}</span>Cahier journal</a><a class="quick-btn" href="#/partager/${localISO(now)}"><span>${ico("partager")}</span>Partager ma journée</a>${elevesClasse().length ? `<a class="quick-btn" href="#/appel"><span>${ico("appel")}</span>${state.appel[localISO(now)] ? "Appel fait ✓" : "Faire l'appel"}</a>` : ""}${state.reglages.remplacant ? `<a class="quick-btn" href="#/remplacements"><span>${ico("remplacements")}</span>Mes remplacements</a>` : ""}</div>
         ${(() => { const t = localISO(now), L = evenements().filter((e) => e.date >= t && e.date <= addDays(t, 14)).slice(0, 4);
           return L.length ? `<h4>Bientôt</h4>${L.map((e) => `<a class="item" href="#/calendrier">${evtPuce(e, e.date !== t)}${e.date === t ? ` <span class="badge">aujourd'hui</span>` : ""}</a>`).join("")}` : ""; })()}
         ${fiches.length ? `<h4>Fiches prévues aujourd'hui</h4>${fiches.map((f) => `<a class="item" href="#/fiches/${f.id}">${picto("square-pen")} ${esc(f.titre)}</a>`).join("")}` : ""}
@@ -1608,11 +1684,11 @@ function viewOutils() {
 // Barre d'outils du tableau : élèves présents (sans les absents de l'appel de la demi-journée en cours).
 function ctxBarre() {
   const a = state.appel?.[localISO(new Date())], demi = new Date().getHours() < 12 ? "matin" : "aprem";
-  const pres = state.eleves.filter((e) => a?.[demi]?.[e.id] !== "A");
-  return { presents: () => pres.map((e) => e.prenom), absents: state.eleves.length - pres.length };
+  const pres = elevesClasse().filter((e) => a?.[demi]?.[e.id] !== "A");
+  return { presents: () => pres.map((e) => e.prenom), absents: elevesClasse().length - pres.length };
 }
 // Ce que reçoit un outil quand on le monte (page d'outil ou zone de Mon tableau).
-const ctxMontage = (imprimer) => ({ imprimer, eleves: state.eleves, esc, decks: state.decks, saveDecks: () => save("decks"), cahier: state.cahier, saveCahier: () => save("cahier"), fluence: state.fluence, saveFluence: () => save("fluence") });
+const ctxMontage = (imprimer) => ({ imprimer, eleves: elevesClasse(), esc, decks: state.decks, saveDecks: () => save("decks"), cahier: state.cahier, saveCahier: () => save("cahier"), fluence: state.fluence, saveFluence: () => save("fluence") });
 function viewOutil(id) {
   const o = OUTILS.find((x) => x.id === id);
   if (!o) return notFound();
@@ -1703,7 +1779,7 @@ async function viewGenerateur(id) {
   const prev = $("#preview");
   const draw = () => {
     let pages;
-    try { pages = g.render(p, { rnd: seeded(seed), esc, eleves: state.eleves, xRatio: ratio }); }
+    try { pages = g.render(p, { rnd: seeded(seed), esc, eleves: elevesClasse(), xRatio: ratio }); }
     catch (err) { pages = [`<div class="page"><p>Impossible de générer cette fiche (${esc(err.message)}).</p></div>`]; }
     prev.innerHTML = pages.map((h) => `<div class="page-wrap">${h}</div>`).join("") + (pages.length > 1 ? `<p class="hint center">${pages.length} pages</p>` : "");
     fit();
@@ -2073,7 +2149,7 @@ function viewJournal(dateISO) {
   const J = (state.journal[date] ??= { creneaux: {}, notes: "" });
   const perso = !!J.slots;
   const app_ = state.appel[date];
-  const absents = app_ ? state.eleves.filter((e) => app_.matin?.[e.id] === "A" || app_.aprem?.[e.id] === "A") : [];
+  const absents = app_ ? elevesClasse().filter((e) => app_.matin?.[e.id] === "A" || app_.aprem?.[e.id] === "A") : [];
   const fichesDuJour = state.fiches.filter((f) => f.date === date);
   const ficheOpts = (sel, disc) => {
     const list = [...state.fiches].sort((a, b) => (b.discipline === disc) - (a.discipline === disc));
@@ -2121,7 +2197,7 @@ function viewJournal(dateISO) {
         ${ip.type === "absent" ? `<a class="pill" href="#/partager/${date}">${picto("users")} Lien pour le remplaçant</a>` : ""}<button class="link no-print" id="ipRm">Retirer</button></div>` : ""}
       ${(() => { const L = progressionSemaine(date); if (!L.length) return "";
         return `<details class="jt-prog no-print"><summary>${picto("calendar-days")} Prévu cette semaine dans tes progressions (${L.filter((x) => !x.note).length})</summary><ul>${L.map((x) => `<li><a href="#/programmations/${x.p.id}/progression" data-progper="${x.p.id}:${x.pi}"><b>${esc(x.p.discipline)}</b></a> · ${x.note ? `<i>${esc(x.note)}</i>` : `${esc(x.s.titre)} — ${esc(x.titre)}`}</li>`).join("")}</ul></details>`; })()}
-      <div class="journal-meta">${state.eleves.length ? `<a href="#/appel/${date}" class="chip-link">${picto("users")} ${app_ ? `${state.eleves.length - absents.length} présent(s), ${absents.length} absent(s)${absents.length ? " : " + absents.map((e) => esc(e.prenom)).join(", ") : ""}` : "Faire l'appel"}</a>` : ""}</div>
+      <div class="journal-meta">${elevesClasse().length ? `<a href="#/appel/${date}" class="chip-link">${picto("users")} ${app_ ? `${elevesClasse().length - absents.length} présent(s), ${absents.length} absent(s)${absents.length ? " : " + absents.map((e) => esc(e.prenom)).join(", ") : ""}` : "Faire l'appel"}</a>` : ""}</div>
       ${Object.keys(sugg).length > 1 ? `<p class="hint jt-source no-print">${picto("calendar-days")} ${Object.keys(sugg).length} séances de tes progressions sont prévues cette semaine pour ce jour. <button class="link" id="toutRemplir">Tout remplir</button></p>` : ""}
       ${slots.length || perso ? `<p class="hint jt-source no-print">${perso
         ? `${picto("pencil")} Horaires adaptés pour ce jour seulement. Touche un horaire pour le modifier. <button class="link" id="reset">Reprendre l'emploi du temps</button>`
@@ -2257,13 +2333,13 @@ function semaineHTML(date) {
 function viewAppel(dateISO) {
   const date = dateISO || isoLocal(new Date());
   if (!dateISO) { location.replace(`#/appel/${date}`); return; }
-  if (!state.eleves.length) { app.innerHTML = `<div class="empty"><span>${ico("sec-eleves")}</span><p>Ajoute d'abord tes élèves.</p><a class="primary btn" href="#/classe">Mes élèves</a></div>`; return; }
+  if (!elevesClasse().length) { app.innerHTML = `<div class="empty"><span>${ico("sec-eleves")}</span><p>Ajoute d'abord tes élèves.</p><a class="primary btn" href="#/classe">Mes élèves</a></div>`; return; }
   let demi = new Date().getHours() >= 12 && date === isoLocal(new Date()) ? "aprem" : "matin";
   const A = () => (state.appel[date] ??= { matin: {}, aprem: {}, cantine: {} });
   const draw = () => {
     const a = state.appel[date] ?? { matin: {}, aprem: {}, cantine: {} };
-    const abs = state.eleves.filter((e) => a[demi][e.id] === "A").length, ret = state.eleves.filter((e) => a[demi][e.id] === "R").length;
-    const cant = state.eleves.filter((e) => a.cantine[e.id]).length;
+    const abs = elevesClasse().filter((e) => a[demi][e.id] === "A").length, ret = elevesClasse().filter((e) => a[demi][e.id] === "R").length;
+    const cant = elevesClasse().filter((e) => a.cantine[e.id]).length;
     app.innerHTML = `
       <div class="toolbar">
         <a class="round-btn ghost" href="#/appel/${addDays(date, -1)}" aria-label="Jour précédent">‹</a>
@@ -2272,9 +2348,9 @@ function viewAppel(dateISO) {
         <div class="seg"><button data-demi="matin" class="${demi === "matin" ? "on" : ""}">${picto("sun")} Matin</button><button data-demi="aprem" class="${demi === "aprem" ? "on" : ""}">${picto("cloud-sun")} Après-midi</button></div>
         <a class="pill" href="#/appel/bilan">Bilan du mois</a>
       </div>
-      <div class="appel-sum"><span class="ok">${picto("circle-check")} ${state.eleves.length - abs} présent(s)</span><span class="ko">${picto("circle-x")} ${abs} absent(s)</span>${ret ? `<span class="late">${picto("alarm-clock")} ${ret} retard(s)</span>` : ""}<span class="cant">${picto("utensils")} ${cant} à la cantine</span></div>
+      <div class="appel-sum"><span class="ok">${picto("circle-check")} ${elevesClasse().length - abs} présent(s)</span><span class="ko">${picto("circle-x")} ${abs} absent(s)</span>${ret ? `<span class="late">${picto("alarm-clock")} ${ret} retard(s)</span>` : ""}<span class="cant">${picto("utensils")} ${cant} à la cantine</span></div>
       <p class="hint">Touche un prénom pour passer de présent à absent, puis en retard. Touche ${picto("utensils")} pour la cantine.</p>
-      <div class="appel-grid">${state.eleves.map((e) => { const v = a[demi][e.id] ?? "P";
+      <div class="appel-grid">${elevesClasse().map((e) => { const v = a[demi][e.id] ?? "P";
         return `<div class="appel-card s-${v}"><button class="appel-name" data-e="${e.id}"><span class="appel-ico">${v === "A" ? picto("circle-x") : v === "R" ? picto("alarm-clock") : picto("circle-check")}</span>${esc(e.prenom)}</button><button class="appel-cant ${a.cantine[e.id] ? "on" : ""}" data-c="${e.id}" aria-label="Cantine ${esc(e.prenom)}">${picto("utensils")}</button></div>`; }).join("")}</div>`;
     $("#dp").onchange = (ev) => { if (ev.target.value) location.hash = `#/appel/${ev.target.value}`; };
   };
@@ -2292,7 +2368,7 @@ function viewAppelBilan() {
   let ym = state.reglages._bilanMois ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   const draw = () => {
     const jours = Object.keys(state.appel).filter((d) => d.startsWith(ym)).sort();
-    const rows = state.eleves.map((e) => {
+    const rows = elevesClasse().map((e) => {
       let a = 0, r = 0, c = 0;
       for (const d of jours) { const x = state.appel[d]; for (const k of ["matin", "aprem"]) { if (x[k]?.[e.id] === "A") a++; if (x[k]?.[e.id] === "R") r++; } if (x.cantine?.[e.id]) c++; }
       return { e, a, r, c };
@@ -2402,7 +2478,7 @@ function viewFicheEleve(el, onglets) {
     const bilans = [...f.bilans].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
     app.innerHTML = `
     <div class="toolbar no-print"><a class="pill" href="#/classe">← Mes élèves</a>${onglets}<button class="ghost" onclick="print()">${picto("printer")} Imprimer la fiche</button>${boutonPdf()}</div>
-    <p class="notice no-print">${picto("lock")} <b>Informations sensibles.</b> Cette fiche reste sur cet appareil : elle n'est jamais envoyée sur le serveur ni synchronisée. Elle figure en revanche dans le fichier de sauvegarde que tu exportes : range-le en lieu sûr. Note ce qui sert en classe plutôt que des diagnostics détaillés, et évite d'afficher cette page au tableau.</p>
+    <p class="notice no-print">${picto("lock")} <b>Informations sensibles.</b> ${compte.configure() ? "Avec un compte, cette fiche est synchronisée entre tes appareils, comme le reste de tes données. " : ""}Elle figure aussi dans le fichier de sauvegarde que tu exportes : range-le en lieu sûr. Note ce qui sert en classe plutôt que des diagnostics détaillés, et évite d'afficher cette page au tableau.</p>
     <div class="sheet fiche-eleve">
       <h2>${esc(el.prenom)} <span class="hint print-only">· fiche élève, confidentiel</span></h2>
       <h3>Dispositifs</h3>
@@ -2839,7 +2915,8 @@ async function viewBienvenue(codePre) {
         <a href="#/aide" data-bv="go"><span>${ico("aide")}</span><b>Projeter au tableau</b><small>Brancher le vidéoprojecteur, pas à pas.</small></a>
       </div>
       <p class="hint">Une idée, un bug, un outil qui manque ? <b>Moi › ${picto("message-circle")} Donner mon avis</b>.</p>
-      <div class="bv-nav"><button class="ghost" data-bv="prec">Retour</button><button class="primary big" data-bv="fin">Commencer</button></div>`,
+      <div class="bv-visite"><span>${picto("pointer")}</span><div><b>Visite rapide</b><small>Un petit tour de l'app en 1 minute : où trouver chaque chose.</small></div><button class="primary" data-bv="visite">Lancer la visite</button></div>
+      <div class="bv-nav"><button class="ghost" data-bv="prec">Retour</button><button class="ghost big" data-bv="fin">Commencer sans visite</button></div>`,
   };
 
   let vue = null; // écran du compte affiché hors étapes (créer, connexion, liaison entrante)
@@ -2884,6 +2961,7 @@ async function viewBienvenue(codePre) {
     if (a === "prec") { vue = null; aller(-1); return dessiner(); }
     if (a === "suiv" || a === "passer") { if (a === "suiv") await garderClasse(); vue = null; aller(1); return dessiner(); }
     if (a === "fin") fin();
+    if (a === "visite") { fin(); setTimeout(visiteApp, 600); }
   };
   dessiner();
 }
@@ -3048,7 +3126,7 @@ function resultatsParCompetence(discipline) {
   for (const ev of evs) ev.items.forEach((it, k) => {
     const key = it.compId || "t:" + (it.texte || "").trim().toLowerCase();
     if (!comps.has(key)) comps.set(key, { key, texte: itemText(it), discipline: ev.discipline || "Autre", domaine: domaineItem(it), res: {} });
-    for (const el of state.eleves) { const v = ev.resultats[el.id]?.[k]; if (v) comps.get(key).res[el.id] = { code: v, ev }; }
+    for (const el of elevesClasse()) { const v = ev.resultats[el.id]?.[k]; if (v) comps.get(key).res[el.id] = { code: v, ev }; }
   });
   return [...comps.values()];
 }
@@ -3077,12 +3155,12 @@ function viewComportement(dateArg) {
   const today = isoLocal(new Date());
   const date = /^\d{4}-\d{2}-\d{2}$/.test(dateArg || "") ? dateArg : today;
   const go = (d) => { location.hash = `#/comportement/${d}`; };
-  if (!state.eleves.length) { app.innerHTML = vide(ico("sec-eleves"), "Ajoute d'abord tes élèves.", `<a class="primary btn" href="#/classe">Mes élèves</a>`); return; }
+  if (!elevesClasse().length) { app.innerHTML = vide(ico("sec-eleves"), "Ajoute d'abord tes élèves.", `<a class="primary btn" href="#/classe">Mes élèves</a>`); return; }
   const lundi = lundiDe(date), jours = [0, 1, 2, 3, 4].map((i) => addDays(lundi, i));
   const chip = (c) => `<button class="cp-chip ${c.signe === "+" ? "pos" : "neg"}" data-rmc="${c.id}" title="${esc(c.note || "")} (toucher pour supprimer)">${c.signe === "+" ? picto("thumbs-up") : picto("thumbs-down")} ${esc(c.cat || "Autre")}${c.note ? " ✎" : ""}</button>`;
   const compte = (l) => { const p = l.filter((c) => c.signe === "+").length, n = l.length - p; return `${p ? `<span class="cp-p">+${p}</span>` : ""}${n ? `<span class="cp-n">−${n}</span>` : ""}`; };
   app.innerHTML = `
-    <p class="intro no-print">Note en un geste ce qui va bien et ce qui ne va pas. L'historique de chaque élève est dans sa page (onglet Comportement), avec un bilan à imprimer pour les parents. Tout reste sur cet appareil.</p>
+    <p class="intro no-print">Note en un geste ce qui va bien et ce qui ne va pas. L'historique de chaque élève est dans sa page (onglet Comportement), avec un bilan à imprimer pour les parents.</p>
     <div class="toolbar no-print">
       <div class="seg"><button data-vue="jour" class="${vueCompo === "jour" ? "on" : ""}">Jour</button><button data-vue="semaine" class="${vueCompo === "semaine" ? "on" : ""}">Semaine</button></div>
       <span class="grow"></span>
@@ -3091,12 +3169,12 @@ function viewComportement(dateArg) {
       <button class="ghost small" data-go="${addDays(date, vueCompo === "jour" ? 1 : 7)}" aria-label="Suivant">${picto("play")}</button>
       ${date !== today ? `<button class="ghost small" data-go="${today}">Aujourd'hui</button>` : ""}
     </div>
-    ${vueCompo === "jour" ? `<div class="cp-grille">${state.eleves.map((e) => { const l = compoDu(date, e.id); return `
+    ${vueCompo === "jour" ? `<div class="cp-grille">${elevesClasse().map((e) => { const l = compoDu(date, e.id); return `
       <div class="cp-carte"><div class="cp-tete"><a href="#/classe/${e.id}/comportement">${esc(e.prenom)}</a><span>${compte(l)}</span></div>
         <div class="cp-btns"><button class="cp-plus" data-note="${e.id}:+" aria-label="Positif">${picto("thumbs-up")}</button><button class="cp-moins" data-note="${e.id}:-" aria-label="À améliorer">${picto("thumbs-down")}</button></div>
         ${l.length ? `<div class="cp-chips">${l.map(chip).join("")}</div>` : ""}</div>`; }).join("")}</div>`
     : `<div class="suivi-wrap"><table class="suivi cp-sem"><thead><tr><th>Élève</th>${jours.map((j) => `<th><button class="ghost small" data-jour="${j}">${esc(capit(new Date(j + "T12:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" })))}</button></th>`).join("")}<th>Semaine</th></tr></thead>
-      <tbody>${state.eleves.map((e) => `<tr><th><a href="#/classe/${e.id}/comportement">${esc(e.prenom)}</a></th>${jours.map((j) => `<td>${compte(compoDu(j, e.id))}</td>`).join("")}<td class="suivi-tot">${compte(state.comportement.filter((c) => c.el === e.id && c.date >= lundi && c.date <= addDays(lundi, 6)))}</td></tr>`).join("")}</tbody></table></div>`}`;
+      <tbody>${elevesClasse().map((e) => `<tr><th><a href="#/classe/${e.id}/comportement">${esc(e.prenom)}</a></th>${jours.map((j) => `<td>${compte(compoDu(j, e.id))}</td>`).join("")}<td class="suivi-tot">${compte(state.comportement.filter((c) => c.el === e.id && c.date >= lundi && c.date <= addDays(lundi, 6)))}</td></tr>`).join("")}</tbody></table></div>`}`;
   app.onclick = (ev) => {
     const t = ev.target.closest("button"); if (!t) return;
     if (t.dataset.vue) { vueCompo = t.dataset.vue; viewComportement(date); }
@@ -3147,7 +3225,7 @@ function viewApcList() {
   const total = liste.reduce((t, a) => t + (+a.duree || 0), 0);
   const nom = (id) => state.eleves.find((e) => e.id === id)?.prenom;
   app.innerHTML = `
-    <p class="intro no-print">Note chaque séance d'APC : le jour, les élèves présents, l'objectif, la compétence travaillée et les supports utilisés. Tout reste sur cet appareil.</p>
+    <p class="intro no-print">Note chaque séance d'APC : le jour, les élèves présents, l'objectif, la compétence travaillée et les supports utilisés.</p>
     <div class="toolbar no-print"><button class="primary" id="add">+ Nouvelle séance</button><span class="grow"></span><span class="hint">${liste.length} séance(s) · ${minutesTxt(total)} au total</span><button class="ghost" onclick="print()">${picto("printer")} Imprimer</button>${boutonPdf()}</div>
     <div class="list">${liste.map((a) => `
       <a class="item" href="#/apc/${a.id}"><strong>${a.date ? capit(fmtLong(a.date)) : "Date à préciser"} <span class="hint">· ${minutesTxt(+a.duree || 0)}</span></strong>
@@ -3179,7 +3257,7 @@ function viewApc(id) {
         <div class="grid2"><label>Date<input type="date" name="date" value="${esc(a.date)}"></label>
           <label>Durée (minutes)<input type="number" name="duree" min="5" step="5" value="${esc(a.duree)}"></label></div>
         <div class="label-row"><span>Élèves présents (${a.eleves.length})</span></div>
-        ${state.eleves.length ? `<div class="apc-eleves">${state.eleves.map((e) => `<button type="button" data-el="${e.id}" class="${a.eleves.includes(e.id) ? "on" : ""}">${esc(e.prenom)}</button>`).join("")}</div>` : `<p class="hint">Ajoute d'abord tes élèves dans <a href="#/classe">Mes élèves</a>.</p>`}
+        ${elevesClasse().length ? `<div class="apc-eleves">${elevesClasse().map((e) => `<button type="button" data-el="${e.id}" class="${a.eleves.includes(e.id) ? "on" : ""}">${esc(e.prenom)}</button>`).join("")}</div>` : `<p class="hint">Ajoute d'abord tes élèves dans <a href="#/classe">Mes élèves</a>.</p>`}
         <label>Objectif de la séance<input name="objectif" value="${esc(a.objectif)}" placeholder="ex. Lire plus vite les mots fréquents"></label>
         <div class="label-row"><span>Compétences travaillées</span><button type="button" class="ghost small no-print" id="addc">+ Depuis les programmes</button></div>
         ${a.compIds.length ? `<ul class="apc-comp">${a.compIds.map((c) => `<li>${esc(compById[c]?.texte ?? "(compétence inconnue)")} <button class="ghost small no-print" data-rmc="${c}" aria-label="Retirer">×</button></li>`).join("")}</ul>` : ""}
@@ -3239,7 +3317,7 @@ function carteDomaines(disc) {
   const cols = Object.keys(doms).sort((a, b) => a.localeCompare(b, "fr"));
   const cell = (c, lien) => { if (!c || !nb4(c)) return `<td class="hm-v"></td>`; const p = pctAcquis(c);
     return `<td class="hm-v" style="background:${teinte(p)}" title="${CODES.slice(1).map((x) => `${x.code} ${c[x.code]}`).join(" · ")}">${lien ? `<a href="${lien}">` : ""}<b>${p} %</b><small>${c.A + c.D}/${nb4(c)}</small>${lien ? "</a>" : ""}</td>`; };
-  const rows = state.eleves.map((el) => { const cs = cols.map((k) => doms[k][el.id]); const tot = somme4(cs.filter(Boolean));
+  const rows = elevesClasse().map((el) => { const cs = cols.map((k) => doms[k][el.id]); const tot = somme4(cs.filter(Boolean));
     return { el, cs, tot }; }).filter((r) => nb4(r.tot));
   if (!rows.length) return "";
   const clCols = cols.map((k) => somme4(Object.values(doms[k])));
@@ -3256,9 +3334,9 @@ function viewSuivi(disc) {
   app.innerHTML = `
     <p class="intro no-print">Le dernier résultat de chaque élève pour chaque compétence évaluée. Pour ajouter des résultats, crée une évaluation (elle peut porter sur n'importe quelle matière) et remplis sa grille.</p>
     <div class="toolbar no-print">${discs.length ? `<div class="seg wrap">${discs.map((x) => `<a class="${x === d ? "on" : ""} seg-link" href="#/suivi/${encodeURIComponent(x)}">${esc(x)}</a>`).join("")}</div>` : ""}<span class="grow"></span><a class="primary btn" href="#/evaluations/new">+ Évaluation</a><button class="ghost" onclick="print()">${picto("printer")} Imprimer</button>${boutonPdf()}</div>
-    ${comps.length && state.eleves.length ? carteDomaines(d) : ""}
-    ${comps.length && state.eleves.length ? `<h3 class="suivi-h">Détail par compétence</h3><div class="suivi-wrap"><table class="suivi"><thead><tr><th>Élève</th>${comps.map((c, i) => `<th title="${esc(c.texte)}"><span>${i + 1}</span></th>`).join("")}<th>Acquis</th></tr></thead>
-      <tbody>${state.eleves.map((el) => { const vals = comps.map((c) => c.res[el.id]); const ok = vals.filter((v) => v && (v.code === "A" || v.code === "D")).length, n = vals.filter(Boolean).length;
+    ${comps.length && elevesClasse().length ? carteDomaines(d) : ""}
+    ${comps.length && elevesClasse().length ? `<h3 class="suivi-h">Détail par compétence</h3><div class="suivi-wrap"><table class="suivi"><thead><tr><th>Élève</th>${comps.map((c, i) => `<th title="${esc(c.texte)}"><span>${i + 1}</span></th>`).join("")}<th>Acquis</th></tr></thead>
+      <tbody>${elevesClasse().map((el) => { const vals = comps.map((c) => c.res[el.id]); const ok = vals.filter((v) => v && (v.code === "A" || v.code === "D")).length, n = vals.filter(Boolean).length;
         return `<tr><th><a href="#/classe/${el.id}">${esc(el.prenom)}</a></th>${vals.map((v) => `<td>${v ? `<a class="res r-${v.code}" href="#/evaluations/${v.ev.id}" title="${esc(v.ev.titre)}">${v.code}</a>` : ""}</td>`).join("")}<td class="suivi-tot">${n ? `${ok}/${n}` : ""}</td></tr>`; }).join("")}</tbody></table></div>
       <ol class="suivi-legend">${comps.map((c) => `<li>${esc(c.texte)}</li>`).join("")}</ol>
       <p class="hint">${CODES.slice(1).map((c) => `<span class="legend-dot r-${c.code}"></span> ${c.code} : ${c.label}`).join(" &nbsp; ")}. « Acquis » = atteint ou dépassé.</p>` : d ? `<p class="hint">Aucun résultat saisi en ${esc(d)}.</p>` : vide(ico("resultats"), "Les résultats apparaissent ici dès qu'une évaluation a des résultats saisis.")}`;
@@ -3600,7 +3678,7 @@ async function viewRessource(id) {
 }
 
 // ---------- partager ma journée (js/partage.js) ----------
-const ctxPartage = () => ({ app, state, save, esc, $, $$, fmtLong, fmtCourt, capit, addDays, isoLocal, JOURS_JS, prochainJourClasse, compte, qrcode, creneauxDuJour, compById });
+const ctxPartage = () => ({ app, state, eleves: elevesClasse, save, esc, $, $$, fmtLong, fmtCourt, capit, addDays, isoLocal, JOURS_JS, prochainJourClasse, compte, qrcode, creneauxDuJour, compById });
 
 // ---------- profil de classe (niveaux, jours, zone, remplaçant·e) ----------
 // Utilisé par la carte « Pour bien démarrer » de l'accueil et par le parcours d'invitation.
@@ -3677,6 +3755,28 @@ function brancherDemarrage() {
 // ---------- navigation : 5 sections ----------
 // Chaque page appartient à une section. Le menu (PC) et la barre du bas (téléphone) n'affichent que les sections ;
 // les pages de la section active apparaissent dessous (PC) et en onglets en haut de page.
+// ---------- visite rapide de l'app (fin de l'accueil guidé, ou Moi › Revoir la visite) ----------
+// Même moteur que la visite de Mon tableau (js/visite.js). Vise le menu visible : barre latérale (PC) ou barre du bas (téléphone).
+function visiteApp() {
+  if (document.querySelector(".vg")) return;
+  if (!/^#\/?(accueil)?$/.test(location.hash || "#/")) { location.hash = "#/accueil"; setTimeout(visiteApp, 500); return; }
+  // Le menu latéral existe aussi sur téléphone (replié hors de l'écran) : on prend le lien réellement à l'écran.
+  const aLecran = (el) => { const r = el.getBoundingClientRect(); return r.width > 2 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight; };
+  const nav = (page) => () => [...document.querySelectorAll(`#sidebar a[href="#/${page}"], #tabbar a[href="#/${page}"]`)].find(aLecran) ?? null;
+  const ici = (sel) => () => { const el = document.querySelector(sel); if (el && !aLecran(el)) el.scrollIntoView({ block: "center" }); return el; };
+  lancerVisite([
+    { icone: ico("bienvenue"), titre: "Petit tour de BagaSchool", texte: "L'app est rangée en 5 parties. Voici où trouver chaque chose." },
+    { cible: nav("accueil"), icone: ico("sec-aujourdhui"), titre: "Aujourd'hui", texte: "Ta journée de classe : le cahier journal, l'appel et la cantine, les devoirs. C'est la page qui s'ouvre au lancement." },
+    { cible: ici(".home-grid .panel"), icone: picto("calendar-days"), titre: "Ta journée", texte: "Les créneaux du jour s'affichent ici, d'après ton emploi du temps. Celui en cours est mis en avant." },
+    { cible: nav("outils"), icone: ico("sec-tableau"), titre: "Au tableau", texte: "Les outils à projeter (minuteur, rituels, calcul posé, jeux…) et Mon tableau, pour composer ton écran avec plusieurs outils." },
+    { cible: nav("preparer"), icone: ico("sec-preparer"), titre: "Préparer", texte: "Programmations, emploi du temps, fiches de préparation et exercices à imprimer." },
+    { cible: nav("classe"), icone: ico("sec-eleves"), titre: "Mes élèves", texte: "La liste de ta classe, les évaluations, les résultats, le comportement et les APC." },
+    { cible: nav("moi"), icone: ico("sec-moi"), titre: "Moi", texte: "Tes réglages et ton compte, le lien avec ton autre appareil, le calendrier, et le bouton pour donner ton avis." },
+    { cible: ici("#syncDot:not([hidden])"), icone: picto("refresh-cw"), titre: "Synchronisation", texte: "Ce point est vert quand tes données sont à jour dans ton compte. Orange : hors ligne, l'envoi se fera au retour du réseau." },
+    { icone: ico("fete"), titre: "À toi de jouer", texte: "Tu peux revoir cette visite quand tu veux : Moi › Revoir la visite." },
+  ], { libelleFin: "Terminer" });
+}
+
 const SECTIONS = [
   { id: "aujourdhui", ico: ico("sec-aujourdhui"), nom: "Aujourd'hui", accueil: "accueil", pages: [["accueil", "Ma journée"], ["journal", "Cahier journal"], ["appel", "Appel"], ["devoirs", "Devoirs"]], aussi: ["partager"] },
   { id: "tableau", ico: ico("sec-tableau"), nom: "Au tableau", accueil: "outils", pages: [["montableau", "Mon tableau"], ["outils", "Outils"], ["ressources", "Mes documents"], ["telecommande", "Télécommande"]] },
@@ -3703,6 +3803,16 @@ function majNavigation(page, id) {
     const seg = sn.firstChild, on = seg.querySelector(".on"); if (on) seg.scrollLeft = on.offsetLeft - 16;
   } else { sn.hidden = true; sn.innerHTML = ""; }
 }
+// Choix de la classe dans la barre du haut, seulement quand il y en a plusieurs et sur les pages qui en dépendent.
+const PAGES_SANS_CLASSE = new Set(["classe", "bienvenue", "connexion", "inscription", "lier", "admin", "voir", "montableau", "preparer", "programmations", "edt", "fiches", "moi", "remplacements", "calendrier", "competences", "reglages", "aide", "ressources", "telecommande"]);
+function majClasseSel(page) {
+  const box = $("#classeSel"), l = classes();
+  box.hidden = l.length < 2 || PAGES_SANS_CLASSE.has(page);
+  if (box.hidden) return;
+  const sel = box.querySelector("select"), cl = classeActive();
+  sel.innerHTML = l.map((c) => `<option value="${c.id}" ${c.id === cl.id ? "selected" : ""}>${esc(c.nom)}</option>`).join("");
+  sel.onchange = () => choisirClasse(sel.value);
+}
 // Pages d'accueil de section, en grandes cartes.
 const bigCard = (href, ico, nom, desc, couleur, n) => `<a class="big-card" href="${href}" style="--tile:${couleur}"><span class="ic">${ico}</span><span><b>${esc(nom)}</b><span class="d">${esc(desc)}</span></span>${n ? `<span class="n">${n}</span>` : ""}</a>`;
 function viewPreparer() {
@@ -3722,9 +3832,11 @@ function viewMoi() {
       ${bigCard("#/reglages", ico("reglages"), "Réglages et compte", "Compte, synchro, sauvegarde, zone", "#e6f7e3")}
       ${compte.configure() ? bigCard("#/lier", ico("telecommande"), "Lier un appareil", "Ordinateur et téléphone, par QR code", "#e9e4ff") : ""}
       ${bigCard("#/aide", ico("aide"), "Installer et projeter", "Ordinateur, téléphone, TBI", "#fff0c2")}
+      <button type="button" class="big-card" id="moiVisite" style="--tile:#e3f4ff"><span class="ic">${ico("bienvenue")}</span><span><b>Revoir la visite</b><span class="d">Un petit tour de l'app en 1 minute</span></span></button>
       ${compte.configure() ? `<button type="button" class="big-card" id="moiAvis" style="--tile:#ffe3c7"><span class="ic">${ico("avis")}</span><span><b>Donner mon avis</b><span class="d">Un bug, une idée, une question</span></span></button>` : ""}
     </div>`;
   $("#moiAvis")?.addEventListener("click", ouvrirAvis);
+  $("#moiVisite")?.addEventListener("click", visiteApp);
 }
 
 // ---------- routeur ----------
@@ -3744,6 +3856,7 @@ function route(doux = false) {
   if (id === "new" && name === "evaluations") { location.replace(`#/evaluations/${newEval().id}`); return; }
   setTitle(TITLES[name] ?? "");
   majNavigation(name, id);
+  majClasseSel(name);
   document.body.classList.remove("nav-open");
   window.scrollTo(0, doux ? y : 0);
   const views = {

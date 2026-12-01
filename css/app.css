@@ -353,8 +353,25 @@ th{background:#fbf8f4;font-size:14px}
 .res{min-width:48px;border-radius:10px;background:#f4f1fb;padding:6px 4px;min-height:38px}
 .r-NA{background:#ffc9c9}.r-PA{background:#ffe3a3}.r-A{background:#c9ecd4}.r-D{background:#b9dcff}
 .legend{font-size:14px;color:var(--muted)}
-.pupils{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
-.pupils li{display:flex;gap:4px}
+/* Mes élèves : une ligne par élève (v0.58), recherche, classes */
+.pupils{list-style:none;padding:0;margin:10px 0 0;display:flex;flex-direction:column;gap:6px;max-width:760px}
+.pupils li{display:flex;gap:6px;align-items:center;background:#fff;border-radius:var(--r-sm);padding:4px 4px 4px 6px;box-shadow:var(--shadow)}
+.pupils li[hidden]{display:none}
+.pupils li>input{flex:1;min-width:0;border-color:transparent;padding:8px 10px}
+.pupils li>input:hover,.pupils li>input:focus{border-color:var(--line)}
+.pupils li>select{width:auto;max-width:170px;font-size:14px;padding:6px 8px;color:var(--muted)}
+.pupils li .btn{flex:none;white-space:nowrap}
+.pupil-rm{flex:none;min-width:38px;padding:6px;color:var(--muted)}
+.pupils-search{display:flex;align-items:center;gap:8px;max-width:760px;margin-top:12px;position:relative}
+.pupils-search .pi{position:absolute;left:12px;color:var(--muted)}
+.pupils-search input{padding-left:38px}
+.classes-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:10px}
+.classes-bar .cl-nom{font-size:17px;display:inline-flex;align-items:center;gap:6px}
+.classes-bar .cl-n{font-size:12px;background:#ece8fa;border-radius:10px;padding:0 7px;color:var(--muted)}
+.classes-bar .seg button.on .cl-n{background:#e9e4ff;color:var(--primary)}
+.classe-sel{margin-left:auto;flex:none}.classe-sel[hidden]{display:none}
+.classe-sel select{width:auto;max-width:42vw;padding:6px 10px;font-weight:700;font-size:15px;background:#f4f1fb;border-color:transparent}
+@media (max-width:600px){.pupils li>select{max-width:104px}.pupils li .btn{padding:6px 8px}.classes-bar .lbl{display:none}.classes-bar button.small{min-width:38px;padding:6px 9px}.pupils-add{flex-direction:column;align-items:stretch}}
 /* ----- compétences ----- */
 .comp-list{max-height:55vh;overflow:auto;border:2px solid var(--line);border-radius:var(--r-sm);padding:4px 10px;margin-top:8px}
 .comp-head{font-size:13px;font-weight:800;color:var(--primary);margin:14px 0 4px}
@@ -623,7 +640,6 @@ a.pill{text-decoration:none;color:inherit}
 .model .hint{font-size:13px}.model-row{display:flex;gap:6px;align-items:center}.model-row .model{flex:1}
 .src-list{margin:8px 0;padding-left:18px}.src-list li{margin:4px 0}
 .tag-perso{font-size:11px;background:#ffe3a3;border-radius:8px;padding:1px 6px;font-weight:800}
-.pupils li .pill{text-decoration:none;color:var(--ink);font-weight:700;padding:6px 12px}
 /* Jeux */
 .deck-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;width:100%;margin-top:12px}
 .deck{display:flex;gap:6px;align-items:stretch}
@@ -1161,6 +1177,10 @@ body[data-view=bienvenue] main{margin-left:0!important}
 .bv-opt.prim span{background:#ffffff2e;color:#fff}
 .bv-opt.prim small{color:#ffffffd0}
 .bv-sans{margin-top:4px}
+.bv-visite{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--primary-soft);border-radius:16px;padding:12px 14px;margin:14px 0 4px}
+.bv-visite>span{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:#fff;color:var(--primary)}
+.bv-visite>div{flex:1;min-width:180px;display:flex;flex-direction:column}
+.bv-visite small{color:var(--muted)}
 .li-grille{display:grid;grid-template-columns:minmax(0,260px) 1fr;gap:18px;align-items:center;margin:10px 0}
 .li-qr-bloc{text-align:center}
 .li-qr{width:100%;min-height:200px;margin:0 auto;box-shadow:0 0 0 2px var(--line)}
