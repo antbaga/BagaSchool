@@ -38,7 +38,7 @@ import { picto } from "./pictos.js";
 import { viewMonTableau } from "./montableau.js";
 import { panneauLiaison, scanner, viewLier, autreAppareil } from "./liaison.js";
 
-export const VERSION = "0.52.3";
+export const VERSION = "0.53";
 
 // ---------- état ----------
 let state = {};

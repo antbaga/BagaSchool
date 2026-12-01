@@ -1,6 +1,7 @@
 // Petits pictos d'interface (boutons, libellés) : icônes Lucide v1.84 (licence ISC, https://lucide.dev),
 // en SVG trait, couleur du texte (currentColor). Les grands logos illustrés sont dans icones.js.
 const P = {
+  "contrast": `<circle cx="12" cy="12" r="10"/><path d="M12 18a6 6 0 0 0 0-12v12z"/>`,
   "layout-dashboard": `<rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>`,
   "columns-2": `<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 3v18"/>`,
   "rows-2": `<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 12h18"/>`,
