@@ -69,7 +69,7 @@ export function panneauLiaison(el, ctx, { connecte, surConnecte } = {}) {
     if (g !== gen || !vivant()) return;
     box.innerHTML = svgQR(ctx, lienCode(code));
     fin = Date.now() + DUREE;
-    let tour = 0;
+    let tour = 0, echecs = 0;
     timer = setInterval(async () => {
       if (!vivant() || g !== gen) return clearInterval(timer);
       const reste = Math.max(0, Math.round((fin - Date.now()) / 1000));
@@ -98,7 +98,11 @@ export function panneauLiaison(el, ctx, { connecte, surConnecte } = {}) {
           await ctx.lancerSync();
           surConnecte?.();
         }
-      } catch (e) { if (!connecte) { clearInterval(timer); msg(ctx.compte.messageErreur(e)); } }
+        echecs = 0;
+      } catch (e) {
+        // Un code utilisé ou expiré est définitif ; une erreur réseau ou serveur passagère, on réessaie.
+        if (!connecte && (/LIAISON_(utilise|expire)/.test(e?.message) || ++echecs >= 5)) { clearInterval(timer); msg(ctx.compte.messageErreur(e)); }
+      }
     }, 1000);
   }
 
