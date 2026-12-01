@@ -37,8 +37,9 @@ import { initInstallation, estInstallee, contenuInstallation, lancerInstallation
 import { picto } from "./pictos.js";
 import { viewMonTableau } from "./montableau.js";
 import { panneauLiaison, scanner, viewLier, autreAppareil } from "./liaison.js";
+import { lancerVisite } from "./visite.js";
 
-export const VERSION = "0.56";
+export const VERSION = "0.57";
 
 // ---------- état ----------
 let state = {};
@@ -2623,7 +2624,8 @@ async function viewBienvenue(codePre) {
         <a href="#/aide" data-bv="go"><span>${ico("aide")}</span><b>Projeter au tableau</b><small>Brancher le vidéoprojecteur, pas à pas.</small></a>
       </div>
       <p class="hint">Une idée, un bug, un outil qui manque ? <b>Moi › ${picto("message-circle")} Donner mon avis</b>.</p>
-      <div class="bv-nav"><button class="ghost" data-bv="prec">Retour</button><button class="primary big" data-bv="fin">Commencer</button></div>`,
+      <div class="bv-visite"><span>${picto("pointer")}</span><div><b>Visite rapide</b><small>Un petit tour de l'app en 1 minute : où trouver chaque chose.</small></div><button class="primary" data-bv="visite">Lancer la visite</button></div>
+      <div class="bv-nav"><button class="ghost" data-bv="prec">Retour</button><button class="ghost big" data-bv="fin">Commencer sans visite</button></div>`,
   };
 
   let vue = null; // écran du compte affiché hors étapes (créer, connexion, liaison entrante)
@@ -2668,6 +2670,7 @@ async function viewBienvenue(codePre) {
     if (a === "prec") { vue = null; aller(-1); return dessiner(); }
     if (a === "suiv" || a === "passer") { if (a === "suiv") await garderClasse(); vue = null; aller(1); return dessiner(); }
     if (a === "fin") fin();
+    if (a === "visite") { fin(); setTimeout(visiteApp, 600); }
   };
   dessiner();
 }
@@ -3461,6 +3464,28 @@ function brancherDemarrage() {
 // ---------- navigation : 5 sections ----------
 // Chaque page appartient à une section. Le menu (PC) et la barre du bas (téléphone) n'affichent que les sections ;
 // les pages de la section active apparaissent dessous (PC) et en onglets en haut de page.
+// ---------- visite rapide de l'app (fin de l'accueil guidé, ou Moi › Revoir la visite) ----------
+// Même moteur que la visite de Mon tableau (js/visite.js). Vise le menu visible : barre latérale (PC) ou barre du bas (téléphone).
+function visiteApp() {
+  if (document.querySelector(".vg")) return;
+  if (!/^#\/?(accueil)?$/.test(location.hash || "#/")) { location.hash = "#/accueil"; setTimeout(visiteApp, 500); return; }
+  // Le menu latéral existe aussi sur téléphone (replié hors de l'écran) : on prend le lien réellement à l'écran.
+  const aLecran = (el) => { const r = el.getBoundingClientRect(); return r.width > 2 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight; };
+  const nav = (page) => () => [...document.querySelectorAll(`#sidebar a[href="#/${page}"], #tabbar a[href="#/${page}"]`)].find(aLecran) ?? null;
+  const ici = (sel) => () => { const el = document.querySelector(sel); if (el && !aLecran(el)) el.scrollIntoView({ block: "center" }); return el; };
+  lancerVisite([
+    { icone: ico("bienvenue"), titre: "Petit tour de BagaSchool", texte: "L'app est rangée en 5 parties. Voici où trouver chaque chose." },
+    { cible: nav("accueil"), icone: ico("sec-aujourdhui"), titre: "Aujourd'hui", texte: "Ta journée de classe : le cahier journal, l'appel et la cantine, les devoirs. C'est la page qui s'ouvre au lancement." },
+    { cible: ici(".home-grid .panel"), icone: picto("calendar-days"), titre: "Ta journée", texte: "Les créneaux du jour s'affichent ici, d'après ton emploi du temps. Celui en cours est mis en avant." },
+    { cible: nav("outils"), icone: ico("sec-tableau"), titre: "Au tableau", texte: "Les outils à projeter (minuteur, rituels, calcul posé, jeux…) et Mon tableau, pour composer ton écran avec plusieurs outils." },
+    { cible: nav("preparer"), icone: ico("sec-preparer"), titre: "Préparer", texte: "Programmations, emploi du temps, fiches de préparation et exercices à imprimer." },
+    { cible: nav("classe"), icone: ico("sec-eleves"), titre: "Mes élèves", texte: "La liste de ta classe, les évaluations, les résultats, le comportement et les APC." },
+    { cible: nav("moi"), icone: ico("sec-moi"), titre: "Moi", texte: "Tes réglages et ton compte, le lien avec ton autre appareil, le calendrier, et le bouton pour donner ton avis." },
+    { cible: ici("#syncDot:not([hidden])"), icone: picto("refresh-cw"), titre: "Synchronisation", texte: "Ce point est vert quand tes données sont à jour dans ton compte. Orange : hors ligne, l'envoi se fera au retour du réseau." },
+    { icone: ico("fete"), titre: "À toi de jouer", texte: "Tu peux revoir cette visite quand tu veux : Moi › Revoir la visite." },
+  ], { libelleFin: "Terminer" });
+}
+
 const SECTIONS = [
   { id: "aujourdhui", ico: ico("sec-aujourdhui"), nom: "Aujourd'hui", accueil: "accueil", pages: [["accueil", "Ma journée"], ["journal", "Cahier journal"], ["appel", "Appel"], ["devoirs", "Devoirs"]], aussi: ["partager"] },
   { id: "tableau", ico: ico("sec-tableau"), nom: "Au tableau", accueil: "outils", pages: [["montableau", "Mon tableau"], ["outils", "Outils"], ["ressources", "Mes documents"], ["telecommande", "Télécommande"]] },
@@ -3506,9 +3531,11 @@ function viewMoi() {
       ${bigCard("#/reglages", ico("reglages"), "Réglages et compte", "Compte, synchro, sauvegarde, zone", "#e6f7e3")}
       ${compte.configure() ? bigCard("#/lier", ico("telecommande"), "Lier un appareil", "Ordinateur et téléphone, par QR code", "#e9e4ff") : ""}
       ${bigCard("#/aide", ico("aide"), "Installer et projeter", "Ordinateur, téléphone, TBI", "#fff0c2")}
+      <button type="button" class="big-card" id="moiVisite" style="--tile:#e3f4ff"><span class="ic">${ico("bienvenue")}</span><span><b>Revoir la visite</b><span class="d">Un petit tour de l'app en 1 minute</span></span></button>
       ${compte.configure() ? `<button type="button" class="big-card" id="moiAvis" style="--tile:#ffe3c7"><span class="ic">${ico("avis")}</span><span><b>Donner mon avis</b><span class="d">Un bug, une idée, une question</span></span></button>` : ""}
     </div>`;
   $("#moiAvis")?.addEventListener("click", ouvrirAvis);
+  $("#moiVisite")?.addEventListener("click", visiteApp);
 }
 
 // ---------- routeur ----------
