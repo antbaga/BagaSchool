@@ -39,7 +39,7 @@ import { viewMonTableau } from "./montableau.js";
 import { panneauLiaison, scanner, viewLier, autreAppareil } from "./liaison.js";
 import { lancerVisite } from "./visite.js";
 
-export const VERSION = "0.56";
+export const VERSION = "0.57";
 
 // ---------- état ----------
 let state = {};
