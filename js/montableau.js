@@ -154,7 +154,8 @@ export function viewMonTableau(app, ctx) {
     for (const [id, z] of zones) if (!ids.has(id)) { demonter(z); z.el.remove(); zones.delete(id); }
     zonesEl.replaceChildren();
     if (plein) { const el = zone(trouver(t.racine, plein).n); el.style.flex = "1 1 0"; zonesEl.append(el); }
-    else zonesEl.append(construire(t.racine));
+    // la racine prend tout : une zone qui était une moitié garde sinon son flex (0.5…) et laisse un vide après une fusion
+    else { const el = construire(t.racine); el.style.flex = "1 1 0"; zonesEl.append(el); }
     if (!ids.has(actif)) actif = feuilles(t.racine)[0].id;
     majActif();
     root.querySelector("#mtNom").textContent = t.nom;
