@@ -173,17 +173,24 @@ export function viewMonTableau(app, ctx) {
   const grpSys = (ty) => flot.querySelector(`.mt-sys[data-type=${ty}]`);
   const rendreDock = () => {
     const t = tab(), affiches = new Set(feuilles(t.racine).map((f) => f.o));
-    flot.querySelectorAll(".mt-grp:not(.mt-sys)").forEach((g) => g.remove());
+    // On garde l'élément de chaque groupe d'un rendu à l'autre : il glisse vers sa nouvelle place au lieu
+    // d'être recréé (un élément neuf partait du coin de l'écran, tous les ronds semblaient se recharger).
+    const avant = new Map([...flot.querySelectorAll(".mt-grp:not(.mt-sys)")].map((x) => [x.dataset.g, x]));
+    const neufs = [];
     for (const g of t.groupes) {
       let el;
       if (g.type) { el = grpSys(g.type); el.dataset.g = g.id; }
       else {
         const ids = garder(g.outils);
         if (!ids.length) continue;
-        el = document.createElement("div");
-        el.className = "mt-grp"; el.dataset.g = g.id;
-        el.innerHTML = ids.map(outil).map((o) => `<button type="button" class="mt-ic ${affiches.has(o.id) ? "ouvert" : ""}" data-k="${o.id}" title="${esc(o.nom)}" aria-label="${esc(o.nom)}">${o.icone}${perso ? `<span class="mt-ic-x" data-retirer="${o.id}" aria-label="Retirer">${picto("x")}</span>` : ""}</button>`).join("");
-        flot.appendChild(el);
+        el = avant.get(g.id); avant.delete(g.id);
+        if (!el) { el = document.createElement("div"); el.className = "mt-grp"; el.dataset.g = g.id; el.dataset.mvIgnore = ""; flot.appendChild(el); neufs.push(el); }
+        const cle = ids.join(",") + "|" + ids.filter((i) => affiches.has(i)).join(",") + "|" + perso;
+        if (el.dataset.cle !== cle) {
+          el.dataset.cle = cle;
+          el.querySelectorAll(":scope>.mt-ic").forEach((x) => x.remove());
+          el.insertAdjacentHTML("beforeend", ids.map(outil).map((o) => `<button type="button" class="mt-ic ${affiches.has(o.id) ? "ouvert" : ""}" data-k="${o.id}" title="${esc(o.nom)}" aria-label="${esc(o.nom)}" data-mv-ignore>${o.icone}${perso ? `<span class="mt-ic-x" data-retirer="${o.id}" aria-label="Retirer">${picto("x")}</span>` : ""}</button>`).join(""));
+        }
       }
       el.dataset.bord = g.bord;
       el.classList.toggle("mt-v", VERTICAL(g.bord));
@@ -200,7 +207,11 @@ export function viewMonTableau(app, ctx) {
     const occupes = new Set(t.groupes.filter((g) => g.type || garder(g.outils).length).map((g) => g.bord));
     zonesEl.style.padding = ["haut", "droite", "bas", "gauche"].map((b) => (occupes.has(b) ? GOUTTIERE : 4) + "px").join(" ");
     root.querySelector("#mtPerso").style.top = (occupes.has("haut") ? GOUTTIERE + 8 : 12) + "px";
+    for (const x of avant.values()) x.remove();
+    // un groupe neuf apparaît directement à sa place, sans traverser l'écran
+    for (const x of neufs) x.style.transition = "none";
     positionner();
+    if (neufs.length) { void flot.offsetWidth; for (const x of neufs) x.style.transition = ""; }
   };
   // place chaque groupe le long de son bord, sans déborder de l'écran ni chevaucher son voisin
   const positionner = () => {
