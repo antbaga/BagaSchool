@@ -1772,6 +1772,10 @@ body.projection .ec-space{max-height:calc(100vh - 120px)}
 .rep-cite{display:block;font-size:12.5px;font-weight:600;color:var(--muted);font-style:italic}
 /* impression du tableau horaire */
 .ep-tableau{width:100%;height:100%;border-collapse:collapse;table-layout:fixed}
+.ep-edtbloc{flex:1;min-height:0;display:flex;flex-direction:column;gap:2mm}
+.ep-edtbloc>.ep-tableau{height:auto;flex:1 1 auto}
+.ep-tableau .ep-p{display:block;font-weight:600}
+.ep-pied{flex:none;margin:0;font-size:8.5pt;color:#6b6585}
 .ep-tableau th,.ep-tableau td{border:.35mm solid #8d87a3;padding:.8mm 1.4mm;text-align:center;vertical-align:middle;line-height:1.18}
 .ep-tableau thead th{background:#f3eff9;font-weight:900;font-size:1.02em;height:6.5mm}
 .ep-tableau tbody th{width:23mm;font-size:.78em;font-weight:800;color:#55506b;white-space:nowrap;background:#faf8fd}
