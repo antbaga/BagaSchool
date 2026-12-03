@@ -36,13 +36,15 @@ import { initAnimations, animReduites, setAnimReduites, entree } from "./anim.js
 import * as res from "./ressources.js";
 import { viewPartager, viewVoir } from "./partage.js";
 import { grilleHoraire, fusionQLM, SOURCE_HORAIRES, LIEN_HORAIRES, TOTAL_HEBDO } from "./data/horaires.js";
+import { NIVEAUX_MAT, DISCIPLINES_MAT, MOMENTS_MAT, ORGANISATIONS, MODELES_EDT_MAT, FREQUENCES_MAT, AUTRES_REPERES_MAT, SOURCE_MATERNELLE } from "./data/maternelle.js";
 import { initInstallation, estInstallee, contenuInstallation, lancerInstallation, plateforme } from "./installer.js";
 import { picto } from "./pictos.js";
 import { viewMonTableau } from "./montableau.js";
 import { panneauLiaison, scanner, viewLier, autreAppareil } from "./liaison.js";
 import { lancerVisite } from "./visite.js";
+import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 
-export const VERSION = "0.62";
+export const VERSION = "0.63";
 
 // ---------- état ----------
 let state = {};
@@ -119,7 +121,7 @@ function pickCompetences(selected, onDone, ctx = null) {
     <div class="row">
       <input type="search" id="cq" placeholder="Rechercher…">
       <select id="cn"><option value="">Tous niveaux</option>${opts(NIVEAUX.filter((n) => ALL_COMP.some((c) => c.niveau === n)), pickCompetences.niveau ?? "", null)}</select>
-      <select id="cd"><option value="">Toutes disciplines</option>${opts(DISCIPLINES.filter((d) => ALL_COMP.some((c) => c.discipline === d)), pickCompetences.disc ?? "", null)}</select>
+      <select id="cd"><option value="">Toutes disciplines</option>${opts(disciplinesPour().filter((d) => ALL_COMP.some((c) => c.discipline === d)), pickCompetences.disc ?? "", null)}</select>
     </div>
     <p class="hint">Une compétence manque ? <a href="#" id="cadd">Ajoute-la depuis le programme officiel</a>.</p>
     <div class="comp-list" id="cl"></div>
@@ -131,9 +133,9 @@ function pickCompetences(selected, onDone, ctx = null) {
       const list = ALL_COMP.filter((c) => (!n || c.niveau === n) && (!d || c.discipline === d) && (!q || (c.texte + c.sousDomaine).toLowerCase().includes(q)));
       let last = "";
       const sug = !q && suggeres.length ? `<div class="comp-head comp-sugg">${picto("sparkles")} Proposées pour cette séance</div>${suggeres.map((c) =>
-        `<label class="comp"><input type="checkbox" value="${c.id}" ${sel.has(c.id) ? "checked" : ""}> ${esc(c.texte)} <span class="hint">${esc(c.niveau)} · ${esc(c.sousDomaine)}</span></label>`).join("")}` : "";
+        `<label class="comp"><input type="checkbox" value="${c.id}" ${sel.has(c.id) ? "checked" : ""}> ${esc(c.texte)} <span class="hint">${esc(c.niveau)} · ${esc(c.sousDomaine || c.domaine)}</span></label>`).join("")}` : "";
       $("#cl", m).innerHTML = sug + list.map((c) => {
-        const head = `${c.niveau} · ${c.discipline === "Français" || c.discipline === "Mathématiques" ? "" : c.discipline + " · "}${c.domaine} · ${c.sousDomaine}`;
+        const head = [c.niveau, c.discipline === "Français" || c.discipline === "Mathématiques" ? "" : c.discipline, c.domaine, c.sousDomaine].filter(Boolean).join(" · ");
         const h = head !== last ? `<div class="comp-head">${esc(head)}</div>` : "";
         last = head;
         return `${h}<label class="comp"><input type="checkbox" value="${c.id}" ${sel.has(c.id) ? "checked" : ""}> ${esc(c.texte)}</label>`;
@@ -153,7 +155,7 @@ function pickCompetences(selected, onDone, ctx = null) {
 const compChips = (ids, removable = false) => ids.map((id) => {
   const c = compById[id];
   const t = c ? `${c.niveau} · ${c.texte}` : "(compétence inconnue)";
-  return `<span class="chip" title="${esc(c?.sousDomaine)}">${esc(t)}${removable ? ` <button class="x" data-rmcomp="${id}" aria-label="Retirer">×</button>` : ""}</span>`;
+  return `<span class="chip" title="${esc(c?.sousDomaine || c?.domaine)}">${esc(t)}${removable ? ` <button class="x" data-rmcomp="${id}" aria-label="Retirer">×</button>` : ""}</span>`;
 }).join("");
 
 // ---------- SUGGESTIONS DES PROGRAMMES (js/suggestions.js) ----------
@@ -181,6 +183,19 @@ const COULEURS = ["#cfe3f5", "#f9d9c4", "#d6efd2", "#efe0f7", "#fbefb8", "#f5cfd
 // Niveaux de la classe (profil) ; plusieurs = classe à plusieurs niveaux : chaque créneau peut viser un niveau.
 const niveauxClasse = () => (state.reglages.niveaux ?? []).filter((n) => NIVEAUX.includes(n));
 const multiNiveaux = () => niveauxClasse().length > 1;
+// Maternelle (v0.63) : PS, MS, GS cochés dans « Ma classe ».
+const niveauxMat = () => niveauxClasse().filter((n) => NIVEAUX_MAT.includes(n));
+const aMaternelle = () => niveauxMat().length > 0;
+const aElementaire = () => niveauxClasse().some((n) => !NIVEAUX_MAT.includes(n));
+// Disciplines proposées selon les niveaux : celles de l'élémentaire, les domaines de maternelle, ou les deux (rien coché = tout).
+const DISC_ELEM = DISCIPLINES.filter((d) => !DISCIPLINES_MAT.includes(d) && d !== "Autre");
+const disciplinesElem = () => DISC_ELEM;
+function disciplinesPour(niveaux = niveauxClasse()) {
+  const mat = niveaux.some((n) => NIVEAUX_MAT.includes(n)), elem = niveaux.some((n) => !NIVEAUX_MAT.includes(n));
+  return [...(elem || !mat ? DISC_ELEM : []), ...(mat ? DISCIPLINES_MAT : []), "Autre"];
+}
+// Options d'une liste de disciplines ; la valeur déjà choisie reste proposée même hors de la liste.
+const optsDisc = (sel, empty = "", niveaux) => { const l = disciplinesPour(niveaux); return opts(sel && !l.includes(sel) ? [sel, ...l] : l, sel, empty); };
 const badgeNiveau = (s) => (s.niveau ? `<span class="niv-badge">${esc(s.niveau)}</span>` : "");
 // Regroupe les créneaux qui se chevauchent (deux niveaux en parallèle) pour les afficher côte à côte.
 function enParallele(slots) {
@@ -191,25 +206,128 @@ function enParallele(slots) {
   }
   return out.map((g) => g.items);
 }
+// ---------- plusieurs emplois du temps (v0.63) ----------
+// reglages.edts = [{ id, nom, niveaux }] ; chaque créneau de state.edt porte s.edt (absent ou inconnu = le premier).
+// Sans liste : un seul emploi du temps implicite, rien à migrer. reglages.edtActif = celui qui remplit
+// l'accueil et le cahier journal ; la page peut en afficher un autre (edtVu) pour le préparer.
+const EDT_DEFAUT = "principal";
+const edts = () => (state.reglages?.edts?.length ? state.reglages.edts : [{ id: EDT_DEFAUT, nom: "Mon emploi du temps" }]);
+const edtDe = (s) => { const l = edts(); return l.some((e) => e.id === s.edt) ? s.edt : l[0].id; };
+const edtActif = () => { const l = edts(); return l.find((e) => e.id === state.reglages.edtActif) ?? l[0]; };
+const slotsEdt = (id = edtActif().id) => state.edt.filter((s) => edtDe(s) === id);
+function listeEdts() { if (!state.reglages.edts?.length) state.reglages.edts = edts().map((e) => ({ ...e })); return state.reglages.edts; }
+let edtVu = null;
+const edtAffiche = () => edts().find((e) => e.id === edtVu) ?? edtActif();
+const niveauxEdt = (e = edtAffiche()) => (e.niveaux?.length ? e.niveaux.filter((n) => NIVEAUX.includes(n)) : niveauxClasse());
+const edtMaternelle = (e = edtAffiche()) => niveauxEdt(e).some((n) => NIVEAUX_MAT.includes(n));
+const nomOrga = (k) => ORGANISATIONS.find(([v]) => v === k)?.[1] ?? "";
+// Change l'emploi du temps en cours. Les jours du cahier journal déjà remplis gardent leurs horaires d'avant.
+function utiliserEdt(id) {
+  if (id === edtActif().id) return;
+  const ancien = slotsEdt();
+  let fige = false;
+  for (const [date, J] of Object.entries(state.journal ?? {})) {
+    if (J.slots || !Object.values(J.creneaux ?? {}).some((c) => !contenuVide(c))) continue;
+    J.slots = structuredClone(ancien.filter((s) => s.jour === jourDe(date))); fige = true;
+  }
+  state.reglages.edtActif = id; save("reglages"); if (fige) save("journal");
+}
+// Créneaux d'un modèle de maternelle (js/data/maternelle.js) pour les jours choisis.
+function creneauxModele(niv, jours, edt) {
+  return jours.flatMap((jour) => MODELES_EDT_MAT[niv].map(([debut, fin, nom, lib, coul, organisation, atsem, parJour]) => {
+    const p = parJour?.[jour], [n, l] = Array.isArray(p) ? p : [nom, p ?? lib];
+    return { id: uid(), edt, jour, debut, fin, discipline: n, libelle: l, couleur: COULEURS[coul], ...(organisation ? { organisation } : {}), ...(atsem ? { atsem: true } : {}) };
+  }));
+}
+const casesNiveaux = (coches, cls = "edt-niv") => `<div class="niv-groupe"><span class="niv-titre">Maternelle</span><div class="days-pick ${cls}">${NIVEAUX_MAT.map((n) => `<label><input type="checkbox" value="${n}" ${coches.includes(n) ? "checked" : ""}> ${n}</label>`).join("")}</div></div>
+  <div class="niv-groupe"><span class="niv-titre">Élémentaire</span><div class="days-pick ${cls}">${NIVEAUX_CLASSE.map((n) => `<label><input type="checkbox" value="${n}" ${coches.includes(n) ? "checked" : ""}> ${n}</label>`).join("")}</div></div>`;
+// Nouvel emploi du temps : vide, copie d'un autre ou modèle de maternelle.
+function nouvelEdt() {
+  const nivs = niveauxClasse(), mat = nivs.find((n) => NIVEAUX_MAT.includes(n));
+  const jours = state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"];
+  openModal(`<h2>Nouvel emploi du temps</h2>
+    <p class="hint">Un emploi du temps par classe, par école ou par remplacement. Celui que tu choisis « en cours » remplit ta journée et le cahier journal.</p>
+    <form id="f">
+      <label>Nom<input name="nom" required placeholder="ex. GS école Jean Jaurès, Remplacement CP du lundi"></label>
+      <div class="field"><span class="field-label">Niveaux</span>${casesNiveaux(nivs)}</div>
+      <div class="field"><span class="field-label">Pour commencer</span><div class="model-list" id="dep">
+        <label class="model"><input type="radio" name="dep" value="vide" ${mat ? "" : "checked"}> <b>Vide</b></label>
+        ${NIVEAUX_MAT.map((n) => `<label class="model"><input type="radio" name="dep" value="m:${n}" ${n === mat ? "checked" : ""}> <b>Modèle de journée en ${n}</b><span class="hint">Accueil, regroupement, ateliers, motricité${n === "PS" ? ", sieste" : ""}, histoire… à adapter</span></label>`).join("")}
+        ${edts().map((e) => `<label class="model"><input type="radio" name="dep" value="c:${e.id}"> <b>Copie de « ${esc(e.nom)} »</b></label>`).join("")}
+      </div></div>
+      <div class="actions"><button type="button" data-close class="ghost">Annuler</button><button class="primary">Créer</button></div>
+    </form>`, (m) => {
+    $("#f", m).onsubmit = (e) => {
+      e.preventDefault();
+      const niveaux = $$(".edt-niv input:checked", m).map((i) => i.value), dep = $("input[name=dep]:checked", m)?.value ?? "vide";
+      const x = { id: uid(), nom: e.target.nom.value.trim() || "Emploi du temps", ...(niveaux.length ? { niveaux } : {}) };
+      listeEdts().push(x);
+      if (dep.startsWith("m:")) state.edt.push(...creneauxModele(dep.slice(2), jours, x.id));
+      if (dep.startsWith("c:")) state.edt.push(...slotsEdt(dep.slice(2)).map((s) => ({ ...structuredClone(s), id: uid(), edt: x.id })));
+      edtVu = x.id; save("reglages"); save("edt"); closeModal(true); viewEdt();
+    };
+  });
+}
+function reglerEdt(e) {
+  const plusieurs = edts().length > 1;
+  openModal(`<h2>${picto("settings")} Emploi du temps</h2>
+    <form id="f">
+      <label>Nom<input name="nom" value="${esc(e.nom)}" required></label>
+      <div class="field"><span class="field-label">Niveaux</span>${casesNiveaux(niveauxEdt(e))}
+        <p class="hint">Les niveaux choisissent ce qui est proposé : moments de maternelle et ATSEM, ou horaires officiels de l'élémentaire.</p></div>
+      <div class="actions">${plusieurs ? `<button type="button" class="danger" id="del">Supprimer</button>` : ""}<button type="button" data-close class="ghost">Annuler</button><button class="primary">Enregistrer</button></div>
+    </form>`, (m) => {
+    $("#f", m).onsubmit = (ev) => {
+      ev.preventDefault();
+      const x = listeEdts().find((y) => y.id === e.id), niveaux = $$(".edt-niv input:checked", m).map((i) => i.value);
+      x.nom = ev.target.nom.value.trim() || x.nom;
+      if (niveaux.length) x.niveaux = niveaux; else delete x.niveaux;
+      save("reglages"); closeModal(true); viewEdt();
+    };
+    $("#del", m)?.addEventListener("click", () => {
+      const n = slotsEdt(e.id).length;
+      if (!confirm(`Supprimer « ${e.nom} »${n ? ` et ses ${n} créneaux` : ""} ? Les jours déjà remplis du cahier journal gardent leurs horaires.`)) return;
+      if (edtActif().id === e.id) utiliserEdt(edts().find((y) => y.id !== e.id).id);
+      const premier = edts()[0].id === e.id; // les créneaux sans s.edt appartiennent au premier : on les marque avant
+      if (premier) for (const s of state.edt) s.edt = edtDe(s);
+      state.edt = state.edt.filter((s) => edtDe(s) !== e.id);
+      state.reglages.edts = listeEdts().filter((y) => y.id !== e.id);
+      edtVu = null; save("edt"); save("reglages"); closeModal(true); viewEdt();
+    });
+  });
+}
 function viewEdt() {
   const days = state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"];
+  const vu = edtAffiche(), actif = edtActif(), liste = edts(), mat = edtMaternelle(vu), mesSlots = slotsEdt(vu.id);
+  const multi = niveauxEdt(vu).length > 1;
+  const tags = (s) => [s.organisation && s.organisation !== "classe" && nomOrga(s.organisation), s.atsem && "ATSEM"].filter(Boolean);
   const slotBtn = (s) => `
       <button class="slot" data-edit="${s.id}" style="background:${s.couleur}">
         <span class="time">${esc(s.debut)}–${esc(s.fin)} · ${dureeTxt(s.debut, s.fin)}</span>
         <strong>${esc(s.discipline || "")}${badgeNiveau(s)}</strong>${s.libelle ? `<span>${esc(s.libelle)}</span>` : ""}
+        ${tags(s).length ? `<span class="slot-tags">${tags(s).map((t) => `<i>${esc(t)}</i>`).join("")}</span>` : ""}
       </button>`;
   const cols = days.map((d) => {
-    const groupes = enParallele(state.edt.filter((s) => s.jour === d));
+    const groupes = enParallele(mesSlots.filter((s) => s.jour === d));
     return `<section class="day"><h3>${d}</h3>${groupes.map((g) => (g.length > 1 ? `<div class="slot-par">${g.map(slotBtn).join("")}</div>` : slotBtn(g[0]))).join("") || `<p class="hint">Rien pour l'instant.</p>`}
       <button class="ghost small" data-add="${d}">+ Créneau</button></section>`;
   }).join("");
+  const nivTxt = niveauxEdt(vu).join("-");
   app.innerHTML = `
-    <p class="intro">Ton emploi du temps type, valable toute l'année : place tes matières une seule fois. Il remplit chaque jour du <a href="#/journal">cahier journal</a> avec les horaires et les matières. Pour un jour particulier (sortie, piscine…), modifie les horaires directement dans le cahier journal.${multiNiveaux() ? " Classe à plusieurs niveaux : indique le niveau d'un créneau pour faire deux matières en parallèle." : ""}</p>
+    <div class="edt-choix">
+      <div class="seg wrap" role="tablist" aria-label="Mes emplois du temps">${liste.map((e) => `<button type="button" data-edtvu="${e.id}" class="${e.id === vu.id ? "on" : ""}">${esc(e.nom)}${liste.length > 1 && e.id === actif.id ? ` <span class="edt-encours">en cours</span>` : ""}</button>`).join("")}</div>
+      <button type="button" class="ghost small" id="edtReg">${picto("settings")} ${nivTxt ? `${esc(nivTxt)} · ` : ""}Nom et niveaux</button>
+      <button type="button" class="ghost small" id="edtNew">+ Autre emploi du temps</button>
+    </div>
+    ${liste.length > 1 && vu.id !== actif.id ? `<div class="banner-soft edt-autre">${picto("info")} Ta journée et ton cahier journal suivent « ${esc(actif.nom)} ». <button type="button" class="primary small" id="edtUse">Utiliser celui-ci</button></div>` : ""}
+    <p class="intro">Ton emploi du temps type, valable toute l'année : place chaque moment une seule fois${mat ? " (un créneau peut être créé pour plusieurs jours d'un coup)" : ""}. Il remplit chaque jour du <a href="#/journal">cahier journal</a>. Pour un jour particulier (sortie, piscine…), modifie les horaires directement dans le cahier journal.${multi ? " Classe à plusieurs niveaux : indique le niveau d'un créneau pour faire deux activités en parallèle." : ""}</p>
     <div class="toolbar">
       <div class="days-pick">${JOURS.map((d) => `<label><input type="checkbox" value="${d}" ${days.includes(d) ? "checked" : ""}> ${d.slice(0, 3)}</label>`).join("")}</div>
       <button class="ghost" id="edtImp">${picto("printer")} Imprimer ou PDF</button>
     </div>
+    ${!mesSlots.length && mat ? `<div class="banner-soft edt-modeles">${picto("sparkles")} Pars d'une journée type de maternelle, puis adapte-la : ${NIVEAUX_MAT.map((n) => `<button type="button" class="pill" data-modele="${n}">Modèle ${n}</button>`).join("")}</div>` : ""}
     <div class="week" style="--n:${days.length}">${cols}</div>
+    ${mat ? reperesMatHTML(days) : ""}
     ${volumesHTML(days)}`;
   $(".days-pick", app).onchange = () => {
     state.reglages.jours = JOURS.filter((d) => $(`.days-pick input[value="${d}"]`, app).checked);
@@ -219,42 +337,53 @@ function viewEdt() {
     const a = e.target.closest("[data-add]"); if (a) return editSlot({ jour: a.dataset.add });
     const ed = e.target.closest("[data-edit]"); if (ed) return editSlot(state.edt.find((s) => s.id === ed.dataset.edit));
     const nv = e.target.closest("[data-volniv]"); if (nv) { volNiveau = nv.dataset.volniv; return viewEdt(); }
-    if (e.target.closest("#volProfil")) return ouvrirProfil();
+    const v = e.target.closest("[data-edtvu]"); if (v) { edtVu = v.dataset.edtvu; return viewEdt(); }
+    const md = e.target.closest("[data-modele]");
+    if (md) { state.edt.push(...creneauxModele(md.dataset.modele, days, vu.id)); save("edt"); return viewEdt(); }
+    if (e.target.closest("#edtNew")) return nouvelEdt();
+    if (e.target.closest("#edtReg")) return reglerEdt(vu);
+    if (e.target.closest("#edtUse")) { utiliserEdt(vu.id); return viewEdt(); }
+    if (e.target.closest("#volProfil")) return reglerEdt(vu);
     if (e.target.closest("#edtImp")) return imprimerEdt();
   };
 }
-// Impression de l'emploi du temps : grille horaire (les heures alignées d'un jour à l'autre) ou colonnes.
+// Impression de l'emploi du temps : tableau (lignes horaires, cases identiques fusionnées d'un jour à l'autre),
+// grille horaire (les heures alignées d'un jour à l'autre) ou colonnes.
 function imprimerEdt() {
+  const vu = edtAffiche(), slots = slotsEdt(vu.id), mat = edtMaternelle(vu);
   const affiches = state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"];
-  const avecCours = JOURS.filter((d) => affiches.includes(d) || state.edt.some((s) => s.jour === d));
-  const nivs = niveauxClasse();
+  const avecCours = JOURS.filter((d) => affiches.includes(d) || slots.some((s) => s.jour === d));
+  const nivs = niveauxEdt(vu);
   ouvrirImpression({
-    kind: "edt", titre: "Imprimer l'emploi du temps",
-    defauts: { vue: "grille", titre: "Emploi du temps", sous: [nivs.join("-"), anneeScolaire()].filter(Boolean).join(" · "), jours: affiches, horaires: true, duree: false, precision: true, niveau: true, pauses: true },
+    kind: mat ? "edtMat" : "edt", titre: "Imprimer l'emploi du temps",
+    defauts: { vue: mat ? "tableau" : "grille", titre: mat ? `Emploi du temps ${nivs.join("-")}`.trim() : "Emploi du temps", sous: [mat ? "" : nivs.join("-"), anneeScolaire()].filter(Boolean).join(" · "), horaires: true, duree: mat, precision: true, niveau: true, pauses: true, atsem: mat, orga: mat },
+    force: { jours: affiches.filter((d) => avecCours.includes(d)) },
     nom: (c) => [c.titre || "Emploi du temps", c.sous].filter(Boolean).join(" - "),
     champs: [
       { t: "texte", k: "titre", label: "Titre", placeholder: "Emploi du temps" },
       { t: "texte", k: "sous", label: "Sous-titre", placeholder: "ex. CE1-CE2 · Mme Martin · 2026-2027" },
       { t: "cases", k: "jours", label: "Jours", options: avecCours.map((d) => [d, d.slice(0, 3)]) },
-      { t: "seg", k: "vue", label: "Présentation", options: [["grille", picto("calendar-days") + " Grille horaire"], ["colonnes", picto("columns-3") + " Colonnes"]] },
-      { t: "bascules", label: "Afficher", items: [["horaires", "Horaires"], ["duree", "Durées"], ["precision", "Précisions (ex. Lecture)"], ["niveau", "Niveaux", () => multiNiveaux()], ["pauses", "Récréations et pauses"]] },
+      { t: "seg", k: "vue", label: "Présentation", options: [["tableau", picto("table") + " Tableau"], ["grille", picto("calendar-days") + " Grille horaire"], ["colonnes", picto("columns-3") + " Colonnes"]] },
+      { t: "bascules", label: "Afficher", items: [["horaires", "Horaires"], ["duree", "Durées"], ["precision", "Précisions (ex. Lecture)"], ["niveau", "Niveaux", () => nivs.length > 1], ["atsem", "ATSEM", () => mat], ["orga", "Organisation (groupes, ateliers)", () => mat], ["pauses", "Récréations et pauses"]] },
     ],
-    feuille: (c) => ({ classe: "ep-edt", tete: `<h1>${esc(c.titre)}</h1>${c.sous ? `<p>${esc(c.sous)}</p>` : ""}`, blocs: [edtImprimable(c)] }),
+    feuille: (c) => ({ classe: "ep-edt", tete: `<h1>${esc(c.titre)}</h1>${c.sous ? `<p>${esc(c.sous)}</p>` : ""}`, blocs: [edtImprimable(c, slots)] }),
   });
 }
-function edtImprimable(c) {
+function edtImprimable(c, tous = slotsEdt(edtAffiche().id)) {
   const jours = JOURS.filter((d) => (c.jours ?? []).includes(d));
   if (!jours.length) return `<p class="hint">Coche au moins un jour.</p>`;
   const garder = (s) => jours.includes(s.jour) && (c.pauses || disciplineDe(s) !== "pause");
-  const slots = state.edt.filter(garder);
+  const slots = tous.filter(garder);
   if (!slots.length) return `<p class="hint">Aucun créneau pour ces jours.</p>`;
+  const extras = (s) => [c.orga && s.organisation && s.organisation !== "classe" && nomOrga(s.organisation), c.atsem && s.atsem && "ATSEM"].filter(Boolean).map((t) => `<span class="ep-tag">${esc(t)}</span>`).join("");
   const contenu = (s, court) => {
     const t = [c.horaires && `${esc(s.debut)}–${esc(s.fin)}`, c.duree && dureeTxt(s.debut, s.fin)].filter(Boolean).join(" · ");
     const nom = `<b>${esc(s.discipline || "")}</b>${c.niveau && s.niveau ? ` <span class="ep-niv">${esc(s.niveau)}</span>` : ""}`;
-    if (court) return `<div class="ep-l">${nom}${t ? ` <span class="ep-t">${t}</span>` : ""}</div>`;
-    return `${t ? `<div class="ep-t">${t}</div>` : ""}<div class="ep-l">${nom}</div>${c.precision && s.libelle ? `<div class="ep-p">${esc(s.libelle)}</div>` : ""}`;
+    if (court) return `<div class="ep-l">${nom}${t ? ` <span class="ep-t">${t}</span>` : ""}${extras(s)}</div>`;
+    return `${t ? `<div class="ep-t">${t}</div>` : ""}<div class="ep-l">${nom}</div>${c.precision && s.libelle ? `<div class="ep-p">${esc(s.libelle)}</div>` : ""}${extras(s) ? `<div>${extras(s)}</div>` : ""}`;
   };
   const fond = (s) => `--c:${s.couleur || "#e5e5e5"}`;
+  if (c.vue === "tableau") return edtTableau(slots, jours, c, extras);
   if (c.vue === "colonnes") {
     return `<div class="ep-cols" style="--n:${jours.length}">${jours.map((d) => `<section><h2>${d}</h2>${enParallele(slots.filter((s) => s.jour === d)).map((g) =>
       `<div class="ep-par">${g.map((s) => `<div class="ep-slot" style="${fond(s)}">${contenu(s, false)}</div>`).join("")}</div>`).join("")}</section>`).join("")}</div>`;
@@ -273,6 +402,69 @@ function edtImprimable(c) {
     <div class="ep-jours"><span></span>${jours.map((d) => `<h2>${d}</h2>`).join("")}</div>
     <div class="ep-zone"><div class="ep-heures">${heures}</div>${jours.map((d) => `<div class="ep-jour">${lignes}${col(d)}</div>`).join("")}</div>
   </div>`;
+}
+// Tableau à lignes horaires, comme les emplois du temps affichés en classe : un moment identique
+// plusieurs jours de suite (accueil, récréation…) ne fait qu'une case qui traverse les colonnes.
+const hTab = (m) => `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, "0") : ""}`;
+function edtTableau(slots, jours, c, extras) {
+  const bornes = [...new Set(slots.flatMap((s) => [hm2min(s.debut), hm2min(s.fin)]))].sort((a, b) => a - b);
+  const R = bornes.length - 1;
+  // Par jour : les groupes de créneaux (deux niveaux en parallèle = un groupe), avec leur ligne de départ et leur hauteur.
+  const cles = (g) => g.map((s) => [s.debut, s.fin, s.discipline, s.libelle ?? "", s.niveau ?? "", s.couleur, s.atsem ? 1 : 0, s.organisation ?? ""].join("|")).join("§");
+  const cases = jours.map((d) => {
+    const parLigne = {};
+    for (const g of enParallele(slots.filter((s) => s.jour === d))) {
+      const a = bornes.indexOf(Math.min(...g.map((s) => hm2min(s.debut)))), b = bornes.indexOf(Math.max(...g.map((s) => hm2min(s.fin))));
+      parLigne[a] = { g, a, n: b - a, cle: cles(g) };
+    }
+    return parLigne;
+  });
+  const couvert = jours.map(() => new Array(R).fill(false));
+  cases.forEach((pl, j) => Object.values(pl).forEach((x) => { for (let r = x.a; r < x.a + x.n; r++) couvert[j][r] = true; }));
+  const cellule = (x, span) => {
+    const un = x.g.length === 1, s0 = x.g[0];
+    const dur = c.duree && un ? ` <span class="ep-dur">${dureeTxt(s0.debut, s0.fin)}</span>` : "";
+    const corps = x.g.map((s) => `<div class="ep-tc"><b>${esc(s.discipline || "")}</b>${c.niveau && s.niveau ? ` <span class="ep-niv">${esc(s.niveau)}</span>` : ""}${c.precision && s.libelle ? `<span class="ep-p"> : ${esc(s.libelle)}</span>` : ""}${!un && c.duree ? ` <span class="ep-dur">${dureeTxt(s.debut, s.fin)}</span>` : ""}${extras(s) ? ` ${extras(s)}` : ""}</div>`).join("");
+    return `<td rowspan="${x.n}" colspan="${span}" style="--c:${s0.couleur || "#fff"}"${x.g.length > 1 ? ` class="ep-tpar"` : ""}>${corps}${dur}</td>`;
+  };
+  let html = "";
+  for (let r = 0; r < R; r++) {
+    let tr = c.horaires ? `<th>${hTab(bornes[r])}-${hTab(bornes[r + 1])}</th>` : "";
+    for (let j = 0; j < jours.length; j++) {
+      const x = cases[j][r];
+      if (x) {
+        let span = 1; // fusion avec les jours suivants identiques
+        while (j + span < jours.length && cases[j + span][r]?.cle === x.cle && cases[j + span][r].n === x.n) { delete cases[j + span][r]; span++; }
+        tr += cellule(x, span); j += span - 1;
+      } else if (!couvert[j][r]) tr += `<td class="ep-tvide"></td>`;
+    }
+    html += `<tr>${tr}</tr>`;
+  }
+  return `<table class="ep-tableau"><thead><tr>${c.horaires ? `<th>Horaires</th>` : ""}${jours.map((d) => `<th>${d}</th>`).join("")}</tr></thead><tbody>${html}</tbody></table>`;
+}
+// ---------- maternelle : repères du programme dans l'emploi du temps ----------
+// Pas d'horaire par domaine en maternelle : on vérifie ce que le programme demande chaque jour ou chaque semaine,
+// d'après les noms et précisions des créneaux.
+function reperesMatHTML(days) {
+  const nivs = niveauxEdt().filter((n) => NIVEAUX_MAT.includes(n));
+  const slots = slotsEdt(edtAffiche().id).filter((s) => days.includes(s.jour) && (!s.niveau || nivs.includes(s.niveau)));
+  if (!slots.length) return "";
+  const txt = (s) => `${s.discipline ?? ""} ${s.libelle ?? ""}`;
+  const lignes = FREQUENCES_MAT.filter((r) => !r.niv || r.niv.some((n) => nivs.includes(n))).map((r) => {
+    const parJour = days.map((d) => slots.filter((s) => s.jour === d && r.motif.test(txt(s))));
+    let cellules;
+    if (r.id === "eps") cellules = parJour.map((l) => { const m = l.reduce((t, s) => t + hm2min(s.fin) - hm2min(s.debut), 0); return `<td class="${m >= 30 ? "ok" : "manque"}">${m ? hTxt(m) : "—"}</td>`; }).join("");
+    else if (r.quand === "jour") cellules = parJour.map((l) => `<td class="${l.length ? "ok" : "manque"}">${l.length ? "✓" : "—"}</td>`).join("");
+    else { const j = days.filter((d, k) => parJour[k].length); cellules = `<td colspan="${days.length}" class="${j.length ? "ok" : "manque"}">${j.length ? `✓ ${j.map((d) => d.toLowerCase()).join(", ")}` : "à prévoir dans la semaine"}</td>`; }
+    return `<tr><th>${esc(r.titre)} <span class="hint">${r.quand === "jour" ? "chaque jour" : "chaque semaine"} · p. ${r.page}</span>${r.cite ? `<span class="rep-cite">« ${esc(r.cite)} »</span>` : ""}</th>${cellules}</tr>`;
+  }).join("");
+  return `<section class="sheet vol reperes-mat">
+    <div class="label-row"><h3>Repères du programme de maternelle</h3></div>
+    <p class="hint">En maternelle, pas d'horaire par domaine : seule l'activité physique a une durée fixée. Voici ce que le programme demande, retrouvé d'après les noms et précisions de tes créneaux${nivs.length > 1 ? ` (${nivs.join(", ")})` : ""}. Pour l'activité physique, c'est la durée du créneau, habillage compris.</p>
+    <div class="rep-scroll"><table class="vol-table rep-table"><thead><tr><th></th>${days.map((d) => `<th>${d.slice(0, 3)}</th>`).join("")}</tr></thead><tbody>${lignes}</tbody></table></div>
+    <p class="hint">À garder en tête aussi : ${AUTRES_REPERES_MAT.map(([t, , p]) => `${esc(t.charAt(0).toLowerCase() + t.slice(1))} (p. ${p})`).join(" ; ")}.
+      Source : <a href="${SOURCE_MATERNELLE.url}" target="_blank" rel="noopener">${esc(SOURCE_MATERNELLE.label)}</a>, ${esc(SOURCE_MATERNELLE.ref)}.</p>
+  </section>`;
 }
 // ---------- volumes horaires : emploi du temps comparé aux horaires officiels ----------
 // Les libellés sont libres : on range « Lecture », « Calcul mental »… dans la bonne discipline.
@@ -299,12 +491,12 @@ function disciplineDe(s) {
 let volNiveau = null;
 const hTxt = (m) => { m = Math.round(m); const h = Math.floor(Math.abs(m) / 60), r = Math.abs(m) % 60; if (!m) return "0 h"; return `${m < 0 ? "−" : ""}${h ? `${h} h${r ? String(r).padStart(2, "0") : ""}` : `${r} min`}`; };
 function volumesHTML(days) {
-  const nivs = niveauxClasse().filter((n) => grilleHoraire(n, anneeScolaire()));
+  const nivs = niveauxEdt().filter((n) => grilleHoraire(n, anneeScolaire())), mesSlots = slotsEdt(edtAffiche().id);
   const tete = `<div class="label-row"><h3>Heures par matière</h3></div>`;
-  if (!state.edt.length || collegeSeul()) return ""; // grille de l'école élémentaire : sans objet au collège
-  if (!nivs.length) return `<section class="sheet vol no-print">${tete}<p class="hint">Indique le niveau de ta classe pour comparer ton emploi du temps aux horaires officiels. <button class="link" id="volProfil">Choisir le niveau</button></p></section>`;
+  if (!mesSlots.length || collegeSeul()) return ""; // grille de l'école élémentaire : sans objet au collège
+  if (!nivs.length) return edtMaternelle() ? "" : `<section class="sheet vol no-print">${tete}<p class="hint">Indique le niveau de ta classe pour comparer ton emploi du temps aux horaires officiels. <button class="link" id="volProfil">Choisir le niveau</button></p></section>`;
   if (!nivs.includes(volNiveau)) volNiveau = nivs[0];
-  const slots = state.edt.filter((s) => days.includes(s.jour) && (!s.niveau || s.niveau === volNiveau));
+  const slots = mesSlots.filter((s) => days.includes(s.jour) && (!s.niveau || s.niveau === volNiveau));
   const parDisc = {}, autres = {};
   let pauses = 0;
   for (const s of slots) {
@@ -334,8 +526,12 @@ function volumesHTML(days) {
 const hm2min = (t) => { const [h, m] = String(t).split(":").map(Number); return h * 60 + (m || 0); };
 const min2hm = (n) => `${String(Math.floor(n / 60) % 24).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
 const dureeTxt = (a, b) => { const d = hm2min(b) - hm2min(a); return d >= 60 ? `${Math.floor(d / 60)} h${d % 60 ? String(d % 60).padStart(2, "0") : ""}` : `${d} min`; };
-// cible : par défaut l'emploi du temps type ; le cahier journal passe la liste des créneaux adaptés d'un jour (jourFixe).
-const CIBLE_EDT = { liste: () => state.edt, apres: () => { save("edt"); viewEdt(); } };
+// cible : par défaut l'emploi du temps affiché ; le cahier journal passe la liste des créneaux adaptés d'un jour (jourFixe).
+const CIBLE_EDT = {
+  liste: () => slotsEdt(edtAffiche().id), apres: () => { save("edt"); viewEdt(); },
+  ajouter: (x) => state.edt.push({ ...x, edt: edtAffiche().id }), retirer: (id) => { state.edt = state.edt.filter((x) => x.id !== id); },
+  mat: () => edtMaternelle(), niveaux: () => niveauxEdt(),
+};
 function editSlot(s, cible = CIBLE_EDT) {
   const isNew = !s.id;
   if (isNew) { // le nouveau créneau commence à la fin du dernier créneau du jour
@@ -344,36 +540,68 @@ function editSlot(s, cible = CIBLE_EDT) {
     s = { debut, fin: min2hm(hm2min(debut) + 45), ...s };
   }
   s = { couleur: COULEURS[0], ...s };
+  const mat = cible.mat ? cible.mat() : edtMaternelle(edtActif());
+  const nivs = cible.niveaux ? cible.niveaux() : niveauxEdt(edtActif());
+  const jours = state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"];
+  const noms = mat ? [...MOMENTS_MAT, ...DISCIPLINES_MAT, ...(nivs.some((n) => NIVEAUX_CLASSE.includes(n)) ? disciplinesElem() : [])] : [...disciplinesElem(), "Récréation", "Pause méridienne"];
   openModal(`
     <h2>${isNew ? "Nouveau créneau" : "Modifier le créneau"}</h2>
     ${cible.jourFixe ? `<p class="hint">Pour ce jour seulement : ton emploi du temps type ne change pas.</p>` : ""}
     <form id="f">
       ${cible.jourFixe ? "" : `<label>Jour<select name="jour">${opts(JOURS, s.jour, null)}</select></label>`}
+      ${isNew && !cible.jourFixe ? `<div class="field"><span class="field-label">Aussi le</span><div class="days-pick" id="aussi">${jours.filter((d) => d !== s.jour).map((d) => `<label><input type="checkbox" value="${d}"> ${d}</label>`).join("")}<button type="button" class="link" id="tousJours">Tous les jours</button></div></div>` : ""}
       <div class="row"><label>Début<input type="time" name="debut" value="${s.debut}" step="300" required></label>
       <label>Fin<input type="time" name="fin" value="${s.fin}" step="300" required></label></div>
-      <div class="field"><span class="field-label">Durée</span><div class="seg wrap" id="durs">${[15, 20, 30, 45, 60, 90, 120].map((d) => `<button type="button" data-dur="${d}">${d < 60 ? d + " min" : d / 60 + " h" + (d % 60 ? "30" : "")}</button>`).join("")}</div></div>
-      <label>Discipline<input name="discipline" list="disc" value="${esc(s.discipline)}" required></label>
-      <datalist id="disc">${DISCIPLINES.map((d) => `<option value="${d}">`).join("")}<option value="Récréation"><option value="Pause méridienne"></datalist>
-      ${multiNiveaux() ? `<label>Niveau<select name="niveau"><option value="">Toute la classe</option>${opts(niveauxClasse(), s.niveau ?? "", null)}</select></label>` : ""}
-      <label>Précision (facultatif)<input name="libelle" value="${esc(s.libelle)}" placeholder="ex. Lecture compréhension, groupe CM1"></label>
+      <div class="field"><span class="field-label">Durée</span><div class="seg wrap" id="durs">${[10, 15, 20, 30, 45, 60, 90, 120].map((d) => `<button type="button" data-dur="${d}">${d < 60 ? d + " min" : d / 60 + " h" + (d % 60 ? "30" : "")}</button>`).join("")}</div></div>
+      <label>${mat ? "Moment ou domaine" : "Discipline"}<input name="discipline" list="disc" value="${esc(s.discipline)}" required ${mat ? `placeholder="ex. Accueil, Ateliers, Motricité"` : ""}></label>
+      <datalist id="disc">${noms.map((d) => `<option value="${esc(d)}">`).join("")}</datalist>
+      ${nivs.length > 1 ? `<label>Niveau<select name="niveau"><option value="">Toute la classe</option>${opts(nivs, s.niveau ?? "", null)}</select></label>` : ""}
+      <label>Précision (facultatif)<input name="libelle" value="${esc(s.libelle)}" placeholder="${mat ? "ex. coin écoute, jeux libres ; un groupe avec l'enseignant·e" : "ex. Lecture compréhension, groupe CM1"}"></label>
+      ${mat ? `<div class="field"><span class="field-label">Organisation</span><div class="seg wrap" id="orga">${ORGANISATIONS.map(([v, l]) => `<button type="button" data-orga="${v}" class="${s.organisation === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
+        <label class="check"><input type="checkbox" id="atsem" ${s.atsem ? "checked" : ""}> Avec l'ATSEM</label>` : ""}
       <label>Couleur</label><div class="colors">${COULEURS.map((c) => `<label class="sw" style="background:${c}"><input type="radio" name="couleur" value="${c}" ${c === s.couleur ? "checked" : ""}></label>`).join("")}</div>
       <div class="actions">${isNew ? "" : `<button type="button" class="danger" id="del">Supprimer</button>`}<button type="button" data-close class="ghost">Annuler</button><button class="primary">Enregistrer</button></div>
     </form>`, (m) => {
     const f = $("#f", m);
+    let orga = s.organisation ?? "";
     const majDur = () => { const d = hm2min(f.fin.value) - hm2min(f.debut.value); $$("#durs button", m).forEach((b) => b.classList.toggle("on", +b.dataset.dur === d)); };
     $("#durs", m).onclick = (e) => { const b = e.target.closest("[data-dur]"); if (!b) return; f.fin.value = min2hm(hm2min(f.debut.value) + +b.dataset.dur); majDur(); };
+    $("#orga", m)?.addEventListener("click", (e) => { const b = e.target.closest("[data-orga]"); if (!b) return; orga = orga === b.dataset.orga ? "" : b.dataset.orga; $$("#orga button", m).forEach((x) => x.classList.toggle("on", x.dataset.orga === orga)); });
+    $("#tousJours", m)?.addEventListener("click", () => $$("#aussi input", m).forEach((i) => (i.checked = true)));
+    // Le jour choisi n'est pas proposé dans « Aussi le ».
+    f.jour?.addEventListener("change", () => $$("#aussi label", m).forEach((l) => { const i = $("input", l); l.hidden = i.value === f.jour.value; if (l.hidden) i.checked = false; }));
     f.debut.addEventListener("change", () => { const b = $("#durs .on", m); if (b) f.fin.value = min2hm(hm2min(f.debut.value) + +b.dataset.dur); });
     f.fin.addEventListener("input", majDur); majDur();
-    $("#f", m).onsubmit = (e) => {
+    // Choisir un moment connu propose sa couleur habituelle (si la couleur n'a pas été touchée).
+    f.discipline.addEventListener("change", () => {
+      if (!isNew) return;
+      const meme = cible.liste().find((x) => x.discipline?.toLowerCase() === f.discipline.value.trim().toLowerCase());
+      if (meme) { const r = $(`input[name=couleur][value="${meme.couleur}"]`, m); if (r) r.checked = true; if (mat && meme.organisation && !orga) { orga = meme.organisation; $$("#orga button", m).forEach((x) => x.classList.toggle("on", x.dataset.orga === orga)); } }
+    });
+    f.onsubmit = (e) => {
       e.preventDefault();
       const d = formData(e.target);
       d.couleur = $("input[name=couleur]:checked", m)?.value ?? COULEURS[0];
       if (d.fin <= d.debut) return alertInline(m, "L'heure de fin doit être après l'heure de début.");
+      if (mat) { if (orga) d.organisation = orga; else delete d.organisation; if ($("#atsem", m).checked) d.atsem = true; else delete d.atsem; }
       const L = cible.liste();
-      if (isNew) L.push({ id: uid(), jour: s.jour, ...d }); else Object.assign(L.find((x) => x.id === s.id), d);
+      if (isNew) {
+        const autres = $$("#aussi input:checked", m).map((i) => i.value).filter((j) => j !== (d.jour ?? s.jour));
+        for (const jour of [d.jour ?? s.jour, ...autres]) {
+          const x = { id: uid(), ...d, ...(jour ? { jour } : {}) };
+          if (cible.ajouter) cible.ajouter(x); else L.push(x);
+        }
+      } else {
+        const x = L.find((y) => y.id === s.id); Object.assign(x, d);
+        if (mat && !d.organisation) delete x.organisation;
+        if (mat && !d.atsem) delete x.atsem;
+      }
       closeModal(); cible.apres();
     };
-    $("#del", m)?.addEventListener("click", () => { const L = cible.liste(); L.splice(L.findIndex((x) => x.id === s.id), 1); closeModal(); cible.apres(); });
+    $("#del", m)?.addEventListener("click", () => {
+      if (cible.retirer) cible.retirer(s.id); else { const L = cible.liste(); L.splice(L.findIndex((x) => x.id === s.id), 1); }
+      closeModal(); cible.apres();
+    });
   });
 }
 function alertInline(root, msg) {
@@ -395,7 +623,7 @@ function viewProgList() {
   $("#add").onclick = () => openModal(`
     <h2>Nouvelle programmation</h2>
     <form id="f">
-      <label>Discipline<select name="discipline" required>${opts(DISCIPLINES, "Français", null)}</select></label>
+      <label>Discipline<select name="discipline" required>${opts(disciplinesPour(), aElementaire() || !aMaternelle() ? "Français" : DISCIPLINES_MAT[0], null)}</select></label>
       <label>Niveau(x)<input name="niveau" placeholder="ex. CM1-CM2" required></label>
       <label>Année scolaire<input name="annee" value="${anneeScolaire()}" required></label>
       <div class="actions"><button type="button" data-close class="ghost">Annuler</button><button class="primary">Créer</button></div>
@@ -756,6 +984,41 @@ function choisirOutil(disc, onPick) {
   });
 }
 
+// ---------- ateliers de la semaine (maternelle, js/ateliers.js) ----------
+const JOURS_MOIS = (d) => new Date(d + "T12:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long" }).replace(/^1 /, "1er ");
+// « du 1er au 5 décembre » (jours de classe de la semaine)
+function texteSemaine(lundi) {
+  const js = state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"], idx = js.map((j) => JOURS.indexOf(j)).filter((i) => i >= 0).sort((a, b) => a - b);
+  const du = addDays(lundi, idx[0] ?? 0), au = addDays(lundi, idx.at(-1) ?? 4);
+  const [a, b] = [JOURS_MOIS(du), JOURS_MOIS(au)];
+  return a.split(" ")[1] === b.split(" ")[1] ? `du ${a.split(" ")[0]} au ${b}` : `du ${a} au ${b}`;
+}
+// Période et numéro de semaine dans la période (« P2 · semaine 4 »), d'après le calendrier de la zone.
+function semaineDans(lundi) {
+  const annee = anneeDeDate(lundi), c = calendrierPour(annee);
+  const pi = c?.periodes.findIndex((p) => addDays(lundi, 4) >= p.debut && lundi <= p.fin) ?? -1;
+  if (pi < 0) return null;
+  const k = semainesPeriode(annee, pi).liste.findIndex((w) => w.lundi === lundi);
+  return { periode: `P${pi + 1}`, n: k >= 0 ? k + 1 : null };
+}
+const infoSemaine = (lundi) => { const x = semaineDans(lundi); return x ? `${PERIODES[+x.periode[1] - 1]}${x.n ? ` · semaine ${x.n}` : ""}` : ""; };
+const ateliersDe = (lundi) => state.fiches.find((f) => f.genre === "ateliers" && f.semaine === lundi);
+// La semaine à préparer : celle en cours, ou la suivante le week-end.
+const lundiAPreparer = () => { const t = isoLocal(new Date()), d = new Date(t + "T12:00").getDay(); return d === 0 || d === 6 ? addDays(lundiDe(t), 7) : lundiDe(t); };
+function nouvelleFicheAteliers(lundi = lundiAPreparer(), init = {}) {
+  const nm = niveauxMat();
+  const f = nouveauxAteliers(uid, lundi, { annee: anneeDeDate(lundi), periode: semaineDans(lundi)?.periode ?? "", niveau: nm.length === 1 ? nm[0] : nm.join("-"), ...init });
+  state.fiches.unshift(f); save("fiches"); return f;
+}
+// Recopie pour la semaine suivante (ateliers, groupes, rotation), ou ouvre celle qui existe déjà.
+function semaineSuivante(f) {
+  const lundi = addDays(f.semaine, 7);
+  return ateliersDe(lundi) ?? nouvelleFicheAteliers(lundi, { ...structuredClone(f), id: uid(), semaine: lundi, date: lundi, notes: "" });
+}
+const ctxAteliers = () => ({ state, save, esc, $, $$, picto, uid, openModal, closeModal, pickCompetences, compById, ouvrirImpression,
+  eleves: elevesClasse, niveauxDe, niveauxClasse, disciplinesElem, optsNiveau, lundiDe, anneeDeDate, texteSemaine, infoSemaine,
+  periodeDe: (d) => semaineDans(lundiDe(d))?.periode ?? "", semaineSuivante });
+
 function newFiche(init = {}) {
   const f = { id: uid(), titre: "Nouvelle fiche", discipline: "", domaine: "", niveau: "", date: "", duree: "45 min", periode: periodeCourante(), annee: anneeScolaire(), sequence: "", numSeance: "", typeSeance: "", objectif: "", competences: [], materiel: "",
     phases: [{ type: "Découverte", titre: "", duree: "10 min", modalite: "Collectif", forme: "", deroulement: "" }], traceEcrite: "", bilan: "", ...init };
@@ -779,6 +1042,11 @@ function viewFiches() {
   const tri = () => state.reglages.fichesTri ?? "periode";
   const item = (f) => {
     const an = ficheAnnee(f);
+    if (f.genre === "ateliers") {
+      const n = f.temps?.reduce((k, t) => k + t.ateliers.length, 0) ?? 0;
+      return `<a class="item fitem fitem-at" href="#/fiches/${f.id}" style="--dc:#5b50d6"><strong>${esc(f.titre)}</strong><span class="hint">${[`Semaine ${texteSemaine(f.semaine)}`, f.niveau, `${n} atelier${n > 1 ? "s" : ""}`, an !== anneeScolaire() && an].filter(Boolean).map(esc).join(" · ")}</span>
+        <span class="fpuces">${(f.groupes ?? []).map((g) => `<i style="--pt:${g.couleur}" title="${esc(g.nom)}"></i>`).join("")}</span></a>`;
+    }
     const meta = [f.discipline, f.domaine, f.niveau, f.sequence && `${f.sequence}${f.numSeance ? ` · séance ${f.numSeance}` : ""}`, f.date && fmtDate(f.date), an !== anneeScolaire() && an].filter(Boolean);
     return `<a class="item fitem" href="#/fiches/${f.id}" style="--dc:${discCoul(f.discipline)}"><strong>${esc(f.titre)}</strong><span class="hint">${meta.map(esc).join(" · ")}</span>${phasesPuces(f.phases ?? [])}</a>`;
   };
@@ -854,6 +1122,7 @@ function viewFiche(id) {
   let f = state.fiches.find((x) => x.id === id), coll = "fiches";
   if (!f) { f = state.modeles.find((x) => x.id === id); coll = "modeles"; }
   if (!f) return notFound();
+  if (f.genre === "ateliers") { setTitle("Ateliers de la semaine"); retourOutil = null; return viewAteliers(app, ctxAteliers(), f); }
   const modele = coll === "modeles";
   normFiche(f); retourOutil = null;
   setTitle(modele ? "Modèle de fiche" : "Fiche de préparation");
@@ -903,7 +1172,7 @@ function viewFiche(id) {
       <form class="sheet fiche no-print" id="f" autocomplete="off" style="--dc:${discCoul(f.discipline)}">
         <input class="title-input" name="titre" value="${esc(f.titre)}" aria-label="Titre de la séance" placeholder="Titre de la séance">
         <div class="grid4">
-          <label>Discipline<select name="discipline">${opts(DISCIPLINES, f.discipline)}</select></label>
+          <label>${niveauxDe(f.niveau).some((n) => NIVEAUX_MAT.includes(n)) || (!f.niveau && aMaternelle()) ? "Domaine du programme" : "Discipline"}<select name="discipline">${optsDisc(f.discipline, "", nivFiche())}</select></label>
           <label>Domaine<input name="domaine" list="doms" value="${esc(f.domaine ?? "")}" placeholder="ex. Calcul mental"></label>
           <label>Niveau<select name="niveau">${optsNiveau(f.niveau)}</select></label>
           ${modele ? "" : `<label>Période<select name="periode">${opts(["P1", "P2", "P3", "P4", "P5"], f.periode ?? "")}</select></label>`}
@@ -1031,7 +1300,7 @@ function ficheImprimable(f, { o }) {
 //    PDF = fenêtre d'impression du navigateur, avec un nom de fichier prêt.
 // Les choix sont mémorisés par type de document dans reglages.impression[kind].
 // Champs : { t: "seg"|"texte"|"cases"|"bascules", k, label, options: [[v, libellé]] | items: [[k, libellé]], si?(c) }
-const IMP_DEF = { fiche: { o: "portrait", s: "couleur" }, journal: { o: "portrait", s: "couleur" }, prog: { o: "paysage", s: "couleur" }, edt: { o: "paysage", s: "couleur" } };
+const IMP_DEF = { fiche: { o: "portrait", s: "couleur" }, journal: { o: "portrait", s: "couleur" }, prog: { o: "paysage", s: "couleur" }, edt: { o: "paysage", s: "couleur" }, edtMat: { o: "paysage", s: "couleur" }, ateliers: { o: "paysage", s: "couleur" } };
 const MM = 96 / 25.4;
 function ouvrirImpression(cfg) {
   const r = (state.reglages.impression ??= {});
@@ -1223,7 +1492,7 @@ function viewEval(id, tab = "prep") {
       <form class="sheet" id="f">
         <input class="title-input" name="titre" value="${esc(ev.titre)}" aria-label="Titre">
         <div class="grid4">
-          <label>Discipline<select name="discipline">${opts(DISCIPLINES, ev.discipline)}</select></label>
+          <label>Discipline<select name="discipline">${optsDisc(ev.discipline)}</select></label>
           <label>Niveau<input name="niveau" value="${esc(ev.niveau)}"></label>
           <label>Date<input type="date" name="date" value="${esc(ev.date)}"></label>
         </div>
@@ -1397,12 +1666,12 @@ function viewCompetences() {
     <div class="notice"><strong>Ce qui est déjà dedans :</strong> ${COMPETENCES.length} objectifs recopiés mot pour mot depuis les programmes publiés sur education.gouv.fr.
       Le référentiel est <b>incomplet</b> : les objectifs que l'application n'a pas pu lire en entier ont été laissés de côté plutôt que réécrits.
       <ul class="src-list">${parSource.map((s) => `<li><a href="${s.url}" target="_blank" rel="noopener">${esc(s.label)}</a> · ${s.n} objectifs${s.couverture ? `<br><span class="hint">${esc(s.couverture)}</span>` : ""}</li>`).join("")}</ul>
-      <span class="hint">Textes non encore vérifiés contre le Bulletin officiel. Rien pour le cycle 1 ni pour les autres disciplines : ajoute-les avec le bouton ci-dessous.</span></div>
+      <span class="hint">Textes non encore vérifiés contre le Bulletin officiel. Pour le cycle 1, seuls les titres officiels des domaines et de leurs parties sont là. Rien encore pour les autres disciplines : ajoute-les avec le bouton ci-dessous.</span></div>
     <div class="toolbar"><button class="primary" id="addc">+ Ajouter des compétences</button><span class="grow"></span>${perso.length ? `<span class="hint">${perso.length} ajoutée(s) par toi</span>` : ""}</div>
     <div class="row">
       <input type="search" id="q" placeholder="Rechercher…">
       <select id="fn"><option value="">Tous niveaux</option>${opts(NIVEAUX.filter((n) => ALL_COMP.some((c) => c.niveau === n)), "", null)}</select>
-      <select id="fd"><option value="">Toutes disciplines</option>${opts(DISCIPLINES.filter((d) => ALL_COMP.some((c) => c.discipline === d)), "", null)}</select>
+      <select id="fd"><option value="">Toutes disciplines</option>${opts(disciplinesPour().filter((d) => ALL_COMP.some((c) => c.discipline === d)), "", null)}</select>
     </div>
     <div id="l"></div>`;
   const draw = () => {
@@ -1537,7 +1806,7 @@ function viewAccueil() {
         ${slots.length ? `<ol class="today">${slots.map((s) => {
           const cls = s.fin <= hm ? "past" : s.debut <= hm ? "now" : "";
           return `<li class="${cls}" style="--c:${s.couleur}"><span class="today-time">${esc(s.debut)}</span><span class="today-what"><b>${esc(s.discipline)}</b>${s.libelle ? ` · ${esc(s.libelle)}` : ""}</span>${cls === "now" ? `<span class="badge">en cours</span>` : ""}</li>`;
-        }).join("")}</ol>` : `<div class="empty"><span>${ico("edt")}</span><p>${state.edt.length ? `Pas de cours prévu ce ${jour.toLowerCase()}.` : "Ton emploi du temps est vide."}</p>${state.edt.length ? "" : `<a class="primary btn" href="#/edt">Remplir mon emploi du temps</a>`}</div>`}
+        }).join("")}</ol>` : `<div class="empty"><span>${ico("edt")}</span><p>${slotsEdt().length ? `Pas de cours prévu ce ${jour.toLowerCase()}.` : "Ton emploi du temps est vide."}</p>${state.edt.length ? "" : `<a class="primary btn" href="#/edt">Remplir mon emploi du temps</a>`}</div>`}
         <div class="quick" style="margin-top:12px"><a class="quick-btn" href="#/journal"><span>${ico("journal")}</span>Cahier journal</a><a class="quick-btn" href="#/partager/${localISO(now)}"><span>${ico("partager")}</span>Partager ma journée</a>${elevesClasse().length ? `<a class="quick-btn" href="#/appel"><span>${ico("appel")}</span>${state.appel[localISO(now)] ? "Appel fait ✓" : "Faire l'appel"}</a>` : ""}${state.reglages.remplacant ? `<a class="quick-btn" href="#/remplacements"><span>${ico("remplacements")}</span>Mes remplacements</a>` : ""}</div>
         ${(() => { const t = localISO(now), L = evenements().filter((e) => e.date >= t && e.date <= addDays(t, 14)).slice(0, 4);
           return L.length ? `<h4>Bientôt</h4>${L.map((e) => `<a class="item" href="#/calendrier">${evtPuce(e, e.date !== t)}${e.date === t ? ` <span class="badge">aujourd'hui</span>` : ""}</a>`).join("")}` : ""; })()}
@@ -1605,20 +1874,27 @@ const toolTile = (o, desc = false, etoile = false) => {
 };
 // Outils utiles quel que soit le niveau (affichés aussi à un prof de collège).
 const OUTILS_GENERAUX = new Set(["minuteur", "tirage", "groupes", "voix", "feu", "ardoise", "cahier", "documents"]);
+// Outils qui conviennent aussi en maternelle (en plus des outils généraux).
+const OUTILS_MATERNELLE = new Set(["date", "des", "cadre", "memory", "flashcards", "anglais"]);
 function viewOutils() {
   retourOutil = null;
   // Filtre de niveau (bagaschool-niveau-outils) : "" = mes niveaux (ou tout, sans profil), "*" = tout, "CE1" = ce niveau.
-  const prim = niveauxClasse().filter((n) => NIVEAUX_CLASSE.includes(n)), es = niveauxEspagnol(), profil = prim.length > 0 || es.length > 0;
-  const niv = () => { const v = localStorage.getItem(CLE_NIV_OUTILS) || ""; return !profil ? (v === "*" ? "" : v) : v === "*" || prim.includes(v) ? v : ""; };
+  const mat = niveauxMat(), prim = niveauxClasse().filter((n) => NIVEAUX_CLASSE.includes(n)), es = niveauxEspagnol(), profil = prim.length > 0 || es.length > 0 || mat.length > 0;
+  const ecole = [...mat, ...prim];
+  const niv = () => { const v = localStorage.getItem(CLE_NIV_OUTILS) || ""; return !profil ? (v === "*" ? "" : v) : v === "*" || ecole.includes(v) ? v : ""; };
   if (filtreOutils.cat === null) filtreOutils.cat = favOutils().length ? "fav" : "tout";
   const pourNiveau = (o) => {
     const f = niv(), c = catOutil(o);
     if (f === "*" || (!profil && !f)) return true;
     if (c === "espagnol") return profil && !f && es.length > 0;
-    if (!profil) return !o.niveaux?.length || o.niveaux.includes(f);
-    if (OUTILS_GENERAUX.has(o.id) || c === "gestion" || c === "autres") return true;
-    if (!prim.length) return false;
-    return !o.niveaux?.length || o.niveaux.some((n) => (f ? [f] : prim).includes(n));
+    if (OUTILS_GENERAUX.has(o.id) || c === "gestion") return true;
+    const cibles = f ? [f] : ecole;
+    if (cibles.some((n) => NIVEAUX_MAT.includes(n)) && OUTILS_MATERNELLE.has(o.id)) return true;
+    if (!profil) return !NIVEAUX_MAT.includes(f) && (!o.niveaux?.length || o.niveaux.includes(f));
+    if (c === "autres") return true;
+    const elem = cibles.filter((n) => NIVEAUX_CLASSE.includes(n));
+    if (!elem.length) return false;
+    return !o.niveaux?.length || o.niveaux.some((n) => elem.includes(n));
   };
   const grille = (list) => `<div class="tiles">${list.map((o) => toolTile(o, true, true)).join("")}</div>`;
   const section = (titre, list, desc = "") => list.length ? `<h2 class="section-title">${titre}</h2>${desc ? `<p class="hint section-desc">${desc}</p>` : ""}${grille(list)}` : "";
@@ -1648,16 +1924,17 @@ function viewOutils() {
       const l = visibles.filter((o) => catOutil(o) === c);
       html = c === "decouvrir" ? contenuCat(c, l) || `<p class="hint">Rien pour ce niveau.</p>` : section(`${ico} ${nom}`, l) || `<p class="hint">Rien pour ce niveau.</p>`;
     }
-    const note = q || filtreOutils.cat === "fav" ? "" : niv() && niv() !== "*" ? "Les outils sans niveau précisé (jeux de français, de maths…) restent affichés : on choisit le niveau dans chaque outil."
+    const seuleMat = (niv() && NIVEAUX_MAT.includes(niv())) || (profil && !niv() && mat.length && !prim.length && !es.length);
+    const note = q || filtreOutils.cat === "fav" ? "" : seuleMat ? "En maternelle : les outils pour gérer la classe, la date, les dés, le cadre de dix, Memory, les flashcards et les jeux d'anglais. « Tout » montre aussi les outils de l'élémentaire." : niv() && niv() !== "*" ? "Les outils sans niveau précisé (jeux de français, de maths…) restent affichés : on choisit le niveau dans chaque outil."
       : profil && !niv() ? "Tu vois les outils de tes niveaux. « Tout » montre aussi ceux des autres niveaux ; la recherche cherche partout." : "";
     $("#outilsListe").innerHTML = html + (note ? `<p class="hint">${note}</p>` : "");
     $$("#outilsCats [data-cat]").forEach((b) => b.classList.toggle("on", !q && b.dataset.cat === filtreOutils.cat));
     $$("#outilsNiv [data-n]").forEach((b) => b.classList.toggle("on", b.dataset.n === niv()));
   };
-  const mesNiveaux = [...prim, ...(es.length ? ["Espagnol"] : [])].join(" · ");
+  const mesNiveaux = [...ecole, ...(es.length ? ["Espagnol"] : [])].join(" · ");
   const boutonsNiv = profil
-    ? `<button type="button" data-n="">${esc(mesNiveaux)}</button>${prim.length > 1 ? prim.map((n) => `<button type="button" data-n="${n}">${n}</button>`).join("") : ""}<button type="button" data-n="*">Tout</button>`
-    : `${NIVEAUX_CLASSE.map((n) => `<button type="button" data-n="${n}">${n}</button>`).join("")}<button type="button" data-n="">Tous</button>`;
+    ? `<button type="button" data-n="">${esc(mesNiveaux)}</button>${ecole.length > 1 ? ecole.map((n) => `<button type="button" data-n="${n}">${n}</button>`).join("") : ""}<button type="button" data-n="*">Tout</button>`
+    : `${[...NIVEAUX_MAT, ...NIVEAUX_CLASSE].map((n) => `<button type="button" data-n="${n}">${n}</button>`).join("")}<button type="button" data-n="">Tous</button>`;
   app.innerHTML = `
     <a class="mt-entree" href="#/montableau"><span class="ic">${ico("sec-tableau")}</span><span><b>Mon tableau</b><small>Ton espace de projection : tes outils côte à côte, tes raccourcis sur les bords, plusieurs tableaux.</small></span><span class="go">Ouvrir ${picto("arrow-right")}</span></a>
     <div class="outils-filtres">
@@ -1727,7 +2004,17 @@ function viewOutil(id) {
 
 // ---------- À IMPRIMER (générateurs) ----------
 const genTile = (g) => `<a class="tile" href="#/imprimer/${g.id}" style="--tile:${g.couleur}"><span class="tile-ico">${g.icone}</span><span class="tile-name">${esc(g.nom)}</span><span class="tile-desc">${esc(g.desc)}</span></a>`;
+const GEN_MATERNELLE = ["graphisme", "ecriture", "etiquettes", "anglais-cartes"];
 function viewImprimer() {
+  // Maternelle : les modèles utiles en PS-MS-GS d'abord, avec la fiche des ateliers de la semaine.
+  if (aMaternelle()) {
+    const mat = GENERATEURS.filter((g) => GEN_MATERNELLE.includes(g.id)), autres = GENERATEURS.filter((g) => !GEN_MATERNELLE.includes(g.id));
+    const atelier = `<a class="tile" href="#/fiches/ateliers" style="--tile:#ece8ff"><span class="tile-ico">${ico("groupes")}</span><span class="tile-name">Ateliers de la semaine</span><span class="tile-desc">Descriptif des ateliers, rotation des groupes</span></a>`;
+    app.innerHTML = `<p class="intro">Choisis un modèle, règle deux ou trois options, et imprime. L'emploi du temps s'imprime depuis sa page.</p>
+      <h2 class="section-title">Pour la maternelle</h2><div class="tiles">${atelier}${mat.map(genTile).join("")}</div>
+      <h2 class="section-title">${aElementaire() ? "Pour l'élémentaire" : "Pour l'élémentaire (CP et plus)"}</h2><div class="tiles">${autres.map(genTile).join("")}</div>`;
+    return;
+  }
   app.innerHTML = `<p class="intro">Choisis un modèle, règle deux ou trois options, et imprime. Les exercices sont générés automatiquement.</p>
     <div class="tiles">${GENERATEURS.map(genTile).join("")}</div>`;
 }
@@ -1944,7 +2231,7 @@ const parDebut = (a, b) => a.debut.localeCompare(b.debut);
 // Créneaux d'un jour : ceux de l'emploi du temps type, sauf si ce jour a été adapté dans le cahier journal (J.slots).
 function creneauxDuJour(date) {
   const perso = state.journal[date]?.slots;
-  return [...(perso ?? state.edt.filter((s) => s.jour === jourDe(date)))].sort(parDebut);
+  return [...(perso ?? slotsEdt().filter((s) => s.jour === jourDe(date)))].sort(parDebut);
 }
 const lundiDe = (date) => addDays(date, -((new Date(date + "T12:00").getDay() + 6) % 7));
 function jourRempli(J) {
@@ -2154,7 +2441,17 @@ function viewJournal(dateISO) {
   const perso = !!J.slots;
   const app_ = state.appel[date];
   const absents = app_ ? elevesClasse().filter((e) => app_.matin?.[e.id] === "A" || app_.aprem?.[e.id] === "A") : [];
-  const fichesDuJour = state.fiches.filter((f) => f.date === date);
+  const fichesDuJour = state.fiches.filter((f) => f.date === date && f.genre !== "ateliers");
+  // Maternelle : sur un créneau d'ateliers, ce que fait chaque groupe ce jour-là (fiche « Ateliers de la semaine »).
+  const fAt = ateliersDe(lundiDe(date));
+  const estAtelier = (s) => s.organisation === "ateliers" || /atelier/i.test(`${s.discipline} ${s.libelle ?? ""}`);
+  const ateliersHTML = (s) => {
+    if (!estAtelier(s) || !(fAt || aMaternelle())) return "";
+    if (!fAt) return `<div class="jt-at no-print">${picto("layout-grid")} <button type="button" class="link" data-atnew>Préparer les ateliers de cette semaine</button></div>`;
+    const r = rotationDuJour(fAt, jour, hm2min(s.debut) < 720 ? "matin" : "aprem");
+    if (!r?.lignes.some((l) => l.a)) return `<div class="jt-at no-print">${picto("layout-grid")} <a href="#/fiches/${fAt.id}">Ateliers de la semaine</a> <span class="hint">: rotation à faire</span></div>`;
+    return `<div class="jt-at"><a href="#/fiches/${fAt.id}">${picto("layout-grid")} ${esc(r.t.nom)}</a>${r.lignes.map((l) => `<span class="jt-atg" style="--g:${l.g.couleur}"><i></i>${esc(l.g.nom)} : ${l.a ? `<b>${esc(l.code)}</b> ${esc(l.a.titre || "")}` : "—"}</span>`).join("")}</div>`;
+  };
   const ficheOpts = (sel, disc) => {
     const list = [...state.fiches].sort((a, b) => (b.discipline === disc) - (a.discipline === disc));
     return `<option value="">— Aucune fiche —</option>` + list.map((f) => `<option value="${f.id}" ${f.id === sel ? "selected" : ""}>${esc(f.titre)}${f.discipline ? ` (${esc(f.discipline)})` : ""}</option>`).join("");
@@ -2216,6 +2513,7 @@ function viewJournal(dateISO) {
               ${f ? `<div class="print-only"><b>${esc(f.titre)}</b>${f.objectif && !c.objectif?.trim() ? ` — ${esc(f.objectif)}` : ""}</div>` : ""}
               <textarea data-note="${s.id}" rows="2" placeholder="Contenu, remarques…">${esc(c.notes ?? "")}</textarea>
               ${suggestionHTML(s, c)}
+              ${ateliersHTML(s)}
               ${supportsHTML(c)}
               ${peda(c, s)}
               ${statut === "reporter" ? `<div class="jt-report no-print">${c.reporteVers ? `${picto("redo-2")} Reportée au <a href="#/journal/${c.reporteVers}">${fmtLong(c.reporteVers)}</a>` : contenuVide(c) ? "" + picto("redo-2") + " À reporter" : `${picto("redo-2")} À reporter <button class="pill" data-decaler="${s.id}">Décaler au prochain cours de ${esc(s.discipline)}</button>`}</div>` : ""}
@@ -2279,6 +2577,7 @@ function viewJournal(dateISO) {
     const pp = e.target.closest("[data-progper]"); if (pp) { const [pid, pi] = pp.dataset.progper.split(":"); progPer[pid] = +pi; return; }
     const t = e.target.closest("button"); if (!t) return;
     if (t.dataset.dvadd || t.dataset.dvrm) return;
+    if (t.dataset.atnew !== undefined) { location.hash = `#/fiches/${(ateliersDe(lundiDe(date)) ?? nouvelleFicheAteliers(lundiDe(date))).id}`; return; }
     const sid = t.closest("tr")?.dataset.s;
     if (t.dataset.addc !== undefined || (t.dataset.suggtout !== undefined && sid)) { const c = C(sid), x = ctxCreneau(slots.find((y) => y.id === sid), c);
       pickCompetences(c.competences ?? [], (ids) => { c.competences = ids; persist(); redraw(); }, { ...x, suggeres: suggestionsPour(x, 6) }); }
@@ -2553,6 +2852,7 @@ function choisirModele() {
   const perso = state.modeles;
   openModal(`<h2>Nouvelle fiche</h2>
     <div class="model-list">
+      ${aMaternelle() ? `<button class="model model-at" data-m="ateliers"><b>${picto("layout-grid")} Ateliers de la semaine</b><span class="hint">Maternelle : ateliers dirigés et en autonomie, groupes et rotation, à imprimer</span></button>` : ""}
       <button class="model" data-m="vide"><b>${picto("file-text")} Fiche vierge</b></button>
       ${state.fiches.length ? `<button class="model" data-m="reprendre"><b>${picto("recycle")} Reprendre une de mes fiches</b><span class="hint">Une séance déjà préparée, cette année ou une autre</span></button>` : ""}
       ${perso.map((m) => `<button class="model" data-perso="${m.id}"><b>${picto("star")} ${esc(m.titre)}</b><span class="hint">Mon modèle${m.discipline ? " · " + esc(m.discipline) : ""}</span></button>`).join("")}
@@ -2564,6 +2864,7 @@ function choisirModele() {
       const t = e.target.closest("button"); if (!t) return;
       let f;
       if (t.dataset.m === "vide") f = newFiche();
+      if (t.dataset.m === "ateliers") { const l = lundiAPreparer(); f = ateliersDe(l) ?? nouvelleFicheAteliers(l); }
       if (t.dataset.m === "reprendre") return reprendreFiche();
       if (t.dataset.base) f = depuisBase(MODELES_BASE[+t.dataset.base]);
       if (t.dataset.perso) f = depuisModele(state.modeles.find((x) => x.id === t.dataset.perso));
@@ -2579,7 +2880,7 @@ function reprendreFiche() {
     <div class="actions"><button data-close class="ghost">Annuler</button></div>`, (m) => {
     const draw = () => {
       const q = sansAccents($("#rq", m).value.trim());
-      const l = state.fiches.filter((f) => !q || sansAccents(`${f.titre} ${f.discipline} ${f.domaine ?? ""} ${f.sequence ?? ""}`).includes(q)).slice(0, 60);
+      const l = state.fiches.filter((f) => f.genre !== "ateliers" && (!q || sansAccents(`${f.titre} ${f.discipline} ${f.domaine ?? ""} ${f.sequence ?? ""}`).includes(q))).slice(0, 60);
       $("#rl", m).innerHTML = l.map((f) => `<button class="model" data-id="${f.id}"><b>${esc(f.titre)}</b><span class="hint">${[f.discipline, f.domaine, f.niveau, ficheAnnee(f)].filter(Boolean).map(esc).join(" · ")}</span></button>`).join("") || `<p class="hint">Aucune fiche ne correspond.</p>`;
     };
     $("#rq", m).oninput = draw; draw();
@@ -2661,8 +2962,9 @@ function importerCompetences(apres = null) {
   openModal(`<h2>Ajouter des compétences</h2>
     <p class="hint">Copie un passage du programme officiel (PDF du Bulletin officiel ou Éduscol), colle-le ici : chaque ligne devient une compétence que tu pourras insérer dans tes fiches et évaluations.</p>
     <form id="f">
-      <div class="grid4"><label>Niveau<select name="niveau">${opts(NIVEAUX, "", null)}</select></label>
-      <label>Discipline<select name="discipline">${opts(DISCIPLINES, "Français", null)}</select></label></div>
+      ${aMaternelle() ? `<p class="hint">Maternelle : le programme 2026 est sur Eduscol, <a href="${SOURCE_MATERNELLE.url}" target="_blank" rel="noopener">ouvrir le PDF</a>. Les titres des domaines et de leurs parties sont déjà dans l'app ; ajoute ici les objectifs détaillés dont tu as besoin.</p>` : ""}
+      <div class="grid4"><label>Niveau<select name="niveau">${opts(NIVEAUX, aMaternelle() && !aElementaire() ? niveauxMat()[0] : "", null)}</select></label>
+      <label>Discipline<select name="discipline">${opts(disciplinesPour(), aElementaire() || !aMaternelle() ? "Français" : DISCIPLINES_MAT[0], null)}</select></label></div>
       <label>Domaine<input name="domaine" placeholder="ex. Grandeurs et mesures" required></label>
       <label>Sous-domaine (facultatif)<input name="sousDomaine" placeholder="ex. Les longueurs"></label>
       <label>Compétences (une par ligne)<textarea name="lignes" rows="7" required></textarea></label>
@@ -3067,7 +3369,7 @@ function prochainJourClasse(date) {
 function devoirsEditeur(date) {
   const L = state.devoirs[date] ?? [];
   return `<ul class="dv-list">${L.map((d) => `<li><span class="dv-disc">${esc(d.discipline || "")}</span><input data-dv="${date}" data-dvid="${d.id}" value="${esc(d.texte)}" aria-label="Devoir"><button type="button" class="ghost small no-print" data-dvrm="${date}" data-dvid="${d.id}" aria-label="Supprimer">×</button></li>`).join("")}</ul>
-    <div class="row no-print dv-add"><select data-dvdisc="${date}"><option value="">Matière</option>${opts(DISCIPLINES, "", null)}</select><input data-dvnew="${date}" placeholder="ex. Apprendre la table de 7, lire p. 12"><button type="button" class="ghost small" data-dvadd="${date}">Ajouter</button></div>`;
+    <div class="row no-print dv-add"><select data-dvdisc="${date}"><option value="">Matière</option>${opts(disciplinesPour(), "", null)}</select><input data-dvnew="${date}" placeholder="ex. Apprendre la table de 7, lire p. 12"><button type="button" class="ghost small" data-dvadd="${date}">Ajouter</button></div>`;
 }
 function brancherDevoirs(root, redraw) {
   root._dvRedraw = redraw;
@@ -3723,7 +4025,7 @@ const ctxPartage = () => ({ app, state, eleves: elevesClasse, save, esc, $, $$, 
 
 // ---------- profil de classe (niveaux, jours, zone, remplaçant·e) ----------
 // Utilisé par la carte « Pour bien démarrer » de l'accueil et par le parcours d'invitation.
-// Niveaux : école (reglages.niveaux, CP à CM2) et collège (reglages.college.espagnol, 6e à 3e ; seule matière pour l'instant).
+// Niveaux : école (reglages.niveaux, PS à CM2) et collège (reglages.college.espagnol, 6e à 3e ; seule matière pour l'instant).
 // L'app n'affiche que ce qui correspond aux niveaux cochés (outils, APC, horaires officiels). Rien coché = tout affiché.
 const NIVEAUX_CLASSE = ["CP", "CE1", "CE2", "CM1", "CM2"];
 const niveauxEspagnol = () => (state.reglages.college?.espagnol ?? []).filter((n) => NIVEAUX_ES.includes(n));
@@ -3734,7 +4036,8 @@ function champsProfil() {
   const cases = (liste, coches) => liste.map((n) => `<label><input type="checkbox" value="${n}" ${coches.includes(n) ? "checked" : ""}> ${n}</label>`).join("");
   return `<h4>Mes niveaux</h4>
     <p class="hint niv-aide">Coche tout ce que tu enseignes : l'app n'affiche que ce qui te concerne. Tu peux changer quand tu veux.</p>
-    <div class="niv-groupe"><span class="niv-titre">École</span><div class="days-pick niv-pick">${cases(NIVEAUX_CLASSE, niv)}</div></div>
+    <div class="niv-groupe"><span class="niv-titre">Maternelle</span><div class="days-pick niv-pick">${cases(NIVEAUX_MAT, niv)}</div></div>
+    <div class="niv-groupe"><span class="niv-titre">Élémentaire</span><div class="days-pick niv-pick">${cases(NIVEAUX_CLASSE, niv)}</div></div>
     <div class="niv-groupe"><span class="niv-titre">Collège · espagnol</span><div class="days-pick es-pick">${cases(NIVEAUX_ES, es)}</div></div>
     <h4>Jours de classe</h4>
     <div class="days-pick jours-pick">${JOURS.map((d) => `<label><input type="checkbox" value="${d}" ${jours.includes(d) ? "checked" : ""}> ${d}</label>`).join("")}</div>
@@ -3861,7 +4164,8 @@ function viewPreparer() {
     <div class="big-cards">
       ${bigCard("#/programmations", ico("programmations"), "Programmations", "L'année, période par période", "#fff0c2", state.programmations.length)}
       ${bigCard("#/edt", ico("edt"), "Emploi du temps", "Ta semaine type", "#dff1ff")}
-      ${bigCard("#/fiches", ico("fiches"), "Fiches de prép", "Séances, objectifs, compétences", "#ffe3ec", state.fiches.length)}
+      ${bigCard("#/fiches", ico("fiches"), "Fiches de prép", "Séances, objectifs, compétences", "#ffe3ec", state.fiches.filter((f) => f.genre !== "ateliers").length)}
+      ${aMaternelle() ? bigCard("#/fiches/ateliers", ico("groupes"), "Ateliers de la semaine", ateliersDe(lundiAPreparer()) ? `Semaine ${texteSemaine(lundiAPreparer())} : prête` : "Ateliers tournants, groupes, rotation", "#ece8ff") : ""}
       ${bigCard("#/imprimer", ico("imprimer"), "À imprimer", "Des exercices prêts en un clic", "#e6f7e3")}
     </div>`;
 }
@@ -3893,6 +4197,7 @@ function route(doux = false) {
   const [, name = "accueil", id, sub] = location.hash.split("/");
   if (id === "new" && name === "fiches") { location.replace(`#/fiches/${newFiche().id}`); return; }
   if (id === "modele" && name === "fiches") { location.replace("#/fiches"); setTimeout(choisirModele, 0); return; }
+  if (id === "ateliers" && name === "fiches") { const l = lundiAPreparer(); location.replace(`#/fiches/${(ateliersDe(l) ?? nouvelleFicheAteliers(l)).id}`); return; }
   if (id === "new" && name === "apc") { location.replace(`#/apc/${newApc().id}`); return; }
   if (id === "new" && name === "evaluations") { location.replace(`#/evaluations/${newEval().id}`); return; }
   setTitle(TITLES[name] ?? "");

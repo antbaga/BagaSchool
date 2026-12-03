@@ -1663,3 +1663,109 @@ body.projection .ec-space{max-height:calc(100vh - 120px)}
   #impFeuilles .page.paysage{height:209mm}
   #impFeuilles .page:last-child{break-after:auto}
 }
+
+/* ----- v0.63 maternelle : plusieurs emplois du temps, repères du programme, ateliers de la semaine ----- */
+.edt-choix{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 6px}
+.edt-choix .seg{flex:0 1 auto}
+.edt-encours{font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.04em;background:#dcf3e2;color:#2f7a45;border-radius:8px;padding:1px 6px;margin-left:4px}
+.edt-autre,.edt-modeles{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.slot-tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}
+.slot-tags i{font-style:normal;font-size:11.5px;font-weight:800;background:#ffffffaa;border-radius:8px;padding:0 6px}
+.reperes-mat .rep-scroll{overflow-x:auto}
+.rep-table th{width:auto;min-width:16em}
+.rep-table thead th{font-size:13px;color:var(--muted);text-align:center;min-width:0}
+.rep-table td{text-align:center;font-weight:800;padding:6px 4px;border-radius:8px}
+.rep-table td.ok{color:#2f7a45;background:#e9f7ec}
+.rep-table td.manque{color:#b4561e;background:#fff1e6}
+.rep-table tr+tr th,.rep-table tr+tr td{border-top:3px solid #fff}
+.rep-cite{display:block;font-size:12.5px;font-weight:600;color:var(--muted);font-style:italic}
+/* impression du tableau horaire */
+.ep-tableau{width:100%;height:100%;border-collapse:collapse;table-layout:fixed}
+.ep-tableau th,.ep-tableau td{border:.35mm solid #8d87a3;padding:.8mm 1.4mm;text-align:center;vertical-align:middle;line-height:1.18}
+.ep-tableau thead th{background:#f3eff9;font-weight:900;font-size:1.02em;height:6.5mm}
+.ep-tableau tbody th{width:23mm;font-size:.78em;font-weight:800;color:#55506b;white-space:nowrap;background:#faf8fd}
+.ep-tableau thead th:first-child{width:23mm}
+.ep-tableau td{background:color-mix(in srgb,var(--c) 75%,#fff)}
+.ep-tableau td.ep-tvide{background:#fff}
+.ep-tableau td.ep-tpar{text-align:left}
+.ep-tc+.ep-tc{margin-top:.6mm;padding-top:.6mm;border-top:.25mm dashed #8d87a3}
+.ep-dur{color:#d23a3a;font-weight:800;font-size:.86em;white-space:nowrap}
+.ep-tag{display:inline-block;font-size:.74em;font-weight:900;color:#2a7f86;border:.25mm solid currentColor;border-radius:1mm;padding:0 .8mm;margin-left:1mm;white-space:nowrap}
+.ep-sobre .ep-tableau td{background:#fff}
+/* ateliers de la semaine : édition */
+.fitem-at strong::before{content:"";display:inline-block;width:.6em;height:.6em;border-radius:3px;background:#5b50d6;margin-right:6px;vertical-align:.08em}
+.model-at{border-color:#cfc8ff;background:#f6f4ff}
+.sheet.ateliers{display:flex;flex-direction:column;gap:14px}
+.at-sem{display:flex;flex-direction:column;justify-content:center;gap:2px;padding-top:18px}
+.at-groupes{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.at-groupes .field-label{margin:0 4px 0 0}
+.at-g{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--g);flex:none;box-shadow:inset 0 0 0 2px #0000001a}
+.at-gchip{display:inline-flex;align-items:center;gap:6px;background:color-mix(in srgb,var(--g) 22%,#fff);border:2px solid color-mix(in srgb,var(--g) 55%,#fff);border-radius:14px;padding:3px 6px 3px 10px;font-weight:800}
+.at-gchip .at-g{background:var(--g)}
+.at-gchip input{border:0;background:transparent;padding:2px 0;font-weight:800;width:auto;min-height:0}
+.at-gchip small{color:var(--muted);font-weight:800}
+.at-gchip .x{border:0;background:none;padding:0 4px;min-height:0;font-size:18px;color:var(--muted)}
+.at-temps{border-radius:18px;background:#fff;border:2px solid color-mix(in srgb,var(--b) 70%,#fff);padding:0 0 12px;overflow:hidden}
+.at-bande{display:flex;align-items:center;flex-wrap:wrap;gap:8px;background:color-mix(in srgb,var(--b) 70%,#fff);padding:8px 12px}
+.at-bande .at-nom{flex:0 1 16em;font-weight:900;font-size:17px;background:#ffffffb0;border-color:transparent}
+.at-bande .at-doms{flex:1 1 20em;background:#ffffff80;border-color:transparent}
+.at-cartes{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;padding:12px}
+.at-carte{display:flex;flex-direction:column;gap:6px;border:2px solid color-mix(in srgb,var(--t) 35%,#fff);border-top:6px solid var(--t);border-radius:16px;padding:8px 10px 10px;background:color-mix(in srgb,var(--tf) 30%,#fff)}
+.at-carte header{display:flex;align-items:center;gap:6px}
+.at-carte header select{flex:1;font-weight:800;min-height:36px;padding:4px 8px}
+.at-code{font-weight:900;color:#fff;background:var(--t);border-radius:8px;padding:2px 8px;font-size:14px}
+.at-move{display:flex;gap:2px}.at-move .small{min-height:30px;padding:2px 7px}
+.at-titre{font-weight:800;font-size:16px}
+.at-carte label{font-size:13px;font-weight:800;color:var(--muted)}
+.at-carte label select,.at-carte label textarea{color:var(--ink);font-weight:600}
+.at-carte textarea{min-height:0}
+.at-carte .label-row{margin:0;font-size:13px;color:var(--muted)}
+.at-ajout{border:2px dashed #d8d1ee;background:transparent;border-radius:16px;min-height:120px;color:var(--muted);font-weight:800}
+.at-ajout:hover{border-color:var(--primary);color:var(--primary)}
+.at-rot{padding:0 12px}
+.at-rot .label-row{flex-wrap:wrap;gap:6px}
+.at-rot-scroll{overflow-x:auto}
+.at-rot table{border-collapse:separate;border-spacing:4px;min-width:100%}
+.at-rot th{text-align:left;font-weight:800;white-space:nowrap;padding:0 6px}
+.at-rot thead th{color:var(--muted);font-size:13px}
+.at-rot tbody th{display:flex;align-items:center;gap:6px;padding-top:6px}
+.at-rot td{background:var(--t,#f6f4fb);border-radius:10px;padding:2px}
+.at-rot td select{background:transparent;border-color:transparent;font-weight:700;min-height:36px;padding:4px 6px;min-width:8em}
+.at-comptes{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.at-els{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 16px;max-height:52vh;overflow:auto}
+.at-el{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
+.at-el-g{display:flex;gap:4px}
+.at-el-g button{width:30px;height:30px;min-height:0;padding:0;border-radius:50%;background:color-mix(in srgb,var(--g) 30%,#fff);border:2px solid color-mix(in srgb,var(--g) 60%,#fff)}
+.at-el-g button.on{background:var(--g);border-color:#3b3355}
+/* cahier journal : rotation des ateliers du jour */
+.jt-at{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:6px 0 2px;font-size:14px}
+.jt-at a{font-weight:800}
+.jt-atg{display:inline-flex;align-items:center;gap:4px}
+.jt-atg i{width:10px;height:10px;border-radius:50%;background:var(--g)}
+/* ateliers : impression */
+.page.ep-ateliers{font-size:calc(10pt * var(--fs))}
+.atp-temps{display:flex;flex-direction:column;gap:2.5mm}
+.atp-bande{background:color-mix(in srgb,var(--b) 85%,#fff);border-radius:3mm;padding:1.4mm 3mm;font-size:1.02em}
+.atp-bande b{text-decoration:underline}
+.atp-cartes{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:3mm}
+.atp-carte{border:.5mm solid color-mix(in srgb,var(--t) 45%,#bbb);border-radius:4mm;padding:2mm 3mm 2.5mm;break-inside:avoid;min-height:42mm;display:flex;flex-direction:column;gap:1.3mm}
+.atp-carte h3{margin:0;text-align:center;font-size:1.06em;font-weight:900;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--t) 60%,#fff);text-underline-offset:.6mm}
+.atp-carte h3 span{color:var(--t);text-decoration:none}
+.atp-type{margin:-1mm 0 0;text-align:center;font-size:.82em;font-weight:700;color:#6b6585}
+.atp-f b{font-weight:800;text-decoration:underline;text-underline-offset:.5mm}
+.atp-f ul{margin:.4mm 0 0;padding-left:4.5mm}
+.atp-ligne{display:block;height:7mm;border-bottom:.25mm dotted #b9b3cc}
+.atp-rots{display:flex;flex-direction:column;gap:3mm}
+.atp-rot table{width:100%;border-collapse:collapse;table-layout:fixed}
+.atp-rot th,.atp-rot td{border:.35mm solid #8d87a3;padding:1.6mm 2mm;text-align:left;vertical-align:middle}
+.atp-rot thead th{background:#f3eff9;text-align:center}
+.atp-rot tbody th{width:30mm;background:color-mix(in srgb,var(--g) 30%,#fff)}
+.atp-rot td{background:color-mix(in srgb,var(--t) 14%,#fff)}
+.atp-rot td b{color:var(--t)}
+.atp-g{display:inline-block;width:3.2mm;height:3.2mm;border-radius:50%;background:var(--g);margin-right:1.5mm;vertical-align:-.4mm}
+.atp-groupes{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:3mm}
+.atp-groupes>div{border:.5mm solid color-mix(in srgb,var(--g) 70%,#999);border-radius:3mm;padding:1.5mm 2.5mm}
+.atp-groupes h3{margin:0 0 1mm;font-size:1.05em}
+.atp-groupes ul{margin:0;padding-left:4mm}
+.ep-sobre .atp-bande,.ep-sobre .atp-rot td,.ep-sobre .atp-rot tbody th{background:#fff}
+.ep-sobre .atp-carte{border-color:#888}
