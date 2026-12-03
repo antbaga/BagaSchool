@@ -1,6 +1,6 @@
 // Synchronisation entre les appareils d'un même compte + canal de télécommande.
 //
-// - Depuis la v0.66 (choix de Kiara, 2026-12-03) : aucune donnée ne quitte l'appareil. Toutes les collections
+// - Depuis la v0.68 (choix de Kiara, 2026-12-03) : aucune donnée ne quitte l'appareil. Toutes les collections
 //   sont dans LOCAL_SEULEMENT, donc SYNC_COLLS est vide : rien n'est lu ni écrit dans la table « donnees ».
 //   Le compte ne sert plus qu'au canal temps réel (télécommande). Pour passer d'un appareil à l'autre :
 //   export / import d'un fichier (Réglages). Pour réactiver la synchro d'une collection, la retirer de LOCAL_SEULEMENT.

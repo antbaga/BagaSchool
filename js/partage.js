@@ -6,7 +6,7 @@
 // - Sans compte : tout l'instantané est dans la partie « # » du lien (rien n'est envoyé nulle part) ;
 //   il affiche « expiré » après la date choisie mais ne peut pas être supprimé.
 // - Les élèves : prénoms seulement, et seulement ceux que l'enseignant coche. Les besoins particuliers sont
-//   notés dans la collection « eleves » (sur l'appareil seulement depuis la v0.66).
+//   notés dans la collection « eleves » (sur l'appareil seulement depuis la v0.68).
 import { picto } from "./pictos.js";
 
 // ---------- encodage ----------
