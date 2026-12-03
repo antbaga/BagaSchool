@@ -171,16 +171,21 @@ ${texte()?.perso ? `<button class="pill" id="fluModif">Modifier</button>` : ""}<
   const majNb = () => { const x = el.querySelector("#fluX"), n = el.querySelector("#fluNb"); if (x && n) n.textContent = `${decouper(x.value).nb} mots`; };
 
   const imprimer = () => {
-    const t = texte(); if (!t) return;
-    const { tokens } = decouper(t.texte);
+    const t = texte(); if (!t || !ctx.imprimerDocument) return;
+    const { tokens, nb } = decouper(t.texte);
     const corps = (prof) => tokens.map((k) => k.br ? (t.liste ? "" : "<br>") : k.i == null ? esc(k.t) + " " : t.liste ? `<span class="w">${esc(k.t)}${prof && (k.i + 1) % 10 === 0 ? `<sup>${k.i + 1}</sup>` : ""}</span>` : esc(k.t) + (prof && (k.i + 1) % 10 === 0 ? `<sup>${k.i + 1}</sup>` : "") + " ").join("");
-    const w = window.open("", "_blank"); if (!w) return;
-    w.document.write(`<!doctype html><html lang="fr"><meta charset="utf-8"><title>${esc(t.titre)}</title>
-      <style>body{font-family:Arial,Helvetica,sans-serif;margin:18mm}h1{font-size:22px}.el{font-size:${niv === "CP" ? 26 : niv === "CE1" ? 22 : 19}px;line-height:1.9}.prof{font-size:15px;line-height:1.8;page-break-before:always}sup{color:#777;font-size:10px;margin-left:1px}p.n{color:#555;font-size:13px}.w{display:inline-block;width:24%;padding:2px 0}</style>
-      <h1>${esc(t.titre)}</h1><div class="el">${corps(false)}</div>
-      <div class="prof"><h1>${esc(t.titre)} : copie de l'enseignant (${decouper(t.texte).nb} mots)</h1><p class="n">Numéros tous les 10 mots. Élève : ................ Date : ........ Mots lus : ...... Erreurs : ...... MCLM : ......</p>${corps(true)}</div>
-      <script>onload=()=>print()<\/script></html>`);
-    w.document.close();
+    const taille = niv === "CP" ? 20 : niv === "CE1" ? 17 : 15;
+    ctx.imprimerDocument({
+      kind: "fluence", titre: "Imprimer le texte", doc: t.titre, sous: `${niv} · ${nb} mots`,
+      defauts: { o: "portrait", eleve: true, prof: true },
+      champs: [{ t: "bascules", label: "Imprimer", items: [["eleve", "La copie de l'élève"], ["prof", "La copie de l'enseignant (mots numérotés)"]] }],
+      blocs: (c) => [
+        c.eleve && `<div class="ep-flu${t.liste ? " liste" : ""}" style="font-size:${taille}pt">${corps(false)}</div>`,
+        c.prof && `<section class="ep-sec ep-flu-prof${c.eleve ? " ep-saut" : ""}"><h2>Copie de l'enseignant <small>Numéros tous les 10 mots</small></h2>
+          <p class="ep-nom"><span>Élève :</span><span>Date :</span></p><p class="ep-flu-res">Mots lus : ……… &nbsp; Erreurs : ……… &nbsp; MCLM : ………</p>
+          <div class="ep-flu${t.liste ? " liste" : ""}">${corps(true)}</div></section>`,
+      ].filter(Boolean),
+    });
   };
 
   el.onchange = (e) => {
