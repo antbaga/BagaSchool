@@ -46,7 +46,7 @@ import { lancerVisite } from "./visite.js";
 import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.js";
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 
-export const VERSION = "0.73";
+export const VERSION = "0.74";
 
 // ---------- état ----------
 let state = {};
@@ -325,10 +325,10 @@ function viewEdt() {
     <p class="intro">Ton emploi du temps type, valable toute l'année : place chaque moment une seule fois${mat ? " (un créneau peut être créé pour plusieurs jours d'un coup)" : ""}. Il remplit chaque jour du <a href="#/journal">cahier journal</a>. Pour un jour particulier (sortie, piscine…), modifie les horaires directement dans le cahier journal.${multi ? " Classe à plusieurs niveaux : indique le niveau d'un créneau pour faire deux activités en parallèle." : ""}</p>
     <div class="toolbar">
       <div class="days-pick">${JOURS.map((d) => `<label><input type="checkbox" value="${d}" ${days.includes(d) ? "checked" : ""}> ${d.slice(0, 3)}</label>`).join("")}</div>
-      <button class="ghost" id="edtAuto">${picto("sparkles")} Proposer un emploi du temps</button>
+      <button class="primary" id="edtAuto">${picto("sparkles")} Générer un emploi du temps</button>
       <button class="ghost" id="edtImp">${picto("printer")} Imprimer ou PDF</button>
     </div>
-    ${!mesSlots.length && !mat ? `<div class="banner-soft edt-modeles">${picto("sparkles")} Pas encore de créneau. Donne tes matières et leur temps par semaine : l'app te propose des emplois du temps. <button type="button" class="primary small" id="edtAuto2">Proposer un emploi du temps</button></div>` : ""}
+    ${!mesSlots.length && !mat ? `<div class="banner-soft edt-modeles">${picto("sparkles")} Pas encore de créneau. Donne tes matières et leur temps par semaine : l'app te propose des emplois du temps. <button type="button" class="primary small" id="edtAuto2">Générer un emploi du temps</button></div>` : ""}
     ${!mesSlots.length && mat ? `<div class="banner-soft edt-modeles">${picto("sparkles")} Pars d'une journée type de maternelle, puis adapte-la : ${NIVEAUX_MAT.map((n) => `<button type="button" class="pill" data-modele="${n}">Modèle ${n}</button>`).join("")}</div>` : ""}
     <div class="week" style="--n:${days.length}">${cols}</div>
     ${mat ? reperesMatHTML(days) : ""}
@@ -396,7 +396,7 @@ function assistantEdt(p = parametresAssistant()) {
     </div>`;
   };
   const heure = (name, v) => `<input type="time" name="${name}" value="${esc(v ?? "")}" step="300">`;
-  openModal(`<h2>${picto("sparkles")} Proposer un emploi du temps</h2>
+  openModal(`<h2>${picto("sparkles")} Générer un emploi du temps</h2>
     <p class="hint">Indique tes matières et le temps de chacune par semaine : l'app te propose un emploi du temps, que tu peux affiner, puis modifier comme d'habitude.</p>
     <form id="f" class="ae">
       <section class="ae-bloc"><h3>Ta semaine</h3>
