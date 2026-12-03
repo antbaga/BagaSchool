@@ -350,6 +350,7 @@ function viewEdt() {
     if (e.target.closest("#volProfil")) return reglerEdt(vu);
     if (e.target.closest("#edtImp")) return imprimerEdt();
     if (e.target.closest("#edtAuto, #edtAuto2")) return assistantEdt();
+    if (e.target.closest("#volEquil")) return equilibrerEdt();
   };
 }
 // ---------- assistant : proposer un emploi du temps (v0.72, revu en v0.73) ----------
@@ -472,7 +473,7 @@ function memoriserAssistant(q) {
   save("reglages");
 }
 // Écran de la proposition : une grille, des créneaux verrouillables, des suggestions, Régénérer et Valider.
-function propositionsEdt(p, variante = 0) {
+function propositionsEdt(p, variante = 0, o = {}) {
   const vu = edtAffiche(), estVide = !slotsEdt(vu.id).length;
   let r = null;
   const COURT = { "Mathématiques": "Maths", "Langues vivantes": "Langues", "Sciences et technologie": "Sciences", "Histoire-géographie": "Histoire-géo", "Éducation musicale": "Musique", "Questionner le monde": "QLM", "Récréation": "Récré" };
@@ -506,11 +507,11 @@ function propositionsEdt(p, variante = 0) {
       ? `<p class="ae-etat ok">${picto("circle-check")} Tout rentre dans la semaine.</p>`
       : `<div class="ae-etat">${picto("info")}<div>${r.manques.map((x) => `<b>${esc(x.nom)}</b> : ${hTxt(x.minutes)} sans place`).join("<br>")}${r.libres ? `${r.manques.length ? "<br>" : ""}<b>${hTxt(r.libres)}</b> « À choisir »` : ""}</div></div>`;
     return `${etat}
-      ${r.reduction < 1 ? `<p class="hint">Tes matières dépassaient le temps de classe hors récréations : chacune a été réduite d'environ ${Math.round((1 - r.reduction) * 100)} %.</p>` : ""}
+      ${r.reduction < 0.98 ? `<p class="hint">Tes matières dépassaient le temps de classe hors récréations : chacune a été réduite d'environ ${Math.round((1 - r.reduction) * 100)} %.</p>` : ""}
       ${r.suggestions.length ? `<h3 class="ae-st">Pour que ça passe</h3><div class="ae-suggs">${r.suggestions.map((s, i) => `<button type="button" class="ae-sugg" data-sugg="${i}">${picto("lightbulb")}<span><b>${esc(s.texte)}</b><small>${esc(s.effet)}</small></span>${picto("check")}</button>`).join("")}</div>` : ""}
       <p class="hint ae-astuce">${picto("lock")} ${nbV ? `${nbV} créneau${nbV > 1 ? "x" : ""} verrouillé${nbV > 1 ? "s" : ""} : « Régénérer » ne ${nbV > 1 ? "les" : "le"} touche pas. <button type="button" class="link" id="aeDeverr">Tout déverrouiller</button>` : "Un créneau te plaît ? Touche-le pour le verrouiller, puis « Régénérer » refait le reste."}</p>`;
   };
-  openModal(`<h2>${picto("sparkles")} Ton emploi du temps proposé</h2>
+  openModal(`<h2>${picto("sparkles")} ${esc(o.titre ?? "Ton emploi du temps proposé")}</h2>${o.intro ? `<p class="hint">${o.intro}</p>` : ""}
     <div class="ae-vue"><div class="ae-grille" id="aeGrille"></div><aside class="ae-cote" id="aeCote"></aside></div>
     <div class="actions"><button type="button" class="ghost" id="aeRetour">${picto("arrow-left")} Modifier mes matières</button>
       <button type="button" class="ghost" id="aeRegen">${picto("refresh-cw")} Régénérer</button>
@@ -541,7 +542,7 @@ function propositionsEdt(p, variante = 0) {
       const b = e.target.closest("[data-sugg]"); if (!b) return;
       const s = r.suggestions[+b.dataset.sugg];
       FX.juste(b);
-      p = { ...s.p, verrous: p.verrous, niv: p.niv }; memoriserAssistant(p);
+      p = { ...s.p, verrous: p.verrous, niv: p.niv }; if (!o.nom) memoriserAssistant(p);
       setTimeout(() => dessiner("ok"), moinsAnim() ? 0 : 220);
     };
     $("#aeRegen", m).onclick = (e) => {
@@ -554,7 +555,7 @@ function propositionsEdt(p, variante = 0) {
     $("#aeDest", m)?.addEventListener("click", (e) => { const b = e.target.closest("[data-dest]"); if (!b) return; dest = b.dataset.dest; $$("#aeDest button", m).forEach((x) => x.classList.toggle("on", x === b)); });
     $("#aeValider", m).onclick = () => {
       let cible = vu.id;
-      if (!estVide && dest === "nouveau") { const x = { id: uid(), nom: "Emploi du temps proposé", ...(vu.niveaux?.length ? { niveaux: [...vu.niveaux] } : {}) }; listeEdts().push(x); cible = x.id; }
+      if (!estVide && dest === "nouveau") { const x = { id: uid(), nom: o.nom ?? "Emploi du temps proposé", ...(vu.niveaux?.length ? { niveaux: [...vu.niveaux] } : {}) }; listeEdts().push(x); cible = x.id; }
       if (!estVide && dest === "remplacer") {
         // Comme un changement d'emploi du temps : les jours déjà remplis du cahier journal gardent leurs horaires.
         if (vu.id === edtActif().id) {
@@ -573,6 +574,50 @@ function propositionsEdt(p, variante = 0) {
       fete();
     };
   });
+}
+// « Équilibrer » (v0.74) : depuis le panneau Heures par matière, l'assistant reprend la semaine de l'emploi du temps
+// affiché (horaires, récréations, matières et leurs habitudes) avec, comme temps par semaine, les horaires officiels
+// (récréations retirées au prorata, comme le panneau). Les matières hors grille gardent leur temps actuel.
+function equilibrerEdt() {
+  const B = dernierBilan; if (!B) return;
+  const base = parametresAssistant();
+  const cours = B.slots.filter((s) => disciplineDe(s) !== "pause"), pauses = B.slots.filter((s) => disciplineDe(s) === "pause");
+  const midi = pauses.find((s) => /m[ée]ridienne|cantine|d[ée]jeuner|repas/i.test(s.discipline ?? ""));
+  const avant = (s) => s.debut < "12:00", tous = B.slots.filter((s) => !/accueil|sortie/i.test(s.discipline ?? ""));
+  const min = (l, k) => l.map((s) => s[k]).sort()[0], max = (l, k) => l.map((s) => s[k]).sort().pop();
+  const matinS = tous.filter(avant), apremS = tous.filter((s) => !avant(s) && s !== midi);
+  const matin = matinS.length ? { debut: min(matinS, "debut"), fin: midi ? midi.debut : max(matinS, "fin") } : base.matin;
+  const aprem = apremS.length ? { debut: midi ? midi.fin : min(apremS, "debut"), fin: max(apremS, "fin") } : base.aprem;
+  const recre = pauses.filter((s) => /r[ée]cr[ée]ation/i.test(s.discipline ?? ""));
+  const rM = recre.find(avant), rA = recre.find((s) => !avant(s));
+  const demiJours = B.days.filter((j) => !B.slots.some((s) => s.jour === j && !avant(s)));
+  // Habitudes d'une matière : chaque jour si elle revient tous les jours, sinon sa durée de séance la plus courante.
+  const habitudes = (l) => {
+    const jours = new Set(l.map((s) => s.jour)).size, durs = l.map((s) => hm2min(s.fin) - hm2min(s.debut)).sort((a, b) => a - b);
+    const matinN = l.filter(avant).length;
+    const moment = matinN === l.length ? "matin" : matinN === 0 ? "aprem" : "";
+    return jours >= B.days.length - demiJours.length && jours > 2 ? { rythme: "jour", duree: 0, moment } : { rythme: "seance", duree: Math.max(20, Math.round(durs[Math.floor(durs.length / 2)] / 5) * 5), moment };
+  };
+  const parNom = new Map();
+  for (const s of cours) { const n = (s.discipline || "").trim(); if (n) parNom.set(n, [...(parNom.get(n) ?? []), s]); }
+  const duree = (l) => l.reduce((t, s) => t + hm2min(s.fin) - hm2min(s.debut), 0);
+  const defauts = matieresDepuisGrille(grilleHoraire(B.niveau, anneeScolaire()));
+  const matieres = [], vus = new Set();
+  for (const r of B.lignes) {
+    const noms = [...parNom.keys()].filter((n) => r.disc.includes(disciplineDe({ discipline: n })));
+    const cur = noms.reduce((t, n) => t + duree(parNom.get(n)), 0);
+    if (noms.length && cur) {
+      let reste = r.cible;
+      noms.forEach((n, i) => { const v = i === noms.length - 1 ? reste : Math.round((r.cible * duree(parNom.get(n))) / cur / 5) * 5; reste -= v; matieres.push({ nom: n, precision: "", minutes: Math.max(0, v), ...habitudes(parNom.get(n)) }); vus.add(n); });
+    } else {
+      const d = defauts.filter((x) => r.disc.includes(x.nom) || (r.disc.includes(disciplineDe({ discipline: x.nom }))));
+      const tot = d.reduce((t, x) => t + x.minutes, 0) || 1;
+      d.forEach((x) => matieres.push({ ...x, minutes: Math.round((r.cible * x.minutes) / tot / 5) * 5 }));
+    }
+  }
+  for (const [n, l] of parNom) if (!vus.has(n) && !disciplineDe({ discipline: n })) matieres.push({ nom: n, precision: "", minutes: duree(l), ...habitudes(l) });
+  const p = { ...base, jours: B.days, demiJours, matin, aprem, recreMatin: rM ? { debut: rM.debut, fin: rM.fin } : null, recreAprem: rA ? { debut: rA.debut, fin: rA.fin } : null, matieres, dureeMin: false, verrous: [] };
+  propositionsEdt(p, 0, { titre: "Emploi du temps rééquilibré", nom: `${edtAffiche().nom} (équilibré)`, intro: `Mêmes horaires et mêmes habitudes que « ${esc(edtAffiche().nom)} », avec le temps de chaque matière ramené aux horaires officiels${B.niveau ? ` (${esc(B.niveau)})` : ""}.` });
 }
 // Impression de l'emploi du temps : tableau (lignes horaires, cases identiques fusionnées d'un jour à l'autre),
 // grille horaire (les heures alignées d'un jour à l'autre) ou colonnes.
@@ -755,7 +800,7 @@ function disciplineDe(s) {
   for (const [re, disc] of MOTS_DISC) if (re.test(d)) return disc;
   return "";
 }
-let volNiveau = null;
+let volNiveau = null, dernierBilan = null;
 const hTxt = (m) => { m = Math.round(m); const h = Math.floor(Math.abs(m) / 60), r = Math.abs(m) % 60; if (!m) return "0 h"; return `${m < 0 ? "−" : ""}${h ? `${h} h${r ? String(r).padStart(2, "0") : ""}` : `${r} min`}`; };
 function volumesHTML(days) {
   const nivs = niveauxEdt().filter((n) => grilleHoraire(n, anneeScolaire())), mesSlots = slotsEdt(edtAffiche().id);
@@ -777,12 +822,14 @@ function volumesHTML(days) {
   const part = recres ? (TOTAL_HEBDO - Math.min(recres, TOTAL_HEBDO)) / TOTAL_HEBDO : 1, cibleTot = TOTAL_HEBDO - Math.min(recres, TOTAL_HEBDO);
   const lignes = grille.map((r) => ({ ...r, cible: Math.round((r.min * part) / 5) * 5, prevu: r.disc.reduce((t, d) => t + (parDisc[d] ?? 0), 0) }));
   const compte = lignes.reduce((t, r) => t + r.prevu, 0) + Object.values(autres).reduce((t, m) => t + m, 0);
+  const desequilibre = lignes.some((r) => Math.abs(r.prevu - r.cible) > 15);
+  dernierBilan = { lignes, slots, days, niveau: volNiveau };
   const barre = (prevu, cible) => {
     const ecart = prevu - cible, cls = Math.abs(ecart) <= 15 ? "ok" : ecart < 0 ? "moins" : "plus";
     return `<div class="vol-barre ${cls}"><span style="width:${Math.min(100, (prevu / (cible * 1.3)) * 100)}%"></span><i style="left:${100 / 1.3}%"></i></div>
       <span class="vol-txt"><b>${hTxt(prevu)}</b> sur ${hTxt(cible)}${Math.abs(ecart) > 15 ? ` <em class="${cls}">(${ecart > 0 ? "+" : ""}${hTxt(ecart)})</em>` : " ✓"}</span>`;
   };
-  return `<section class="sheet vol">${tete}
+  return `<section class="sheet vol"><div class="label-row"><h3>Heures par matière</h3>${desequilibre ? `<button type="button" class="primary small no-print" id="volEquil" title="L'assistant propose un emploi du temps qui respecte les horaires officiels">${picto("sparkles")} Équilibrer</button>` : ""}</div>
     ${nivs.length > 1 ? `<div class="seg no-print">${nivs.map((n) => `<button data-volniv="${n}" class="${n === volNiveau ? "on" : ""}">${n}</button>`).join("")}</div>` : ""}
     <p class="hint">Ton emploi du temps type${nivs.length > 1 ? ` pour les ${esc(volNiveau)}` : ""}, comparé aux horaires officiels (moyenne par semaine). Une marge de 15 minutes est tolérée.</p>
     <table class="vol-table"><tbody>
