@@ -38,6 +38,7 @@ import { viewPartager, viewVoir } from "./partage.js";
 import { grilleHoraire, fusionQLM, SOURCE_HORAIRES, LIEN_HORAIRES, TOTAL_HEBDO } from "./data/horaires.js";
 import { proposerEmploiDuTemps, matieresDepuisGrille, tempsDisponible, blocs, cout } from "./edt-auto.js";
 import { proposerGroupes, dejaEnApc } from "./besoins.js";
+import { repartir, compterCours } from "./progression-auto.js";
 import { NIVEAUX_MAT, DISCIPLINES_MAT, MOMENTS_MAT, ORGANISATIONS, MODELES_EDT_MAT, FREQUENCES_MAT, AUTRES_REPERES_MAT, SOURCE_MATERNELLE } from "./data/maternelle.js";
 import { initInstallation, estInstallee, contenuInstallation, lancerInstallation, plateforme } from "./installer.js";
 import { picto } from "./pictos.js";
@@ -47,7 +48,7 @@ import { lancerVisite } from "./visite.js";
 import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.js";
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 
-export const VERSION = "0.75";
+export const VERSION = "0.76";
 
 // ---------- état ----------
 let state = {};
@@ -1061,6 +1062,7 @@ function progSemainesImprimable(p, i, c) {
 const progPer = {};   // période affichée, par programmation
 let progSel = null;   // élément choisi pour être placé : { seq } ou { se } (tap puis tap, ou glisser)
 let finGlisseProg = null;
+let progAnnul = null; // dernière répartition automatique, pour « Annuler » : { pid, pi, n, avant: [[id, semaine, auto]] }
 const SEQ_COUL = ["#cfe3f5", "#f9d9c4", "#d6efd2", "#efe0f7", "#fbefb8", "#f5cfd8", "#d3ece9"];
 function viewProgression(p) {
   const cal = calendrierPour(p.annee);
@@ -1070,6 +1072,7 @@ function viewProgression(p) {
   const seqs = p.periodes[pi];
   const { dates, liste: semaines, per } = semainesPeriode(p.annee, pi);
   const W = semaines.length;
+  const cours = seqs.length ? coursProgression(p, pi) : null;
   const couleur = (s) => SEQ_COUL[seqs.indexOf(s) % SEQ_COUL.length];
   const toutes = seqs.flatMap((s) => s.seances.map((se, k) => ({ s, se, k })));
   toutes.forEach(({ se }) => { if (Number.isInteger(se.semaine) && se.semaine >= W) se.semaine = W - 1; });
@@ -1088,16 +1091,18 @@ function viewProgression(p) {
       <aside class="prog-tray no-print" data-drop="tray">
         <h3>À répartir <span class="hint">${aRepartir.length} séance(s)</span></h3>
         <p class="hint">${progSel ? "Touche maintenant une semaine pour l'y placer." : "Glisse une séance sur une semaine (au doigt : appui long), ou touche-la puis touche la semaine. Touche une séquence pour ajouter une séance dans une semaine."}</p>
+        ${progAnnul?.pid === p.id && progAnnul.pi === pi ? `<div class="pa-annul"><span>${picto("circle-check")} ${progAnnul.n} séance${progAnnul.n > 1 ? "s réparties" : " répartie"}.</span><button class="link" id="paAnnul">${picto("undo-2")} Annuler</button></div>` : ""}
+        <div class="colle v pa-boutons"><button class="small primary" id="auto" ${toutes.length ? "" : "disabled"}>${picto("sparkles")} Répartir automatiquement</button><button class="ghost small" id="vider">Tout remettre à répartir</button></div>
         ${seqs.map((s) => { const rest = aRepartir.filter((x) => x.s === s);
           return `<div class="tray-seq" style="--c:${couleur(s)}"><button class="tray-seq-t${sel(s.id)}" data-pickseq="${s.id}" data-seqdrag="${s.id}" title="Choisir la séquence, puis touche une semaine pour y ajouter une séance">${esc(s.titre)} <span class="hint">${s.seances.length - rest.length}/${s.seances.length} placée(s)</span></button>
             <div class="chips">${rest.map(chip).join("") || `<span class="hint">${s.seances.length ? "Tout est placé ✓" : "Pas encore de séance."}</span>`}</div></div>`; }).join("")}
-        <div class="row"><button class="ghost small" id="auto">${picto("zap")} Répartir automatiquement</button><button class="ghost small" id="vider">Tout remettre à répartir</button></div>
       </aside>
       <ol class="prog-weeks">${semaines.map((w, wi) => {
         const ici = toutes.filter(({ se }) => se.semaine === wi);
+        const cap = cours?.trouve ? cours.semaines[wi].cap : null, trop = cap != null && ici.length > cap;
         const enCours = dates && today >= w.lundi && today <= addDays(w.lundi, 6);
         return `<li class="pweek${enCours ? " now" : ""}${progSel ? " cible" : ""}" data-drop="${wi}">
-          <div class="pweek-h"><b>Semaine ${wi + 1}</b> <span class="hint">${nomSem(w)}</span>
+          <div class="pweek-h"><b>Semaine ${wi + 1}</b> <span class="hint">${nomSem(w)}${cap != null ? ` · ${cap} cours` : ""}</span>${trop ? `<span class="badge-trop" title="Plus de séances que de cours ${esc(deMatiere(p.discipline))} cette semaine dans ton emploi du temps">${ici.length} séances pour ${cap} cours</span>` : ""}
             ${w.off?.length ? `<span class="badge-off">${w.off.map((f) => `${esc(f.nom)} ${fmtCourt(f.date)}`).join(" · ")}</span>` : ""}
             <span class="grow"></span>${dates ? `<a class="link small no-print" href="#/journal/${w.du}">${picto("notebook-pen")} Cahier journal</a>` : ""}</div>
           <div class="chips">${ici.map(chip).join("") || `<span class="hint">Rien de prévu.</span>`}</div>
@@ -1109,24 +1114,24 @@ function viewProgression(p) {
   const trouve = (id) => toutes.find((x) => x.se.id === id);
   const placer = (cible) => {
     if (!progSel) return;
-    if (progSel.se) { const x = trouve(progSel.se); if (x) { if (cible === "tray") delete x.se.semaine; else x.se.semaine = +cible; } progSel = null; }
+    if (progSel.se) { const x = trouve(progSel.se); if (x) { delete x.se.auto; if (cible === "tray") delete x.se.semaine; else x.se.semaine = +cible; } progSel = null; }
     else if (progSel.seq && cible !== "tray") { const s = seqs.find((x) => x.id === progSel.seq); if (s) s.seances.push({ id: uid(), titre: `Séance ${s.seances.length + 1}`, objectif: "", semaine: +cible }); }
-    persist(); redraw();
+    progAnnul = null; persist(); redraw();
   };
   app.onclick = (e) => {
     if (progActionsCommunes(p, e)) return;
     const t = e.target;
     const z = t.closest("[data-zone]"); if (z) { state.reglages.zone = z.dataset.zone; save("reglages"); return redraw(); }
-    const b = t.closest("[data-p]"); if (b) { progPer[p.id] = +b.dataset.p; progSel = null; return redraw(); }
+    const b = t.closest("[data-p]"); if (b) { progPer[p.id] = +b.dataset.p; progSel = null; progAnnul = null; return redraw(); }
     const pk = t.closest("[data-pick]"); if (pk) { progSel = progSel?.se === pk.dataset.pick ? null : { se: pk.dataset.pick }; return redraw(); }
     const ps = t.closest("[data-pickseq]"); if (ps) { progSel = progSel?.seq === ps.dataset.pickseq ? null : { seq: ps.dataset.pickseq }; return redraw(); }
     const op = t.closest("[data-open]"); if (op) { const x = trouve(op.dataset.open); progSel = null; return editSeq(p, pi, x.s, redraw); }
-    if (t.id === "auto") {
-      if (toutes.length > aRepartir.length && !confirm("Répartir toutes les séances de la période dans l'ordre ? La répartition actuelle sera remplacée.")) return;
-      toutes.forEach(({ se }, k) => { se.semaine = Math.min(W - 1, Math.floor((k * W) / toutes.length)); });
-      progSel = null; persist(); return redraw();
+    if (t.closest("#auto")) { progSel = null; return repartirAuto(p, pi); }
+    if (t.closest("#paAnnul") && progAnnul) {
+      for (const [id, sem, auto] of progAnnul.avant) { const x = trouve(id); if (!x) continue; if (sem == null) delete x.se.semaine; else x.se.semaine = sem; if (auto) x.se.auto = true; else delete x.se.auto; }
+      progAnnul = null; persist(); return redraw();
     }
-    if (t.id === "vider" && confirm("Remettre toutes les séances de la période à répartir ?")) { toutes.forEach(({ se }) => delete se.semaine); persist(); return redraw(); }
+    if (t.id === "vider" && confirm("Remettre toutes les séances de la période à répartir ?")) { toutes.forEach(({ se }) => { delete se.semaine; delete se.auto; }); progAnnul = null; persist(); return redraw(); }
     if (progSel && !t.closest("a, textarea, button")) { const d = t.closest("[data-drop]"); if (d) placer(d.dataset.drop); }
   };
   app.oninput = (e) => {
@@ -1146,6 +1151,144 @@ function viewProgression(p) {
     },
   });
   toolCleanup = () => { finGlisseProg?.(); finGlisseProg = null; };
+}
+// ---------- Répartir automatiquement (v0.75) ----------
+// Cours de la matière de la programmation, semaine par semaine, d'après l'emploi du temps de la classe :
+// jours fériés et ponts retirés ; pour l'emploi du temps en cours, les jours adaptés du cahier journal et les journées d'imprévu comptent.
+// p.repartition = { rythme, marge, cours? } : derniers choix de l'enseignant·e (cours = nombre de cours par semaine saisi à la main).
+function matiereProg(p) {
+  const d = (p.discipline || "").trim(), nivs = niveauxDe(p.niveau);
+  const groupe = d === "Questionner le monde" ? [d, "Sciences et technologie", "Histoire-géographie"] : [d];
+  return (s) => (!s.niveau || !nivs.length || nivs.includes(s.niveau))
+    && ((s.discipline || "").trim().toLowerCase() === d.toLowerCase() || groupe.includes(disciplineDe(s)));
+}
+function coursProgression(p, pi) {
+  const estMat = matiereProg(p), nivs = niveauxDe(p.niveau);
+  const parJour = (id) => Object.fromEntries(JOURS.map((j) => [j, compterCours(slotsEdt(id).filter((s) => s.jour === j), estMat)]));
+  const total = (pj) => Object.values(pj).reduce((t, n) => t + n, 0);
+  // L'emploi du temps de la classe : celui des mêmes niveaux qui a des cours de la matière, sinon celui en cours.
+  const candidats = [edtActif(), ...edts().filter((e) => e.id !== edtActif().id)];
+  const edt = candidats.find((e) => (!nivs.length || !e.niveaux?.length || niveauxEdt(e).some((n) => nivs.includes(n))) && total(parJour(e.id)) > 0) ?? edtActif();
+  const pj = parJour(edt.id), normal = total(pj), enCours = edt.id === edtActif().id;
+  const joursClasse = state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"];
+  const { dates, liste } = semainesPeriode(p.annee, pi);
+  const semaines = liste.map((w) => {
+    if (!dates) return { cap: normal, jours: joursClasse.length };
+    let cap = 0, jours = 0;
+    for (let d = w.du; d <= w.au; d = addDays(d, 1)) {
+      if (w.off.some((f) => f.date === d)) continue;
+      if (joursClasse.includes(jourDe(d))) jours++;
+      if (enCours) { if (!state.journal[d]?.imprevu?.journee) cap += compterCours(creneauxDuJour(d), estMat); }
+      else cap += pj[jourDe(d)] ?? 0;
+    }
+    return { cap, jours };
+  });
+  // Nombre de cours par semaine choisi à la main : appliqué au prorata des cours (ou des jours) de chaque semaine.
+  const voulu = p.repartition?.cours;
+  if (voulu) semaines.forEach((s) => { s.capEdt = s.cap; s.cap = Math.round(normal ? (voulu * s.cap) / normal : (voulu * s.jours) / (joursClasse.length || 4)); });
+  return { edt, trouve: normal > 0, normal, parJour: pj, semaines, voulu };
+}
+const deMatiere = (d) => (/^[aeiouyéèêàâîôûh]/i.test(d) ? `d'${d}` : `de ${d}`);
+const JOURS_COURTS = { Lundi: "lun.", Mardi: "mar.", Mercredi: "mer.", Jeudi: "jeu.", Vendredi: "ven.", Samedi: "sam." };
+function repartirAuto(p, pi) {
+  const seqs = p.periodes[pi], { dates, liste } = semainesPeriode(p.annee, pi), W = liste.length;
+  const toutes = seqs.flatMap((s) => s.seances.map((se, k) => ({ s, se, k })));
+  const couleur = (s) => SEQ_COUL[seqs.indexOf(s) % SEQ_COUL.length];
+  const opt = { rythme: "etaler", marge: 0, ...(p.repartition ?? {}) };
+  // Verrouillées au départ : les séances placées à la main (pas par une répartition automatique précédente).
+  const fixes = new Map(toutes.filter(({ se }) => Number.isInteger(se.semaine) && !se.auto).map(({ se }) => [se.id, Math.min(se.semaine, W - 1)]));
+  let r = null, cours = null;
+  const calculer = () => {
+    cours = coursProgression({ ...p, repartition: opt.cours ? { cours: opt.cours } : null }, pi);
+    if (!cours.trouve && !opt.cours) { // rien dans l'emploi du temps : une base raisonnable, modifiable
+      opt.coursAuto = Math.max(1, Math.ceil(toutes.length / Math.max(1, W - opt.marge)));
+      cours = coursProgression({ ...p, repartition: { cours: opt.coursAuto } }, pi);
+    }
+    r = repartir(cours.semaines, toutes.map(({ s, se }) => ({ id: se.id, seq: s.id, fixe: fixes.has(se.id) ? fixes.get(se.id) : null })), { rythme: opt.rythme, marge: opt.marge ? 1 : 0 });
+  };
+  const semaineDe = (id) => (fixes.has(id) ? fixes.get(id) : r.place[id]);
+  const chip = ({ s, se, k }) => { const v = fixes.has(se.id);
+    return `<button type="button" class="pa-chip${v ? " verrou" : ""}" data-id="${se.id}" aria-pressed="${v}" style="--c:${couleur(s)}" title="${v ? "Verrouillée : touche pour la libérer" : "Touche pour la verrouiller à cette semaine"}"><i class="ae-cad">${picto("lock")}</i><b>${esc(s.titre)}</b> · ${esc(se.titre || `Séance ${k + 1}`)}</button>`; };
+  const intro = () => {
+    const nom = esc(p.discipline);
+    if (!cours.trouve) return `Aucun cours ${deMatiere(nom)}${niveauxDe(p.niveau).length ? ` en ${esc(niveauxDe(p.niveau).join(", "))}` : ""} dans ton emploi du temps : indique combien tu en fais par semaine.`;
+    const jours = JOURS.filter((j) => cours.parJour[j]).map((j) => `${JOURS_COURTS[j]}${cours.parJour[j] > 1 ? ` ×${cours.parJour[j]}` : ""}`).join(", ");
+    return `D'après « ${esc(cours.edt.nom)} » : ${cours.normal} cours ${deMatiere(nom)} par semaine (${jours}).${dates ? " Les jours fériés et les ponts sont retirés." : ""}`;
+  };
+  const semainesHTML = () => liste.map((w, wi) => {
+    const ici = toutes.filter(({ se }) => semaineDe(se.id) === wi), cap = cours.semaines[wi].cap, marge = opt.marge && wi === W - 1;
+    return `<li class="pa-sem${marge ? " marge" : ""}"><div class="pa-sem-h"><b>S${wi + 1}</b>${dates ? `<span class="hint">${fmtCourt(w.du)} → ${fmtCourt(w.au)}</span>` : ""}
+        <span class="hint">· ${cap} cours</span>${w.off?.length ? `<span class="badge-off">${w.off.map((f) => esc(f.nom)).join(" · ")}</span>` : ""}${marge ? `<span class="hint">· gardée libre</span>` : ""}</div>
+      <div class="pa-chips">${ici.map(chip).join("") || `<span class="hint">—</span>`}</div></li>`;
+  }).join("");
+  const coteHTML = () => {
+    const sansPlace = toutes.filter(({ se }) => r.reste.includes(se.id));
+    const etat = !sansPlace.length
+      ? `<p class="ae-etat ok">${picto("circle-check")} Tout rentre : ${toutes.length} séance${toutes.length > 1 ? "s" : ""} sur ${W} semaines.</p>`
+      : `<div class="ae-etat">${picto("info")}<div><b>${sansPlace.length} séance${sansPlace.length > 1 ? "s" : ""} sans place</b> : ${r.capTotale} cours dans la période pour ${toutes.length} séances. ${sansPlace.length > 1 ? "Elles restent" : "Elle reste"} à répartir.</div></div>`;
+    const suggs = [];
+    if (sansPlace.length && opt.marge) suggs.push(["marge", "Utiliser aussi la dernière semaine", "La semaine gardée libre reçoit des séances."]);
+    if (sansPlace.length && opt.rythme === "suite") suggs.push(["etaler", "Étaler sur la période", "Les séances sont espacées régulièrement."]);
+    const nbV = fixes.size;
+    return `${etat}
+      ${suggs.length ? `<div class="ae-suggs">${suggs.map(([k, t, e]) => `<button type="button" class="ae-sugg" data-sugg="${k}">${picto("lightbulb")}<span><b>${t}</b><small>${e}</small></span>${picto("check")}</button>`).join("")}</div>` : ""}
+      ${sansPlace.length ? `<div class="pa-chips pa-reste">${sansPlace.map(chip).join("")}</div>` : ""}
+      <p class="hint ae-astuce">${picto("lock")} ${nbV ? `${nbV} séance${nbV > 1 ? "s" : ""} verrouillée${nbV > 1 ? "s" : ""} : ${nbV > 1 ? "elles restent" : "elle reste"} dans ${nbV > 1 ? "leur" : "sa"} semaine. <button type="button" class="link" id="paLibre">Tout libérer</button>` : "Une séance est bien placée ? Touche-la pour la verrouiller : le reste se répartit autour."}</p>
+      <p class="hint">Chaque séquence reste d'un bloc, dans l'ordre de ta programmation.</p>`;
+  };
+  openModal(`<h2>${picto("sparkles")} Répartir la ${PERIODES[pi].toLowerCase()} · ${esc(p.discipline)}</h2>
+    <p class="hint" id="paIntro"></p>
+    <div class="pa-options">
+      <label class="pa-cours">Cours par semaine<input type="number" id="paCours" min="1" max="30" inputmode="numeric"></label>
+      <div class="seg" id="paRythme"><button type="button" data-r="etaler">Étaler sur la période</button><button type="button" data-r="suite">Au fil des cours</button></div>
+      <label class="check"><input type="checkbox" id="paMarge" ${opt.marge ? "checked" : ""}> <span>Garder la dernière semaine libre <span class="hint">(rattrapage, évaluation)</span></span></label>
+    </div>
+    <div class="pa-vue"><ol class="pa-semaines" id="paSem"></ol><aside class="ae-cote" id="paCote"></aside></div>
+    <div class="actions"><button type="button" class="ghost" data-close>Annuler</button><button type="button" class="primary" id="paOk">${picto("check")} Appliquer</button></div>`, (m) => {
+    m.classList.add("modal-large"); m.scrollTop = 0; modal.scrollTop = 0;
+    const dessiner = (effet) => {
+      calculer();
+      $("#paIntro", m).innerHTML = intro();
+      const ci = $("#paCours", m); if (document.activeElement !== ci) ci.value = opt.cours || (cours.trouve ? cours.normal : opt.coursAuto);
+      $$("#paRythme button", m).forEach((b) => b.classList.toggle("on", b.dataset.r === opt.rythme));
+      $("#paSem", m).innerHTML = semainesHTML(); $("#paCote", m).innerHTML = coteHTML();
+      if (effet) vague($$("#paSem .pa-chip:not(.verrou)", m), "entre");
+      if (effet === "ok" && !r.reste.length) FX.bravo($("#paCote .ae-etat", m));
+    };
+    dessiner("entre");
+    // Le nombre de l'emploi du temps n'est pas retenu : seul un nombre différent, saisi à la main, l'est.
+    const normalEdt = coursProgression({ ...p, repartition: null }, pi).normal;
+    $("#paCours", m).oninput = (e) => { const v = Math.min(30, +e.target.value | 0); if (v < 1) return; if (v === normalEdt) delete opt.cours; else opt.cours = v; dessiner("entre"); };
+    $("#paRythme", m).onclick = (e) => { const b = e.target.closest("[data-r]"); if (!b || b.dataset.r === opt.rythme) return; opt.rythme = b.dataset.r; dessiner("entre"); };
+    $("#paMarge", m).onchange = (e) => { opt.marge = e.target.checked ? 1 : 0; dessiner("entre"); };
+    const surClic = (e) => {
+      if (e.target.closest("#paLibre")) { fixes.clear(); return dessiner("entre"); }
+      const sg = e.target.closest("[data-sugg]");
+      if (sg) { FX.juste(sg); if (sg.dataset.sugg === "marge") { opt.marge = 0; $("#paMarge", m).checked = false; } else opt.rythme = "etaler"; return setTimeout(() => dessiner("ok"), moinsAnim() ? 0 : 220); }
+      const b = e.target.closest("[data-id]"); if (!b) return;
+      const id = b.dataset.id, w = semaineDe(id);
+      if (fixes.has(id)) fixes.delete(id); else if (Number.isInteger(w)) fixes.set(id, w); else return FX.faux(b);
+      dessiner();
+      const nb = m.querySelector(`#paSem [data-id="${id}"]`); if (nb) FX.bosse(nb);
+    };
+    $("#paSem", m).onclick = surClic; $("#paCote", m).onclick = surClic;
+    $("#paOk", m).onclick = () => {
+      const avant = toutes.map(({ se }) => [se.id, Number.isInteger(se.semaine) ? se.semaine : null, !!se.auto]);
+      const nouvelles = [];
+      for (const { se } of toutes) {
+        if (fixes.has(se.id)) { se.semaine = fixes.get(se.id); delete se.auto; continue; }
+        const w = r.place[se.id];
+        if (Number.isInteger(w)) { if (se.semaine !== w) nouvelles.push(se.id); se.semaine = w; se.auto = true; }
+        else { delete se.semaine; delete se.auto; }
+      }
+      p.repartition = { rythme: opt.rythme, marge: opt.marge, ...(opt.cours ? { cours: opt.cours } : {}) };
+      save("programmations");
+      progAnnul = { pid: p.id, pi, n: Object.keys(r.place).length, avant };
+      closeModal(true); viewProgression(p);
+      vague(nouvelles.map((id) => app.querySelector(`.prog-weeks [data-se="${id}"]`)).filter(Boolean), "entre");
+      const ok = app.querySelector(".pa-annul"); if (ok) FX.bravo(ok);
+    };
+  });
 }
 function editSeq(p, pi, s, retour = () => viewProg(p.id)) {
   const W = semainesPeriode(p.annee, pi).liste.length;
@@ -1185,7 +1328,7 @@ function editSeq(p, pi, s, retour = () => viewProg(p.id)) {
     };
     m.onchange = (e) => {
       const k = e.target.dataset.sem; if (k == null) return;
-      const se = s.seances[+k]; if (e.target.value === "") delete se.semaine; else se.semaine = +e.target.value;
+      const se = s.seances[+k]; delete se.auto; if (e.target.value === "") delete se.semaine; else se.semaine = +e.target.value;
       persist();
     };
     m.onclick = (e) => {
@@ -3527,7 +3670,7 @@ function dupliquerProgrammation(p) {
       e.preventDefault(); const d = formData(e.target);
       const c = structuredClone(p); c.id = uid(); c.annee = d.annee; c.niveau = d.niveau;
       delete c.semNotes; // les semaines changent d'une année à l'autre
-      c.periodes.forEach((seqs) => seqs.forEach((s) => { s.id = uid(); s.seances.forEach((se) => { se.id = uid(); delete se.ficheId; delete se.semaine; }); }));
+      c.periodes.forEach((seqs) => seqs.forEach((s) => { s.id = uid(); s.seances.forEach((se) => { se.id = uid(); delete se.ficheId; delete se.semaine; delete se.auto; }); }));
       state.programmations.push(c); save("programmations"); closeModal(true); location.hash = `#/programmations/${c.id}`;
     };
   });
