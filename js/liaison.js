@@ -193,7 +193,7 @@ export async function viewLier(app, ctx, arg) {
       return;
     }
     app.innerHTML = `<div class="sheet auth li-page"><h2>Connecter l'autre appareil</h2>
-      <p>Connecter l'appareil qui affiche ce code à ton compte <b>${ctx.esc(u.email)}</b> ? Il aura accès à toutes tes données.</p>
+      <p>Connecter l'appareil qui affiche ce code à ton compte <b>${ctx.esc(u.email)}</b> ? Il pourra servir de télécommande. Tes données ne sont pas copiées.</p>
       <p id="liR" class="li-msg" role="status"></p>
       <div class="row"><button class="primary big" id="liOui">Oui, le connecter</button><a class="btn ghost" href="#/accueil">Non</a></div></div>`;
     app.querySelector("#liOui").onclick = async (e) => {
@@ -206,8 +206,9 @@ export async function viewLier(app, ctx, arg) {
   const autre = autreAppareil();
   app.innerHTML = `<div class="sheet li-page">
       <h2>${picto("monitor-smartphone")} Relier mon ${autre}</h2>
-      <p class="bv-lead">${u ? `Connecte ton ${autre} au même compte : tes données y seront aussi, et ton téléphone peut servir de télécommande du tableau.` : `Ton compte est déjà sur ton ${autre} ? Connecte cet appareil sans taper de mot de passe.`}</p>
+      <p class="bv-lead">${u ? `Connecte ton ${autre} au même compte : ton téléphone pourra servir de télécommande du tableau.` : `Ton compte est déjà sur ton ${autre} ? Connecte cet appareil sans taper de mot de passe.`}</p>
       <div id="liPanneau"></div>
+      <p class="hint">Tes données (élèves, préparations) ne passent pas d'un appareil à l'autre : pour les copier, <a href="#/reglages">exporte un fichier dans Réglages</a> et importe-le sur ton ${autre}.</p>
       ${u ? "" : `<p class="hint">Pas encore de compte ? <a href="#/bienvenue">Créer mon compte</a> · <a href="#/connexion">Me connecter avec mon e-mail</a></p>`}
     </div>`;
   panneauLiaison(app.querySelector("#liPanneau"), ctx, { connecte: !!u, surConnecte: () => setTimeout(apres, 1200) });

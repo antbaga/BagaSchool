@@ -23,7 +23,7 @@ import { GENERATEURS, seeded } from "./imprimer.js";
 import { ico, appliquerIcones } from "./icones.js";
 appliquerIcones(OUTILS, GENERATEURS);
 import { CALENDRIERS, ZONES, joursFeries } from "./data/calendrier.js";
-import { sync, initSync, marquer, demarrer, arreter, oublier, appareil, actif as syncActif, appareilsConnectes } from "./sync.js";
+import { sync, initSync, marquer, demarrer, arreter, oublier, appareil, actif as syncActif, appareilsConnectes, merge3 } from "./sync.js";
 import * as compte from "./compte.js";
 import { ecran, surveiller, quitterProjection, surRcEcran, surRcTel, viewTelecommande, rafraichirTel } from "./telecommande.js";
 import qrcode from "./vendor/qrcode.mjs";
@@ -44,7 +44,7 @@ import { panneauLiaison, scanner, viewLier, autreAppareil } from "./liaison.js";
 import { lancerVisite } from "./visite.js";
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 
-export const VERSION = "0.67";
+export const VERSION = "0.68";
 
 // ---------- état ----------
 let state = {};
@@ -1651,7 +1651,7 @@ function viewClasse() {
       ${plusieurs ? `<button type="button" class="ghost small" id="clDel" title="Supprimer la classe" aria-label="Supprimer la classe">${picto("trash-2")}<span class="lbl">Supprimer</span></button>` : ""}
       <button type="button" class="ghost small" id="clAdd" title="Ajouter une classe" aria-label="Ajouter une classe">${picto("plus")}<span class="lbl">Ajouter une classe</span></button></span>
     </div>
-    <p class="intro">Prénoms seulement, évite les noms de famille.${compte.configure() ? " Avec un compte, la liste est synchronisée entre tes appareils." : ""}</p>
+    <p class="intro">Prénoms seulement, évite les noms de famille. La liste reste sur cet appareil.</p>
     <form id="f" class="row pupils-add"><textarea name="noms" rows="2" placeholder="Un ou plusieurs prénoms (un par ligne)" class="grow"></textarea><button class="primary">Ajouter${plusieurs ? ` à ${esc(cl.nom)}` : ""}</button></form>
     ${els.length > 1 ? `<label class="pupils-search">${picto("search")}<input type="search" id="clCherche" placeholder="Rechercher un élève" aria-label="Rechercher un élève" autocomplete="off"></label>` : ""}
     <ul class="pupils">${els.map((e) => `<li data-nom="${esc(e.prenom.toLowerCase())}"><input data-el="${e.id}" value="${esc(e.prenom)}" aria-label="Prénom">
@@ -1755,6 +1755,8 @@ function viewCompetences() {
 // ---------- RÉGLAGES ----------
 async function viewReglages() {
   const persisted = await navigator.storage?.persisted?.().catch(() => false);
+  const avantImport = await db.get("_avantImport").catch(() => null);
+  const dateLongue = (d) => new Date(d).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" });
   app.innerHTML = `
     <div class="sheet">
       <h2>Ma classe</h2>
@@ -1766,22 +1768,24 @@ async function viewReglages() {
       <h2>Préparation</h2>
       <label class="check"><input type="checkbox" id="suggR" ${suggOn() ? "checked" : ""}> Proposer des compétences des programmes</label>
       <p class="hint">Dans les fiches, le cahier journal et les séquences, quand aucune compétence n'est choisie : quelques objectifs du programme adaptés à la discipline et au niveau, à ajouter d'un clic. Rien n'est ajouté tout seul.</p>
-      <h2>Sauvegarde</h2>
-      <p>Tes données sont enregistrées <strong>sur cet appareil</strong>, dans ce navigateur.${compte.configure() ? " Avec un compte, tes préparations sont aussi copiées sur le serveur et synchronisées ; les élèves, les évaluations et l'appel restent uniquement ici." : ""}
-      Pour ne rien perdre, exporte régulièrement un fichier de sauvegarde.</p>
+      <h2>Sauvegarde et transfert</h2>
+      <p>Tes données (élèves, préparations, réglages) restent <strong>sur cet appareil</strong>, dans ce navigateur. Elles ne sont pas envoyées sur internet, même avec un compte. Pour ne rien perdre, exporte régulièrement un fichier.</p>
       <p class="hint">Stockage protégé par le navigateur : ${persisted ? "oui" : "non (le navigateur peut effacer les données s'il manque de place)"}.</p>
-      <div class="colle"><button class="primary" id="exp">Exporter une sauvegarde</button>
-        <label class="btn ghost">Importer une sauvegarde<input type="file" id="imp" accept="application/json,.json" hidden></label></div>
-      <p class="hint">L'import remplace toutes les données actuelles de cet appareil. Le fichier de sauvegarde contient aussi tes élèves et leurs fiches (difficultés, bilans) : garde-le en lieu sûr et ne le partage pas.</p>
+      <div class="colle"><button class="primary" id="exp">${picto("download")} Exporter mes données</button>${navigator.canShare ? `<button class="ghost" id="bshare">${picto("share")} Envoyer</button>` : ""}<label class="btn ghost">${picto("upload")} Importer un fichier<input type="file" id="imp" accept="application/json,.json" hidden></label></div>
+      <p class="hint">Dernier export : ${state.reglages._lastBackup ? dateLongue(state.reglages._lastBackup) : "jamais"}. Le fichier contient aussi tes élèves et leurs fiches (difficultés, bilans) : garde-le en lieu sûr et ne le partage pas. Les fichiers de « Mes documents » n'y sont pas.</p>
+      ${avantImport?.date ? `<p class="hint">Import du ${dateLongue(avantImport.date)}. <button class="link" id="impAnnul">${picto("rotate-ccw")} Revenir aux données d'avant cet import</button></p>` : ""}
+      <h3>Passer d'un appareil à l'autre</h3>
+      <ol class="etapes-transfert">
+        <li>Sur l'appareil qui a tes données à jour : <b>Exporter mes données</b>${navigator.canShare ? " (ou <b>Envoyer</b>, pour l'envoyer par mail, Drive, AirDrop…)" : ""}.</li>
+        <li>Fais passer le fichier sur l'autre appareil : mail, Drive, clé USB…</li>
+        <li>Sur l'autre appareil : Moi › Réglages › <b>Importer un fichier</b>, puis choisis de remplacer ou d'ajouter.</li>
+      </ol>
+      <p class="hint">Solution provisoire pendant le développement : les changements ne passent pas tout seuls d'un appareil à l'autre. Refais un export à chaque fois que tu changes d'appareil.</p>
       <h3>Sauvegarde automatique</h3>
       ${canAutoFile() ? `<p>Sur cet ordinateur, BagaSchool peut écrire tout seul une copie de tes données dans un fichier (par exemple dans ton dossier Google Drive, OneDrive ou Dropbox), à chaque modification.</p>
         <p class="hint">État : ${backup.etat === "on" ? `${picto("circle-check")} activée${backup.handle?.name ? ` (fichier « ${esc(backup.handle.name)} »)` : ""}` : backup.etat === "pause" ? "" + picto("pause") + " en pause : le navigateur demande ton accord après un redémarrage" : "désactivée"}.</p>
         <div class="row">${backup.etat === "pause" ? `<button class="primary" id="bres">Reprendre</button>` : ""}<button class="ghost" id="bpick">${backup.handle ? "Changer de fichier" : "Choisir le fichier de sauvegarde"}</button></div>`
-      : `<p>Sur ce navigateur, la sauvegarde ne peut pas être automatique. ${navigator.canShare ? "Le bouton « Envoyer » ci-dessous permet de l'envoyer par mail, dans Drive ou sur ton ordinateur en deux gestes." : "Exporte régulièrement un fichier."}</p>
-        ${navigator.canShare ? `<div class="row"><button class="primary" id="bshare">${picto("share")} Envoyer une sauvegarde</button></div>` : ""}`}
-      <p class="hint">Dernière sauvegarde : ${state.reglages._lastBackup ? new Date(state.reglages._lastBackup).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" }) : "jamais"}.</p>
-      <h3>Passer du téléphone à l'ordinateur (ou l'inverse)</h3>
-      <p class="hint">Sur le premier appareil : « Exporter » (ou « Envoyer »). Sur l'autre : « Importer » et choisis le fichier. L'import remplace tout ce qu'il y a sur l'appareil qui reçoit.</p>
+      : `<p class="hint">Sur ce navigateur, la sauvegarde ne peut pas être automatique. ${navigator.canShare ? "Le bouton « Envoyer » permet de mettre le fichier dans tes mails ou dans Drive en deux gestes." : "Exporte régulièrement un fichier."}</p>`}
       <h2>Mon compte</h2>
       <div id="compteBox"><p class="hint">…</p></div>
       <h2>Données d'exemple</h2>
@@ -1805,18 +1809,22 @@ async function viewReglages() {
     if (t.id === "bshare" && await partagerSauvegarde()) viewReglages();
   };
   $("#imp").onchange = async (e) => {
-    try {
-      const j = JSON.parse(await e.target.files[0].text());
-      if (j.app !== "bagaschool" || !j.data) throw new Error("Ce fichier n'est pas une sauvegarde BagaSchool.");
-      if (!confirm("Remplacer toutes les données de cet appareil par cette sauvegarde ?")) return;
-      for (const c of db.COLLECTIONS) { state[c] = j.data[c] ?? (db.OBJETS.includes(c) ? {} : []); await save(c); }
-      rebuildComp();
-      alert("Sauvegarde importée."); route();
-    } catch (err) { alert(err.message); }
+    const f = e.target.files[0]; e.target.value = "";
+    if (!f) return;
+    let j;
+    try { j = JSON.parse(await f.text()); } catch { return alert("Ce fichier n'est pas une sauvegarde BagaSchool."); }
+    if (j?.app !== "bagaschool" || !j.data) return alert("Ce fichier n'est pas une sauvegarde BagaSchool.");
+    choisirImport(j);
+  };
+  const annul = $("#impAnnul");
+  if (annul) annul.onclick = async () => {
+    if (!confirm(`Revenir aux données qu'il y avait sur cet appareil avant l'import du ${dateLongue(avantImport.date)} ? Ce que tu as modifié depuis cet import sera perdu.`)) return;
+    await remplacerDonnees(avantImport.data); await db.set("_avantImport", null);
+    alert("Les données d'avant l'import sont revenues."); route();
   };
   $("#demo").onclick = async () => { if (confirm("Ajouter des données d'exemple ?")) { await loadDemo(); location.hash = "#/accueil"; } };
   $("#wipe").onclick = async () => {
-    if (!confirm(syncActif() ? "Effacer toutes les données de cet appareil ? Tes données restent dans ton compte et reviendront ici ; seuls les fichiers de « Mes documents » seront perdus. Exporte une sauvegarde avant si besoin." : "Effacer toutes les données de cet appareil, y compris « Mes documents » ? Exporte une sauvegarde avant si besoin.")) return;
+    if (!confirm("Effacer toutes les données de cet appareil, y compris « Mes documents » ? Elles ne sont gardées nulle part ailleurs : exporte tes données avant si besoin.")) return;
     const connecte = syncActif();
     await oublier(); await db.clear(); await res.toutSupprimer().catch(() => {}); state = await db.loadAll(); rebuildComp(); backup.handle = null; backup.etat = "off";
     if (connecte) lancerSync();
@@ -1854,7 +1862,6 @@ function viewAccueil() {
   const dateTxt = now.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
   app.innerHTML = `
     ${rappelSauvegarde()}
-    <div id="accCompte"></div>
     ${carteDemarrage()}
     <section class="hello"><h2>Bonjour !</h2><p>Nous sommes ${esc(dateTxt)}.${(() => { const st = statutJour(localISO(now)); if (st && st.type !== "weekend") return ` ${esc(st.nom)} ${picto("palmtree")}`; const v = prochainesVacances(localISO(now)); return v ? ` Vacances ${v.nom} dans ${v.jours} jour${v.jours > 1 ? "s" : ""}.` : ""; })()}</p></section>
     <div class="home-grid">
@@ -1885,19 +1892,7 @@ function viewAccueil() {
       </section>
     </div>`;
   brancherDemarrage();
-  carteCompte();
 }
-// Sans compte, les données ne sont que sur cet appareil : on le rappelle (masquable une semaine).
-// Utile aussi pour l'app installée sur iPhone, qui ne partage pas la connexion de Safari.
-async function carteCompte() {
-  if (!compte.configure() || Date.now() - (+localStorage.getItem("bagaschool-carte-compte") || 0) < 7 * 864e5) return;
-  const s = await compte.session().catch(() => null);
-  const box = $("#accCompte"); if (s || !box) return;
-  box.innerHTML = `<div class="aide-card acc-compte">${picto("save")} <span><b>Tes données sont seulement sur cet appareil.</b> Connecte-toi à ton compte pour les sauvegarder et les retrouver sur ton ordinateur et ton téléphone.</span>
-    <span class="colle"><a class="btn primary" href="#/connexion">Me connecter</a><a class="btn ghost" href="#/lier">${picto("camera")} Avec mon ${autreAppareil()}</a></span><button class="inst-x" aria-label="Masquer" id="accX">${picto("x")}</button></div>`;
-  $("#accX").onclick = () => { localStorage.setItem("bagaschool-carte-compte", String(Date.now())); box.innerHTML = ""; };
-}
-
 // ---------- AU TABLEAU (outils) ----------
 let toolCleanup = null;
 // Catégories d'outils. Un outil sans catégorie connue (ajouté plus tard) tombe dans celle de sa liste, sinon dans « Autres ».
@@ -1921,14 +1916,117 @@ const catOutil = (() => {
 const SOUS_DECOUVRIR = [["" + picto("telescope") + " Sciences et Terre", DECOUVRIR], ...DECOUVRIR_THEMES.map(([t, , l]) => [t, l])];
 const sansAccents = (t) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const CLE_NIV_OUTILS = "bagaschool-niveau-outils";
-// Barre des outils (une ligne) : étoile = favoris seulement, catégorie (menu), recherche, bouton filtres (niveaux).
+// Niveaux de classe pour les filtres (Au tableau, À imprimer : le choix est partagé).
+// niv() : "" = mes niveaux (ou tout, sans profil), "*" = tout, "CE1" = ce niveau.
+function niveauxFiltre() {
+  const mat = niveauxMat(), prim = niveauxClasse().filter((n) => NIVEAUX_CLASSE.includes(n)), es = niveauxEspagnol(), profil = prim.length > 0 || es.length > 0 || mat.length > 0;
+  const ecole = [...mat, ...prim];
+  const niv = () => { const v = localStorage.getItem(CLE_NIV_OUTILS) || ""; return !profil ? (v === "*" ? "" : v) : v === "*" || ecole.includes(v) ? v : ""; };
+  // Seulement de la maternelle à l'écran (niveau choisi, ou profil 100 % maternelle).
+  const seuleMat = () => (niv() && NIVEAUX_MAT.includes(niv())) || (profil && !niv() && mat.length > 0 && !prim.length && !es.length);
+  return { mat, prim, es, profil, ecole, niv, seuleMat };
+}
+// Tuile avec étoile de favori (outils et modèles à imprimer).
+const tuileEtoile = (a, id, fav, quoi) => `<div class="tile-wrap">${a}<button type="button" class="tile-star ${fav ? "on" : ""}" data-fav="${id}" aria-pressed="${fav}" aria-label="${fav ? `Retirer de ${quoi}` : `Ajouter à ${quoi}`}" title="${fav ? `Retirer de ${quoi}` : `Ajouter à ${quoi}`}">${fav ? "★" : "☆"}</button></div>`;
+// Page de tuiles avec la barre commune : étoile = favoris seulement, catégorie (menu), recherche, bouton filtres (niveaux).
+// Utilisée par Au tableau > Outils et Préparer > À imprimer, pour que les deux se comportent pareil.
+// cfg : filtre {cat, q, fav, panneau}, items, catDe(o), favs() (liste d'ids, modifiable), tuile(o), pourNiveau(o, N),
+//       sous(c) -> [[titre, liste]] (sous-titres d'une catégorie, facultatif), note(N, q, fav) -> texte, avant (HTML au-dessus), mots {...}.
+function pageFiltree(cfg) {
+  const { filtre, items, catDe, favs, tuile, pourNiveau, mots: m } = cfg;
+  const N = niveauxFiltre(), niv = N.niv;
+  if (filtre.fav === null) filtre.fav = favs().length > 0;
+  const grille = (list) => `<div class="tiles">${list.map(tuile).join("")}</div>`;
+  const section = (titre, list, desc = "") => list.length ? `<h2 class="section-title">${titre}</h2>${desc ? `<p class="hint section-desc">${desc}</p>` : ""}${grille(list)}` : "";
+  const dessiner = () => {
+    const q = sansAccents(filtre.q.trim()), fav = filtre.fav;
+    const visibles = items.filter((o) => pourNiveau(o, N));
+    const presentes = new Set(visibles.map(catDe));
+    if (filtre.cat !== "tout" && !presentes.has(filtre.cat) && !fav && !q) filtre.cat = "tout";
+    const dansCat = (o) => filtre.cat === "tout" || catDe(o) === filtre.cat;
+    const nomCat = CATS_OUTILS.find(([x]) => x === filtre.cat);
+    const elargir = (txt) => `<div class="empty"><span>${picto("search")}</span><p>${txt}</p><button class="primary" data-tous>Chercher dans tous les ${m.des}</button></div>`;
+    let html;
+    if (q) {
+      // La recherche ignore le niveau, mais garde l'étoile et la catégorie choisies.
+      const r = items.filter((o) => (!fav || favs().includes(o.id)) && dansCat(o) && sansAccents(`${o.nom} ${o.desc ?? ""} ${o.motsCles ?? ""}`).includes(q));
+      const restreint = fav || filtre.cat !== "tout";
+      const aucun = `Aucun ${m.un} ne correspond à « ${esc(filtre.q.trim())} »`;
+      html = r.length ? section(`${picto("search")} ${r.length} ${r.length > 1 ? m.des : m.un}`, r)
+        : restreint ? elargir(`${aucun}${fav ? " dans tes favoris" : ""}${nomCat ? ` dans ${esc(nomCat[2])}` : ""}.`)
+        : `<div class="empty"><span>${picto("search")}</span><p>${aucun}.</p></div>`;
+    } else if (fav) {
+      const tousFavs = favs().map((id) => items.find((o) => o.id === id)).filter(Boolean), lf = tousFavs.filter(dansCat);
+      html = lf.length ? section(`${picto("star")} ${m.favTitre}`, lf, m.favDesc)
+        : tousFavs.length ? `<div class="empty"><span>${picto("star")}</span><p>Aucun de tes favoris dans ${esc(nomCat?.[2] ?? "cette catégorie")}.</p><button class="primary" data-tous>Voir tous les ${m.des}</button></div>`
+        : `<div class="empty"><span>${picto("star")}</span><p>${m.favVide}</p><button class="primary" data-tous>Voir tous les ${m.des}</button></div>`;
+    } else if (filtre.cat === "tout") {
+      html = CATS_OUTILS.map(([c, ico, nom]) => {
+        const l = visibles.filter((o) => catDe(o) === c); if (!l.length) return "";
+        const ss = cfg.sous?.(c);
+        return `<h2 class="section-title">${ico} ${nom}</h2>${ss ? ss.map(([t, ll]) => { const x = ll.filter((o) => l.includes(o)); return x.length ? `<h3 class="sub-title">${t}</h3>${grille(x)}` : ""; }).join("") : grille(l)}`;
+      }).join("");
+    } else {
+      const [c, ico, nom] = nomCat ?? CATS_OUTILS[0];
+      const l = visibles.filter((o) => catDe(o) === c), ss = cfg.sous?.(c);
+      html = (ss ? ss.map(([t, ll]) => section(t, ll.filter((o) => l.includes(o)))).join("") : section(`${ico} ${nom}`, l)) || `<p class="hint">Rien pour ce niveau.</p>`;
+    }
+    const note = q || fav ? "" : cfg.note?.(N) ?? "";
+    $("#outilsListe").innerHTML = html + (note ? `<p class="hint">${note}</p>` : "");
+    // Barre : menu des catégories présentes (plus celle choisie), état de l'étoile et du bouton filtres.
+    const sel = $("#outilsCat");
+    sel.innerHTML = `<option value="tout">Tous</option>${CATS_OUTILS.filter(([c]) => presentes.has(c) || c === filtre.cat).map(([c, , nom]) => `<option value="${c}">${esc(nom)}</option>`).join("")}`;
+    sel.value = filtre.cat;
+    sel.classList.toggle("on", filtre.cat !== "tout");
+    const st = $("#outilsFav"), titre = fav ? `Afficher tous les ${m.des}` : `Afficher seulement mes ${m.des} favoris`;
+    st.classList.toggle("on", fav); st.setAttribute("aria-pressed", String(fav)); st.title = titre; st.setAttribute("aria-label", titre);
+    const fb = $("#outilsFiltresBtn");
+    fb.classList.toggle("actif", !!niv()); fb.classList.toggle("ouvert", filtre.panneau); fb.setAttribute("aria-expanded", String(filtre.panneau));
+    $("#outilsPanneau").hidden = !filtre.panneau;
+    $$("#outilsNiv [data-n]").forEach((b) => b.classList.toggle("on", b.dataset.n === niv()));
+  };
+  const { profil, ecole, es } = N;
+  const mesNiveaux = [...ecole, ...(es.length ? ["Espagnol"] : [])].join(" · ");
+  const boutonsNiv = profil
+    ? `<button type="button" data-n="">${esc(mesNiveaux)}</button>${ecole.length > 1 ? ecole.map((n) => `<button type="button" data-n="${n}">${n}</button>`).join("") : ""}<button type="button" data-n="*">Tout</button>`
+    : `${[...NIVEAUX_MAT, ...NIVEAUX_CLASSE].map((n) => `<button type="button" data-n="${n}">${n}</button>`).join("")}<button type="button" data-n="">Tous</button>`;
+  app.innerHTML = `${cfg.avant ?? ""}
+    <div class="outils-barre" role="search">
+      <button type="button" class="ob-btn ob-fav" id="outilsFav">${picto("star")}</button>
+      <select id="outilsCat" aria-label="Catégorie"></select>
+      <input type="search" id="outilsQ" placeholder="${innerWidth < 600 ? "Chercher" : m.chercher}" aria-label="${m.chercherAria}" value="${esc(filtre.q)}" autocomplete="off">
+      <button type="button" class="ob-btn ob-filtres" id="outilsFiltresBtn" aria-controls="outilsPanneau" aria-label="Filtres : niveau de classe" title="Filtres : niveau de classe">${picto("sliders-horizontal")}</button>
+    </div>
+    <div class="outils-panneau" id="outilsPanneau" hidden>
+      <span class="op-lbl">Niveau</span>
+      <div class="seg" id="outilsNiv" role="group" aria-label="Niveau">${boutonsNiv}</div>
+      <button type="button" class="link" id="outilsProfil">${profil ? "Changer mes niveaux" : "Choisir mes niveaux"}</button>
+    </div>
+    <div id="outilsListe"></div>`;
+  $("#outilsQ").oninput = (e) => { filtre.q = e.target.value; dessiner(); };
+  $("#outilsCat").onchange = (e) => { filtre.cat = e.target.value; dessiner(); };
+  app.onclick = (e) => {
+    const f = e.target.closest("[data-fav]");
+    if (f) {
+      e.preventDefault();
+      const l = favs(), i = l.indexOf(f.dataset.fav);
+      if (i >= 0) l.splice(i, 1); else l.push(f.dataset.fav);
+      save("reglages"); dessiner(); return;
+    }
+    if (e.target.closest("#outilsFav")) { filtre.fav = !filtre.fav; dessiner(); return; }
+    if (e.target.closest("#outilsFiltresBtn")) { filtre.panneau = !filtre.panneau; dessiner(); return; }
+    if (e.target.closest("[data-tous]")) { filtre.fav = false; filtre.cat = "tout"; dessiner(); return; }
+    const n = e.target.closest("[data-n]");
+    if (n) { localStorage.setItem(CLE_NIV_OUTILS, n.dataset.n); if (n.dataset.n && n.dataset.n !== "*") choisirNiveau(n.dataset.n); dessiner(); return; }
+    if (e.target.closest("#outilsProfil")) ouvrirProfil();
+  };
+  dessiner();
+}
 const filtreOutils = { cat: "tout", q: "", fav: null, panneau: false };
 const favOutils = () => (state.reglages.favOutils ??= []);
 const toolTile = (o, desc = false, etoile = false) => {
   const a = `<a class="tile" href="#/outils/${o.id}" style="--tile:${o.couleur}"><span class="tile-ico">${o.icone}</span><span class="tile-name">${esc(o.nom)}</span>${desc ? `<span class="tile-desc">${esc(o.desc)}</span>` : ""}</a>`;
-  if (!etoile) return a;
-  const fav = favOutils().includes(o.id);
-  return `<div class="tile-wrap">${a}<button type="button" class="tile-star ${fav ? "on" : ""}" data-fav="${o.id}" aria-pressed="${fav}" aria-label="${fav ? "Retirer de mes outils" : "Ajouter à mes outils"}" title="${fav ? "Retirer de mes outils" : "Ajouter à mes outils"}">${fav ? "★" : "☆"}</button></div>`;
+  return etoile ? tuileEtoile(a, o.id, favOutils().includes(o.id), "mes outils") : a;
 };
 // Outils utiles quel que soit le niveau (affichés aussi à un prof de collège).
 const OUTILS_GENERAUX = new Set(["minuteur", "tirage", "groupes", "voix", "feu", "ardoise", "cahier", "documents"]);
@@ -1936,12 +2034,7 @@ const OUTILS_GENERAUX = new Set(["minuteur", "tirage", "groupes", "voix", "feu",
 const OUTILS_MATERNELLE = new Set(["date", "des", "cadre", "memory", "flashcards", "anglais"]);
 function viewOutils() {
   retourOutil = null;
-  // Filtre de niveau (bagaschool-niveau-outils) : "" = mes niveaux (ou tout, sans profil), "*" = tout, "CE1" = ce niveau.
-  const mat = niveauxMat(), prim = niveauxClasse().filter((n) => NIVEAUX_CLASSE.includes(n)), es = niveauxEspagnol(), profil = prim.length > 0 || es.length > 0 || mat.length > 0;
-  const ecole = [...mat, ...prim];
-  const niv = () => { const v = localStorage.getItem(CLE_NIV_OUTILS) || ""; return !profil ? (v === "*" ? "" : v) : v === "*" || ecole.includes(v) ? v : ""; };
-  if (filtreOutils.fav === null) filtreOutils.fav = favOutils().length > 0;
-  const pourNiveau = (o) => {
+  const pourNiveau = (o, { niv, profil, es, ecole }) => {
     const f = niv(), c = catOutil(o);
     if (f === "*" || (!profil && !f)) return true;
     if (c === "espagnol") return profil && !f && es.length > 0;
@@ -1954,91 +2047,17 @@ function viewOutils() {
     if (!elem.length) return false;
     return !o.niveaux?.length || o.niveaux.some((n) => elem.includes(n));
   };
-  const grille = (list) => `<div class="tiles">${list.map((o) => toolTile(o, true, true)).join("")}</div>`;
-  const section = (titre, list, desc = "") => list.length ? `<h2 class="section-title">${titre}</h2>${desc ? `<p class="hint section-desc">${desc}</p>` : ""}${grille(list)}` : "";
-  const contenuCat = (c, list) => c === "decouvrir"
-    ? SOUS_DECOUVRIR.map(([t, l]) => section(t, l.filter((o) => list.includes(o)))).join("")
-    : grille(list);
-  const dessiner = () => {
-    const q = sansAccents(filtreOutils.q.trim()), fav = filtreOutils.fav;
-    const visibles = OUTILS.filter(pourNiveau);
-    const presentes = new Set(visibles.map(catOutil));
-    if (filtreOutils.cat !== "tout" && !presentes.has(filtreOutils.cat) && !fav && !q) filtreOutils.cat = "tout";
-    const dansCat = (o) => filtreOutils.cat === "tout" || catOutil(o) === filtreOutils.cat;
-    const nomCat = CATS_OUTILS.find(([x]) => x === filtreOutils.cat);
-    const elargir = (txt) => `<div class="empty"><span>${picto("search")}</span><p>${txt}</p><button class="primary" data-tous>Chercher dans tous les outils</button></div>`;
-    let html;
-    if (q) {
-      // La recherche ignore le niveau, mais garde l'étoile et la catégorie choisies.
-      const r = OUTILS.filter((o) => (!fav || favOutils().includes(o.id)) && dansCat(o) && sansAccents(`${o.nom} ${o.desc ?? ""}`).includes(q));
-      const restreint = fav || filtreOutils.cat !== "tout";
-      html = r.length ? section(`${picto("search")} ${r.length} outil${r.length > 1 ? "s" : ""}`, r)
-        : restreint ? elargir(`Aucun outil ne correspond à « ${esc(filtreOutils.q.trim())} »${fav ? " dans tes favoris" : ""}${nomCat ? ` dans ${esc(nomCat[2])}` : ""}.`)
-        : `<div class="empty"><span>${picto("search")}</span><p>Aucun outil ne correspond à « ${esc(filtreOutils.q.trim())} ».</p></div>`;
-    } else if (fav) {
-      const tousFavs = favOutils().map((id) => OUTILS.find((o) => o.id === id)).filter(Boolean), favs = tousFavs.filter(dansCat);
-      html = favs.length ? section("" + picto("star") + " Mes outils", favs, "Tes outils préférés, aussi sur l'accueil. Touche l'étoile d'un outil pour l'ajouter ou le retirer.")
-        : tousFavs.length ? `<div class="empty"><span>${picto("star")}</span><p>Aucun de tes favoris dans ${esc(nomCat?.[2] ?? "cette catégorie")}.</p><button class="primary" data-tous>Voir tous les outils</button></div>`
-        : `<div class="empty"><span>${picto("star")}</span><p>Touche l'étoile ☆ d'un outil pour le retrouver ici et sur l'accueil.</p><button class="primary" data-tous>Voir tous les outils</button></div>`;
-    } else if (filtreOutils.cat === "tout") {
-      html = CATS_OUTILS.map(([c, ico, nom]) => { const l = visibles.filter((o) => catOutil(o) === c); return l.length ? `<h2 class="section-title">${ico} ${nom}</h2>${c === "decouvrir" ? SOUS_DECOUVRIR.map(([t, ll]) => { const x = ll.filter((o) => l.includes(o)); return x.length ? `<h3 class="sub-title">${t}</h3>${grille(x)}` : ""; }).join("") : grille(l)}` : ""; }).join("");
-    } else {
-      const [c, ico, nom] = nomCat ?? CATS_OUTILS[0];
-      const l = visibles.filter((o) => catOutil(o) === c);
-      html = c === "decouvrir" ? contenuCat(c, l) || `<p class="hint">Rien pour ce niveau.</p>` : section(`${ico} ${nom}`, l) || `<p class="hint">Rien pour ce niveau.</p>`;
-    }
-    const seuleMat = (niv() && NIVEAUX_MAT.includes(niv())) || (profil && !niv() && mat.length && !prim.length && !es.length);
-    const note = q || fav ? "" : seuleMat ? "En maternelle : les outils pour gérer la classe, la date, les dés, le cadre de dix, Memory, les flashcards et les jeux d'anglais. Le bouton filtres permet de montrer aussi les outils de l'élémentaire." : niv() && niv() !== "*" ? "Les outils sans niveau précisé (jeux de français, de maths…) restent affichés : on choisit le niveau dans chaque outil."
-      : profil && !niv() ? "Tu vois les outils de tes niveaux. Le bouton filtres permet de voir ceux des autres niveaux ; la recherche cherche partout." : "";
-    $("#outilsListe").innerHTML = html + (note ? `<p class="hint">${note}</p>` : "");
-    // Barre : menu des catégories présentes (plus celle choisie), état de l'étoile et du bouton filtres.
-    const sel = $("#outilsCat");
-    sel.innerHTML = `<option value="tout">Tous</option>${CATS_OUTILS.filter(([c]) => presentes.has(c) || c === filtreOutils.cat).map(([c, , nom]) => `<option value="${c}">${esc(nom)}</option>`).join("")}`;
-    sel.value = filtreOutils.cat;
-    sel.classList.toggle("on", filtreOutils.cat !== "tout");
-    const st = $("#outilsFav"), titre = fav ? "Afficher tous les outils" : "Afficher seulement mes outils favoris";
-    st.classList.toggle("on", fav); st.setAttribute("aria-pressed", String(fav)); st.title = titre; st.setAttribute("aria-label", titre);
-    const fb = $("#outilsFiltresBtn");
-    fb.classList.toggle("actif", !!niv()); fb.classList.toggle("ouvert", filtreOutils.panneau); fb.setAttribute("aria-expanded", String(filtreOutils.panneau));
-    $("#outilsPanneau").hidden = !filtreOutils.panneau;
-    $$("#outilsNiv [data-n]").forEach((b) => b.classList.toggle("on", b.dataset.n === niv()));
-  };
-  const mesNiveaux = [...ecole, ...(es.length ? ["Espagnol"] : [])].join(" · ");
-  const boutonsNiv = profil
-    ? `<button type="button" data-n="">${esc(mesNiveaux)}</button>${ecole.length > 1 ? ecole.map((n) => `<button type="button" data-n="${n}">${n}</button>`).join("") : ""}<button type="button" data-n="*">Tout</button>`
-    : `${[...NIVEAUX_MAT, ...NIVEAUX_CLASSE].map((n) => `<button type="button" data-n="${n}">${n}</button>`).join("")}<button type="button" data-n="">Tous</button>`;
-  app.innerHTML = `
-    <a class="mt-entree" href="#/montableau"><span class="ic">${ico("sec-tableau")}</span><span><b>Mon tableau</b><small>Ton espace de projection : tes outils côte à côte, tes raccourcis sur les bords, plusieurs tableaux.</small></span><span class="go">Ouvrir ${picto("arrow-right")}</span></a>
-    <div class="outils-barre" role="search">
-      <button type="button" class="ob-btn ob-fav" id="outilsFav">${picto("star")}</button>
-      <select id="outilsCat" aria-label="Catégorie"></select>
-      <input type="search" id="outilsQ" placeholder="${innerWidth < 600 ? "Chercher" : "Chercher un outil"}" aria-label="Chercher un outil : minuteur, frise, conjugaison…" value="${esc(filtreOutils.q)}" autocomplete="off">
-      <button type="button" class="ob-btn ob-filtres" id="outilsFiltresBtn" aria-controls="outilsPanneau" aria-label="Filtres : niveau de classe" title="Filtres : niveau de classe">${picto("sliders-horizontal")}</button>
-    </div>
-    <div class="outils-panneau" id="outilsPanneau" hidden>
-      <span class="op-lbl">Niveau</span>
-      <div class="seg" id="outilsNiv" role="group" aria-label="Niveau">${boutonsNiv}</div>
-      <button type="button" class="link" id="outilsProfil">${profil ? "Changer mes niveaux" : "Choisir mes niveaux"}</button>
-    </div>
-    <div id="outilsListe"></div>`;
-  $("#outilsQ").oninput = (e) => { filtreOutils.q = e.target.value; dessiner(); };
-  $("#outilsCat").onchange = (e) => { filtreOutils.cat = e.target.value; dessiner(); };
-  app.onclick = (e) => {
-    const f = e.target.closest("[data-fav]");
-    if (f) {
-      e.preventDefault();
-      const l = favOutils(), i = l.indexOf(f.dataset.fav);
-      if (i >= 0) l.splice(i, 1); else l.push(f.dataset.fav);
-      save("reglages"); dessiner(); return;
-    }
-    if (e.target.closest("#outilsFav")) { filtreOutils.fav = !filtreOutils.fav; dessiner(); return; }
-    if (e.target.closest("#outilsFiltresBtn")) { filtreOutils.panneau = !filtreOutils.panneau; dessiner(); return; }
-    if (e.target.closest("[data-tous]")) { filtreOutils.fav = false; filtreOutils.cat = "tout"; dessiner(); return; }
-    const n = e.target.closest("[data-n]");
-    if (n) { localStorage.setItem(CLE_NIV_OUTILS, n.dataset.n); if (n.dataset.n && n.dataset.n !== "*") choisirNiveau(n.dataset.n); dessiner(); return; }
-    if (e.target.closest("#outilsProfil")) ouvrirProfil();
-  };
-  dessiner();
+  pageFiltree({
+    filtre: filtreOutils, items: OUTILS, catDe: catOutil, favs: favOutils, pourNiveau,
+    tuile: (o) => toolTile(o, true, true),
+    sous: (c) => (c === "decouvrir" ? SOUS_DECOUVRIR : null),
+    note: ({ niv, profil, seuleMat }) => seuleMat() ? "En maternelle : les outils pour gérer la classe, la date, les dés, le cadre de dix, Memory, les flashcards et les jeux d'anglais. Le bouton filtres permet de montrer aussi les outils de l'élémentaire."
+      : niv() && niv() !== "*" ? "Les outils sans niveau précisé (jeux de français, de maths…) restent affichés : on choisit le niveau dans chaque outil."
+      : profil && !niv() ? "Tu vois les outils de tes niveaux. Le bouton filtres permet de voir ceux des autres niveaux ; la recherche cherche partout." : "",
+    avant: `<a class="mt-entree" href="#/montableau"><span class="ic">${ico("sec-tableau")}</span><span><b>Mon tableau</b><small>Ton espace de projection : tes outils côte à côte, tes raccourcis sur les bords, plusieurs tableaux.</small></span><span class="go">Ouvrir ${picto("arrow-right")}</span></a>`,
+    mots: { un: "outil", des: "outils", favTitre: "Mes outils", favDesc: "Tes outils préférés, aussi sur l'accueil. Touche l'étoile d'un outil pour l'ajouter ou le retirer.",
+      favVide: "Touche l'étoile ☆ d'un outil pour le retrouver ici et sur l'accueil.", chercher: "Chercher un outil", chercherAria: "Chercher un outil : minuteur, frise, conjugaison…" },
+  });
 }
 // Barre d'outils du tableau : élèves présents (sans les absents de l'appel de la demi-journée en cours).
 function ctxBarre() {
@@ -2082,20 +2101,33 @@ function viewOutil(id) {
 }
 
 // ---------- À IMPRIMER (générateurs) ----------
-const genTile = (g) => `<a class="tile" href="#/imprimer/${g.id}" style="--tile:${g.couleur}"><span class="tile-ico">${g.icone}</span><span class="tile-name">${esc(g.nom)}</span><span class="tile-desc">${esc(g.desc)}</span></a>`;
-const GEN_MATERNELLE = ["graphisme", "ecriture", "etiquettes", "anglais-cartes"];
+// Même barre que Au tableau > Outils (pageFiltree) : favoris (reglages.favImprimer), catégorie, recherche, niveaux.
+const filtreImprimer = { cat: "tout", q: "", fav: null, panneau: false };
+const favImprimer = () => (state.reglages.favImprimer ??= []);
+// La fiche des ateliers de la semaine (maternelle) se range avec les modèles à imprimer.
+const MODELE_ATELIERS = { id: "ateliers", nom: "Ateliers de la semaine", desc: "Descriptif des ateliers, rotation des groupes", href: "#/fiches/ateliers", icone: ico("groupes"), couleur: "#ece8ff", cat: "gestion", niveaux: NIVEAUX_MAT, motsCles: "maternelle groupes atelier dirigé autonomie" };
+const genTile = (g, etoile = false) => {
+  const a = `<a class="tile" href="${g.href ?? `#/imprimer/${g.id}`}" style="--tile:${g.couleur}"><span class="tile-ico">${g.icone}</span><span class="tile-name">${esc(g.nom)}</span><span class="tile-desc">${esc(g.desc)}</span></a>`;
+  return etoile ? tuileEtoile(a, g.id, favImprimer().includes(g.id), "mes favoris") : a;
+};
 function viewImprimer() {
-  // Maternelle : les modèles utiles en PS-MS-GS d'abord, avec la fiche des ateliers de la semaine.
-  if (aMaternelle()) {
-    const mat = GENERATEURS.filter((g) => GEN_MATERNELLE.includes(g.id)), autres = GENERATEURS.filter((g) => !GEN_MATERNELLE.includes(g.id));
-    const atelier = `<a class="tile" href="#/fiches/ateliers" style="--tile:#ece8ff"><span class="tile-ico">${ico("groupes")}</span><span class="tile-name">Ateliers de la semaine</span><span class="tile-desc">Descriptif des ateliers, rotation des groupes</span></a>`;
-    app.innerHTML = `<p class="intro">Choisis un modèle, règle deux ou trois options, et imprime. L'emploi du temps s'imprime depuis sa page.</p>
-      <h2 class="section-title">Pour la maternelle</h2><div class="tiles">${atelier}${mat.map(genTile).join("")}</div>
-      <h2 class="section-title">${aElementaire() ? "Pour l'élémentaire" : "Pour l'élémentaire (CP et plus)"}</h2><div class="tiles">${autres.map(genTile).join("")}</div>`;
-    return;
-  }
-  app.innerHTML = `<p class="intro">Choisis un modèle, règle deux ou trois options, et imprime. Les exercices sont générés automatiquement.</p>
-    <div class="tiles">${GENERATEURS.map(genTile).join("")}</div>`;
+  retourOutil = null;
+  // Un modèle sans niveaux convient à tous ; « college » : utile aussi à un prof de collège.
+  const pourNiveau = (g, { niv, profil, ecole }) => {
+    const f = niv();
+    if (f === "*" || (!profil && !f) || !g.niveaux) return true;
+    const cibles = f ? [f] : ecole;
+    return cibles.length ? g.niveaux.some((n) => cibles.includes(n)) : !!g.college;
+  };
+  pageFiltree({
+    filtre: filtreImprimer, items: [MODELE_ATELIERS, ...GENERATEURS], catDe: (g) => g.cat ?? "autres", favs: favImprimer, pourNiveau,
+    tuile: (g) => genTile(g, true),
+    note: ({ niv, profil, seuleMat }) => seuleMat() ? "En maternelle : les modèles pour la PS, la MS et la GS. Le bouton filtres permet de montrer aussi ceux de l'élémentaire."
+      : profil && !niv() ? "Tu vois les modèles de tes niveaux. Le bouton filtres permet de voir ceux des autres niveaux ; la recherche cherche partout." : "",
+    avant: `<p class="intro">Choisis un modèle, règle deux ou trois options, et imprime. L'emploi du temps s'imprime depuis sa page.</p>`,
+    mots: { un: "modèle", des: "modèles", favTitre: "Mes modèles", favDesc: "Les modèles que tu imprimes souvent. Touche l'étoile d'un modèle pour l'ajouter ou le retirer.",
+      favVide: "Touche l'étoile ☆ d'un modèle pour le retrouver ici.", chercher: "Chercher un modèle", chercherAria: "Chercher un modèle : prénom, graphisme, calcul…" },
+  });
 }
 let xRatioCache = null;
 async function cursiveRatio() {
@@ -2143,7 +2175,7 @@ async function viewGenerateur(id) {
       <section class="gen-preview" id="preview"></section>
     </div>`;
   const drawFields = () => { $("#fields").innerHTML = g.params.map(field).join(""); };
-  const ratio = g.id === "ecriture" || g.id === "etiquettes" ? await cursiveRatio() : 0.42;
+  const ratio = g.cursive ? await cursiveRatio() : 0.42;
   if (!$("#preview")) return; // la vue a changé pendant le chargement de la police
   const prev = $("#preview");
   const draw = () => {
@@ -2235,7 +2267,7 @@ function prochainesVacances(dateISO) {
   return { nom, jours };
 }
 // ---------- calendrier de classe : sorties, photos, spectacles, conseils, rencontres parents, intervenants ----------
-// Rangé dans reglages.evenements (synchronisé avec le compte). { id, date, heure?, type, titre, note? }
+// Rangé dans reglages.evenements. { id, date, heure?, type, titre, note? }
 const TYPES_EVT = { sortie: [ico("evt-sortie"), "Sortie"], photos: [ico("evt-photos"), "Photos de classe"], spectacle: [ico("evt-spectacle"), "Spectacle"], conseil: [ico("evt-conseil"), "Conseil"], parents: [ico("evt-parents"), "Rencontre parents"], intervenant: [ico("evt-intervenant"), "Intervenant"], autre: [ico("evt-autre"), "Autre"] };
 const evenements = () => (state.reglages.evenements ?? []).slice().sort((a, b) => (a.date + (a.heure || "")).localeCompare(b.date + (b.heure || "")));
 const evenementsDu = (date) => evenements().filter((e) => e.date === date);
@@ -3051,7 +3083,7 @@ function viewFicheEleve(el, onglets) {
     const bilans = [...f.bilans].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
     app.innerHTML = `
     <div class="toolbar no-print"><a class="pill" href="#/classe">← Mes élèves</a>${onglets}${boutonImprimer("ficheEleve", el.id, "Imprimer la fiche")}</div>
-    <p class="notice no-print">${picto("lock")} <b>Informations sensibles.</b> ${compte.configure() ? "Avec un compte, cette fiche est synchronisée entre tes appareils, comme le reste de tes données. " : ""}Elle figure aussi dans le fichier de sauvegarde que tu exportes : range-le en lieu sûr. Note ce qui sert en classe plutôt que des diagnostics détaillés, et évite d'afficher cette page au tableau.</p>
+    <p class="notice no-print">${picto("lock")} <b>Informations sensibles.</b> Elle reste sur cet appareil, mais elle figure dans le fichier que tu exportes : range-le en lieu sûr. Note ce qui sert en classe plutôt que des diagnostics détaillés, et évite d'afficher cette page au tableau.</p>
     <div class="sheet fiche-eleve">
       <h2>${esc(el.prenom)} <span class="hint print-only">· fiche élève, confidentiel</span></h2>
       <h3>Dispositifs</h3>
@@ -3250,11 +3282,56 @@ function importerCompetences(apres = null) {
   });
 }
 
+// ---------- TRANSFERT ENTRE APPAREILS (export / import d'un fichier) ----------
+// Solution provisoire tant que les données restent sur l'appareil (v0.68) : on importe sur l'appareil B
+// le fichier exporté sur l'appareil A. Avant chaque import, l'état actuel est gardé dans « _avantImport »
+// (une seule copie) pour pouvoir revenir en arrière depuis Réglages.
+const videColl = (c) => (db.OBJETS.includes(c) ? {} : []);
+async function remplacerDonnees(data) {
+  for (const c of db.COLLECTIONS) { state[c] = data?.[c] ?? videColl(c); await save(c); }
+  rebuildComp();
+}
+function resumeDonnees(d) {
+  const n = (c) => (Array.isArray(d[c]) ? d[c].length : 0);
+  const pl = (k, un, plusieurs) => (k ? `${k} ${k > 1 ? plusieurs : un}` : "");
+  const jours = Object.keys(d.journal ?? {}).length;
+  return [pl(n("eleves"), "élève", "élèves"), pl(n("fiches"), "fiche", "fiches"), pl(n("programmations"), "programmation", "programmations"),
+    pl(n("evaluations"), "évaluation", "évaluations"), n("edt") ? "un emploi du temps" : "", pl(jours, "jour de cahier journal", "jours de cahier journal")].filter(Boolean).join(", ") || "presque rien";
+}
+function choisirImport(j) {
+  const quand = j.exportedAt ? new Date(j.exportedAt).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" }) : "date inconnue";
+  openModal(`<h2>Importer des données</h2>
+    <p>Fichier exporté le <b>${esc(quand)}</b>${j.version ? ` (version ${esc(j.version)})` : ""}.</p>
+    <p class="hint">Dans le fichier : ${esc(resumeDonnees(j.data))}.<br>Sur cet appareil : ${esc(resumeDonnees(state))}.</p>
+    <div class="imp-choix">
+      <button class="bv-opt prim" id="iRem"><span>${picto("refresh-cw")}</span><b>Remplacer</b><small>Cet appareil devient identique à celui du fichier. Ce qui est ici et pas dans le fichier disparaît.</small></button>
+      <button class="bv-opt" id="iAjo"><span>${picto("merge")}</span><b>Ajouter</b><small>On garde ce qui est ici et on ajoute le contenu du fichier. Si un même élément a changé des deux côtés, la version du fichier l'emporte.</small></button>
+    </div>
+    <p class="hint">${picto("rotate-ccw")} Dans les deux cas, les données actuelles de cet appareil sont gardées : tu peux revenir en arrière depuis Réglages.</p>
+    <div class="actions"><button data-close class="ghost">Annuler</button></div>`, (m) => {
+    const faire = async (ajouter) => {
+      await db.set("_avantImport", { date: new Date().toISOString(), data: structuredClone(state) });
+      const data = {};
+      for (const c of db.COLLECTIONS) {
+        const fic = j.data[c] ?? videColl(c);
+        data[c] = ajouter ? merge3(undefined, fic, state[c] ?? videColl(c)) : fic;
+      }
+      await remplacerDonnees(data);
+      closeModal(true);
+      alert(ajouter ? "Données ajoutées." : "Données remplacées.");
+      route();
+    };
+    m.querySelector("#iRem").onclick = () => faire(false);
+    m.querySelector("#iAjo").onclick = () => faire(true);
+  });
+}
+
 // ---------- SYNCHRO & TÉLÉCOMMANDE ----------
 const ETATS_SYNC = { off: "Synchronisation arrêtée", connexion: "Connexion…", ok: "Synchronisé", "hors-ligne": "Hors ligne : les modifications seront envoyées au retour du réseau" };
 function majEtatSync(e) {
   const dot = $("#syncDot");
-  if (dot) { dot.hidden = !syncActif(); dot.className = "sync-dot s-" + e; dot.title = ETATS_SYNC[e] ?? ""; }
+  // v0.68 : plus aucune donnée synchronisée, le point d'état reste caché.
+  if (dot) { dot.hidden = true; dot.className = "sync-dot s-" + e; dot.title = ETATS_SYNC[e] ?? ""; }
   const el = $("#syEtat"); if (el) el.textContent = texteEtatSync();
   rafraichirTel();
 }
@@ -3278,21 +3355,21 @@ async function lancerSync() {
 }
 async function remplirCompte(box) {
   if (!box) return;
-  if (!compte.configure()) { box.innerHTML = `<p class="hint">Les comptes (synchronisation entre ordinateur et téléphone) ne sont pas encore activés sur cette version. Tout fonctionne sans compte, sur cet appareil.</p>`; return; }
+  if (!compte.configure()) { box.innerHTML = `<p class="hint">Les comptes ne sont pas encore activés sur cette version. Tout fonctionne sans compte, sur cet appareil.</p>`; return; }
   const u = await compte.utilisateur().catch(() => null);
   if (!box.isConnected) return;
   if (!u) {
-    box.innerHTML = `<p><b>Sans compte, tes données sont seulement sur cet appareil.</b> Avec un compte, elles sont sauvegardées et tu les retrouves sur ton ordinateur et ton téléphone. Ton téléphone devient aussi la télécommande du tableau.</p>
+    box.innerHTML = `<p>Avec un compte, ton téléphone devient la télécommande du tableau. Tes données, elles, restent sur chaque appareil : pour les copier sur un autre, utilise l'export ci-dessus.</p>
       <div class="colle"><a class="btn primary" href="#/connexion">Se connecter</a><a class="btn ghost" href="#/inscription">J'ai un code d'invitation</a><a class="btn ghost" href="#/lier">${picto("camera")} Relier à mon ${autreAppareil()} (QR code)</a></div>`;
     return;
   }
   const admin = await compte.estAdmin();
   if (!box.isConnected) return;
-  box.innerHTML = `<p>Connectée avec <b>${esc(u.email)}</b>. <span class="hint" id="syEtat">${texteEtatSync()}</span></p>
+  box.innerHTML = `<p>Connectée avec <b>${esc(u.email)}</b>.</p>
     <div class="row"><button class="primary" id="cQR">${picto("monitor-smartphone")} Relier mon ${autreAppareil()} (QR code)</button><button class="ghost" id="cScan">${picto("camera")} Scanner un QR code</button><a class="btn ghost" href="#/telecommande">Télécommande</a></div>
     <div class="row"><button class="ghost" id="cMdp">Changer de mot de passe</button><button class="ghost" id="cOut">Se déconnecter</button>${admin ? `<a class="btn ghost" href="#/admin">${picto("settings")} Administration</a>` : ""}</div>
-    <p class="hint">Synchronisé : toutes tes données (préparations, élèves, évaluations, appel…), sauf les fichiers de « Mes documents » qui restent sur chaque appareil. Version de test : les données sont stockées sur un serveur en Europe, sans chiffrement de bout en bout.</p>
-    <details class="hint"><summary>Supprimer mon compte</summary><p>Supprime ton compte et toutes les données copiées sur le serveur. Les données de cet appareil restent ici.</p><button class="danger" id="cDel">Supprimer définitivement mon compte</button></details>`;
+    <p class="hint">Le compte sert à la télécommande, au partage de ta journée et à « Donner mon avis ». Tes données ne sont pas envoyées sur le serveur : elles restent sur cet appareil. Pour les copier sur un autre appareil, utilise l'export ci-dessus.</p>
+    <details class="hint"><summary>Supprimer mon compte</summary><p>Supprime ton compte et les anciennes copies de tes données qui seraient encore sur le serveur. Les données de cet appareil restent ici.</p><button class="danger" id="cDel">Supprimer définitivement mon compte</button></details>`;
 }
 function texteEtatSync() {
   const e = sync.etat;
@@ -3309,18 +3386,14 @@ async function actionCompte(t) {
     return true;
   }
   if (t.id === "cOut") {
-    openModal(`<h2>Se déconnecter</h2><p>Tes préparations restent dans ton compte.</p>
-      <div class="actions col"><button class="primary" id="o1">Se déconnecter et garder les données sur cet appareil</button><button class="ghost" id="o2">Se déconnecter et effacer les données de cet appareil</button><button data-close class="ghost">Annuler</button></div>`, (m) => {
+    openModal(`<h2>Se déconnecter</h2><p>Tes données restent sur cet appareil. Sans compte, la télécommande ne fonctionne plus.</p>
+      <div class="actions"><button data-close class="ghost">Annuler</button><button class="primary" id="o1">Se déconnecter</button></div>`, (m) => {
       m.querySelector("#o1").onclick = async () => { closeModal(true); await oublier(); await compte.deconnecter(); route(); };
-      m.querySelector("#o2").onclick = async () => {
-        if (!confirm("Effacer toutes les données de cet appareil ? Elles restent dans ton compte et reviendront à ta prochaine connexion.")) return;
-        closeModal(true); await oublier(); await compte.deconnecter(); await db.clear(); state = await db.loadAll(); rebuildComp(); route();
-      };
     });
     return true;
   }
   if (t.id === "cDel") {
-    if (!confirm("Supprimer définitivement ton compte et les données copiées sur le serveur ?")) return true;
+    if (!confirm("Supprimer définitivement ton compte ? Les données de cet appareil restent ici.")) return true;
     try { await oublier(); await compte.supprimerCompte(); alert("Compte supprimé. Les données de cet appareil sont toujours là."); route(); }
     catch (err) { alert(compte.messageErreur(err)); }
     return true;
@@ -3348,7 +3421,7 @@ async function viewConnexion(emailPre) {
       <p class="err" id="err"></p>
       <button class="primary big">Se connecter</button>
     </form>
-    <p class="hint">Les préparations déjà présentes sur cet appareil seront ajoutées à ton compte (rien n'est effacé).</p>
+    <p class="hint">Tes données restent sur cet appareil : le compte sert à la télécommande et ne copie rien sur le serveur.</p>
     <p>Pas encore de compte ? <a href="#/inscription">J'ai un code d'invitation</a></p>
     <p>Déjà connectée sur ton ${autreAppareil()} ? <a href="#/lier">${picto("camera")} Relier cet appareil avec un QR code</a></p>
     <p class="hint">Mot de passe oublié ? Demande un mot de passe provisoire à la personne qui t'a invitée, puis change-le dans Réglages.</p>
@@ -3372,11 +3445,10 @@ async function viewInscription(codePre) {
       <label>Code d'invitation<input name="code" required autocomplete="off" autocapitalize="characters" value="${esc(codePre ? decodeURIComponent(codePre) : "")}" placeholder="BAGA-XXXXXXXX"></label>
       <label>Adresse e-mail<input name="email" type="email" autocomplete="username" required></label>
       <label>Mot de passe (8 caractères minimum)<input name="mdp" type="password" autocomplete="new-password" minlength="8" required></label>
-      <label class="check"><input type="checkbox" name="ok" required> J'ai compris : mes données (préparations, élèves, évaluations) sont enregistrées sur un serveur en Europe pour être sauvegardées et synchronisées entre mes appareils.</label>
       <p class="err" id="err"></p>
       <button class="primary big">Créer mon compte</button>
     </form>
-    <p class="hint">Les préparations déjà présentes sur cet appareil seront ajoutées à ton compte.</p>
+    <p class="hint">Le compte ne garde que ton adresse e-mail. Tes données (élèves, préparations) restent sur tes appareils.</p>
     <p>Déjà un compte ? <a href="#/connexion">Se connecter</a></p>
   </div>`;
   $("#fi").onsubmit = async (e) => {
@@ -3410,8 +3482,7 @@ async function viewBienvenue(codePre) {
   const points = () => `<div class="bv-pts" aria-hidden="true">${etapes().map((_, k) => `<span class="${k === idx() ? "on" : k < idx() ? "fait" : ""}"></span>`).join("")}</div>`;
   const nav = (suivant = "Continuer", passer = true, passerTxt = "Passer") => `<div class="bv-nav">${idx() > 0 ? `<button class="ghost" data-bv="prec">Retour</button>` : "<span></span>"}
     <div class="row">${passer ? `<button class="ghost" data-bv="passer">${passerTxt}</button>` : ""}${suivant ? `<button class="primary big" data-bv="suiv">${suivant}</button>` : ""}</div></div>`;
-  const caseServeur = `<label class="check"><input type="checkbox" name="ok" required> J'ai compris : mes données sont enregistrées sur un serveur en Europe pour être sauvegardées et synchronisées entre mes appareils.</label>`;
-  const sansCompte = `<p class="hint bv-sans">${picto("triangle-alert")} Sans compte, tes données restent seulement sur cet appareil : si tu le changes ou si tu effaces le navigateur, elles sont perdues.</p>`;
+  const sansCompte = `<p class="hint bv-sans">${picto("info")} Avec ou sans compte, tes données restent sur cet appareil. Pense à les exporter de temps en temps (Moi › Réglages).</p>`;
 
   const ecrans = {
     salut: () => `<div class="bv-hero">${ico("bienvenue")}</div><h2>Bienvenue dans BagaSchool !</h2>
@@ -3421,16 +3492,16 @@ async function viewBienvenue(codePre) {
         <li><span>${ico("sec-tableau")}</span><div><b>Au tableau</b> : des outils à projeter (minuteur, rituels, calcul posé, jeux…).</div></li>
         <li><span>${ico("sec-preparer")}</span><div><b>Préparer</b> : programmations, emploi du temps, fiches, exercices à imprimer.</div></li>
         <li><span>${ico("sec-eleves")}</span><div><b>Mes élèves</b> : évaluations, résultats, APC.</div></li>
-        <li><span>${ico("telecommande")}</span><div><b>Ordinateur et téléphone</b> : avec ton compte, tout est sauvegardé et te suit sur tes appareils, et le téléphone sert de télécommande.</div></li>
+        <li><span>${ico("telecommande")}</span><div><b>Ordinateur et téléphone</b> : avec ton compte, le téléphone sert de télécommande du tableau. Tes données restent sur chaque appareil ; pour les copier de l'un à l'autre, exporte un fichier.</div></li>
       </ul>
       <p class="hint">C'est une version de test : il peut rester des bugs. Le bouton <b>${picto("message-circle")} Donner mon avis</b> (dans Moi) est là pour tout nous dire.</p>
       ${nav("C'est parti", false)}`,
     compte: () => {
       if (!compte.configure()) return `<h2>Ton compte</h2><p>Les comptes ne sont pas disponibles sur cette version. Tout fonctionne sur cet appareil.</p>${nav()}`;
-      if (compteFait) return `<div class="bv-hero">${ico("pret")}</div><h2>Ton compte est prêt</h2><p class="bv-lead">Tes données sont sauvegardées dans ton compte et synchronisées sur tes appareils.</p>${nav("Continuer", false)}`;
+      if (compteFait) return `<div class="bv-hero">${ico("pret")}</div><h2>Ton compte est prêt</h2><p class="bv-lead">Ton téléphone pourra servir de télécommande. Tes données restent sur cet appareil.</p>${nav("Continuer", false)}`;
       if (code && codeOk !== false) return ecrans.creer();
-      return `<div class="bv-hero">${ico("pret")}</div><h2>Sauvegarde tes données</h2>
-        <p class="bv-lead">Crée ton compte : tes préparations, ta classe et tes réglages sont sauvegardés, et tu les retrouves sur ton ordinateur et ton téléphone.</p>
+      return `<div class="bv-hero">${ico("pret")}</div><h2>Ton compte</h2>
+        <p class="bv-lead">Le compte sert à utiliser ton téléphone comme télécommande du tableau et à partager ta journée. Il ne copie pas tes données : elles restent sur cet appareil.</p>
         ${code && codeOk === false ? `<p class="err">Ce lien d'invitation n'est plus valable (déjà utilisé ou expiré). Demande un nouveau lien à la personne qui te l'a envoyé.</p>` : ""}
         <div class="bv-choix">
           <button class="bv-opt prim" data-bv="creer"><span>${picto("ticket")}</span><b>Créer mon compte</b><small>Avec le code d'invitation que tu as reçu.</small></button>
@@ -3441,13 +3512,12 @@ async function viewBienvenue(codePre) {
         ${nav("", true, "Continuer sans compte")}`;
     },
     creer: () => `<h2>Crée ton compte</h2>
-        <p class="bv-lead">Pour sauvegarder tes données et les retrouver sur ton ordinateur et ton téléphone.</p>
+        <p class="bv-lead">Pour utiliser ton téléphone comme télécommande du tableau. Tes données restent sur cet appareil.</p>
         ${code && codeOk !== false ? `<p class="bv-code">${picto("ticket")} Invitation <b>${esc(code)}</b></p>` : ""}
         <form id="bvF" class="bv-form">
           ${code && codeOk !== false ? `<input type="hidden" name="code" value="${esc(code)}">` : `<label>Code d'invitation<input name="code" required autocomplete="off" autocapitalize="characters" placeholder="BAGA-XXXXXXXX"></label>`}
           <label>Adresse e-mail<input name="email" type="email" autocomplete="username" required></label>
           <label>Choisis un mot de passe (8 caractères minimum)<input name="mdp" type="password" autocomplete="new-password" minlength="8" required></label>
-          ${caseServeur}
           <p class="err" id="bvErr"></p>
           <button class="primary big">Créer mon compte</button>
         </form>
@@ -3473,7 +3543,7 @@ async function viewBienvenue(codePre) {
       <p class="hint">Fais-le aussi sur ton ${autre} : ouvre <b>${esc(location.host + location.pathname)}</b>.</p>
       ${nav()}`,
     lier: () => `<h2>Relie ton ${autre}</h2>
-      <p class="bv-lead">Pour retrouver tes données sur ton ${autre}, et utiliser ton téléphone comme télécommande du tableau.</p>
+      <p class="bv-lead">Pour utiliser ton téléphone comme télécommande du tableau. Tes données ne sont pas copiées : pour ça, exporte un fichier (Moi › Réglages).</p>
       <div id="bvLi"></div>
       <p class="hint">Tu pourras le faire plus tard : Moi › Lier un appareil.</p>
       ${nav()}`,
@@ -4282,7 +4352,7 @@ async function viewRessources() {
         <div class="seg" id="rsRangImp">${res.RANGEMENTS.map(([k, nom, ic]) => `<button type="button" data-rimp="${k}" class="${rangImport === k ? "on" : ""}">${ic} ${nom}</button>`).join("")}</div>
         <label class="inline">dossier <input id="rsDos" list="rsDosL" value="${esc(filtreDossier)}" placeholder="ex. Maths, Lecture"><datalist id="rsDosL">${tousDossiers.map((d) => `<option value="${esc(d)}">`).join("")}</datalist></label>
       </div>
-      <p class="hint">Tu peux aussi glisser des fichiers ici. Ils restent sur cet appareil : ils ne sont pas copiés dans ton compte ni dans la sauvegarde.${pl?.dispo ? ` Place utilisée : ${res.taille(pl.utilise)} sur ${res.taille(pl.dispo)} disponibles.` : ""}</p>
+      <p class="hint">Tu peux aussi glisser des fichiers ici. Ils restent sur cet appareil : ils ne sont pas dans le fichier d'export.${pl?.dispo ? ` Place utilisée : ${res.taille(pl.utilise)} sur ${res.taille(pl.dispo)} disponibles.` : ""}</p>
       <p class="hint">PowerPoint et diaporamas : le navigateur ne sait pas les afficher. Enregistre-les en PDF (dans PowerPoint : Fichier > Exporter > PDF) pour les projeter ici ; sinon l'app les ouvre avec ton logiciel habituel.</p>
     </div>
     <div class="seg wrap rs-rangs"><button data-rang="" class="${!filtreRang ? "on" : ""}" title="Tout sauf le privé">Tout (${liste.filter(res.projetable).length})</button>${res.RANGEMENTS.map(([k, nom, ic]) => `<button data-rang="${k}" class="${filtreRang === k ? "on" : ""}">${ic} ${nom} (${nRang(k)})</button>`).join("")}</div>
@@ -4467,7 +4537,6 @@ function visiteApp() {
     { cible: nav("preparer"), icone: ico("sec-preparer"), titre: "Préparer", texte: "Programmations, emploi du temps, fiches de préparation et exercices à imprimer." },
     { cible: nav("classe"), icone: ico("sec-eleves"), titre: "Mes élèves", texte: "La liste de ta classe, les évaluations, les résultats, le comportement et les APC." },
     { cible: nav("moi"), icone: ico("sec-moi"), titre: "Moi", texte: "Tes réglages et ton compte, le lien avec ton autre appareil, le calendrier, et le bouton pour donner ton avis." },
-    { cible: ici("#syncDot:not([hidden])"), icone: picto("refresh-cw"), titre: "Synchronisation", texte: "Ce point est vert quand tes données sont à jour dans ton compte. Orange : hors ligne, l'envoi se fera au retour du réseau." },
     { icone: ico("fete"), titre: "À toi de jouer", texte: "Tu peux revoir cette visite quand tu veux : Moi › Revoir la visite." },
   ], { libelleFin: "Terminer" });
 }
@@ -4525,8 +4594,8 @@ function viewMoi() {
       ${bigCard("#/remplacements", ico("remplacements"), "Mes remplacements", "Écoles, kilomètres, ISSR", "#ffe3ec")}
       ${bigCard("#/calendrier", ico("calendrier"), "Calendrier", "Sorties, réunions, photos, vacances", "#dff1ff")}
       ${bigCard("#/competences", ico("competences"), "Compétences", "Les programmes officiels", "#f4f1fb")}
-      ${bigCard("#/reglages", ico("reglages"), "Réglages et compte", "Compte, synchro, sauvegarde, zone", "#e6f7e3")}
-      ${compte.configure() ? bigCard("#/lier", ico("telecommande"), "Lier un appareil", "Ordinateur et téléphone, par QR code", "#e9e4ff") : ""}
+      ${bigCard("#/reglages", ico("reglages"), "Réglages et compte", "Compte, sauvegarde, transfert, zone", "#e6f7e3")}
+      ${compte.configure() ? bigCard("#/lier", ico("telecommande"), "Lier un appareil", "Pour la télécommande, par QR code", "#e9e4ff") : ""}
       ${bigCard("#/aide", ico("aide"), "Installer et projeter", "Ordinateur, téléphone, TBI", "#fff0c2")}
       <button type="button" class="big-card" id="moiVisite" style="--tile:#e3f4ff"><span class="ic">${ico("bienvenue")}</span><span><b>Revoir la visite</b><span class="d">Un petit tour de l'app en 1 minute</span></span></button>
       ${compte.configure() ? `<button type="button" class="big-card" id="moiAvis" style="--tile:#ffe3c7"><span class="ic">${ico("avis")}</span><span><b>Donner mon avis</b><span class="d">Un bug, une idée, une question</span></span></button>` : ""}

@@ -7,6 +7,9 @@ import { grilleMotsMeles } from "./motsmeles.js";
 import { THEMES, imageHTML } from "./anglais.js";
 import { picto } from "./pictos.js";
 import { illu } from "./illus.js";
+import { GEN_MAT } from "./imprimer-mat.js";
+
+const ELEM = ["CP", "CE1", "CE2", "CM1", "CM2"];
 
 const pad = (n) => String(n).padStart(2, "0");
 const ri = (rnd, a, b) => a + Math.floor(rnd() * (b - a + 1)); // entier dans [a, b]
@@ -89,6 +92,22 @@ function opTable(o, couleurs, corrige) {
 function motifPath(motif, x0, x1, base, h) {
   const pts = [];
   const step = 0.4;
+  if (motif === "lignes") return `M${x0},${base - h / 2} L${x1},${base - h / 2}`;
+  if (motif === "verticaux" || motif === "obliques") {
+    let s = ""; const pas = Math.max(4, h * 0.55), dx = motif === "obliques" ? h * 0.45 : 0;
+    for (let x = x0; x + dx <= x1; x += pas) s += `M${x},${base} L${x + dx},${base - h} `;
+    return s;
+  }
+  if (motif === "spirales") {
+    // escargots : spirale qui s'enroule vers le centre, l'une après l'autre
+    let s = ""; const r = h / 2;
+    for (let cx = x0 + r; cx + r <= x1; cx += h * 1.35) {
+      const pts = [];
+      for (let a = 0; a <= Math.PI * 5; a += 0.2) { const rr = r * (1 - a / (Math.PI * 5.4)); pts.push([cx + rr * Math.cos(a + Math.PI), base - r + rr * Math.sin(a + Math.PI)]); }
+      s += pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(2)},${y.toFixed(2)}`).join(" ") + " ";
+    }
+    return s;
+  }
   if (motif === "ronds") {
     let s = ""; const r = h / 2;
     for (let x = x0 + r; x + r <= x1; x += h * 1.5) s += `M${x + r},${base - r} a${r},${r} 0 1,0 ${-2 * r},0 a${r},${r} 0 1,0 ${2 * r},0 `;
@@ -192,7 +211,7 @@ export function enLettres(n, rect = true) {
 
 export const GENERATEURS = [
   {
-    id: "calcul-pose", nom: "Calcul posé", icone: picto("plus"), couleur: "#cfe6ff", desc: "Opérations en colonnes", aleatoire: true,
+    id: "calcul-pose", cat: "maths", niveaux: ELEM, nom: "Calcul posé", icone: picto("plus"), couleur: "#cfe6ff", desc: "Opérations en colonnes", aleatoire: true,
     params: [
       { key: "titre", label: "Titre", type: "text", def: "Calcul posé" },
       { key: "consigne", label: "Consigne", type: "text", def: "Pose et calcule." },
@@ -210,7 +229,7 @@ export const GENERATEURS = [
     },
   },
   {
-    id: "calcul-ligne", nom: "Calcul en ligne", icone: picto("hash"), couleur: "#ffe3a3", desc: "Séries d'additions, soustractions, tables", aleatoire: true,
+    id: "calcul-ligne", cat: "maths", niveaux: ELEM, nom: "Calcul en ligne", icone: picto("hash"), couleur: "#ffe3a3", desc: "Séries d'additions, soustractions, tables", aleatoire: true,
     params: [
       { key: "titre", label: "Titre", type: "text", def: "Calcul en ligne" },
       { key: "consigne", label: "Consigne", type: "text", def: "Calcule." },
@@ -235,7 +254,7 @@ export const GENERATEURS = [
     },
   },
   {
-    id: "heure", nom: "Lire l'heure", icone: picto("clock"), couleur: "#c9ecd4", desc: "Horloges à lire ou à compléter", aleatoire: true,
+    id: "heure", cat: "maths", niveaux: ELEM, nom: "Lire l'heure", icone: picto("clock"), couleur: "#c9ecd4", desc: "Horloges à lire ou à compléter", aleatoire: true,
     params: [
       { key: "titre", label: "Titre", type: "text", def: "Lire l'heure" },
       { key: "mode", label: "Exercice", type: "seg", options: [["lire", "Écrire l'heure"], ["dessiner", "Dessiner les aiguilles"]], def: "lire" },
@@ -255,7 +274,7 @@ export const GENERATEURS = [
     },
   },
   {
-    id: "droite", nom: "Droite graduée", icone: picto("ruler"), couleur: "#d7ccff", desc: "Retrouver les nombres placés", aleatoire: true,
+    id: "droite", cat: "maths", niveaux: ELEM, nom: "Droite graduée", icone: picto("ruler"), couleur: "#d7ccff", desc: "Retrouver les nombres placés", aleatoire: true,
     params: [
       { key: "titre", label: "Titre", type: "text", def: "Droite graduée" },
       { key: "consigne", label: "Consigne", type: "text", def: "Écris le nombre qui correspond à chaque lettre." },
@@ -289,12 +308,12 @@ export const GENERATEURS = [
     },
   },
   {
-    id: "ecriture", nom: "Modèle d'écriture", icone: picto("pen-line"), couleur: "#ffd0dc", desc: "Mots en cursive sur lignes Seyès", aleatoire: false,
+    id: "ecriture", cat: "francais", niveaux: ["GS", ...ELEM], cursive: true, nom: "Modèle d'écriture", icone: picto("pen-line"), couleur: "#ffd0dc", desc: "Mots en cursive sur lignes Seyès", aleatoire: false,
     params: [
       { key: "titre", label: "Titre", type: "text", def: "Écriture" },
       { key: "consigne", label: "Consigne", type: "text", def: "Recopie chaque mot sur les lignes." },
       { key: "mots", label: "Mots ou phrases (un par ligne)", type: "textarea", def: "le\nla\nl'école\nl'écriture" },
-      { key: "taille", label: "Lignes", type: "seg", options: [["3", "Grand Seyès (CP)"], ["2", "Seyès classique"]], def: "3" },
+      { key: "taille", label: "Lignes", type: "seg", options: [["4", "Très grandes (GS)"], ["3", "Grand Seyès (CP)"], ["2", "Seyès classique"]], def: "3" },
       { key: "repasser", label: "Une ligne en pointillés à repasser", type: "toggle", def: true },
       { key: "lignes", label: "Lignes vides par mot", type: "seg", options: [["1", "1"], ["2", "2"], ["3", "3"]], def: "2" },
     ],
@@ -322,30 +341,59 @@ export const GENERATEURS = [
     },
   },
   {
-    id: "graphisme", nom: "Graphisme", icone: picto("spline"), couleur: "#ffd7bf", desc: "Motifs à repasser puis reproduire", aleatoire: false,
+    id: "graphisme", cat: "francais", niveaux: ["PS", "MS", "GS", "CP"], nom: "Graphisme", icone: picto("spline"), couleur: "#ffd7bf", desc: "Motifs à repasser puis reproduire, chemins à suivre", aleatoire: false,
+    motsCles: "maternelle geste écriture tracer lignes boucles ponts spirales chemins",
     params: [
+      { key: "mode", label: "Fiche", type: "seg", options: [["motifs", "Lignes de motifs"], ["chemins", "Chemins à suivre"]], def: "motifs" },
       { key: "titre", label: "Titre", type: "text", def: "Graphisme" },
       { key: "consigne", label: "Consigne", type: "text", def: "Repasse les pointillés, puis continue seul." },
-      { key: "motifs", label: "Motifs", type: "multi", options: [["boucles", "Boucles"], ["ponts", "Ponts"], ["coupes", "Coupes"], ["vagues", "Vagues"], ["creneaux", "Créneaux"], ["scie", "Dents de scie"], ["ronds", "Ronds"]], def: ["boucles", "ponts", "vagues", "creneaux"] },
-      { key: "taille", label: "Taille", type: "seg", options: [["grand", "Grand"], ["moyen", "Moyen"]], def: "grand" },
+      { key: "motifs", label: "Motifs", type: "multi", options: [["lignes", "Traits horizontaux"], ["verticaux", "Traits verticaux"], ["obliques", "Traits obliques"], ["ronds", "Ronds"], ["spirales", "Spirales"], ["vagues", "Vagues"], ["ponts", "Ponts"], ["coupes", "Coupes"], ["creneaux", "Créneaux"], ["scie", "Dents de scie"], ["boucles", "Boucles"]], def: ["boucles", "ponts", "vagues", "creneaux"] },
+      { key: "taille", label: "Taille", type: "seg", options: [["tres", "Très grand (PS)"], ["grand", "Grand"], ["moyen", "Moyen"]], def: "grand" },
     ],
     render(p, { esc }) {
       const motifs = (p.motifs || []).length ? p.motifs : ["vagues"];
-      const h = p.taille === "grand" ? 12 : 8, W = 182, gap = h + 10;
-      const H = motifs.length * gap * 2;
-      let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}mm" height="${H}mm" class="ws-graph">`;
-      motifs.forEach((m, i) => {
-        const b1 = i * gap * 2 + h + 4, b2 = b1 + gap;
-        for (const b of [b1, b2]) svg += `<line x1="0" x2="${W}" y1="${b}" y2="${b}" stroke="#c9d3f2" stroke-width="0.3"/><line x1="0" x2="${W}" y1="${b - h}" y2="${b - h}" stroke="#e3e8f7" stroke-width="0.25"/>`;
-        svg += `<path d="${motifPath(m, 4, 40, b1, h)}" fill="none" stroke="#e0556a" stroke-width="0.9" stroke-linecap="round"/>`;
-        svg += `<path d="${motifPath(m, 44, W - 4, b1, h)}" fill="none" stroke="#9aa3c9" stroke-width="0.6" stroke-dasharray="1 1.2" stroke-linecap="round"/>`;
-        svg += `<path d="${motifPath(m, 4, 40, b2, h)}" fill="none" stroke="#9aa3c9" stroke-width="0.6" stroke-dasharray="1 1.2" stroke-linecap="round"/>`;
-      });
-      return [page(entete(p, esc) + svg + "</svg>")];
+      const h = { tres: 20, grand: 12, moyen: 8 }[p.taille] ?? 12, W = 182;
+      const pages = [];
+      if (p.mode === "chemins") {
+        // Chemin entre deux images : couloir clair et trait en pointillés au milieu (motifs continus seulement).
+        const continus = motifs.filter((m) => !["ronds", "spirales", "verticaux", "obliques"].includes(m));
+        const ms = continus.length ? continus : ["lignes"];
+        const PAIRES = [["animals-rabbit", "food-carrot"], ["animals-mouse", "food-cheese"], ["animals-monkey", "food-banana"], ["animals-bear", "food-honey"], ["transport-car", "house-house"], ["animals-bee", "food-honey"], ["family-baby", "toys-teddy-bear"], ["animals-dog", "body-bone"]];
+        const amp = Math.min(h, 14), hRow = amp + 22, par = Math.max(1, Math.floor(215 / hRow));
+        const consigne = p.consigne === "Repasse les pointillés, puis continue seul." ? "Suis le chemin avec ton doigt, puis avec ton crayon, sans sortir de la route." : p.consigne;
+        for (let i = 0; i < ms.length; i += par) {
+          const lot = ms.slice(i, i + par), H = lot.length * hRow;
+          let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}mm" height="${H}mm" class="ws-graph">`;
+          lot.forEach((m, j) => {
+            const [d1, d2] = PAIRES[(i + j) % PAIRES.length], base = j * hRow + hRow / 2 + amp / 2, t = Math.min(hRow - 4, 20);
+            const d = m === "lignes" ? `M24,${base - amp / 2} L${W - 24},${base - amp / 2}` : motifPath(m, 24, W - 24, base, amp);
+            svg += `<path d="${d}" fill="none" stroke="#eef0fb" stroke-width="${Math.max(7, amp * 0.55)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+            svg += `<path d="${d}" fill="none" stroke="#9aa3c9" stroke-width="0.7" stroke-dasharray="1.2 1.4" stroke-linecap="round"/>`;
+            svg += `<image href="img/anglais/ia/${d1}.webp" x="0" y="${base - amp / 2 - t / 2}" width="${t}" height="${t}"/><image href="img/anglais/ia/${d2}.webp" x="${W - t}" y="${base - amp / 2 - t / 2}" width="${t}" height="${t}"/>`;
+          });
+          pages.push(page((i ? "" : entete({ ...p, consigne }, esc)) + svg + "</svg>"));
+        }
+        return pages;
+      }
+      const gap = h + 10, par = Math.max(1, Math.floor(225 / (gap * 2)));
+      for (let i = 0; i < motifs.length; i += par) {
+        const lot = motifs.slice(i, i + par), H = lot.length * gap * 2;
+        let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}mm" height="${H}mm" class="ws-graph">`;
+        lot.forEach((m, k) => {
+          const b1 = k * gap * 2 + h + 4, b2 = b1 + gap;
+          for (const b of [b1, b2]) svg += `<line x1="0" x2="${W}" y1="${b}" y2="${b}" stroke="#c9d3f2" stroke-width="0.3"/><line x1="0" x2="${W}" y1="${b - h}" y2="${b - h}" stroke="#e3e8f7" stroke-width="0.25"/>`;
+          const sw = h >= 20 ? 1.3 : 0.9;
+          svg += `<path d="${motifPath(m, 4, 40, b1, h)}" fill="none" stroke="#e0556a" stroke-width="${sw}" stroke-linecap="round"/>`;
+          svg += `<path d="${motifPath(m, 44, W - 4, b1, h)}" fill="none" stroke="#9aa3c9" stroke-width="${sw * 0.7}" stroke-dasharray="1 1.2" stroke-linecap="round"/>`;
+          svg += `<path d="${motifPath(m, 4, 40, b2, h)}" fill="none" stroke="#9aa3c9" stroke-width="${sw * 0.7}" stroke-dasharray="1 1.2" stroke-linecap="round"/>`;
+        });
+        pages.push(page((i ? "" : entete(p, esc)) + svg + "</svg>"));
+      }
+      return pages;
     },
   },
   {
-    id: "conjugaison", nom: "Tableaux de conjugaison", icone: picto("book-open"), couleur: "#cfe6ff", desc: "Tableaux vierges à compléter", aleatoire: false,
+    id: "conjugaison", cat: "francais", niveaux: ["CE1", "CE2", "CM1", "CM2"], nom: "Tableaux de conjugaison", icone: picto("book-open"), couleur: "#cfe6ff", desc: "Tableaux vierges à compléter", aleatoire: false,
     params: [
       { key: "titre", label: "Titre", type: "text", def: "Conjugaison" },
       { key: "consigne", label: "Consigne", type: "text", def: "Complète les tableaux de conjugaison." },
@@ -361,13 +409,16 @@ export const GENERATEURS = [
     },
   },
   {
-    id: "etiquettes", nom: "Étiquettes prénoms", icone: picto("tag"), couleur: "#c9ecd4", desc: "Pour les tables, casiers, porte-manteaux", aleatoire: false,
+    id: "etiquettes", cat: "gestion", cursive: true, nom: "Étiquettes prénoms", icone: picto("tag"), couleur: "#c9ecd4", desc: "Pour les tables, casiers, porte-manteaux", aleatoire: false,
     params: [
       { key: "source", label: "Prénoms", type: "seg", options: [["classe", "Mes élèves"], ["liste", "Liste ci-dessous"]], def: "classe" },
       { key: "liste", label: "Liste (un prénom par ligne)", type: "textarea", def: "" },
       { key: "theme", label: "Couleurs", type: "seg", options: [["arcenciel", "Arc-en-ciel"], ["doux", "Pastel"], ["sobre", "Sobre"]], def: "arcenciel" },
       { key: "deco", label: "Décoration", type: "select", options: [["", "Aucune"], ["⭐", "Étoiles"], ["🍎", "Pommes"], ["🌸", "Fleurs"], ["🦋", "Papillons"], ["🚀", "Fusées"], ["🌈", "Arcs-en-ciel"]], def: "⭐" },
+      { key: "casse", label: "Prénom", type: "seg", options: [["tel", "Tel qu'écrit"], ["capitales", "En capitales"]], def: "tel" },
+      { key: "script", label: "Ajouter le prénom en script (maternelle)", type: "toggle", def: false },
       { key: "cursive", label: "Ajouter le prénom en cursive", type: "toggle", def: true },
+      { key: "photo", label: "Cadre pour coller une photo (maternelle)", type: "toggle", def: false },
       { key: "format", label: "Format", type: "seg", options: [["2", "Grandes (2 par ligne)"], ["3", "Petites (3 par ligne)"]], def: "2" },
     ],
     render(p, { esc, eleves }) {
@@ -378,15 +429,15 @@ export const GENERATEURS = [
       const pages = [];
       for (let i = 0; i < noms.length; i += per) {
         pages.push(page(`<div class="ws-labels cols${cols}">${noms.slice(i, i + per).map((n, k) => `
-          <div class="ws-label" style="--lc:${pal[(i + k) % pal.length]}">${p.deco ? `<span class="ws-deco">${illu(p.deco)}</span>` : ""}
-            <div><div class="ws-label-name">${esc(n)}</div>${p.cursive ? `<div class="ws-label-cur">${esc(n)}</div>` : ""}</div>
+          <div class="ws-label ${p.photo ? "photo" : ""} ${p.script && p.cursive ? "trois" : ""}" style="--lc:${pal[(i + k) % pal.length]}">${p.photo ? `<span class="ws-photo">photo</span>` : p.deco ? `<span class="ws-deco">${illu(p.deco)}</span>` : ""}
+            <div><div class="ws-label-name">${esc(p.casse === "capitales" ? n.toLocaleUpperCase("fr-FR") : n)}</div>${p.script ? `<div class="ws-label-scr">${esc(n)}</div>` : ""}${p.cursive ? `<div class="ws-label-cur">${esc(n)}</div>` : ""}</div>
             ${p.deco ? `<span class="ws-deco">${illu(p.deco)}</span>` : ""}</div>`).join("")}</div>`, "labels"));
       }
       return pages;
     },
   },
   {
-    id: "problemes", nom: "Problèmes", icone: picto("puzzle"), couleur: "#ffd7bf", desc: "Problèmes à une, deux ou trois étapes", aleatoire: true,
+    id: "problemes", cat: "maths", niveaux: ELEM, nom: "Problèmes", icone: picto("puzzle"), couleur: "#ffd7bf", desc: "Problèmes à une, deux ou trois étapes", aleatoire: true,
     params: [
       { key: "titre", label: "Titre", type: "text", def: "Résoudre des problèmes" },
       { key: "consigne", label: "Consigne", type: "text", def: "Lis chaque problème, écris ton calcul puis une phrase réponse." },
@@ -416,7 +467,7 @@ export const GENERATEURS = [
     },
   },
   {
-    id: "dictee-nombres", nom: "Dictée de nombres", icone: picto("hash"), couleur: "#cfe6ff", desc: "Fiche élève et liste en lettres pour l'enseignant", aleatoire: true,
+    id: "dictee-nombres", cat: "maths", niveaux: ELEM, nom: "Dictée de nombres", icone: picto("hash"), couleur: "#cfe6ff", desc: "Fiche élève et liste en lettres pour l'enseignant", aleatoire: true,
     params: [
       { key: "titre", label: "Titre", type: "text", def: "Dictée de nombres" },
       { key: "mode", label: "Exercice", type: "seg", options: [["dictee", "Dictée : écrire en chiffres"], ["lettres", "Écrire en lettres"]], def: "dictee" },
@@ -446,7 +497,7 @@ export const GENERATEURS = [
     },
   },
   {
-    id: "fiche-lecture", nom: "Fiche de lecture", icone: picto("library"), couleur: "#d7ccff", desc: "Pour garder la trace d'un livre lu", aleatoire: false,
+    id: "fiche-lecture", cat: "francais", niveaux: ELEM, nom: "Fiche de lecture", icone: picto("library"), couleur: "#d7ccff", desc: "Pour garder la trace d'un livre lu", aleatoire: false,
     params: [
       { key: "titre", label: "Titre de la fiche", type: "text", def: "Ma fiche de lecture" },
       { key: "niveau", label: "Version", type: "seg", options: [["c2", "Cycle 2 (simple)"], ["c3", "Cycle 3"]], def: "c2" },
@@ -478,7 +529,7 @@ export const GENERATEURS = [
     },
   },
   {
-    id: "mots-meles", nom: "Mots mêlés", icone: picto("search"), couleur: "#c9ecd4", desc: "Grille générée avec tes mots", aleatoire: true,
+    id: "mots-meles", cat: "francais", niveaux: ELEM, college: true, nom: "Mots mêlés", icone: picto("search"), couleur: "#c9ecd4", desc: "Grille générée avec tes mots", aleatoire: true,
     params: [
       { key: "titre", label: "Titre", type: "text", def: "Mots mêlés" },
       { key: "consigne", label: "Consigne", type: "text", def: "Retrouve et entoure les mots cachés dans la grille." },
@@ -499,7 +550,7 @@ export const GENERATEURS = [
   },
   {
     // Les mêmes images que les flashcards d'English games, pour avoir les mêmes sur papier.
-    id: "anglais-cartes", nom: "Cartes d'anglais", icone: "🃏", couleur: "#cfe6ff", desc: "Les images des flashcards, à afficher ou à découper", aleatoire: false,
+    id: "anglais-cartes", cat: "anglais", nom: "Cartes d'anglais", couleur: "#cfe6ff", desc: "Les images des flashcards, à afficher ou à découper", aleatoire: false,
     params: [
       { key: "theme", label: "Thème", type: "select", options: Object.entries(THEMES).map(([k, v]) => [k, v.nom]), def: "animals" },
       { key: "mots", label: "Mots", type: "multi", options: (p) => THEMES[p.theme].items.map(([m]) => [m, m]), def: [], toutRien: true },
@@ -530,6 +581,7 @@ export const GENERATEURS = [
       return pages;
     },
   },
+  ...GEN_MAT,
 ];
 
 // Générateur pseudo-aléatoire à graine (même série tant qu'on ne demande pas « Nouvelle série »)
