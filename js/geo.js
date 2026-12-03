@@ -290,7 +290,7 @@ const pourNiveau = (m, niv) => !m.niv || (rang(m.niv[0]) <= rang(niv) && rang(ni
 const themeDuMois = () => { const mo = new Date().getMonth() + 1; return (THEMES.find((t) => t.mois?.includes(mo)) || THEMES[0]).id; };
 const motifsTheme = (th, niv) => { if (th === "geo" || !SAISONS[th]) return FRISES[niv]; const L = SAISONS[th].filter((m) => pourNiveau(m, niv)); return L.length ? L : SAISONS[th]; };
 
-function frises(el) {
+function frises(el, ctx) {
   let niv = niveauJeux(), mode = "continuer", idx = 0, outil = "trait", coul = 1, forme = "f", fondChoisi = null, quoi = "tout";
   let theme = localStorage.getItem(TH_KEY); if (!THEMES.some((t) => t.id === theme)) theme = themeDuMois();
   let dess = vide(), hist = [], verif = null, sol = false, pending = null, apercu = null, act = null, voirMotif = true;
@@ -417,21 +417,25 @@ function frises(el) {
   };
   const majDyn = () => { const g = el.querySelector("svg[data-inter] .geo-dyn"); if (g) g.innerHTML = dynHTML(plan()); const msg = el.querySelector(".geo-msg"); if (msg && mode !== "voir" && mode !== "suite") msg.innerHTML = message(); };
 
-  // ---- fiche à imprimer (A4, à l'échelle du cahier : 1 carreau = 8 mm) ----
+  // ---- fiche à imprimer (A4, à l'échelle du cahier : 1 carreau = 8 mm), par la fenêtre d'impression commune ----
   const imprimer = () => {
+    if (!ctx?.imprimerDocument) return;
     const m = modele(), th = TH(), COLS = 22, reps = Math.max(1, Math.floor(COLS / m.l)), plein = reps * m.l, rows = m.h + 2;
     const bande = (e) => `<div class="geo-pr-bande" style="width:${f1((COLS * S + MARGE + 12) / S * 8)}mm">${svgFrise(COLS, rows, couche(e), "seyes", "", th.cadre)}</div>`;
     const debut = Math.min(2, Math.max(1, reps - 2));
-    const fiche = `<div class="geo-print"><div class="geo-pr-tete"><b>${m.perso ? picto("star") : th.ico} Frise : ${esc(m.nom)}</b><span>Prénom : ……………………… &nbsp; Date : ……………</span></div>
-      <p class="geo-pr-q">1. Observe le modèle.</p>${bande(elements(m, 0, reps, plein))}
-      <p class="geo-pr-q">2. Continue la frise avec ta règle et tes crayons de couleur.</p>${bande(elements(m, 0, debut, plein))}
-      <p class="geo-pr-q">3. Reproduis la frise.</p>${bande(vide())}</div>`;
-    el.querySelector(".geo-print")?.remove();
-    el.insertAdjacentHTML("beforeend", fiche);
-    document.body.classList.add("geo-imprime");
-    const fin = () => { document.body.classList.remove("geo-imprime"); el.querySelector(".geo-print")?.remove(); window.removeEventListener("afterprint", fin); };
-    window.addEventListener("afterprint", fin);
-    window.print();
+    ctx.imprimerDocument({
+      kind: "frise", titre: "Imprimer la frise", doc: `Frise : ${m.nom}`, sous: "", sens: false, force: { o: "portrait" },
+      defauts: { nom: true, observer: true, continuer: true, reproduire: true },
+      champs: [{ t: "bascules", label: "Exercices", items: [["nom", "Ligne prénom et date"], ["observer", "1. Observer le modèle"], ["continuer", "2. Continuer la frise"], ["reproduire", "3. Reproduire la frise"]] }],
+      classe: "ep-geo",
+      blocs: (c) => {
+        let n = 0; const q = (t, e) => `<div class="geo-print"><p class="geo-pr-q">${++n}. ${t}</p>${bande(e)}</div>`;
+        return [c.nom && `<p class="ep-nom"><span>Prénom :</span><span>Date :</span></p>`,
+          c.observer && q("Observe le modèle.", elements(m, 0, reps, plein)),
+          c.continuer && q("Continue la frise avec ta règle et tes crayons de couleur.", elements(m, 0, debut, plein)),
+          c.reproduire && q("Reproduis la frise.", vide())];
+      },
+    });
   };
 
   // ---- dessin au doigt / stylet / souris ----
