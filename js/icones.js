@@ -5,7 +5,7 @@ export const ico = (cle, alt = "") => `<img class="ico" src="img/ico/${cle}.webp
 const ICO_GEN = { droite: "droite", "mots-meles": "motsmeles", "calcul-pose": "pose", conjugaison: "gen-conjugaison", etiquettes: "gen-etiquettes", "anglais-cartes": "flashcards",
   // Maternelle : logos propres gen-<id> quand ils existent (GEN_LOGOS), sinon le logo de l'outil le plus proche.
   prenom: "ecriture", "etiquettes-mots": "mots-flash", alphabet: "sons", imagier: "vocabulaire", compter: "des", "nombres-cartes": "tables", motifs: "formes", trier: "figures", puzzle: "memory" };
-const GEN_LOGOS = new Set([]);
+const GEN_LOGOS = new Set(["prenom", "etiquettes-mots", "alphabet", "imagier", "compter", "nombres-cartes", "motifs", "trier", "puzzle"]);
 export function appliquerIcones(outils, generateurs) {
   for (const o of outils) o.icone = ico(o.id);
   for (const g of generateurs) g.icone = ico(GEN_LOGOS.has(g.id) ? `gen-${g.id}` : ICO_GEN[g.id] ?? g.id);
