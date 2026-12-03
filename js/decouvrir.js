@@ -68,7 +68,7 @@ function systemeSolaire(el) {
       <label class="inline">Vitesse <input type="range" id="sp" min="0.2" max="4" step="0.1" value="1" style="width:130px"></label>
       <label class="check"><input type="checkbox" id="nm" checked> Noms</label>
     </div>
-    <div class="pills pl-bar"><button data-p="-1">${picto("sun")} Soleil</button>${PLANETES.map((p, i) => `<button data-p="${i}" class="${i === sel ? "on" : ""}"><i style="background:radial-gradient(circle at 35% 35%,${p.c1},${p.c2})"></i>${p.nom}</button>`).join("")}</div>
+    <div class="pills colle pl-bar"><button data-p="-1">${picto("sun")} Soleil</button>${PLANETES.map((p, i) => `<button data-p="${i}" class="${i === sel ? "on" : ""}"><i style="background:radial-gradient(circle at 35% 35%,${p.c1},${p.c2})"></i>${p.nom}</button>`).join("")}</div>
     <div class="explore explore-space">
       <div class="explore-main space-main"><canvas id="cv" class="space-cv" aria-label="Système solaire : touche une planète"></canvas></div>
       <aside class="explore-card ec-space" id="card"></aside>
@@ -363,7 +363,7 @@ function cycleEau(el) {
       </svg></div>
       <aside class="explore-card" id="card"></aside>
     </div>
-    <div class="tool-top"><button class="pill" id="prev">← Précédent</button><button class="big-btn" id="auto">${picto("play")} Étape par étape</button><button class="pill" id="next">Suivant →</button></div>`;
+    <div class="tool-top colle"><button class="pill" id="prev">← Précédent</button><button class="big-btn" id="auto">${picto("play")} Étape par étape</button><button class="pill" id="next">Suivant →</button></div>`;
   const draw = () => {
     el.querySelector("#badges").innerHTML = ETAPES.map((s, i) => `<g class="badge-step ${i === cur ? "on" : ""}" data-s="${i}" transform="translate(${s.x},${s.y})"><circle r="20"/><text class="c">${i + 1}</text><text x="26" y="0" class="lbl step-name">${s.n}</text></g>`).join("");
     const s = ETAPES[cur];

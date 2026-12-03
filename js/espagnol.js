@@ -368,11 +368,9 @@ function express(el) {
   const filtres = () => {
     const fd = famillesDuES(niv);
     return `<div class="tool-top wrap cj-filtres">
-      <span class="cj-lab">Temps</span>${P().temps.map((t) => `<button class="pill ${temps.has(t) ? "on" : ""}" data-t="${t}">${TEMPS_ES[t]}</button>`).join("")}
-      <span class="cj-lab">Verbes</span>${fd.map((g) => `<button class="pill ${familles.has(g) ? "on" : ""}" data-g="${g}">${FAMILLES_ES[g]}</button>`).join("")}
-      <button class="pill ${opt.vosotros ? "on" : ""}" id="vos">vosotros</button>
-      ${jeu === "contexto" ? `<button class="pill ${opt.ecrireCtx ? "on" : ""}" id="ectx">⌨️ Écrire la réponse</button>` : ""}
-      ${tape() ? `<button class="pill ${opt.tolere ? "on" : ""}" id="tol">Accents tolérés</button>` : ""}
+      <span class="cj-lab">Temps</span><span class="colle">${P().temps.map((t) => `<button class="pill ${temps.has(t) ? "on" : ""}" data-t="${t}">${TEMPS_ES[t]}</button>`).join("")}</span>
+      <span class="cj-lab">Verbes</span><span class="colle">${fd.map((g) => `<button class="pill ${familles.has(g) ? "on" : ""}" data-g="${g}">${FAMILLES_ES[g]}</button>`).join("")}</span>
+      <span class="colle"><button class="pill ${opt.vosotros ? "on" : ""}" id="vos">vosotros</button>${jeu === "contexto" ? `<button class="pill ${opt.ecrireCtx ? "on" : ""}" id="ectx">${picto("keyboard")} Écrire la réponse</button>` : ""}${tape() ? `<button class="pill ${opt.tolere ? "on" : ""}" id="tol">Accents tolérés</button>` : ""}</span>
       <button class="pill" id="go">${picto("shuffle")} Nouvelle série</button></div>`;
   };
   const render = () => {

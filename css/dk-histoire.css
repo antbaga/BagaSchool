@@ -103,14 +103,15 @@
 .hi-fsel button{flex-direction:column;gap:0;line-height:1.15;padding:6px 12px}
 .hi-fsel button small{font-weight:600;font-size:12px;color:var(--muted)}
 .hi-cats{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.hi-cats.colle{display:flex;width:fit-content;margin-inline:auto}
 .hi-chip{min-height:38px;padding:5px 12px;border-radius:999px;background:#f4f1fb;font-size:15px;color:var(--muted);border:2px solid transparent}
 .hi-chip span{font-size:12px;background:#fff;border-radius:999px;padding:0 7px;margin-left:2px}
 .hi-chip.on{background:var(--cc,#fff);color:var(--cf,var(--primary));border-color:var(--cf,var(--primary));box-shadow:var(--shadow)}
 .hi-fbar{display:flex;align-items:center;gap:10px;justify-content:space-between}
 .hi-ftitre{font-size:20px}
 .hi-ftitre .muted{font-size:15px;font-weight:700}
-.hi-zoomb{display:flex;gap:6px}
-.hi-zoomb button{width:46px;height:46px;min-height:0;padding:0;border-radius:14px;background:#fff;box-shadow:var(--shadow);font-size:24px;font-weight:900}
+.hi-zoomb{display:flex;gap:0;border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
+.hi-zoomb button{width:46px;height:46px;min-height:0;padding:0;border-radius:0;background:#fff;box-shadow:none;font-size:24px;font-weight:900}.hi-zoomb button+button{box-shadow:inset 1px 0 0 var(--line)}
 .hi-scroll{isolation:isolate;overflow-x:auto;overflow-y:hidden;background:#fbf9ff;border-radius:20px;border:2px solid #f0ebfa;touch-action:pan-y;-webkit-overflow-scrolling:touch;cursor:grab}
 .hi-track{position:relative;--hup:120px;--hdown:8px;padding-top:6px}
 .hi-up{position:relative;height:var(--hup)}
@@ -175,4 +176,4 @@
 .hi-gbornes:has(.hi-slotb) .hi-gbn{top:24px}
 .hi-gbornes:has(.hi-slotb) .hi-gbn::before{top:-28px;height:26px}
 @container outil (max-width:600px){.hi-gf{min-width:660px;padding:0 36px}.hi-gper{min-height:104px}.hi-gemo{font-size:24px}}
-@container outil (max-width:600px){.hi-chip{min-height:32px;font-size:13px;padding:3px 10px}.hi-zoomb button{width:40px;height:40px}.hi-ftitre{font-size:18px}}
+@container outil (max-width:600px){.hi-cats.colle{flex-wrap:wrap;gap:6px!important}.hi-cats.colle>.hi-chip{border-radius:999px!important}.hi-chip{min-height:32px;font-size:13px;padding:3px 10px}.hi-zoomb button{width:40px;height:40px}.hi-ftitre{font-size:18px}}

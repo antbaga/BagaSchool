@@ -502,7 +502,7 @@ export function tableauMini(el) {
   };
   const render = () => {
     el.innerHTML = `<div class="mes-mini">
-      <div class="qt-ligne mes-mini-onglets">${Object.keys(MINI).map((x) => `<button type="button" class="qt-pt ${x === g ? "on" : ""}" data-mg="${x}">${GRANDEURS[x].ico} ${GRANDEURS[x].nom}</button>`).join("")}</div>
+      <div class="qt-ligne colle mes-mini-onglets">${Object.keys(MINI).map((x) => `<button type="button" class="qt-pt ${x === g ? "on" : ""}" data-mg="${x}">${GRANDEURS[x].ico} ${GRANDEURS[x].nom}</button>`).join("")}</div>
       ${tableauHTML(cols(), { cases, virgule, dep, arr, sel, actif: true, zeros: zeros(), virguleArr: arr != null && arr !== virgule && Object.entries(cases).some(([e, d]) => +e < arr && d !== "0") ? arr : null })}
       <div class="mes-mini-lu">${lecture() || "&nbsp;"}</div>
       <div class="mes-mini-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => `<button type="button" data-k="${n}">${n}</button>`).join("")}<button type="button" data-k="," class="virg" aria-label="Virgule">,</button><button type="button" data-k="del" class="del" aria-label="Effacer le chiffre">⌫</button></div>

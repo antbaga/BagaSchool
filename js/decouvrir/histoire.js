@@ -34,7 +34,7 @@ function ficheHTML(r) {
   return `<div class="hi-fiche" style="${catStyle(r.c)}"><div class="hi-fiche-top"><span class="hi-fiche-ico">${CAT[r.c].ico}</span><div><div class="hi-fiche-date">${esc(r.d)}</div><h3>${esc(r.t)}</h3></div></div>
     <p>${esc(r.x)}</p><p class="hi-tags"><span class="dk-tag hi-tcat">${esc(CAT[r.c].un)}</span>${progTag(r)}<span class="dk-tag hi-tper">${PERIODES[perDe(r.v)].nom}</span></p></div>`;
 }
-const boutonsHTML = (nouveau = "" + picto("rotate-ccw") + " Recommencer") => `<div class="tool-top hi-actions"><button class="big-btn" data-act="verifier">${picto("check")} Vérifier</button><button class="big-btn soft" data-act="solution">${picto("lightbulb")} Solution</button><button class="big-btn soft" data-act="nouveau">${nouveau}</button></div>`;
+const boutonsHTML = (nouveau = "" + picto("rotate-ccw") + " Recommencer") => `<div class="tool-top colle hi-actions"><button class="big-btn" data-act="verifier">${picto("check")} Vérifier</button><button class="big-btn soft" data-act="solution">${picto("lightbulb")} Solution</button><button class="big-btn soft" data-act="nouveau">${nouveau}</button></div>`;
 const hpHTML = (hp) => `<label class="check hi-hpbox"><input type="checkbox" id="hp" ${hp ? "checked" : ""}> Repères hors programme</label>`;
 
 // Suivi du glisser au bord d'un conteneur défilant : fait défiler pendant qu'on transporte une carte.
@@ -241,7 +241,7 @@ function frisePeriode(el) {
       <span id="niv"></span>${hpHTML(hp)}
     </div>
     <div class="hi-frises" id="frises"></div>
-    <div class="hi-cats" id="cats"></div>
+    <div class="hi-cats colle" id="cats"></div>
     <div class="hi-zone rc-board">
       <div class="hi-fbar"><div class="hi-ftitre" id="titre"></div><div class="hi-zoomb" role="group" aria-label="Zoom"><button data-z="out" aria-label="Dézoomer">−</button><button data-z="in" aria-label="Zoomer">+</button><button data-z="reset" aria-label="Toute la frise">⟲</button></div></div>
       <div class="hi-scroll" id="sc"><div class="hi-track" id="tr" data-cible="frise"></div></div>
@@ -489,7 +489,7 @@ function remettreOrdre(el) {
 
   el.innerHTML = `
     <div class="tool-top wrap"><span id="niv"></span>${hpHTML(hp)}</div>
-    <div class="hi-cats" id="pers"></div>
+    <div class="hi-cats colle" id="pers"></div>
     <div class="hi-zone rc-board">
       <p class="hi-consigne">Range les cartes de la plus ancienne à la plus récente : glisse une carte sur une autre pour les échanger (ou touche deux cartes).</p>
       <div class="hi-sens"><span>${picto("rewind")} le plus ancien</span><span>le plus récent ${picto("fast-forward")}</span></div>

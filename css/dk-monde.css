@@ -123,7 +123,7 @@ body.projection .mo-legende,.board:fullscreen .mo-legende{font-size:15px}
 .mo-pal button.on{outline:3px solid var(--primary)}
 .mo-explore .dk-zoom{right:12px;bottom:12px}
 @container outil (max-width:820px){.mo-explore{grid-template-columns:1fr}.mo-card{max-height:none}.mo-svg{max-height:none}}
-@container outil (max-width:560px){.mo-main{padding:2px}.mo-explore .dk-zoom button{width:32px;height:32px;min-height:0;padding:0;font-size:17px;border-radius:10px}.mo-explore .dk-zoom{right:4px;bottom:4px;gap:3px}}
+@container outil (max-width:560px){.mo-main{padding:2px}.mo-explore .dk-zoom button{width:32px;height:32px;min-height:0;padding:0;font-size:17px;border-radius:10px}.mo-explore .dk-zoom{right:4px;bottom:4px;gap:0;border-radius:10px}}
 /* téléphone / tablette en portrait : la carte reste visible pendant qu'on fait défiler les étiquettes */
 .board:has(.mo-explore){overflow:clip}
 @media (max-width:820px){.mo-main{position:sticky;top:calc(var(--top) + env(safe-area-inset-top) + 4px);z-index:4;box-shadow:0 6px 16px #3b335522}}

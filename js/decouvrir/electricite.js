@@ -381,8 +381,8 @@ function mountCircuits(el, modeInit) {
         <div class="el-consigne" hidden></div>
         <div class="el-bar"><div class="el-pal"></div>
           <div class="el-outils"><div class="seg el-vue rc-keep" role="group" aria-label="Vue"><button data-vue="reel">${picto("camera")} Réaliste</button><button data-vue="schema">${picto("pencil")} Schéma</button></div>
-            <button class="el-ou" data-act="gomme" title="Gomme : touche un fil ou un composant pour l'enlever">${picto("eraser")} Gomme</button><button class="el-ou" data-act="annuler" title="Annuler">↶</button><button class="el-ou" data-act="vider" title="Tout effacer">${picto("trash-2")}</button></div></div>
-        <div class="el-defi-bar" hidden><button class="big-btn" data-act="verifier">${picto("check")} Vérifier</button><button class="pill" data-act="solution">${picto("lightbulb")} Solution</button><button class="pill" data-act="recommencer">${picto("rotate-ccw")} Recommencer</button><button class="pill" data-act="suivant">Défi suivant →</button></div>
+            <span class="colle"><button class="el-ou" data-act="gomme" title="Gomme : touche un fil ou un composant pour l'enlever">${picto("eraser")} Gomme</button><button class="el-ou" data-act="annuler" title="Annuler">↶</button><button class="el-ou" data-act="vider" title="Tout effacer">${picto("trash-2")}</button></span></div></div>
+        <div class="el-defi-bar colle" hidden><button class="big-btn" data-act="verifier">${picto("check")} Vérifier</button><button class="pill" data-act="solution">${picto("lightbulb")} Solution</button><button class="pill" data-act="recommencer">${picto("rotate-ccw")} Recommencer</button><button class="pill" data-act="suivant">Défi suivant →</button></div>
         <div class="el-zone"><div class="el-alerte" aria-live="polite"></div><svg class="el-svg" viewBox="0 0 ${VW} ${VH}" role="img" aria-label="Établi : circuit électrique"></svg><div class="el-actions"></div></div>
         <p class="el-aide"></p>
       </div>

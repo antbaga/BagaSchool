@@ -44,7 +44,7 @@ import { panneauLiaison, scanner, viewLier, autreAppareil } from "./liaison.js";
 import { lancerVisite } from "./visite.js";
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 
-export const VERSION = "0.64.1";
+export const VERSION = "0.65";
 
 // ---------- état ----------
 let state = {};
@@ -316,8 +316,8 @@ function viewEdt() {
   app.innerHTML = `
     <div class="edt-choix">
       <div class="seg wrap" role="tablist" aria-label="Mes emplois du temps">${liste.map((e) => `<button type="button" data-edtvu="${e.id}" class="${e.id === vu.id ? "on" : ""}">${esc(e.nom)}${liste.length > 1 && e.id === actif.id ? ` <span class="edt-encours">en cours</span>` : ""}</button>`).join("")}</div>
-      <button type="button" class="ghost small" id="edtReg">${picto("settings")} ${nivTxt ? `${esc(nivTxt)} · ` : ""}Nom et niveaux</button>
-      <button type="button" class="ghost small" id="edtNew">+ Autre emploi du temps</button>
+      <span class="colle"><button type="button" class="ghost small" id="edtReg">${picto("settings")} ${nivTxt ? `${esc(nivTxt)} · ` : ""}Nom et niveaux</button>
+      <button type="button" class="ghost small" id="edtNew">+ Autre emploi du temps</button></span>
     </div>
     ${liste.length > 1 && vu.id !== actif.id ? `<div class="banner-soft edt-autre">${picto("info")} Ta journée et ton cahier journal suivent « ${esc(actif.nom)} ». <button type="button" class="primary small" id="edtUse">Utiliser celui-ci</button></div>` : ""}
     <p class="intro">Ton emploi du temps type, valable toute l'année : place chaque moment une seule fois${mat ? " (un créneau peut être créé pour plusieurs jours d'un coup)" : ""}. Il remplit chaque jour du <a href="#/journal">cahier journal</a>. Pour un jour particulier (sortie, piscine…), modifie les horaires directement dans le cahier journal.${multi ? " Classe à plusieurs niveaux : indique le niveau d'un créneau pour faire deux activités en parallèle." : ""}</p>
@@ -654,7 +654,7 @@ function semainesPeriode(annee, pi) {
 const progTabs = (p, vue) => `<div class="seg prog-tabs"><a href="#/programmations/${p.id}" class="btn ${vue === "annee" ? "on" : ""}">${picto("clipboard-list")} Programmation <span class="hint">l'année</span></a><a href="#/programmations/${p.id}/progression" class="btn ${vue === "semaines" ? "on" : ""}">${picto("calendar-days")} Progression <span class="hint">semaine par semaine</span></a></div>`;
 const progHead = (p) => `<div class="toolbar no-print"><a href="#/programmations" class="ghost btn">← Programmations</a>
       <span class="grow"><strong>${esc(p.discipline)}</strong> · ${esc(p.niveau)} · ${esc(p.annee)}</span>
-      <button class="ghost" id="dupp">Dupliquer</button><button class="ghost" id="printp">${picto("printer")} Imprimer ou PDF</button><button class="danger" id="delp">Supprimer</button></div>
+      <span class="colle"><button class="ghost" id="dupp">Dupliquer</button><button class="ghost" id="printp">${picto("printer")} Imprimer ou PDF</button></span><button class="danger" id="delp">Supprimer</button></div>
     <h2 class="print-only prog-print-t">${esc(p.discipline)} · ${esc(p.niveau)} · ${esc(p.annee)}</h2>`;
 function progActionsCommunes(p, e) {
   if (e.target.id === "dupp") { dupliquerProgrammation(p); return true; }
@@ -1166,8 +1166,7 @@ function viewFiche(id) {
     const ancien = ["criteresReussite", "criteresRealisation", "differenciation"].filter((c) => f[c]?.trim());
     app.innerHTML = `
       <div class="toolbar no-print"><a href="#/fiches" class="ghost btn">← ${modele ? "Modèles" : "Fiches"}</a><span class="grow hint">${modele ? "" + picto("star") + " Modèle · " : ""}Enregistrement automatique</span>
-        ${modele ? `<button class="primary" id="use">Utiliser ce modèle</button>` : `<button class="ghost" id="dup">Dupliquer</button><button class="ghost" id="mod">${picto("star")} Enregistrer comme modèle</button>`}
-        <button class="ghost" id="imp">${picto("printer")} Imprimer / PDF</button><button class="danger" id="del">Supprimer</button></div>
+        ${modele ? `<button class="primary" id="use">Utiliser ce modèle</button>` : ""}<span class="colle">${modele ? "" : `<button class="ghost" id="dup">Dupliquer</button><button class="ghost" id="mod">${picto("star")} Enregistrer comme modèle</button>`}<button class="ghost" id="imp">${picto("printer")} Imprimer / PDF</button></span><button class="danger" id="del">Supprimer</button></div>
       ${!modele && an !== anneeScolaire() ? `<p class="notice no-print">Fiche de l'année ${esc(an)}. <button class="ghost small" id="reuse">${picto("recycle")} La réutiliser cette année</button> <span class="hint">(copie sans la date ni le bilan)</span></p>` : ""}
       <form class="sheet fiche no-print" id="f" autocomplete="off" style="--dc:${discCoul(f.discipline)}">
         <input class="title-input" name="titre" value="${esc(f.titre)}" aria-label="Titre de la séance" placeholder="Titre de la séance">
@@ -1329,7 +1328,7 @@ function ouvrirImpression(cfg) {
     </div>
     <p class="hint">${aide}</p>
     <div class="actions"><span class="hint imp-etat" aria-live="polite"></span><button data-close class="ghost">Annuler</button>
-      <button class="ghost" id="impPdf">${picto("download")} PDF</button><button class="primary" id="go">${picto("printer")} Imprimer</button></div>`, (m) => {
+      <span class="colle"><button class="ghost" id="impPdf">${picto("download")} PDF</button><button class="primary" id="go">${picto("printer")} Imprimer</button></span></div>`, (m) => {
     if (feuilles) m.classList.add("modal-large");
     const ap = $(".imp-apercu", m);
     const dessiner = () => { if (ap) composerFeuilles(ap, cfg.feuille(c), c); };
@@ -1487,7 +1486,7 @@ function viewEval(id, tab = "prep") {
     app.innerHTML = `
       <div class="toolbar no-print"><a href="#/evaluations" class="ghost btn">← Évaluations</a>
         <div class="tabs grow"><button class="${tab === "prep" ? "on" : ""}" data-tab="prep">1. Compétences</button><button class="${tab === "res" ? "on" : ""}" data-tab="res">2. Saisir les résultats</button></div>
-        <button class="ghost" onclick="print()">Imprimer</button>${boutonPdf()}<button class="danger" id="del">Supprimer</button></div>
+        <span class="colle"><button class="ghost" onclick="print()">Imprimer</button>${boutonPdf()}</span><button class="danger" id="del">Supprimer</button></div>
       ${tab === "prep" ? `
       <form class="sheet" id="f">
         <input class="title-input" name="titre" value="${esc(ev.titre)}" aria-label="Titre">
@@ -1590,9 +1589,9 @@ function viewClasse() {
     <div class="classes-bar">
       ${plusieurs ? `<div class="seg" role="tablist" aria-label="Mes classes">${liste.map((c) => `<button type="button" role="tab" data-classe="${c.id}" class="${c.id === cl.id ? "on" : ""}" aria-selected="${c.id === cl.id}">${esc(c.nom)} <span class="cl-n">${nb(c)}</span></button>`).join("")}</div>` : `<b class="cl-nom">${picto("users")} ${esc(cl.nom)}</b>`}
       <span class="grow"></span>
-      <button type="button" class="ghost small" id="clRen" title="Renommer la classe" aria-label="Renommer la classe">${picto("pencil")}<span class="lbl">Renommer</span></button>
+      <span class="colle"><button type="button" class="ghost small" id="clRen" title="Renommer la classe" aria-label="Renommer la classe">${picto("pencil")}<span class="lbl">Renommer</span></button>
       ${plusieurs ? `<button type="button" class="ghost small" id="clDel" title="Supprimer la classe" aria-label="Supprimer la classe">${picto("trash-2")}<span class="lbl">Supprimer</span></button>` : ""}
-      <button type="button" class="ghost small" id="clAdd" title="Ajouter une classe" aria-label="Ajouter une classe">${picto("plus")}<span class="lbl">Ajouter une classe</span></button>
+      <button type="button" class="ghost small" id="clAdd" title="Ajouter une classe" aria-label="Ajouter une classe">${picto("plus")}<span class="lbl">Ajouter une classe</span></button></span>
     </div>
     <p class="intro">Prénoms seulement, évite les noms de famille.${compte.configure() ? " Avec un compte, la liste est synchronisée entre tes appareils." : ""}</p>
     <form id="f" class="row pupils-add"><textarea name="noms" rows="2" placeholder="Un ou plusieurs prénoms (un par ligne)" class="grow"></textarea><button class="primary">Ajouter${plusieurs ? ` à ${esc(cl.nom)}` : ""}</button></form>
@@ -1713,7 +1712,7 @@ async function viewReglages() {
       <p>Tes données sont enregistrées <strong>sur cet appareil</strong>, dans ce navigateur.${compte.configure() ? " Avec un compte, tes préparations sont aussi copiées sur le serveur et synchronisées ; les élèves, les évaluations et l'appel restent uniquement ici." : ""}
       Pour ne rien perdre, exporte régulièrement un fichier de sauvegarde.</p>
       <p class="hint">Stockage protégé par le navigateur : ${persisted ? "oui" : "non (le navigateur peut effacer les données s'il manque de place)"}.</p>
-      <div class="row"><button class="primary" id="exp">Exporter une sauvegarde</button>
+      <div class="colle"><button class="primary" id="exp">Exporter une sauvegarde</button>
         <label class="btn ghost">Importer une sauvegarde<input type="file" id="imp" accept="application/json,.json" hidden></label></div>
       <p class="hint">L'import remplace toutes les données actuelles de cet appareil. Le fichier de sauvegarde contient aussi tes élèves et leurs fiches (difficultés, bilans) : garde-le en lieu sûr et ne le partage pas.</p>
       <h3>Sauvegarde automatique</h3>
@@ -1837,7 +1836,7 @@ async function carteCompte() {
   const s = await compte.session().catch(() => null);
   const box = $("#accCompte"); if (s || !box) return;
   box.innerHTML = `<div class="aide-card acc-compte">${picto("save")} <span><b>Tes données sont seulement sur cet appareil.</b> Connecte-toi à ton compte pour les sauvegarder et les retrouver sur ton ordinateur et ton téléphone.</span>
-    <a class="btn primary" href="#/connexion">Me connecter</a><a class="btn ghost" href="#/lier">${picto("camera")} Avec mon ${autreAppareil()}</a><button class="inst-x" aria-label="Masquer" id="accX">${picto("x")}</button></div>`;
+    <span class="colle"><a class="btn primary" href="#/connexion">Me connecter</a><a class="btn ghost" href="#/lier">${picto("camera")} Avec mon ${autreAppareil()}</a></span><button class="inst-x" aria-label="Masquer" id="accX">${picto("x")}</button></div>`;
   $("#accX").onclick = () => { localStorage.setItem("bagaschool-carte-compte", String(Date.now())); box.innerHTML = ""; };
 }
 
@@ -2079,8 +2078,7 @@ async function viewGenerateur(id) {
         <div id="fields"></div>
         <div class="gen-actions">
           ${g.aleatoire ? `<button class="big-btn soft" id="reroll">${picto("shuffle")} Nouvelle série</button>` : ""}
-          <button class="big-btn" id="print">${picto("printer")} Imprimer</button>
-          <button class="big-btn soft" id="genPdf">${picto("download")} Télécharger le PDF</button>
+          <span class="colle v"><button class="big-btn" id="print">${picto("printer")} Imprimer</button><button class="big-btn soft" id="genPdf">${picto("download")} Télécharger le PDF</button></span>
         </div>
         <p class="hint gen-etat" aria-live="polite"></p>
       </aside>
@@ -2505,12 +2503,9 @@ function viewJournal(dateISO) {
   const cellule = (s, html) => (perso ? `<button class="jt-edit" data-slot="${s.id}" title="Modifier ce créneau pour ce jour">${html}</button>` : html);
   app.innerHTML = `
     <div class="toolbar no-print">
-      <a class="round-btn ghost" href="#/journal/${addDays(date, -1)}" aria-label="Jour précédent">‹</a>
-      <input type="date" id="dp" value="${date}" style="width:auto">
-      <a class="round-btn ghost" href="#/journal/${addDays(date, 1)}" aria-label="Jour suivant">›</a>
-      <a class="pill" href="#/journal/${isoLocal(new Date())}">Aujourd'hui</a>
+      <span class="colle jt-nav"><a class="btn ghost" href="#/journal/${addDays(date, -1)}" aria-label="Jour précédent">${picto("chevron-left")}</a><input type="date" id="dp" value="${date}"><a class="btn ghost" href="#/journal/${addDays(date, 1)}" aria-label="Jour suivant">${picto("chevron-right")}</a><a class="btn ghost" href="#/journal/${isoLocal(new Date())}">Aujourd'hui</a></span>
       <span class="grow"></span>
-      <a class="btn ghost" href="#/partager/${date}">${picto("users")} Partager la journée</a><button class="ghost" id="imprevu">${picto("zap")} Imprévu</button><button class="ghost" id="dup">${picto("clipboard-list")} Dupliquer</button><button class="ghost" id="pmenu">${picto("printer")} Imprimer</button>
+      <span class="colle jt-actions"><a class="btn ghost" href="#/partager/${date}">${picto("users")} Partager la journée</a><button class="ghost" id="imprevu">${picto("zap")} Imprévu</button><button class="ghost" id="dup">${picto("clipboard-list")} Dupliquer</button><button class="ghost" id="pmenu">${picto("printer")} Imprimer</button></span>
     </div>
     <div class="sheet journal">
       <h2 class="journal-date">${capit(fmtLong(date))}</h2>
@@ -2531,7 +2526,7 @@ function viewJournal(dateISO) {
           return `<tr data-s="${s.id}" style="--c:${s.couleur}" class="${statut === "fait" ? "done" : ""} ${statut ? "st-" + statut : ""} ${touche ? "ip-touche" : ""}">
             <td class="jt-time">${cellule(s, `${esc(s.debut)}<br><span class="hint">${esc(s.fin)}</span>`)}</td>
             <td class="jt-disc">${cellule(s, `<b>${esc(s.discipline)}</b>${badgeNiveau(s)}${s.libelle ? `<br><span class="hint">${esc(s.libelle)}</span>` : ""}`)}</td>
-            <td><div class="row no-print"><select data-fiche="${s.id}">${ficheOpts(c.ficheId, s.discipline)}</select>${f ? `<a class="pill" href="#/fiches/${f.id}">Ouvrir</a>` : `<button class="pill" data-newfiche="${s.id}">+ Créer</button>`}</div>
+            <td><div class="row colle no-print"><select data-fiche="${s.id}">${ficheOpts(c.ficheId, s.discipline)}</select>${f ? `<a class="pill" href="#/fiches/${f.id}">Ouvrir</a>` : `<button class="pill" data-newfiche="${s.id}">+ Créer</button>`}</div>
               ${f ? `<div class="print-only"><b>${esc(f.titre)}</b>${f.objectif && !c.objectif?.trim() ? ` — ${esc(f.objectif)}` : ""}</div>` : ""}
               <textarea data-note="${s.id}" rows="2" placeholder="Contenu, remarques…">${esc(c.notes ?? "")}</textarea>
               ${suggestionHTML(s, c)}
@@ -2699,7 +2694,7 @@ function viewAppelBilan() {
       return { e, a, r, c };
     });
     app.innerHTML = `
-      <div class="toolbar"><a class="pill" href="#/appel">← Appel</a><input type="month" id="mo" value="${ym}" style="width:auto"><span class="grow"></span><button class="ghost" onclick="print()">${picto("printer")} Imprimer</button>${boutonPdf()}</div>
+      <div class="toolbar"><a class="pill" href="#/appel">← Appel</a><input type="month" id="mo" value="${ym}" style="width:auto"><span class="grow"></span><span class="colle"><button class="ghost" onclick="print()">${picto("printer")} Imprimer</button>${boutonPdf()}</span></div>
       <div class="sheet"><h2>Bilan ${new Date(ym + "-15").toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}</h2>
       <p class="hint">${jours.length} jour(s) d'appel enregistrés. Les absences sont comptées en demi-journées.</p>
       <table><thead><tr><th>Élève</th><th>Demi-journées d'absence</th><th>Retards</th><th>Repas à la cantine</th></tr></thead>
@@ -2776,7 +2771,7 @@ function viewEleve(id, sub) {
   for (const x of Object.values(state.appel)) for (const k of ["matin", "aprem"]) { if (x[k]?.[id] === "A") absA++; if (x[k]?.[id] === "R") absR++; }
   el.observations ??= "";
   app.innerHTML = `
-    <div class="toolbar no-print"><a class="pill" href="#/classe">← Mes élèves</a>${onglets}<button class="ghost" onclick="print()">${picto("printer")} Imprimer le bilan</button>${boutonPdf()}</div>
+    <div class="toolbar no-print"><a class="pill" href="#/classe">← Mes élèves</a>${onglets}<span class="colle"><button class="ghost" onclick="print()">${picto("printer")} Imprimer le bilan</button>${boutonPdf()}</span></div>
     <div class="sheet">
       <h2>${esc(el.prenom)}</h2>
       <div class="stats"><div><b>${evs.length}</b><span>évaluation(s)</span></div><div><b>${total ? Math.round(((counts.A + counts.D) / total) * 100) + " %" : "—"}</b><span>items atteints ou dépassés</span></div><div><b>${absA}</b><span>demi-journée(s) d'absence</span></div><div><b>${absR}</b><span>retard(s)</span></div></div>
@@ -2802,7 +2797,7 @@ function viewFicheEleve(el, onglets) {
     const notes = [...f.notes].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
     const bilans = [...f.bilans].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
     app.innerHTML = `
-    <div class="toolbar no-print"><a class="pill" href="#/classe">← Mes élèves</a>${onglets}<button class="ghost" onclick="print()">${picto("printer")} Imprimer la fiche</button>${boutonPdf()}</div>
+    <div class="toolbar no-print"><a class="pill" href="#/classe">← Mes élèves</a>${onglets}<span class="colle"><button class="ghost" onclick="print()">${picto("printer")} Imprimer la fiche</button>${boutonPdf()}</span></div>
     <p class="notice no-print">${picto("lock")} <b>Informations sensibles.</b> ${compte.configure() ? "Avec un compte, cette fiche est synchronisée entre tes appareils, comme le reste de tes données. " : ""}Elle figure aussi dans le fichier de sauvegarde que tu exportes : range-le en lieu sûr. Note ce qui sert en classe plutôt que des diagnostics détaillés, et évite d'afficher cette page au tableau.</p>
     <div class="sheet fiche-eleve">
       <h2>${esc(el.prenom)} <span class="hint print-only">· fiche élève, confidentiel</span></h2>
@@ -3035,7 +3030,7 @@ async function remplirCompte(box) {
   if (!box.isConnected) return;
   if (!u) {
     box.innerHTML = `<p><b>Sans compte, tes données sont seulement sur cet appareil.</b> Avec un compte, elles sont sauvegardées et tu les retrouves sur ton ordinateur et ton téléphone. Ton téléphone devient aussi la télécommande du tableau.</p>
-      <div class="row"><a class="btn primary" href="#/connexion">Se connecter</a><a class="btn ghost" href="#/inscription">J'ai un code d'invitation</a><a class="btn ghost" href="#/lier">${picto("camera")} Relier à mon ${autreAppareil()} (QR code)</a></div>`;
+      <div class="colle"><a class="btn primary" href="#/connexion">Se connecter</a><a class="btn ghost" href="#/inscription">J'ai un code d'invitation</a><a class="btn ghost" href="#/lier">${picto("camera")} Relier à mon ${autreAppareil()} (QR code)</a></div>`;
     return;
   }
   const admin = await compte.estAdmin();
@@ -3391,7 +3386,7 @@ function prochainJourClasse(date) {
 function devoirsEditeur(date) {
   const L = state.devoirs[date] ?? [];
   return `<ul class="dv-list">${L.map((d) => `<li><span class="dv-disc">${esc(d.discipline || "")}</span><input data-dv="${date}" data-dvid="${d.id}" value="${esc(d.texte)}" aria-label="Devoir"><button type="button" class="ghost small no-print" data-dvrm="${date}" data-dvid="${d.id}" aria-label="Supprimer">×</button></li>`).join("")}</ul>
-    <div class="row no-print dv-add"><select data-dvdisc="${date}"><option value="">Matière</option>${opts(disciplinesPour(), "", null)}</select><input data-dvnew="${date}" placeholder="ex. Apprendre la table de 7, lire p. 12"><button type="button" class="ghost small" data-dvadd="${date}">Ajouter</button></div>`;
+    <div class="row colle no-print dv-add"><select data-dvdisc="${date}"><option value="">Matière</option>${opts(disciplinesPour(), "", null)}</select><input data-dvnew="${date}" placeholder="ex. Apprendre la table de 7, lire p. 12"><button type="button" class="ghost small" data-dvadd="${date}">Ajouter</button></div>`;
 }
 function brancherDevoirs(root, redraw) {
   root._dvRedraw = redraw;
@@ -3426,7 +3421,7 @@ function viewDevoirs(dateISO) {
         <a class="round-btn ghost" href="#/devoirs/${addDays(lundi, -7)}" aria-label="Semaine précédente">‹</a>
         <b>Semaine du ${fmtCourt(lundi)}</b>
         <a class="round-btn ghost" href="#/devoirs/${addDays(lundi, 7)}" aria-label="Semaine suivante">›</a>
-        <span class="grow"></span><button class="ghost" onclick="print()">${picto("printer")} Imprimer</button>${boutonPdf()}
+        <span class="grow"></span><span class="colle"><button class="ghost" onclick="print()">${picto("printer")} Imprimer</button>${boutonPdf()}</span>
         <button class="primary" id="proj">${picto("tv")} Afficher au tableau</button>
       </div>
       <p class="hint no-print">Les devoirs sont rangés par jour où ils sont à faire. Tu peux aussi les saisir depuis le cahier journal.</p>
@@ -3492,14 +3487,12 @@ function viewComportement(dateArg) {
     <div class="toolbar no-print">
       <div class="seg"><button data-vue="jour" class="${vueCompo === "jour" ? "on" : ""}">Jour</button><button data-vue="semaine" class="${vueCompo === "semaine" ? "on" : ""}">Semaine</button></div>
       <span class="grow"></span>
-      <button class="ghost small" data-go="${addDays(date, vueCompo === "jour" ? -1 : -7)}" aria-label="Précédent">${picto("chevron-left")}</button>
       <b class="cp-date">${vueCompo === "jour" ? capit(fmtLong(date)) : `Semaine du ${fmtDate(lundi)}`}</b>
-      <button class="ghost small" data-go="${addDays(date, vueCompo === "jour" ? 1 : 7)}" aria-label="Suivant">${picto("play")}</button>
-      ${date !== today ? `<button class="ghost small" data-go="${today}">Aujourd'hui</button>` : ""}
+      <span class="colle"><button class="ghost small" data-go="${addDays(date, vueCompo === "jour" ? -1 : -7)}" aria-label="Précédent">${picto("chevron-left")}</button>${date !== today ? `<button class="ghost small" data-go="${today}">Aujourd'hui</button>` : ""}<button class="ghost small" data-go="${addDays(date, vueCompo === "jour" ? 1 : 7)}" aria-label="Suivant">${picto("chevron-right")}</button></span>
     </div>
     ${vueCompo === "jour" ? `<div class="cp-grille">${elevesClasse().map((e) => { const l = compoDu(date, e.id); return `
       <div class="cp-carte"><div class="cp-tete"><a href="#/classe/${e.id}/comportement">${esc(e.prenom)}</a><span>${compte(l)}</span></div>
-        <div class="cp-btns"><button class="cp-plus" data-note="${e.id}:+" aria-label="Positif">${picto("thumbs-up")}</button><button class="cp-moins" data-note="${e.id}:-" aria-label="À améliorer">${picto("thumbs-down")}</button></div>
+        <div class="cp-btns colle"><button class="cp-plus" data-note="${e.id}:+" aria-label="Positif">${picto("thumbs-up")}</button><button class="cp-moins" data-note="${e.id}:-" aria-label="À améliorer">${picto("thumbs-down")}</button></div>
         ${l.length ? `<div class="cp-chips">${l.map(chip).join("")}</div>` : ""}</div>`; }).join("")}</div>`
     : `<div class="suivi-wrap"><table class="suivi cp-sem"><thead><tr><th>Élève</th>${jours.map((j) => `<th><button class="ghost small" data-jour="${j}">${esc(capit(new Date(j + "T12:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" })))}</button></th>`).join("")}<th>Semaine</th></tr></thead>
       <tbody>${elevesClasse().map((e) => `<tr><th><a href="#/classe/${e.id}/comportement">${esc(e.prenom)}</a></th>${jours.map((j) => `<td>${compte(compoDu(j, e.id))}</td>`).join("")}<td class="suivi-tot">${compte(state.comportement.filter((c) => c.el === e.id && c.date >= lundi && c.date <= addDays(lundi, 6)))}</td></tr>`).join("")}</tbody></table></div>`}`;
@@ -3522,7 +3515,7 @@ function viewComportementEleve(el, onglets) {
   const pos = parCat("+"), neg = parCat("-"), np = l.filter((c) => c.signe === "+").length;
   const libPeriode = { semaine: "cette semaine", mois: "ce mois-ci", annee: "depuis la rentrée", tout: "depuis le début" }[periodeCompo];
   app.innerHTML = `
-    <div class="toolbar no-print"><a class="pill" href="#/classe">← Mes élèves</a>${onglets}<button class="ghost" onclick="print()">${picto("printer")} Bilan pour les parents</button>${boutonPdf()}</div>
+    <div class="toolbar no-print"><a class="pill" href="#/classe">← Mes élèves</a>${onglets}<span class="colle"><button class="ghost" onclick="print()">${picto("printer")} Bilan pour les parents</button>${boutonPdf()}</span></div>
     <div class="sheet cp-eleve">
       <h2>${esc(el.prenom)} <span class="hint">· comportement ${libPeriode}</span></h2>
       <div class="seg no-print">${[["semaine", "Semaine"], ["mois", "Mois"], ["annee", "Année scolaire"], ["tout", "Tout"]].map(([k, n]) => `<button data-per="${k}" class="${periodeCompo === k ? "on" : ""}">${n}</button>`).join("")}</div>
@@ -3554,7 +3547,7 @@ function viewApcList() {
   const nom = (id) => state.eleves.find((e) => e.id === id)?.prenom;
   app.innerHTML = `
     <p class="intro no-print">Note chaque séance d'APC : le jour, les élèves présents, l'objectif, la compétence travaillée et les supports utilisés.</p>
-    <div class="toolbar no-print"><button class="primary" id="add">+ Nouvelle séance</button><span class="grow"></span><span class="hint">${liste.length} séance(s) · ${minutesTxt(total)} au total</span><button class="ghost" onclick="print()">${picto("printer")} Imprimer</button>${boutonPdf()}</div>
+    <div class="toolbar no-print"><button class="primary" id="add">+ Nouvelle séance</button><span class="grow"></span><span class="hint">${liste.length} séance(s) · ${minutesTxt(total)} au total</span><span class="colle"><button class="ghost" onclick="print()">${picto("printer")} Imprimer</button>${boutonPdf()}</span></div>
     <div class="list">${liste.map((a) => `
       <a class="item" href="#/apc/${a.id}"><strong>${a.date ? capit(fmtLong(a.date)) : "Date à préciser"} <span class="hint">· ${minutesTxt(+a.duree || 0)}</span></strong>
       <span>${esc(a.objectif || "Objectif à préciser")}</span>
@@ -3579,7 +3572,7 @@ function viewApc(id) {
       return `<li class="apc-sup"><a class="apc-vig" href="#/ressources/${f.id}">${vig}</a><a href="#/ressources/${f.id}">${esc(f.nom)}</a><button class="ghost small no-print" data-rms="${i}" aria-label="Retirer">×</button></li>`;
     };
     app.innerHTML = `
-      <div class="toolbar no-print"><a href="#/apc" class="ghost btn">← Séances d'APC</a><span class="grow"></span><button class="ghost" onclick="print()">Imprimer</button>${boutonPdf()}<button class="danger" id="del">Supprimer</button></div>
+      <div class="toolbar no-print"><a href="#/apc" class="ghost btn">← Séances d'APC</a><span class="grow"></span><span class="colle"><button class="ghost" onclick="print()">Imprimer</button>${boutonPdf()}</span><button class="danger" id="del">Supprimer</button></div>
       <div class="sheet apc" id="apcDrop">
         <h2>APC <span class="hint">${a.date ? capit(fmtLong(a.date)) : ""}</span></h2>
         <div class="grid2"><label>Date<input type="date" name="date" value="${esc(a.date)}"></label>
@@ -3661,7 +3654,7 @@ function viewSuivi(disc) {
   const comps = d ? resultatsParCompetence(d) : [];
   app.innerHTML = `
     <p class="intro no-print">Le dernier résultat de chaque élève pour chaque compétence évaluée. Pour ajouter des résultats, crée une évaluation (elle peut porter sur n'importe quelle matière) et remplis sa grille.</p>
-    <div class="toolbar no-print">${discs.length ? `<div class="seg wrap">${discs.map((x) => `<a class="${x === d ? "on" : ""} seg-link" href="#/suivi/${encodeURIComponent(x)}">${esc(x)}</a>`).join("")}</div>` : ""}<span class="grow"></span><a class="primary btn" href="#/evaluations/new">+ Évaluation</a><button class="ghost" onclick="print()">${picto("printer")} Imprimer</button>${boutonPdf()}</div>
+    <div class="toolbar no-print">${discs.length ? `<div class="seg wrap">${discs.map((x) => `<a class="${x === d ? "on" : ""} seg-link" href="#/suivi/${encodeURIComponent(x)}">${esc(x)}</a>`).join("")}</div>` : ""}<span class="grow"></span><a class="primary btn" href="#/evaluations/new">+ Évaluation</a><span class="colle"><button class="ghost" onclick="print()">${picto("printer")} Imprimer</button>${boutonPdf()}</span></div>
     ${comps.length && elevesClasse().length ? carteDomaines(d) : ""}
     ${comps.length && elevesClasse().length ? `<h3 class="suivi-h">Détail par compétence</h3><div class="suivi-wrap"><table class="suivi"><thead><tr><th>Élève</th>${comps.map((c, i) => `<th title="${esc(c.texte)}"><span>${i + 1}</span></th>`).join("")}<th>Acquis</th></tr></thead>
       <tbody>${elevesClasse().map((el) => { const vals = comps.map((c) => c.res[el.id]); const ok = vals.filter((v) => v && (v.code === "A" || v.code === "D")).length, n = vals.filter(Boolean).length;

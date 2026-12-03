@@ -141,6 +141,42 @@ label>input,label>select,label>textarea{margin-top:4px;color:var(--ink)}
 .seg{display:inline-flex;background:#f4f1fb;border-radius:16px;padding:4px;gap:2px;flex-wrap:wrap}
 .seg button{border-radius:12px;min-height:38px;padding:6px 12px}
 .seg button.on{background:#fff;box-shadow:var(--shadow);color:var(--primary)}
+/* Boutons collés (règle UI) : des boutons côte à côte qui ont le même domaine ou la même fonction forment un seul bloc, sans espace, arrondi seulement aux deux bouts.
+   Mettre la classe "colle" sur le conteneur du groupe (ou le groupe dans un span.colle si le conteneur a d'autres boutons). ".colle.v" : groupe en colonne.
+   Si la place manque, le bloc passe à la ligne (fin espace entre les lignes) plutôt que d'écraser les libellés.
+   Les ".pills" de 2 à 6 boutons sont collées d'office ; ajouter "separes" pour garder des boutons de fonctions différentes (Enregistrer / Annuler / Supprimer). */
+.colle{display:inline-flex;flex-wrap:wrap;align-items:stretch;gap:2px 0!important;max-width:100%;vertical-align:middle}
+.pills.colle,.tool-top.colle{display:flex}
+:where(.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill)))){flex-wrap:wrap;align-items:stretch;gap:2px 0!important}
+:is(.colle,:where(.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill)))))>*{margin-left:0;margin-right:0;flex:0 0 auto;max-width:100%;white-space:nowrap;position:relative}
+:is(.colle,:where(.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill))))):not(.v)>:not(:last-child){border-top-right-radius:0!important;border-bottom-right-radius:0!important}
+:is(.colle,:where(.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill))))):not(.v)>:not(:first-child){border-top-left-radius:0!important;border-bottom-left-radius:0!important}
+:is(.colle,:where(.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill)))))>*+*{box-shadow:inset 1px 0 0 #3b33551f}
+:is(.colle,:where(.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill)))))>:is(input,select,textarea)+*,:is(.colle,:where(.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill)))))>*+:is(input,select,textarea){box-shadow:none}
+:is(.colle,:where(.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill)))))>:is(input,select,textarea){margin:0;width:auto}
+:is(.colle,:where(.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill)))))>:is(input,select)~:last-child:not(input,select){border-top-right-radius:var(--r-sm)!important;border-bottom-right-radius:var(--r-sm)!important}
+:is(.colle,:where(.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill)))))>input{flex:1 1 auto;min-width:0}
+:is(.colle,:where(.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill)))))>:is(input,select,textarea)~:is(input,select,textarea){margin-left:-2px}
+:is(.colle,:where(.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill)))))>:is(input,select,textarea)+:is(button,.btn):not(.primary,.big-btn,.on){border:2px solid var(--line);border-left:0;background:#fff}
+:is(.colle,:where(.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill)))))>:hover,:is(.colle,:where(.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill)))))>.on{z-index:1}:is(.colle,:where(.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill)))))>:focus,:is(.colle,:where(.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill)))))>:focus-visible{z-index:2}
+:is(.colle,:where(.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill)))))>.ghost{box-shadow:var(--shadow)}:is(.colle,:where(.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill)))))>.ghost+.ghost{box-shadow:inset 1px 0 0 var(--line),var(--shadow)}
+:is(.colle,:where(.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill)))))>.primary{box-shadow:0 3px 0 #5a4cd0}:is(.colle,:where(.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill)))))>.primary+.primary{box-shadow:inset 1px 0 0 #ffffff59,0 3px 0 #5a4cd0}
+:is(.colle,:where(.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill)))))>.big-btn{box-shadow:0 4px 0 #5a4cd0}:is(.colle,:where(.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill)))))>.big-btn+.big-btn:not(.soft){box-shadow:inset 1px 0 0 #ffffff59,0 4px 0 #5a4cd0}
+:is(.colle,:where(.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill)))))>.big-btn.soft{box-shadow:0 4px 0 #ded8f0}:is(.colle,:where(.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill)))))>.big-btn.soft+.big-btn.soft{box-shadow:inset 1px 0 0 #ded8f0,0 4px 0 #ded8f0}
+:is(.colle,:where(.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill)))))>.on+:is(.pill,.mini):not(.on),:is(.colle,:where(.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill)))))>:is(.pill,.mini):not(.on)+.on{box-shadow:none}:is(.colle,:where(.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill)))))>.on+.on{box-shadow:inset 1px 0 0 #ffffff66}
+/* En colonne : arrondi en haut du premier et en bas du dernier ; seul le dernier garde son ombre portée. */
+.row.colle{display:flex;flex-wrap:nowrap}.colle>select[data-fiche]{flex:1 1 auto;min-width:0}
+/* Cahier journal sur téléphone : navigation du jour sur une ligne, les 4 actions en bloc 2 × 2. */
+.jt-nav{flex-wrap:nowrap}.jt-nav input{min-width:0;flex:1 1 auto}
+@media (max-width:600px){.jt-nav{display:flex;width:100%}.jt-actions{display:grid;grid-template-columns:1fr 1fr;width:100%;gap:0!important}.jt-actions>*{border-radius:0!important;box-shadow:inset 1px 1px 0 var(--line)!important}.jt-actions>:nth-child(1){border-top-left-radius:var(--r-sm)!important}.jt-actions>:nth-child(2){border-top-right-radius:var(--r-sm)!important}.jt-actions>:nth-child(3){border-bottom-left-radius:var(--r-sm)!important}.jt-actions>:nth-child(4){border-bottom-right-radius:var(--r-sm)!important}.jt-actions{border-radius:var(--r-sm);box-shadow:var(--shadow)}}
+.colle.v{flex-direction:column}
+.colle.v>:not(:last-child){border-bottom-left-radius:0!important;border-bottom-right-radius:0!important}
+.colle.v>:not(:first-child){border-top-left-radius:0!important;border-top-right-radius:0!important}
+.colle.v>*+*{box-shadow:inset 0 1px 0 #3b33551f}
+.colle.v>.big-btn:not(:last-child){box-shadow:none}
+.colle.v>.big-btn.soft+.big-btn.soft:last-child{box-shadow:inset 0 1px 0 #ded8f0,0 4px 0 #ded8f0}
+.colle.v>.big-btn.soft+.big-btn.soft:not(:last-child){box-shadow:inset 0 1px 0 #ded8f0}
+@media (max-width:600px){:is(.colle,:where(.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill)))))>.pill{padding-left:11px;padding-right:11px}:is(.colle,:where(.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill)))))>.big-btn{padding-left:16px;padding-right:16px}}
 .stepper{display:inline-flex;align-items:center;gap:6px;background:#f4f1fb;border-radius:16px;padding:4px}
 .stepper button{width:40px;height:40px;padding:0;border-radius:12px;background:#fff;font-size:22px}
 .stepper span{min-width:70px;text-align:center;font-weight:800}
@@ -1321,6 +1357,7 @@ body[data-view=bienvenue] main{margin-left:0!important}
 .pl-bar button{display:inline-flex;align-items:center;gap:7px;border-radius:22px;background:#f4f1fb;padding:6px 14px;min-height:44px;font-weight:800}
 .pl-bar button.on{background:var(--primary);color:#fff}
 .pl-bar i{width:18px;height:18px;border-radius:50%;flex:none}
+.pl-bar.colle>button{padding-left:10px;padding-right:10px;gap:5px}
 .ec-space{display:flex;flex-direction:column;overflow-y:auto;max-height:clamp(340px,66cqh,1000px)}
 .ec-3d-wrap{display:flex;justify-content:center;margin:2px 0 4px}
 .ec-3d{width:min(100%,230px);aspect-ratio:1;display:block}

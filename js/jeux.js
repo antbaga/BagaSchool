@@ -53,7 +53,7 @@ function flashcards(el, ctx) {
       <form class="deck-edit" id="f">
         <label>Nom du paquet<input id="dn" value="${esc(p?.nom ?? "")}" required placeholder="ex. Vocabulaire de l'eau"></label>
         <label>Cartes : une par ligne, recto ; verso<textarea id="dc" rows="10" placeholder="chien ; dog&#10;3 × 4 ; 12&#10;Capitale de l'Italie ; Rome">${esc((p?.cartes ?? []).map((c) => `${c.recto} ; ${c.verso}`).join("\n"))}</textarea></label>
-        <div class="pills">${p ? `<button type="button" class="pill danger" id="del">Supprimer</button>` : ""}<button type="button" class="pill" id="back">Annuler</button><button class="big-btn">Enregistrer</button></div>
+        <div class="pills separes">${p ? `<button type="button" class="pill danger" id="del">Supprimer</button>` : ""}<button type="button" class="pill" id="back">Annuler</button><button class="big-btn">Enregistrer</button></div>
       </form>`;
     el.querySelector("#f").onsubmit = (e) => {
       e.preventDefault();
@@ -70,12 +70,12 @@ function flashcards(el, ctx) {
     const face = (v) => esc(v ? c.verso : c.recto);
     el.innerHTML = `
       <div class="tool-top wrap"><button class="pill" id="back">← Paquets</button><b>${esc(deck.nom)}</b><span class="muted">${i + 1} / ${ordre.length}</span><span class="grow"></span>
-        <button class="pill" id="mix">${picto("shuffle")} Mélanger</button><button class="pill ${versoDabord ? "on" : ""}" id="inv">⇄ Verso d'abord</button></div>
+        <span class="colle"><button class="pill" id="mix">${picto("shuffle")} Mélanger</button><button class="pill ${versoDabord ? "on" : ""}" id="inv">⇄ Verso d'abord</button></span></div>
       <div class="tool-center">
         <button class="flash rc-keep ${retourne ? "flipped" : ""}" id="card" aria-label="Retourner la carte">
           <span class="flash-in"><span class="flash-face front">${face(versoDabord)}</span><span class="flash-face back">${face(!versoDabord)}</span></span>
         </button>
-        <div class="pills"><button class="big-btn soft" id="prev" ${i ? "" : "disabled"}>‹</button><button class="big-btn soft" id="flip">Retourner</button><button class="big-btn" id="next" ${i < ordre.length - 1 ? "" : "disabled"}>›</button></div>
+        <div class="pills colle"><button class="big-btn soft" id="prev" ${i ? "" : "disabled"}>‹</button><button class="big-btn soft" id="flip">Retourner</button><button class="big-btn" id="next" ${i < ordre.length - 1 ? "" : "disabled"}>›</button></div>
       </div>`;
   };
   el.onclick = (e) => {
@@ -196,7 +196,7 @@ function motsmeles(el, ctx) {
     const fini = trouves.size === jeu.places.length;
     el.innerHTML = `
       <div class="tool-top wrap"><button class="pill" id="back">← Mots</button><span class="muted">${trouves.size} / ${jeu.places.length} trouvés</span><span class="grow"></span>
-        <button class="pill" id="sol">${solution ? "Cacher" : "Voir"} la solution</button><button class="pill" id="go">${picto("rotate-cw")} Nouvelle grille</button></div>
+        <span class="colle"><button class="pill" id="sol">${solution ? "Cacher" : "Voir"} la solution</button><button class="pill" id="go">${picto("rotate-cw")} Nouvelle grille</button></span></div>
       ${fini ? `<div class="banner ok" data-fete>Tous les mots sont trouvés ! ${picto("party-popper")}</div>` : `<p class="muted center">Touche la première lettre d'un mot, puis la dernière.</p>`}
       <div class="mm-wrap">
         <div class="mm-grid rc-board" style="--n:${taille}">${jeu.grille.map((row, r) => row.map((l, c) => { const k = cellTrouvee(r, c); return `<button class="mm-cell ${k >= 0 ? `f f${k % 6}` : ""} ${debut && debut[0] === r && debut[1] === c ? "start" : ""}" data-rc="${r},${c}">${l}</button>`; }).join("")).join("")}</div>
@@ -260,13 +260,13 @@ function monnaie(el) {
           <div class="tray rc-keep" aria-label="Porte-monnaie">${tas.map((v, k) => pieceHTML(v, `data-rm="${k}"`)).join("") || `<span class="muted">Touche les pièces et les billets pour payer.</span>`}</div>
           ${voirTotal ? `<div class="muted">Total : <b>${euro(total())}</b></div>` : ""}
           ${verdict ? `<div class="banner ${verdict === "ok" ? "ok" : "ko"}">${verdict === "ok" ? "C'est juste ! " + picto("party-popper") + "" : verdict === "plus" ? "Il manque de l'argent." : "C'est trop !"}</div>` : ""}
-          <div class="pills"><button class="big-btn soft" id="chk">Vérifier</button><button class="big-btn" id="nx">Suivant ${picto("arrow-right")}</button></div>
+          <div class="pills colle"><button class="big-btn soft" id="chk">Vérifier</button><button class="big-btn" id="nx">Suivant ${picto("arrow-right")}</button></div>
           <div class="bank">${N.pieces.map((v) => pieceHTML(v, `data-add="${v}"`)).join("")}</div>
         </div>` : `
         <div class="tool-center">
           <div class="tray big">${tas.map((v) => pieceHTML(v, "tabindex=-1")).join("")}</div>
           <div class="calc-q">Total : <span class="calc-r ${montre ? "" : "hide"}">${montre ? euro(prix) : "?"}</span></div>
-          <div class="pills"><button class="big-btn soft" id="sh">${picto("eye")} Réponse</button><button class="big-btn" id="nx">Suivant ${picto("arrow-right")}</button></div>
+          <div class="pills colle"><button class="big-btn soft" id="sh">${picto("eye")} Réponse</button><button class="big-btn" id="nx">Suivant ${picto("arrow-right")}</button></div>
         </div>`}`;
   };
   el.onclick = (e) => {
@@ -293,7 +293,7 @@ function tables(el) {
     clearInterval(tick);
     el.innerHTML = `
       <div class="tool-center">
-        <div class="tables">Tables : ${[2, 3, 4, 5, 6, 7, 8, 9, 10].map((t) => `<button class="mini ${choix.includes(t) ? "on" : ""}" data-t="${t}">${t}</button>`).join("")}</div>
+        <div class="tables">Tables : <span class="colle">${[2, 3, 4, 5, 6, 7, 8, 9, 10].map((t) => `<button class="mini ${choix.includes(t) ? "on" : ""}" data-t="${t}">${t}</button>`).join("")}</span></div>
         <div class="seg">${[[60, "1 minute"], [120, "2 minutes"], [0, "Sans chrono"]].map(([d, l]) => `<button data-d="${d}" class="${duree === d ? "on" : ""}">${l}</button>`).join("")}</div>
         <button class="big-btn" id="go">C'est parti !</button>
       </div>`;
@@ -315,7 +315,7 @@ function tables(el) {
       <div class="tool-center">
         <div class="calc-q">${picto("star")} ${score} bonne${score > 1 ? "s" : ""} réponse${score > 1 ? "s" : ""}</div>
         ${err.length ? `<p>À revoir :</p><div class="pills">${err.map((x) => `<span class="pill">${x.a} × ${x.b} = ${x.a * x.b}</span>`).join("")}</div>` : `<div class="banner ok" data-fete>Aucune erreur ! ${picto("party-popper")}</div>`}
-        <div class="pills"><button class="pill" id="back">Réglages</button><button class="big-btn" id="go">Rejouer</button></div>
+        <div class="pills separes"><button class="pill" id="back">Réglages</button><button class="big-btn" id="go">Rejouer</button></div>
       </div>`;
   };
   const valider = () => {

@@ -365,7 +365,7 @@ function frises(el) {
     const selFond = `<div class="seg">${[["seyes", "" + picto("notebook-pen") + " Seyès"], ["carreaux", "▦ Quadrillage"], ["points", "⁙ Points"]].map(([k, v]) => `<button data-fond="${k}" class="${F === k ? "on" : ""}">${v}</button>`).join("")}</div>`;
     if (mode === "suite") {
       const sq = p.sq;
-      barre = `<div class="tool-top"><select id="fr-suite" aria-label="Suite">${SUITES.map((s, i) => `<option value="${i}" ${i === suite ? "selected" : ""}>${esc(s.nom)}</option>`).join("")}</select>${selFond}<button class="pill" id="fr-verif">${picto("check")} Vérifier l'étape 4</button><button class="pill" id="fr-rep">${voirRep ? "Cacher" : "Montrer"} la réponse</button></div>`;
+      barre = `<div class="tool-top"><select id="fr-suite" aria-label="Suite">${SUITES.map((s, i) => `<option value="${i}" ${i === suite ? "selected" : ""}>${esc(s.nom)}</option>`).join("")}</select>${selFond}<span class="colle"><button class="pill" id="fr-verif">${picto("check")} Vérifier l'étape 4</button><button class="pill" id="fr-rep">${voirRep ? "Cacher" : "Montrer"} la réponse</button></span></div>`;
       let st = "";
       for (let n = 1; n <= 3; n++) st += sq.cases(n).map(([x, y]) => caseSVG(p.xs[n - 1] + x, OY + p.hh - 1 - y, `${(n - 1) % 6}:f`)).join("");
       for (let n = 1; n <= 4; n++) st += `<text x="${(p.xs[n - 1]) * S}" y="${(p.rows - 0.2) * S}" class="geo-lbl">Étape ${n}</text>`;
@@ -386,7 +386,7 @@ function frises(el) {
       const q = quoiEff(), selQuoi = (mode === "continuer" || mode === "reproduire") && mixte(m) ? `<div class="seg" role="group" aria-label="Ce qu'on fait">${[["tout", picto("pencil") + picto("palette") + " Tracer et colorier"], ["traits", "" + picto("pencil") + " Tracer"], ["couleurs", "" + picto("palette") + " Colorier"]].map(([k, v]) => `<button data-quoi="${k}" class="${q === k ? "on" : ""}">${v}</button>`).join("")}</div>` : "";
       barre = `<div class="tool-top"><select id="fr-m" aria-label="Modèle"><optgroup label="${esc(th.nom)} · ${niv}">${O.map((x, i) => `<option value="${i}" ${i === idx ? "selected" : ""}>${esc(x.nom)}</option>`).join("")}</optgroup>${perso.length ? `<optgroup label="${picto("star")} Mes frises">${perso.map((x, i) => `<option value="${O.length + i}" ${O.length + i === idx ? "selected" : ""}>${esc(x.nom)}</option>`).join("")}</optgroup>` : ""}</select>
         <button class="pill" id="fr-hasard">${picto("dices")} Au hasard</button>${selFond}${selQuoi}
-        ${mode === "voir" ? `<button class="pill ${voirMotif ? "on" : ""}" id="fr-motif">${voirMotif ? "Cacher" : "Montrer"} le motif</button>` : `<button class="pill" id="fr-verif">${picto("check")} Vérifier</button><button class="pill" id="fr-sol">${picto("lightbulb")} Solution</button>`}
+        ${mode === "voir" ? `<button class="pill ${voirMotif ? "on" : ""}" id="fr-motif">${voirMotif ? "Cacher" : "Montrer"} le motif</button>` : `<span class="colle"><button class="pill" id="fr-verif">${picto("check")} Vérifier</button><button class="pill" id="fr-sol">${picto("lightbulb")} Solution</button></span>`}
         <button class="pill" id="fr-print">${picto("printer")} Imprimer</button>
         ${m.perso ? `<button class="pill" id="fr-modif">${picto("pencil")} Modifier</button>` : ""}</div>`;
       if (mode === "voir") {
@@ -753,14 +753,14 @@ function formes(el) {
     const acts = [["nomme", "" + picto("tag") + " Nomme la forme"], ["trie", "" + picto("folder-kanban") + " Trie les formes"], ["devine", "" + picto("venetian-mask") + " Qui suis-je ?"]];
     let h = `<div class="tool-top">${segNiveau(niv)}<div class="seg">${acts.map(([k, v]) => `<button data-act="${k}" class="${act === k ? "on" : ""}">${v}</button>`).join("")}</div></div>`;
     if (act === "nomme") {
-      h += `<div class="tool-top"><button class="pill ${voir ? "on" : ""}" id="fo-voir">${picto("search")} ${voir ? "Cacher" : "Voir"} les propriétés</button><button class="pill" id="fo-next">${picto("dices")} Nouvelle forme</button><span class="score">${picto("star")} ${score} / ${total}</span></div>
+      h += `<div class="tool-top"><span class="colle"><button class="pill ${voir ? "on" : ""}" id="fo-voir">${picto("search")} ${voir ? "Cacher" : "Voir"} les propriétés</button><button class="pill" id="fo-next">${picto("dices")} Nouvelle forme</button></span><span class="score">${picto("star")} ${score} / ${total}</span></div>
         <div class="geo-quiz rc-board"><p class="geo-q">Comment s'appelle cette forme ?</p>
         <div class="geo-scene">${carteSVG(q.f, voir, niv, "geo-big")}</div>
         ${voir ? `<p class="geo-props">${resume(q.f, niv)}</p>` : ""}
         <div class="geo-reps">${NOMME[niv].vocab.map((v) => `<button class="geo-rep ${q.ok && v === q.rep ? "good" : q.faux.has(v) ? "bad" : ""}" data-nom="${esc(v)}" ${q.ok ? "disabled" : ""}>${esc(v)}</button>`).join("")}</div>
         <p class="geo-msg">${q.ok ? `<span class="banner ok">Oui, c'est un ${q.rep} ! ${picto("party-popper")}</span> <button class="geo-tb" id="fo-next2">Suivant ${picto("arrow-right")}</button>` : q.partiel ? `<span class="banner ko">${q.partiel}</span>` : ""}</p></div>`;
     } else if (act === "devine") {
-      h += `<div class="tool-top"><button class="pill ${voir ? "on" : ""}" id="fo-voir">${picto("search")} ${voir ? "Cacher" : "Voir"} les propriétés</button><button class="pill" id="fo-next">${picto("dices")} Autre devinette</button><span class="score">${picto("star")} ${score} / ${total}</span></div>
+      h += `<div class="tool-top"><span class="colle"><button class="pill ${voir ? "on" : ""}" id="fo-voir">${picto("search")} ${voir ? "Cacher" : "Voir"} les propriétés</button><button class="pill" id="fo-next">${picto("dices")} Autre devinette</button></span><span class="score">${picto("star")} ${score} / ${total}</span></div>
         <div class="geo-quiz rc-board"><p class="geo-devinette">« ${esc(dv.d.txt)} »<br><small>Qui suis-je ?</small></p>
         <div class="geo-cartes">${dv.cartes.map((c, i) => `<button class="geo-carte ${dv.ok && c.t === dv.d.rep ? "good" : dv.choisi.has(i) ? "bad" : ""}" data-dv="${i}" aria-label="Figure ${i + 1}">${carteSVG(c.f, voir, niv)}${voir ? `<small>${esc(resume(c.f, niv))}</small>` : ""}</button>`).join("")}</div>
         <p class="geo-msg">${dv.ok ? `<span class="banner ok">Bravo, trouvé ! ${picto("party-popper")}</span> <button class="geo-tb" id="fo-next2">Suivant ${picto("arrow-right")}</button>` : dv.choisi.size ? `<span class="banner ko">Non, relis bien la devinette.</span>` : ""}</p></div>`;
@@ -768,7 +768,7 @@ function formes(el) {
       const td = tri.def, tous = tri.formes.every((x) => x.b >= 0), juste = tri.verif && tri.formes.every((x) => x.b === x.juste);
       const carte = (x, i) => `<button class="geo-carte geo-mob ${tri.sel === i ? "sel" : ""} ${tri.verif && x.b >= 0 ? (x.b === x.juste ? "good" : "bad") : ""}" data-tf="${i}" aria-label="Figure ${i + 1}">${carteSVG(x.f, voir, niv)}</button>`;
       h += `<div class="tool-top"><select id="fo-tri" aria-label="Critère de tri">${triDispo().map((t) => `<option value="${t.id}" ${t.id === td.id ? "selected" : ""}>${esc(t.titre)}</option>`).join("")}</select>
-        <button class="pill" id="fo-verif">${picto("check")} Vérifier</button><button class="pill ${voir ? "on" : ""}" id="fo-voir">${picto("search")} Propriétés</button><button class="pill" id="fo-next">${picto("dices")} Nouvelles formes</button></div>
+        <span class="colle"><button class="pill" id="fo-verif">${picto("check")} Vérifier</button><button class="pill ${voir ? "on" : ""}" id="fo-voir">${picto("search")} Propriétés</button><button class="pill" id="fo-next">${picto("dices")} Nouvelles formes</button></span></div>
         <div class="geo-tri rc-board">
           <div class="geo-plateau" data-b="-1">${tri.formes.map((x, i) => (x.b < 0 ? carte(x, i) : "")).join("") || `<span class="muted">Toutes les formes sont rangées.</span>`}</div>
           <div class="geo-boites" style="--n:${td.boites.length}">${td.boites.map((b, bi) => `<div class="geo-boite" data-b="${bi}"><b>${esc(b)}</b><div class="geo-boite-in">${tri.formes.map((x, i) => (x.b === bi ? carte(x, i) : "")).join("")}</div></div>`).join("")}</div>
@@ -996,18 +996,16 @@ function figures(el) {
       <div class="fg rc-board">
         <svg class="fg-svg" id="fg-svg" viewBox="${-G * 0.3} ${-G * 0.3} ${C * G + G * 0.6} ${R * G + G * 0.6}" role="img" aria-label="Figure à manipuler"><g>${fondSVG()}</g><g id="fg-fig">${figSVG(an)}</g></svg>
         <div class="fg-panneau">
-          <div class="fg-ligne"><select id="fg-dep" aria-label="Figure de départ">${DEPARTS.map(([k, v]) => `<option value="${k}" ${k === dep ? "selected" : ""}>${v}</option>`).join("")}</select><button class="geo-tb" id="fg-reset" title="Recommencer avec cette figure">${picto("refresh-cw")}</button></div>
+          <div class="fg-ligne"><span class="colle"><select id="fg-dep" aria-label="Figure de départ">${DEPARTS.map(([k, v]) => `<option value="${k}" ${k === dep ? "selected" : ""}>${v}</option>`).join("")}</select><button class="geo-tb" id="fg-reset" title="Recommencer avec cette figure">${picto("refresh-cw")}</button></span></div>
           <div id="fg-info" class="fg-info" aria-live="polite">${infoHTML(an)}</div>
-          <div class="fg-ligne">${dispoVoir().map(([k, v]) => `<button class="geo-tb fg-voir ${voir[k] ? "on" : ""}" data-voir="${k}">${v}</button>`).join("")}</div>
+          <div class="fg-ligne"><span class="colle">${dispoVoir().map(([k, v]) => `<button class="geo-tb fg-voir ${voir[k] ? "on" : ""}" data-voir="${k}">${v}</button>`).join("")}</span></div>
           <div class="fg-ligne fg-actions">
-            <button class="geo-tb" data-fg="g" title="Tourner de 15° vers la gauche" aria-label="Tourner vers la gauche">${picto("rotate-ccw")}</button><button class="geo-tb" data-fg="d" title="Tourner de 15° vers la droite" aria-label="Tourner vers la droite">${picto("rotate-cw")}</button>
-            <button class="geo-tb" data-fg="plus" title="Agrandir" aria-label="Agrandir">${picto("zoom-in")}</button><button class="geo-tb" data-fg="moins" title="Réduire" aria-label="Réduire">${picto("zoom-out")}</button>
-            <button class="geo-tb" data-fg="miroir" title="Retourner la figure" aria-label="Retourner">⇋</button>
-            <button class="geo-tb" data-fg="ajout" title="Ajouter un sommet">+ sommet</button><button class="geo-tb" data-fg="retrait" title="Retirer un sommet" ${P.length <= 3 ? "disabled" : ""}>− sommet</button>
+            <span class="colle"><button class="geo-tb" data-fg="g" title="Tourner de 15° vers la gauche" aria-label="Tourner vers la gauche">${picto("rotate-ccw")}</button><button class="geo-tb" data-fg="d" title="Tourner de 15° vers la droite" aria-label="Tourner vers la droite">${picto("rotate-cw")}</button><button class="geo-tb" data-fg="plus" title="Agrandir" aria-label="Agrandir">${picto("zoom-in")}</button><button class="geo-tb" data-fg="moins" title="Réduire" aria-label="Réduire">${picto("zoom-out")}</button><button class="geo-tb" data-fg="miroir" title="Retourner la figure" aria-label="Retourner">${picto("flip-horizontal-2")}</button></span>
+            <span class="colle"><button class="geo-tb" data-fg="ajout" title="Ajouter un sommet">+ sommet</button><button class="geo-tb" data-fg="retrait" title="Retirer un sommet" ${P.length <= 3 ? "disabled" : ""}>− sommet</button></span>
             <button class="geo-tb" data-fg="annuler" ${hist.length ? "" : "disabled"}>↶ Annuler</button>
           </div>
-          <div class="fg-ligne"><button class="geo-tb ${aimant ? "on" : ""}" data-fg="aimant" title="Les sommets se posent sur les nœuds du quadrillage">${picto("magnet")} Aimant</button>
-            <select id="fg-grille" aria-label="Fond"><option value="carreaux" ${grille === "carreaux" ? "selected" : ""}>Carreaux</option><option value="points" ${grille === "points" ? "selected" : ""}>Points</option><option value="blanc" ${grille === "blanc" ? "selected" : ""}>Blanc</option></select></div>
+          <div class="fg-ligne"><span class="colle"><button class="geo-tb ${aimant ? "on" : ""}" data-fg="aimant" title="Les sommets se posent sur les nœuds du quadrillage">${picto("magnet")} Aimant</button>
+            <select id="fg-grille" aria-label="Fond"><option value="carreaux" ${grille === "carreaux" ? "selected" : ""}>Carreaux</option><option value="points" ${grille === "points" ? "selected" : ""}>Points</option><option value="blanc" ${grille === "blanc" ? "selected" : ""}>Blanc</option></select></span></div>
           <p class="muted fg-aide">Fais glisser un sommet, la figure entière, ou la pastille ${picto("rotate-cw")} pour la faire tourner.${voir.mesures ? " Longueurs en carreaux." : ""}</p>
         </div>
       </div>`;
@@ -1382,11 +1380,11 @@ function solides(el) {
       if (!dispo().some((s) => s.id === sid)) sid = "cube";
       const s = SOLIDES.find((x) => x.id === sid), c = s.poly ? comptes(sid) : null;
       h += `<div class="tool-top"><div class="seg geo-choix">${dispo().map((x) => `<button data-sol="${x.id}" class="${x.id === sid ? "on" : ""}">${esc(x.nom)}</button>`).join("")}</div>
-        <button class="pill ${auto ? "on" : ""}" id="so-auto">${auto ? "" + picto("pause") + " Arrêter" : "" + picto("refresh-cw") + " Tourner tout seul"}</button><button class="pill ${cachees ? "on" : ""}" id="so-cach">${cachees ? "Masquer" : "Montrer"} les arêtes cachées</button></div>
+        <span class="colle"><button class="pill ${auto ? "on" : ""}" id="so-auto">${auto ? "" + picto("pause") + " Arrêter" : "" + picto("refresh-cw") + " Tourner tout seul"}</button><button class="pill ${cachees ? "on" : ""}" id="so-cach">${cachees ? "Masquer" : "Montrer"} les arêtes cachées</button></span></div>
         <div class="geo-sol rc-board">${scene()}
         <div class="geo-info"><h3>${esc(s.nom)}</h3>
           ${des(niv, "CM1") ? `<p class="geo-badge ${s.poly ? "oui" : "non"}">${s.poly ? "C'est un polyèdre" : "Ce n'est pas un polyèdre"}</p>` : ""}
-          ${s.poly ? `<div class="geo-cpt">${COMPTER[niv].map((k) => `<button class="geo-tb ${compte?.type === k ? "on" : ""}" data-cpt="${k}">Compter les ${NOMS_COMPTE[k]}</button>`).join("")}</div>
+          ${s.poly ? `<div class="geo-cpt colle">${COMPTER[niv].map((k) => `<button class="geo-tb ${compte?.type === k ? "on" : ""}" data-cpt="${k}">Compter les ${NOMS_COMPTE[k]}</button>`).join("")}</div>
             ${compte ? `<p class="geo-compte">${compte.k} ${NOMS_COMPTE[compte.type]}${compte.k === compte.total ? " : c'est fini !" : "…"}</p>` : `<p class="muted geo-compte-aide">Touche un bouton pour compter.</p>`}
             ${compte && compte.k === compte.total ? `<p class="muted">${COMPTER[niv].map((k) => `${c[k]} ${NOMS_COMPTE[k]}`).join(" • ")}${compte.type === "faces" ? ` — ${s.faces}` : ""}</p>` : ""}`
           : `<p class="geo-desc">${s.desc}</p>`}
@@ -1403,24 +1401,24 @@ function solides(el) {
       h += `<div class="tool-top"><div class="seg">${liste.map((k) => `<button data-pat="${k}" class="${k === pat ? "on" : ""}">${esc(SOLIDES.find((s) => s.id === k).nom)}</button>`).join("")}</div>
         <label class="inline">Pliage <input type="range" id="so-pt" min="0" max="100" value="${Math.round(pt * 100)}"></label></div>
         <div class="geo-sol rc-board">${scene()}<div class="geo-info"><h3>Patron ${esc(SOLIDES.find((s) => s.id === pat).de)}</h3>
-        <div class="geo-cpt"><button class="geo-tb" data-plier="1">${picto("package")} Plier</button><button class="geo-tb" data-plier="0">${picto("file-text")} Déplier</button></div>
+        <div class="geo-cpt colle"><button class="geo-tb" data-plier="1">${picto("package")} Plier</button><button class="geo-tb" data-plier="0">${picto("file-text")} Déplier</button></div>
         <label class="geo-plieur">Plier à la main <input type="range" id="so-pt2" min="0" max="100" value="${Math.round(pt * 100)}" aria-label="Pliage"></label>
         ${NOTE_PATRON[pat] ? `<p class="geo-desc">${NOTE_PATRON[pat]}</p>` : ""}
         <p class="muted">Fais tourner avec le doigt pour regarder sous tous les angles.</p></div></div>`;
     } else {
       if (galerie) {
         const ok = hexaminos().filter((x) => x.ok);
-        h += `<div class="tool-top"><button class="pill" id="so-gal">⬅️ Retour au jeu</button></div>
+        h += `<div class="tool-top"><button class="pill" id="so-gal">${picto("arrow-left")} Retour au jeu</button></div>
           <div class="geo-sol rc-board"><div class="geo-galerie">${ok.map((x, i) => `<button class="geo-carte" data-gal="${i}" aria-label="Patron ${i + 1}">${netSVG(x.cells)}<small>${i + 1}</small></button>`).join("")}</div>
           ${net?.voir ? scene() : `<p class="geo-q">Voici les 11 patrons du cube. Touche-en un pour le plier.</p>`}</div>`;
       } else {
         const r = net.rep;
-        h += `<div class="tool-top"><button class="pill" id="so-net">${picto("dices")} Autre figure</button><button class="pill" id="so-gal">${picto("library")} Les 11 patrons du cube</button><span class="score">${picto("star")} ${score} / ${total}</span></div>
+        h += `<div class="tool-top"><span class="colle"><button class="pill" id="so-net">${picto("dices")} Autre figure</button><button class="pill" id="so-gal">${picto("library")} Les 11 patrons du cube</button></span><span class="score">${picto("star")} ${score} / ${total}</span></div>
           <div class="geo-sol rc-board ${r != null ? "geo-3col" : ""}"><div class="geo-netbox">${netSVG(net.cells, "big")}</div>${r != null ? scene() : ""}
           <div class="geo-info"><p class="geo-q">Cette figure est-elle un patron du cube ?</p>
           <div class="geo-reps"><button class="geo-rep ${r != null && net.ok ? "good" : r === true ? "bad" : ""}" data-net="1" ${r != null ? "disabled" : ""}>Oui</button><button class="geo-rep ${r != null && !net.ok ? "good" : r === false ? "bad" : ""}" data-net="0" ${r != null ? "disabled" : ""}>Non</button></div>
           <p class="geo-msg">${r == null ? "" : `<span class="banner ${r === net.ok ? "ok" : "ko"}">${r === net.ok ? "Bravo ! " : "Eh non ! "}${net.ok ? "C'est bien un patron du cube." : "Ce n'est pas un patron : en pliant, deux carrés se retrouvent l'un sur l'autre."}</span>`}</p>
-          ${r != null ? `<div class="geo-cpt"><button class="geo-tb" data-plier="1">${picto("package")} Plier</button><button class="geo-tb" data-plier="0">${picto("file-text")} Déplier</button></div>` : ""}</div></div>`;
+          ${r != null ? `<div class="geo-cpt colle"><button class="geo-tb" data-plier="1">${picto("package")} Plier</button><button class="geo-tb" data-plier="0">${picto("file-text")} Déplier</button></div>` : ""}</div></div>`;
       }
     }
     el.innerHTML = h;

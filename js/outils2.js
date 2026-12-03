@@ -103,10 +103,8 @@ function calculPose(el) {
         <label class="inline cp-mien">Mon calcul : <input id="na" class="num-in" value="${o.a}" inputmode="numeric" aria-label="Premier nombre"> ${o.op} <input id="nb" class="num-in" value="${o.b}" inputmode="numeric" aria-label="Deuxième nombre"></label>
         <button class="pill" id="go">Poser</button>
         <label class="inline">Chiffres <select id="nd">${[2, 3, 4, 5].map((n) => `<option ${n === nd ? "selected" : ""}>${n}</option>`).join("")}</select></label>
-        <button class="pill" id="rnd">${picto("dices")} Au hasard</button>
-        <button class="pill" id="ajout" ${ops.length >= MAX_OPS ? "disabled" : ""}>＋ Opération</button>
-        <button class="pill ${corr ? "on" : ""}" id="corr">${picto("check")} Correction</button>
-        <button class="pill" id="vider">Effacer mes chiffres</button>
+        <span class="colle"><button class="pill" id="rnd">${picto("dices")} Au hasard</button><button class="pill" id="ajout" ${ops.length >= MAX_OPS ? "disabled" : ""}>＋ Opération</button></span>
+        <span class="colle"><button class="pill ${corr ? "on" : ""}" id="corr">${picto("check")} Correction</button><button class="pill" id="vider">Effacer mes chiffres</button></span>
         <div class="seg">${[["carreaux", "Carreaux"], ["lignes", "Sans carreaux"]].map(([k, v]) => `<button data-papier="${k}" class="${k === papier ? "on" : ""}">${v}</button>`).join("")}</div>
         <div class="seg">${TAILLES.map(([n, px]) => `<button data-taille="${px}" class="${px === taille ? "on" : ""}" aria-label="Taille des carreaux ${n}">${n}</button>`).join("")}</div>
       </div>
@@ -236,7 +234,7 @@ function fractionsImages(el) {
       <div class="tool-top wrap">
         <div class="seg">${[["representer", "Représenter"], ["comparer", "Comparer"], ["equiv", "Égales ?"]].map(([k, v]) => `<button data-mode="${k}" class="${mode === k ? "on" : ""}">${v}</button>`).join("")}</div>
         <div class="seg">${Object.entries(FORMES).map(([k, v]) => `<button data-forme="${k}" class="${forme === k ? "on" : ""}">${v}</button>`).join("")}</div>
-        ${mode === "representer" ? `${ctlN("n", n)}<button class="pill" id="plus">+ une ${forme === "tablette" ? "tablette" : forme === "pizza" ? "pizza" : "bande"}</button>${nb > 1 ? `<button class="pill" id="moins">− une</button>` : ""}<button class="pill" id="raz">Tout effacer</button>` : ""}
+        ${mode === "representer" ? `${ctlN("n", n)}<span class="colle"><button class="pill" id="plus">+ une ${forme === "tablette" ? "tablette" : forme === "pizza" ? "pizza" : "bande"}</button>${nb > 1 ? `<button class="pill" id="moins">− une</button>` : ""}<button class="pill" id="raz">Tout effacer</button></span>` : ""}
         ${mode !== "comparer" ? `<button class="pill ${voir ? "on" : ""}" id="voir">${voir ? "Cacher" : "Montrer"} l'écriture</button>` : ""}
       </div>${corps}`;
   };
@@ -338,7 +336,7 @@ function geometrie(el) {
         <div class="seg">${COULEURS_STYLO.map(([c, n]) => `<button data-col="${c}" class="${couleur === c ? "on" : ""}" aria-label="${n}"><span class="dot" style="background:${c}"></span></button>`).join("")}</div>
         <div class="seg">${Object.entries(NOMS).map(([k, v]) => `<button data-inst="${k}" class="${inst[k].on ? "on" : ""}">${v}</button>`).join("")}</div>
         <select id="grille"><option value="carreaux" ${grille === "carreaux" ? "selected" : ""}>Carreaux 1 cm</option><option value="points" ${grille === "points" ? "selected" : ""}>Points</option><option value="blanc" ${grille === "blanc" ? "selected" : ""}>Blanc</option></select>
-        <button class="pill" id="annul">↶ Annuler</button><button class="pill" id="tout">Tout effacer</button>
+        <span class="colle"><button class="pill" id="annul">↶ Annuler</button><button class="pill" id="tout">Tout effacer</button></span>
       </div>
       <svg class="geo rc-board g-${outil}" id="geo">
         <defs><pattern id="gq" width="${U}" height="${U}" patternUnits="userSpaceOnUse"><path d="M${U} 0 H0 V${U}" class="gq"/></pattern>

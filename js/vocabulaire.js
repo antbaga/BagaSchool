@@ -490,8 +490,8 @@ function motsFlash(el) {
     el.innerHTML = `
       <div class="tool-top wrap">${segNiveau(niv)}
         <div class="seg" role="group" aria-label="Liste"><button data-src="niveau" class="${source === "niveau" ? "on" : ""}">Mots du ${niv}</button><button data-src="perso" class="${source === "perso" ? "on" : ""}">Ma liste (${motsPerso().length})</button></div>
-        ${source === "niveau" && rang(niv) > 0 ? `<button class="pill ${revisions ? "on" : ""}" id="rev">${revisions ? "✓ " : "+ "}Mots des niveaux d'avant</button>` : ""}
-        <button class="pill ${edition ? "on" : ""}" id="edit">${picto("pencil")} Écrire ma liste</button>
+        <span class="colle">${source === "niveau" && rang(niv) > 0 ? `<button class="pill ${revisions ? "on" : ""}" id="rev">${revisions ? "✓ " : "+ "}Mots des niveaux d'avant</button>` : ""}
+        <button class="pill ${edition ? "on" : ""}" id="edit">${picto("pencil")} Écrire ma liste</button></span>
       </div>
       <div class="tool-top wrap">
         <span class="mf-lab">Durée</span><div class="seg" role="group" aria-label="Durée">${[1, 2, 3, 5].map((d) => `<button data-duree="${d}" class="${d === duree ? "on" : ""}">${d} s</button>`).join("")}</div>
