@@ -42,9 +42,10 @@ import { picto } from "./pictos.js";
 import { viewMonTableau } from "./montableau.js";
 import { panneauLiaison, scanner, viewLier, autreAppareil } from "./liaison.js";
 import { lancerVisite } from "./visite.js";
+import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.js";
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 
-export const VERSION = "0.68";
+export const VERSION = "0.69";
 
 // ---------- état ----------
 let state = {};
@@ -1794,25 +1795,26 @@ async function viewReglages() {
     </div>`;
   $("#animR").onchange = (e) => setAnimReduites(e.target.checked);
   $("#suggR").onchange = (e) => { if (e.target.checked) delete state.reglages.suggProg; else state.reglages.suggProg = false; save("reglages"); };
-  $("#exp").onclick = () => {
-    const blob = new Blob([exportJSON()], { type: "application/json" });
+  $("#exp").onclick = () => fichierSauvegarde((texte) => {
+    const blob = new Blob([texte], { type: "application/json" });
     const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `bagaschool-${new Date().toISOString().slice(0, 10)}.json` });
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     marquerSauvegarde();
-  };
+  });
   app.onclick = async (e) => {
     const t = e.target.closest("button"); if (!t) return;
     if (t.id === "pfEdit") return ouvrirProfil();
     if (await actionCompte(t)) return;
     if (t.id === "bpick" && await choisirFichierBackup()) viewReglages();
     if (t.id === "bres") { await reprendreBackup(); viewReglages(); }
-    if (t.id === "bshare" && await partagerSauvegarde()) viewReglages();
+    if (t.id === "bshare") fichierSauvegarde(async (texte) => { if (await partagerSauvegarde(texte)) viewReglages(); });
   };
   $("#imp").onchange = async (e) => {
     const f = e.target.files[0]; e.target.value = "";
     if (!f) return;
     let j;
     try { j = JSON.parse(await f.text()); } catch { return alert("Ce fichier n'est pas une sauvegarde BagaSchool."); }
+    if (estChiffre(j)) return ouvrirSauvegardeProtegee(j);
     if (j?.app !== "bagaschool" || !j.data) return alert("Ce fichier n'est pas une sauvegarde BagaSchool.");
     choisirImport(j);
   };
@@ -3244,8 +3246,8 @@ async function reprendreBackup() {
   backup.etat = p === "granted" ? "on" : "pause"; if (backup.etat === "on") planifierBackup();
   return backup.etat === "on";
 }
-async function partagerSauvegarde() {
-  const file = new File([exportJSON()], `bagaschool-${isoLocal(new Date())}.json`, { type: "application/json" });
+async function partagerSauvegarde(texte = exportJSON()) {
+  const file = new File([texte], `bagaschool-${isoLocal(new Date())}.json`, { type: "application/json" });
   if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: "Sauvegarde BagaSchool" }); marquerSauvegarde(); return true; } catch { return false; } }
   return false;
 }
@@ -3256,6 +3258,54 @@ function rappelSauvegarde() {
   const hasData = state.fiches.length || state.edt.length || state.evaluations.length;
   if (!hasData || (jours !== null && jours < 7)) return "";
   return `<a class="backup-nag" href="#/reglages">${picto("save")} ${backup.etat === "pause" ? "Sauvegarde automatique en pause : touche pour la reprendre." : jours === null ? "Tu n'as encore jamais sauvegardé tes données. Touche ici pour le faire." : `Dernière sauvegarde il y a ${jours} jours. Pense à sauvegarder.`}</a>`;
+}
+
+// Export ou envoi d'un fichier : proposer de le protéger par un mot de passe (il contient les élèves).
+function fichierSauvegarde(suite) {
+  openModal(`<h2>${picto("lock")} Protéger le fichier ?</h2>
+    <p>Le fichier contient tes élèves et leurs fiches. Avec un mot de passe, il est illisible pour qui le trouverait (mail, clé USB, Drive).</p>
+    <form id="fs">
+      <label>Mot de passe du fichier<input type="password" name="m1" autocomplete="new-password" minlength="8" placeholder="8 caractères au moins"></label>
+      <label>Le retaper<input type="password" name="m2" autocomplete="new-password"></label>
+      <p class="hint">Note-le bien : sans lui, le fichier ne peut plus être ouvert, et personne ne peut le retrouver.</p>
+      <p class="hint" id="fsErr" role="alert"></p>
+      <div class="actions"><button type="button" class="ghost" id="fsSans">Sans mot de passe</button><button class="primary">${picto("lock")} Protéger et continuer</button></div>
+    </form>`, (m) => {
+    $("#fsSans", m).onclick = () => { closeModal(true); suite(exportJSON()); };
+    $("#fs", m).onsubmit = async (e) => {
+      e.preventDefault();
+      const { m1, m2 } = formData(e.target), err = $("#fsErr", m);
+      if ((m1 || "").length < 8) { err.textContent = "Choisis un mot de passe d'au moins 8 caractères."; return; }
+      if (m1 !== m2) { err.textContent = "Les deux mots de passe ne sont pas pareils."; return; }
+      e.target.querySelector("button.primary").disabled = true; err.textContent = "Protection du fichier…";
+      const texte = await chiffrerSauvegarde(exportJSON(), m1);
+      closeModal(true); suite(texte);
+    };
+  });
+}
+function ouvrirSauvegardeProtegee(j) {
+  openModal(`<h2>${picto("lock")} Fichier protégé</h2>
+    <form id="fo">
+      <label>Mot de passe du fichier<input type="password" name="m" autocomplete="current-password" required></label>
+      <p class="hint" id="foErr" role="alert"></p>
+      <div class="actions"><button type="button" data-close class="ghost">Annuler</button><button class="primary">Ouvrir</button></div>
+    </form>`, (m) => {
+    $("#fo", m).onsubmit = async (e) => {
+      e.preventDefault();
+      const err = $("#foErr", m), bouton = e.target.querySelector("button.primary");
+      bouton.disabled = true; err.textContent = "Ouverture…";
+      let clair;
+      try {
+        clair = JSON.parse(await dechiffrerSauvegarde(j, formData(e.target).m));
+      } catch (x) {
+        bouton.disabled = false;
+        err.textContent = x.message === "MOT_DE_PASSE" ? "Mot de passe incorrect." : "Ce fichier n'est pas une sauvegarde BagaSchool.";
+        return;
+      }
+      if (clair?.app !== "bagaschool" || !clair.data) { err.textContent = "Ce fichier n'est pas une sauvegarde BagaSchool."; bouton.disabled = false; return; }
+      closeModal(true); choisirImport(clair);
+    };
+  });
 }
 
 // ---------- RÉFÉRENTIEL PERSONNEL ----------
@@ -3408,7 +3458,44 @@ function afficherQR() {
 }
 const scannerQR = () => scanner(ctxLiaison(), { surConnecte: () => route() });
 function pasConfigure() { app.innerHTML = `<div class="sheet"><h2>Comptes</h2><p>Les comptes ne sont pas encore activés sur cette version. BagaSchool fonctionne sans compte, sur cet appareil.</p><a class="btn ghost" href="#/accueil">Retour</a></div>`; }
+// Mot de passe oublié : demande du lien, puis (au retour du lien) choix du nouveau mot de passe.
+function mdpOublie(email = "") {
+  openModal(`<h2>Mot de passe oublié</h2>
+    <form id="fo"><p>Tu vas recevoir un e-mail avec un lien pour choisir un nouveau mot de passe.</p>
+      <label>Adresse e-mail du compte<input name="email" type="email" autocomplete="username" required value="${esc(email)}"></label>
+      <p class="err" id="foErr"></p>
+      <div class="actions"><button type="button" data-close class="ghost">Annuler</button><button class="primary">Envoyer le lien</button></div></form>`, (m) => {
+    $("#fo", m).onsubmit = async (e) => {
+      e.preventDefault(); const b = e.target.querySelector("button.primary"); b.disabled = true;
+      try {
+        await compte.demanderNouveauMotDePasse(e.target.email.value);
+        m.innerHTML = `<h2>E-mail envoyé</h2><p>Si un compte existe avec cette adresse, un lien vient de partir. Ouvre-le sur l'appareil de ton choix (pense à regarder dans les indésirables).</p><div class="actions"><button data-close class="primary">Fermer</button></div>`;
+      } catch (err) { $("#foErr", m).textContent = compte.messageErreur(err); b.disabled = false; }
+    };
+  });
+}
+function nouveauMotDePasse() {
+  app.innerHTML = `<div class="sheet auth">
+    <h2>Choisir un nouveau mot de passe</h2>
+    <form id="fn">
+      <label>Nouveau mot de passe<input name="m1" type="password" autocomplete="new-password" minlength="8" required></label>
+      <label>Le retaper<input name="m2" type="password" autocomplete="new-password" required></label>
+      <p class="err" id="err"></p>
+      <button class="primary big">Enregistrer</button>
+    </form></div>`;
+  $("#fn").onsubmit = async (e) => {
+    e.preventDefault(); const f = e.target, btn = f.querySelector("button");
+    if (f.m1.value !== f.m2.value) { $("#err").textContent = "Les deux mots de passe ne sont pas pareils."; return; }
+    btn.disabled = true;
+    try { await compte.changerMotDePasse(f.m1.value); alert("Nouveau mot de passe enregistré."); await lancerSync(); location.replace("#/reglages"); }
+    catch (err) { $("#err").textContent = compte.messageErreur(err); btn.disabled = false; }
+  };
+}
+
 async function viewConnexion(emailPre) {
+  if (emailPre === "~recuperation") return nouveauMotDePasse();
+  const lienExpire = emailPre === "~lien_expire";
+  if (lienExpire) emailPre = "";
   if (!compte.configure()) return pasConfigure();
   const u = await compte.utilisateur().catch(() => null);
   if (u) { location.replace("#/reglages"); return; }
@@ -3424,9 +3511,11 @@ async function viewConnexion(emailPre) {
     <p class="hint">Tes données restent sur cet appareil : le compte sert à la télécommande et ne copie rien sur le serveur.</p>
     <p>Pas encore de compte ? <a href="#/inscription">J'ai un code d'invitation</a></p>
     <p>Déjà connectée sur ton ${autreAppareil()} ? <a href="#/lier">${picto("camera")} Relier cet appareil avec un QR code</a></p>
-    <p class="hint">Mot de passe oublié ? Demande un mot de passe provisoire à la personne qui t'a invitée, puis change-le dans Réglages.</p>
+    <p class="hint">Mot de passe oublié ? <button class="link" id="mdpOubli">Recevoir un lien par e-mail</button></p>
   </div>`;
+  $("#mdpOubli").onclick = () => mdpOublie(app.querySelector("[name=email]").value);
   if (email) app.querySelector("[name=mdp]").focus();
+  if (lienExpire) $("#err").textContent = "Ce lien a expiré ou a déjà servi. Demande un nouveau lien ci-dessous.";
   $("#fc").onsubmit = async (e) => {
     e.preventDefault(); const f = e.target, btn = f.querySelector("button");
     btn.disabled = true; $("#err").textContent = "";
@@ -3530,7 +3619,7 @@ async function viewBienvenue(codePre) {
         <p class="err" id="bvErr"></p>
         <button class="primary big">Se connecter</button>
       </form>
-      <p class="hint">Mot de passe oublié ? Demande un mot de passe provisoire à la personne qui t'a invitée.</p>
+      <p class="hint">Mot de passe oublié ? <a href="#/connexion">Recevoir un lien par e-mail</a></p>
       <div class="bv-nav"><button class="ghost" data-bv="choix">Retour</button><span></span></div>`,
     lierEntrant: () => `<h2>Relier cet appareil à ton compte</h2>
       <p class="bv-lead">Ton ${autre} est déjà connecté ? Il suffit d'un QR code.</p>
@@ -4674,6 +4763,11 @@ $("#navBackdrop").onclick = () => document.body.classList.remove("nav-open");
     compte.surChangementSession((evt) => { if (evt === "SIGNED_OUT") arreter(); });
   }
   db.requestPersistence();
+  // Retour du lien « mot de passe oublié » : on ouvre la session, on efface les jetons de l'adresse, puis nouveau mot de passe.
+  if (compte.configure() && /(access_token|error_code)=/.test(location.hash)) {
+    const r = await compte.retourLienMotDePasse().catch(() => "lien_expire");
+    history.replaceState(null, "", location.pathname + (r ? `#/connexion/~${r}` : "#/accueil"));
+  }
   // Premier lancement sans compte (téléphone ou ordinateur) : accueil guidé, qui propose le compte, l'installation et la liaison.
   if (compte.configure() && !state.reglages._introVue && /^(#\/?(accueil)?)?$/.test(location.hash)) {
     const s = await compte.session().catch(() => null);

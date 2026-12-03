@@ -36,7 +36,7 @@ export function panneauLiaison(el, ctx, { connecte, surConnecte } = {}) {
   const consigne = surTel
     ? `<p><b>Sur ton ordinateur</b>, ouvre BagaSchool puis <b>Moi › Lier un appareil</b> : un QR code s'affiche. Scanne-le avec ce téléphone.</p>`
     : connecte
-      ? `<p><b>Sur ton téléphone</b>, ouvre l'appareil photo et vise ce code. Il se connecte à ton compte, sans mot de passe.</p>`
+      ? `<p><b>Sur ton téléphone</b>, ouvre l'appareil photo et vise ce code, puis autorise la connexion ici. Pas de mot de passe à taper.</p>`
       : `<p><b>Sur ton téléphone déjà connecté</b>, ouvre BagaSchool puis <b>Moi › Lier un appareil › Scanner</b>, et vise ce code. Cet ordinateur se connecte alors à ton compte.</p>`;
   el.innerHTML = `<div class="li-grille${surTel ? " tel" : ""}">
       <div class="li-qr-bloc">
@@ -84,7 +84,13 @@ export function panneauLiaison(el, ctx, { connecte, surConnecte } = {}) {
       if (++tour % 3) return; // vérifie toutes les 3 secondes
       try {
         if (connecte) {
-          if (await ctx.compte.codeLiaisonUtilise(code.slice(1))) {
+          const etat = await ctx.compte.etatCodeLiaison(code.slice(1));
+          if (etat?.demande && !el.querySelector("#liAutoriser")) {
+            // Un appareil a scanné le code : rien ne se passe tant qu'on n'a pas autorisé ici.
+            msg(`<b>Un appareil demande à se connecter à ton compte${etat.appareil ? ` (${ctx.esc(etat.appareil)})` : ""}.</b> C'est bien le tien ?
+              <br><span class="colle li-reponse" style="margin-top:8px"><button class="primary" id="liAutoriser">Autoriser</button><button class="ghost" id="liRefuser">Refuser</button></span>`);
+          }
+          if (etat ? etat.utilise : await ctx.compte.codeLiaisonUtilise(code.slice(1))) {
             clearInterval(timer);
             box.innerHTML = `<div class="li-fait">${picto("circle-check")}</div>`;
             if (t) t.textContent = "";
@@ -108,6 +114,17 @@ export function panneauLiaison(el, ctx, { connecte, surConnecte } = {}) {
 
   el.addEventListener("click", async (e) => {
     if (e.target.closest("#liNouveau")) { nouveauCode(); return; }
+    const rep = e.target.closest("#liAutoriser, #liRefuser");
+    if (rep && code) {
+      const ok = rep.id === "liAutoriser";
+      el.querySelectorAll("#liAutoriser, #liRefuser").forEach((b) => (b.disabled = true));
+      try {
+        await ctx.compte.repondreCodeLiaison(code.slice(1), ok);
+        if (ok) msg("Autorisé : l'autre appareil se connecte…", true);
+        else { gen++; clearInterval(timer); el.querySelector("#liQR").innerHTML = `<button class="primary" id="liNouveau">${picto("refresh-cw")} Afficher un nouveau code</button>`; el.querySelector("#liTemps").textContent = ""; msg("Connexion refusée. Ce code ne peut plus servir."); }
+      } catch (err) { msg(ctx.esc(ctx.compte.messageErreur(err))); }
+      return;
+    }
     if (e.target.closest("#liScan")) {
       scanner(ctx, { surConnecte: () => { gen++; clearInterval(timer); el.querySelector("#liQR").innerHTML = `<div class="li-fait">${picto("circle-check")}</div>`; msg("C'est fait : cet appareil est connecté à ton compte.", true); surConnecte?.(); },
         surApprouve: () => msg(`C'est fait : ton ${autre} se connecte à ton compte.`, true) });
@@ -117,7 +134,7 @@ export function panneauLiaison(el, ctx, { connecte, surConnecte } = {}) {
 }
 
 // Agit selon le code lu (scanner ou lien ouvert). Renvoie un message à afficher.
-async function traiterCode(ctx, lu, { surConnecte, surApprouve } = {}) {
+async function traiterCode(ctx, lu, { surConnecte, surApprouve, info } = {}) {
   const u = await ctx.compte.utilisateur().catch(() => null);
   if (lu.type === "email") {
     if (u) return { err: "Cet appareil est déjà connecté." };
@@ -125,7 +142,13 @@ async function traiterCode(ctx, lu, { surConnecte, surApprouve } = {}) {
   }
   if (lu.type === "d") {
     if (u) return { err: `Cet appareil est déjà connecté (${ctx.esc(u.email)}).` };
-    const r = await ctx.compte.utiliserCodeLiaison(lu.code);
+    let r = await ctx.compte.utiliserCodeLiaison(lu.code);
+    // Code avec confirmation : on attend que l'appareil qui l'affiche appuie sur « Autoriser » (3 minutes au plus).
+    for (const fin = Date.now() + DUREE; r === "confirmation" && Date.now() < fin;) {
+      info?.(`Appuie sur <b>Autoriser</b> sur l'autre appareil pour connecter celui-ci.`);
+      await new Promise((ok) => setTimeout(ok, 2000));
+      r = await ctx.compte.utiliserCodeLiaison(lu.code);
+    }
     if (r !== "ok") return { err: "Ce code n'est pas encore prêt. Affiche un nouveau code sur l'autre appareil." };
     await ctx.lancerSync(); surConnecte?.();
     return { ok: "Cet appareil est connecté à ton compte." };
@@ -158,7 +181,7 @@ export async function scanner(ctx, rappels = {}) {
       const lu = r && lireCode(r.data); if (!lu) return;
       occupe = true; info("Code lu, un instant…");
       try {
-        const res = await traiterCode(ctx, lu, rappels);
+        const res = await traiterCode(ctx, lu, { ...rappels, info });
         if (res.fini) { stop(); ctx.closeModal(true); return; }
         if (res.ok) { stop(); ctx.closeModal(true); return; }
         info(res.err); setTimeout(() => { occupe = false; }, 2500);
@@ -178,7 +201,7 @@ export async function viewLier(app, ctx, arg) {
   if (lu?.type === "d" && !u) {
     app.innerHTML = `<div class="sheet auth li-page"><h2>Connexion de cet appareil</h2><p id="liR" role="status">Un instant…</p></div>`;
     try {
-      const res = await traiterCode(ctx, lu);
+      const res = await traiterCode(ctx, lu, { info: (t) => { app.querySelector("#liR").innerHTML = t; } });
       if (res.ok) { app.querySelector("#liR").innerHTML = `${picto("circle-check")} ${res.ok}`; setTimeout(apres, 1200); return; }
       app.querySelector("#liR").innerHTML = res.err + ` <a href="#/lier">Lier un appareil</a>`;
     } catch (e) { app.querySelector("#liR").innerHTML = `${ctx.esc(ctx.compte.messageErreur(e))} <a href="#/connexion">Me connecter</a>`; }

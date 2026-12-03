@@ -15,23 +15,22 @@ function chargerHtmlToImage() {
   }));
 }
 
-// Polices Google (Nunito, Andika…) : la feuille de style est sur un autre domaine, html-to-image ne peut pas
-// la lire seule. On la télécharge, on garde les sous-ensembles latins et on les intègre en data: URL.
+// Polices de l'app (css/polices.css, fichiers dans fonts/) : html-to-image ne sait pas les retrouver seul.
+// On garde Andika et Nunito (celles des fiches) et on intègre leurs fichiers en data: URL.
 let policesCSS = null;
 async function polices() {
-  const lien = document.querySelector('link[rel=stylesheet][href*="fonts.googleapis.com"]');
-  if (!lien) return "";
   return (policesCSS ??= (async () => {
-    const css = await (await fetch(lien.href)).text();
-    const blocs = css.split(/(?=\/\*)/).filter((b) => /\/\* latin(-ext)? \*\//.test(b) && !/Playwrite/.test(b));
-    const enData = async (url) => {
-      const b = await (await fetch(url)).blob();
+    const url = new URL("../css/polices.css", import.meta.url);
+    const css = await (await fetch(url)).text();
+    const blocs = css.split(/(?=\/\* [a-z-]+-\d+-normal \*\/)/).filter((b) => /^\/\* (andika|nunito)-latin/.test(b));
+    const enData = async (u) => {
+      const b = await (await fetch(u)).blob();
       return new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); });
     };
     const out = [];
     for (const b of blocs) {
-      const m = b.match(/url\((https:[^)]+)\)/);
-      out.push(m ? b.replace(m[1], await enData(m[1])) : b);
+      const m = b.match(/url\(([^)]+)\)/);
+      out.push(m ? b.replace(m[1], await enData(new URL(m[1], url))) : b);
     }
     return out.join("\n");
   })().catch(() => { policesCSS = null; return null; }));
