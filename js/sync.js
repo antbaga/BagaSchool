@@ -1,15 +1,16 @@
 // Synchronisation entre les appareils d'un même compte + canal de télécommande.
 //
-// - Phase de test (choix de Kiara, 2026-11-30) : toutes les collections sont synchronisées, élèves compris,
-//   sans chiffrement. Pour garder des données sur l'appareil seulement (RGPD, version publique), il suffit
-//   de les remettre dans LOCAL_SEULEMENT (et dans la contrainte de la table « donnees », supabase/appairage.sql).
+// - Depuis la v0.66 (choix de Kiara, 2026-12-03) : aucune donnée ne quitte l'appareil. Toutes les collections
+//   sont dans LOCAL_SEULEMENT, donc SYNC_COLLS est vide : rien n'est lu ni écrit dans la table « donnees ».
+//   Le compte ne sert plus qu'au canal temps réel (télécommande). Pour passer d'un appareil à l'autre :
+//   export / import d'un fichier (Réglages). Pour réactiver la synchro d'une collection, la retirer de LOCAL_SEULEMENT.
 // - Chaque collection est envoyée en entier avec un numéro de version. Si deux appareils écrivent
 //   en même temps, on fusionne élément par élément (fusion à trois voies) puis on renvoie.
 // - Le « transport » (compte.js) fait le lien avec le serveur ; ce fichier n'en dépend pas, ce qui
 //   permet de le tester avec un faux serveur.
 import * as db from "./db.js";
 
-export const LOCAL_SEULEMENT = []; // ex. ["eleves", "evaluations", "appel", "apc", "comportement", "fluence"]
+export const LOCAL_SEULEMENT = [...db.COLLECTIONS];
 export const SYNC_COLLS = db.COLLECTIONS.filter((c) => !LOCAL_SEULEMENT.includes(c));
 // Collections que le serveur refuse (base pas encore mise à jour) : on n'insiste pas, le reste continue.
 const refusees = new Set();
@@ -116,7 +117,7 @@ async function rattraper() {
   enRattrapage = (async () => {
     try {
       const t = sync.t;
-      const vers = await t.versions();
+      const vers = SYNC_COLLS.length ? await t.versions() : {};
       if (t !== sync.t) return;
       const aLire = Object.keys(vers).filter((c) => SYNC_COLLS.includes(c) && vers[c] > (sync.ver[c] || 0));
       const recs = await t.lire(aLire);
