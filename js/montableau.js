@@ -46,28 +46,20 @@ const bande = (bord) => bandes[bord] ?? gouttiere();
 // Affichage par tableau : taille de l'interface, taille du contenu des zones, police du contenu.
 const TAILLES_UI = [[0.85, "S"], [1, "M"], [1.2, "L"], [1.4, "XL"]];
 const TAILLES_TEXTE = [[0.85, "85 %"], [1, "100 %"], [1.15, "115 %"], [1.3, "130 %"], [1.5, "150 %"]];
-// [famille, libellé, paramètre Google Fonts (null = déjà chargée par l'appli ou police du système)]
+// [famille, libellé] : polices hébergées avec l'app (css/polices.css) ou police du système
 const POLICES = [
-  ["", "Nunito (par défaut)", null],
-  ["Andika", "Andika (écriture scolaire)", null],
-  ["Atkinson Hyperlegible", "Atkinson Hyperlegible (très lisible)", "Atkinson+Hyperlegible:wght@400;700"],
-  ["Lexend", "Lexend (lecture fluide)", "Lexend:wght@400;600;800"],
-  ["Comic Neue", "Comic Neue", "Comic+Neue:wght@400;700"],
-  ["Fredoka", "Fredoka (ronde)", "Fredoka:wght@400;500;600"],
-  ["Quicksand", "Quicksand (fine et ronde)", "Quicksand:wght@500;700"],
-  ["Lato", "Lato (sobre)", "Lato:wght@400;700;900"],
-  ["Playwrite FR Trad", "Cursive (Playwrite FR)", null],
-  ["Arial", "Arial (système)", null],
-  ["Verdana", "Verdana (système, large)", null],
+  ["", "Nunito (par défaut)"],
+  ["Andika", "Andika (écriture scolaire)"],
+  ["Atkinson Hyperlegible", "Atkinson Hyperlegible (très lisible)"],
+  ["Lexend", "Lexend (lecture fluide)"],
+  ["Comic Neue", "Comic Neue"],
+  ["Fredoka", "Fredoka (ronde)"],
+  ["Quicksand", "Quicksand (fine et ronde)"],
+  ["Lato", "Lato (sobre)"],
+  ["Playwrite FR Trad", "Cursive (Playwrite FR)"],
+  ["Arial", "Arial (système)"],
+  ["Verdana", "Verdana (système, large)"],
 ];
-const policesChargees = new Set();
-const chargerPolice = (param) => {
-  if (!param || policesChargees.has(param)) return;
-  policesChargees.add(param);
-  const l = document.createElement("link");
-  l.rel = "stylesheet"; l.href = `https://fonts.googleapis.com/css2?family=${param}&display=swap`;
-  document.head.appendChild(l);
-};
 // au départ : un rond par outil, côte à côte au milieu du bas (on les regroupe ensuite si on veut)
 const groupesDepuis = (dock) => [
   { id: uid(), type: "nav", bord: "bas", pos: 0, outils: [] },
@@ -317,7 +309,6 @@ export function viewMonTableau(app, ctx) {
     root.style.setProperty("--mt-ui", echelleUI);
     root.style.setProperty("--mt-texte", a.texte ?? 1);
     const p = POLICES.find(([f]) => f === (a.police ?? "")) ?? POLICES[0];
-    chargerPolice(p[2]);
     root.classList.toggle("mt-police", !!p[0]);
     if (p[0]) root.style.setProperty("--mt-police", `"${p[0]}", "Nunito", system-ui, sans-serif`);
     appliquerContraste(niveauContraste(t));

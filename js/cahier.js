@@ -69,6 +69,10 @@ const CLE_BARRE = "bagaschool-cahier-barre";
 const REF = 1000; // largeur de la page en unités (comme encre.js)
 
 // ---------- reconnaissance d'écriture ----------
+// Sans reconnaissance intégrée au navigateur, les traits partent chez Google (inputtools) : seulement après accord,
+// gardé sur cet appareil (vie privée : on peut écrire des prénoms d'élèves).
+const CLE_GOOGLE = "bagaschool-ecriture-google";
+export const accordEcritureGoogle = (v) => { try { if (v !== undefined) localStorage.setItem(CLE_GOOGLE, v ? "oui" : "non"); return localStorage.getItem(CLE_GOOGLE); } catch { return null; } };
 // traits : [[[x…], [y…]], …] en pixels ; renvoie une liste de propositions (la meilleure d'abord).
 export async function reconnaitreEcriture(traits, largeur, hauteur) {
   if ("createHandwritingRecognizer" in navigator) {
@@ -88,6 +92,7 @@ export async function reconnaitreEcriture(traits, largeur, hauteur) {
       }
     } catch {}
   }
+  if (accordEcritureGoogle() !== "oui") throw new Error("accord");
   if (!navigator.onLine) throw new Error("hors-ligne");
   const r = await fetch("https://inputtools.google.com/request?itc=fr-t-i0-handwrit&app=bagaschool", {
     method: "POST", headers: { "Content-Type": "application/json" },
@@ -483,6 +488,7 @@ export function cahier(el, ctx) {
       const res = await reconnaitreEcriture(traits, r.width, r.height);
       if (manuscrit && traitsManuscrit().length === traits.length) montrerPropositions(boite, res.length ? res : []);
     } catch (err) {
+      if (err.message === "accord") return montrerPropositions(boite, { accord: true });
       montrerPropositions(boite, err.message === "hors-ligne" ? "Mettre au propre a besoin d'internet sur cet ordinateur." : "La reconnaissance n'a pas répondu. Réessaie.");
     }
   };
@@ -492,6 +498,9 @@ export function cahier(el, ctx) {
     propositions = document.createElement("div");
     propositions.className = "ch-props";
     propositions.innerHTML = res === null ? `<span class="ch-props-att">Lecture de l'écriture…</span>`
+      : res.accord ? (accordEcritureGoogle() === "non"
+        ? `<span class="ch-props-att">Mettre au propre est désactivé sur cet appareil (service de Google refusé).</span><button data-props="google-oui">Activer</button><button data-props="effacer" aria-label="Effacer l'écriture">${ic("x")}</button>`
+        : `<span class="ch-props-att">Sur cet appareil, la lecture de l'écriture passe par un service de Google : les traits écrits lui sont envoyés.</span><button data-props="google-oui" class="on">Accepter</button><button data-props="google-non">Refuser</button>`)
       : typeof res === "string" ? `<span class="ch-props-att">${esc(res)}</span><button data-props="effacer" aria-label="Effacer l'écriture">${ic("x")}</button>`
       : res.length ? `${res.slice(0, 4).map((t, k) => `<button data-props="mot" data-t="${esc(t)}" class="${k ? "" : "on"}">${esc(t)}</button>`).join("")}<button data-props="effacer" aria-label="Effacer l'écriture" title="Effacer">${ic("x")}</button>`
       : `<span class="ch-props-att">Écriture non reconnue.</span><button data-props="effacer" aria-label="Effacer l'écriture">${ic("x")}</button>`;
@@ -536,6 +545,7 @@ export function cahier(el, ctx) {
     const b = e.target.closest("button"); if (!b || !el.contains(b)) return;
     const d = b.dataset, p = P();
     if (d.props === "mot") { const x = +propositions.dataset.x, y = +propositions.dataset.y, yb = +propositions.dataset.yb; propositions.remove(); propositions = null; manuscrit.charger(null); insererReconnu(d.t, x, y, yb); return; }
+    if (d.props === "google-oui" || d.props === "google-non") { accordEcritureGoogle(d.props === "google-oui"); propositions?.remove(); propositions = null; if (d.props === "google-oui") lancerReconnaissance(); else manuscrit.charger(null); return; }
     if (d.props === "effacer") { propositions?.remove(); propositions = null; manuscrit.charger(null); return; }
     if (!b.closest(".ch-menu")) return;
     if (d.p === "formes" && R.outil !== "forme") { R.outil = "forme"; appliquerOutil(); ouvrirPanneau("formes", el.querySelector('[data-p="formes"]')); return; }

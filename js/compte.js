@@ -33,7 +33,7 @@ export function messageErreur(e) {
   if (/rate limit|too many/i.test(m)) return "Trop d'essais. Réessaie dans quelques minutes.";
   if (/failed to fetch|network|load failed/i.test(m)) return "Pas de connexion internet. Réessaie quand tu es en ligne.";
   if (/LIAISON_utilise/.test(m)) return "Ce QR code a déjà servi. Affiche-en un nouveau sur l'autre appareil.";
-  if (/LIAISON_expire/.test(m)) return "Ce QR code a expiré (il dure 3 minutes). Affiche-en un nouveau sur l'autre appareil.";
+  if (/LIAISON_expire/.test(m)) return "Ce QR code a expiré (il dure 3 minutes) ou la connexion a été refusée. Affiche-en un nouveau sur l'autre appareil.";
   if (/LIAISON_|appairage|appairer/i.test(m)) return "La liaison par QR code ne répond pas pour l'instant. Affiche un nouveau code pour réessayer, ou connecte-toi avec ton e-mail et ton mot de passe.";
   if (/ADMIN_SEULEMENT/.test(m)) return "Réservé à l'administratrice.";
   if (/TROP_DE_PARTAGES/.test(m)) return "Tu as déjà 30 liens de partage actifs. Supprimes-en un pour en créer un nouveau.";
@@ -79,6 +79,21 @@ export async function changerMotDePasse(mdp) {
   const c = await client();
   verif(await c.auth.updateUser({ password: mdp }));
 }
+// Mot de passe oublié : e-mail avec un lien qui ramène dans l'app (Supabase ajoute #access_token=…&type=recovery).
+// L'adresse de l'app doit figurer dans les « Redirect URLs » d'Auth, et un SMTP doit être réglé pour écrire à tout le monde.
+export async function demanderNouveauMotDePasse(email) {
+  const c = await client();
+  verif(await c.auth.resetPasswordForEmail(String(email).trim(), { redirectTo: `${location.origin}${location.pathname}` }));
+}
+// Au démarrage : le lien de l'e-mail a-t-il ouvert l'app ? "recuperation" (session ouverte), "lien_expire", ou null.
+export async function retourLienMotDePasse() {
+  const h = new URLSearchParams(location.hash.replace(/^#\/?/, ""));
+  if (h.get("error_code") || (h.get("error") && h.get("error_description"))) return "lien_expire";
+  if (h.get("type") !== "recovery" || !h.get("access_token") || !h.get("refresh_token")) return null;
+  const c = await client();
+  verif(await c.auth.setSession({ access_token: h.get("access_token"), refresh_token: h.get("refresh_token") }));
+  return "recuperation";
+}
 export async function supprimerCompte() {
   const c = await client();
   verif(await c.rpc("supprimer_mon_compte"));
@@ -91,20 +106,44 @@ export async function signalerPresence(version) {
 
 // ---------- liaison d'appareils par QR code (supabase/appairage.sql + fonction Edge « appairer ») ----------
 // Code affiché par un appareil connecté : l'autre appareil le scanne et reçoit le compte.
-export async function creerCodeLiaison() { const c = await client(); return verif(await c.rpc("creer_appairage")); }
+// Avec confirmation : l'autre appareil devra être autorisé ici (supabase/liaison-confirmation.sql). Serveur pas encore à jour : sans.
+export async function creerCodeLiaison() {
+  const c = await client();
+  const r = await c.rpc("creer_appairage", { p_confirmer: true });
+  if (!r.error) return r.data;
+  return verif(await c.rpc("creer_appairage"));
+}
+// État d'un code affiché ici : { utilise, demande, appareil } ; null si le serveur n'a pas encore la confirmation.
+export async function etatCodeLiaison(code) {
+  const c = await client();
+  const r = await c.rpc("etat_appairage", { p_code: code });
+  if (r.error) return null;
+  return r.data;
+}
+export async function repondreCodeLiaison(code, ok) { const c = await client(); return verif(await c.rpc("repondre_appairage", { p_code: code, p_ok: !!ok })) === true; }
 // Code affiché par un appareil pas encore connecté : un appareil connecté le scanne et lui prête le compte.
 export async function approuverCodeLiaison(code) { const c = await client(); return verif(await c.rpc("approuver_appairage", { p_code: code })); }
 export async function codeLiaisonUtilise(code) { const c = await client(); return verif(await c.rpc("appairage_utilise", { p_code: code })) === true; }
 export const nouveauCodeLocal = () => [...crypto.getRandomValues(new Uint8Array(18))].map((b) => b.toString(16).padStart(2, "0")).join("");
 // Échange un code contre une session. Renvoie "ok", "attente" (pas encore approuvé) ou lève une erreur.
+// L'appareil qui scanne se présente (identifiant aléatoire gardé le temps du code, nom lisible) pour être autorisé.
+const demandeurs = new Map();
+const nomAppareil = () => {
+  const ua = navigator.userAgent;
+  const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? (/Mobile/.test(ua) ? "Téléphone Android" : "Tablette Android")
+    : /Windows/.test(ua) ? "Ordinateur Windows" : /Mac OS X/.test(ua) ? "Mac" : /CrOS/.test(ua) ? "Chromebook" : /Linux/.test(ua) ? "Ordinateur Linux" : "Appareil";
+  const nav = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "";
+  return nav ? `${os} · ${nav}` : os;
+};
 export async function utiliserCodeLiaison(code) {
   const c = await client();
-  const { data, error } = await c.functions.invoke("appairer", { body: { code } });
+  if (!demandeurs.has(code)) demandeurs.set(code, nouveauCodeLocal());
+  const { data, error } = await c.functions.invoke("appairer", { body: { code, demandeur: demandeurs.get(code), appareil: nomAppareil() } });
   if (error) {
     let corps = null; try { corps = await error.context?.json?.(); } catch {}
     throw new Error(corps?.erreur ? "LIAISON_" + corps.erreur : "LIAISON_INDISPONIBLE");
   }
-  if (data?.attente) return "attente";
+  if (data?.attente) return data.confirmation ? "confirmation" : "attente";
   if (data?.erreur) throw new Error("LIAISON_" + data.erreur);
   verif(await c.auth.verifyOtp({ token_hash: data.token_hash, type: "magiclink" }));
   return "ok";

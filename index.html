@@ -2,15 +2,16 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<!-- Politique de sécurité du contenu : seuls nos scripts s'exécutent, et l'app ne parle qu'aux services listés
+     (Supabase, reconnaissance d'écriture, IGN, Wikimédia). Ajouter ici tout nouveau service externe. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://upload.wikimedia.org https://commons.wikimedia.org; font-src 'self' data:; connect-src 'self' https://rvutzqjozduihiyvkhqr.supabase.co wss://rvutzqjozduihiyvkhqr.supabase.co https://inputtools.google.com https://data.geopf.fr https://fr.wikipedia.org https://commons.wikimedia.org https://upload.wikimedia.org; frame-src 'self' blob:; worker-src 'self' blob:; media-src 'self' data: blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fff7ef">
 <title>BagaSchool</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Nunito:wght@500;700;800;900&family=Playwrite+FR+Trad&display=swap">
+<link rel="stylesheet" href="css/polices.css">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/imprimer-mat.css">
 <link rel="stylesheet" href="css/barre.css">

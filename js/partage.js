@@ -272,7 +272,7 @@ export async function viewVoir(ctx, code) {
     <div class="sheet voir">
       <p class="voir-pour">${esc(POUR[d.pour] || "")}${d.nom || d.classe ? ` · ${[d.nom, d.classe].filter(Boolean).map(esc).join(" · ")}` : ""}</p>
       <h2>${esc(capit(fmtLong(d.date)))}</h2>
-      <div class="toolbar no-print"><button class="ghost" onclick="print()">${picto("printer")} Imprimer</button><button class="ghost" data-pdf="" title="Enregistrer en PDF">${picto("download")} PDF</button>${fin ? `<span class="hint">Lien valable jusqu'au ${esc(fin)}</span>` : ""}</div>
+      <div class="toolbar no-print"><button class="ghost" id="voirImprimer">${picto("printer")} Imprimer</button><button class="ghost" data-pdf="" title="Enregistrer en PDF">${picto("download")} PDF</button>${fin ? `<span class="hint">Lien valable jusqu'au ${esc(fin)}</span>` : ""}</div>
       ${d.consignesJour ? `<section class="voir-bloc voir-jour"><h3>${picto("pin")} Aujourd'hui</h3><p>${multi(d.consignesJour)}</p></section>` : ""}
       ${d.consignes ? `<section class="voir-bloc"><h3>${picto("clipboard-list")} Consignes de la classe</h3><p>${multi(d.consignes)}</p></section>` : ""}
       ${d.besoins?.length ? `<section class="voir-bloc voir-besoins"><h3>${picto("heart")} Élèves à besoins particuliers</h3><ul>${d.besoins.map((b) => `<li><b>${esc(b.prenom)}</b>${(b.dispositifs || []).map((x) => ` <span class="pt-dispo">${esc(x)}</span>`).join("")}${b.besoins ? ` : ${multi(b.besoins)}` : ""}</li>`).join("")}</ul></section>` : ""}
@@ -295,4 +295,5 @@ export async function viewVoir(ctx, code) {
       ${d.eleves?.length ? `<section class="voir-bloc"><h3>${picto("users")} La classe (${d.eleves.length})</h3><p class="voir-classe">${d.eleves.map(esc).join(" · ")}</p></section>` : ""}
       <p class="hint voir-pied">Partagé avec BagaSchool. Merci de ne pas transférer ce lien.</p>
     </div>`;
+  app.querySelector("#voirImprimer")?.addEventListener("click", () => print());
 }
