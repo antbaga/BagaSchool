@@ -546,16 +546,17 @@ function tirerConversions(niv, g, n) {
   }
   return out;
 }
-// Fiche imprimable (A4) : les conversions avec des lignes à compléter, puis le corrigé sur une deuxième page
-function ficheImprimable(fiche, titre, avecExpl) {
+// Fiche imprimable (A4) : les conversions avec des lignes à compléter, puis le corrigé sur une nouvelle feuille.
+// Blocs pour la fenêtre d'impression commune (imprimerDocument).
+function ficheBlocs(fiche, avecExpl, c) {
   const ligne = (x) => `${x.gauche}${x.droite ? "" : " ="} ${x.slots.map((s) => `<span class="mes-pr-trou"></span>${NB}${escM(s.u)}`).join(" ")}${x.droite || ""}`;
-  return `<section class="mes-pr-page"><h1>${picto("repeat")} Conversions</h1><p class="mes-pr-sous">${escM(titre)}</p>
-      <p class="mes-pr-nom"><span>Prénom${NB}:</span><i></i><span>Date${NB}:</span><i></i></p>
-      <ol class="mes-pr-liste">${fiche.map((x) => `<li>${ligne(x)}</li>`).join("")}</ol></section>
-    <section class="mes-pr-page mes-pr-corr"><h1>Corrigé</h1><p class="mes-pr-sous">${escM(titre)}</p>
-      <ol class="mes-pr-liste">${fiche.map((x) => `<li><b>${x.correction}</b>${avecExpl && x.expl ? `<small>${typo(x.expl)}</small>` : ""}</li>`).join("")}</ol></section>`;
+  return [
+    c.nom && `<p class="ep-nom"><span>Prénom${NB}:</span><span>Date${NB}:</span></p>`,
+    `<ol class="mes-pr-liste ep-coupe">${fiche.map((x) => `<li>${ligne(x)}</li>`).join("")}</ol>`,
+    c.corrige && `<section class="ep-sec ep-saut mes-pr-corr"><h2>Corrigé</h2><ol class="mes-pr-liste ep-coupe">${fiche.map((x) => `<li><b>${x.correction}</b>${avecExpl && x.expl ? `<small>${typo(x.expl)}</small>` : ""}</li>`).join("")}</ol></section>`,
+  ];
 }
-function conversions(el) {
+function conversions(el, ctx) {
   let niv = niveauJeux(), g = "melange", equipes = 1;
   let serie = [], pos = 0, saisies = [], slotActif = 0, etat = null, voirAide = false, resultats = [], scores = [0, 0], attente = null;
   // Mode « fiche » : plusieurs conversions à la fois, puis correction collective
@@ -668,15 +669,13 @@ function conversions(el) {
     revF[k] = true; corrPos = k; actif = null; aDefiler = true;
   };
   const imprimer = () => {
-    document.querySelector(".mes-print")?.remove();
-    const d = document.createElement("div");
-    d.className = "mes-print";
-    d.innerHTML = ficheImprimable(fiche, titreFiche(), rang(niv) >= 3);
-    document.body.append(d); document.body.classList.add("mes-imp");
-    const fin = () => { document.body.classList.remove("mes-imp"); d.remove(); window.removeEventListener("afterprint", fin); };
-    window.addEventListener("afterprint", fin);
-    window.print();
-    setTimeout(fin, 1500);
+    if (!ctx?.imprimerDocument) return;
+    ctx.imprimerDocument({
+      kind: "conversions", titre: "Imprimer la fiche", doc: "Conversions", sous: titreFiche(),
+      defauts: { o: "portrait", nom: true, corrige: true },
+      champs: [{ t: "bascules", label: "Imprimer", items: [["nom", "Ligne prénom et date"], ["corrige", "Le corrigé, sur une autre feuille"]] }],
+      blocs: (c) => ficheBlocs(fiche, rang(niv) >= 3, c),
+    });
   };
 
   // ---------- mode « Vrai ou faux » : une égalité à la fois (série de 10) ou une fiche ----------

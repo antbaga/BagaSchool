@@ -62,12 +62,22 @@ function construirePDF(images) {
 }
 
 // pages : éléments .page (même mis à l'échelle dans un aperçu : la transformation est ignorée).
+// Les dessins SVG colorés par des classes CSS (ex. lignage Seyès des frises) sortaient noirs : la copie
+// d'html-to-image perd ces règles. On écrit leurs couleurs calculées directement sur les éléments.
+function figerSvg(racine) {
+  for (const n of racine.querySelectorAll("svg *")) {
+    const s = getComputedStyle(n);
+    for (const k of ["fill", "stroke", "stroke-width", "opacity", "fill-opacity", "stroke-opacity", "stroke-dasharray"]) n.style.setProperty(k, s.getPropertyValue(k));
+  }
+  for (const n of racine.querySelectorAll("svg")) { const s = getComputedStyle(n); if (s.backgroundColor) n.style.backgroundColor = s.backgroundColor; }
+}
 export async function pagesEnPDF(pages, nomFichier, progres = () => {}) {
   const lib = await chargerHtmlToImage();
   const fontEmbedCSS = await polices(); // null : polices inaccessibles, police de secours
   const images = [];
   for (const [i, el] of [...pages].entries()) {
     progres(i, pages.length);
+    figerSvg(el);
     const l = el.offsetWidth, h = el.offsetHeight;
     const canvas = await lib.toCanvas(el, {
       pixelRatio: 3300 / Math.max(l, h), // ~280 ppp sur le grand côté d'une A4
