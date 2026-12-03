@@ -45,7 +45,7 @@ import { lancerVisite } from "./visite.js";
 import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.js";
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 
-export const VERSION = "0.70";
+export const VERSION = "0.71";
 
 // ---------- état ----------
 let state = {};
@@ -355,22 +355,62 @@ function imprimerEdt() {
   const affiches = state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"];
   const avecCours = JOURS.filter((d) => affiches.includes(d) || slots.some((s) => s.jour === d));
   const nivs = niveauxEdt(vu);
+  // Semaine proposée : celle en cours, la suivante à partir du samedi.
+  const auj = isoLocal(new Date()), lundi = addDays(lundiDe(auj), new Date().getDay() % 6 === 0 ? 7 : 0);
   ouvrirImpression({
     kind: mat ? "edtMat" : "edt", titre: "Imprimer l'emploi du temps",
-    defauts: { vue: mat ? "tableau" : "grille", titre: mat ? `Emploi du temps ${nivs.join("-")}`.trim() : "Emploi du temps", sous: [mat ? "" : nivs.join("-"), anneeScolaire()].filter(Boolean).join(" · "), horaires: true, duree: mat, precision: true, niveau: true, pauses: true, atsem: mat, orga: mat },
-    force: { jours: affiches.filter((d) => avecCours.includes(d)) },
-    nom: (c) => [c.titre || "Emploi du temps", c.sous].filter(Boolean).join(" - "),
+    defauts: { vue: mat ? "tableau" : "grille", titre: mat ? `Emploi du temps ${nivs.join("-")}`.trim() : "Emploi du temps", sous: [mat ? "" : nivs.join("-"), anneeScolaire()].filter(Boolean).join(" · "), horaires: true, duree: mat, precision: true, niveau: true, pauses: true, atsem: mat, orga: mat, journal: true, note: "" },
+    force: { jours: affiches.filter((d) => avecCours.includes(d)), quand: "type", semaine: lundi },
+    nom: (c) => [c.titre || "Emploi du temps", c.quand === "semaine" ? datesSemaine(c) : c.sous].filter(Boolean).join(" - "),
     champs: [
+      { t: "seg", k: "quand", label: "Quelle semaine ?", options: [["type", "Toute l'année"], ["semaine", picto("calendar-days") + " Une semaine précise"]] },
+      { t: "date", k: "semaine", label: "Semaine du", si: (c) => c.quand === "semaine" },
       { t: "texte", k: "titre", label: "Titre", placeholder: "Emploi du temps" },
       { t: "texte", k: "sous", label: "Sous-titre", placeholder: "ex. CE1-CE2 · Mme Martin · 2026-2027" },
       { t: "cases", k: "jours", label: "Jours", options: avecCours.map((d) => [d, d.slice(0, 3)]) },
       { t: "seg", k: "vue", label: "Présentation", options: [["tableau", picto("table") + " Tableau"], ["grille", picto("calendar-days") + " Grille horaire"], ["colonnes", picto("columns-3") + " Colonnes"]] },
-      { t: "bascules", label: "Afficher", items: [["horaires", "Horaires"], ["duree", "Durées"], ["precision", "Précisions (ex. Lecture)"], ["niveau", "Niveaux", () => nivs.length > 1], ["atsem", "ATSEM", () => mat], ["orga", "Organisation (groupes, ateliers)", () => mat], ["pauses", "Récréations et pauses"]] },
+      { t: "bascules", label: "Afficher", items: [["horaires", "Horaires"], ["duree", "Durées"], ["precision", "Précisions (ex. Lecture)"], ["journal", "Contenu du cahier journal de la semaine", (c) => c.quand === "semaine"], ["niveau", "Niveaux", () => nivs.length > 1], ["atsem", "ATSEM", () => mat], ["orga", "Organisation (groupes, ateliers)", () => mat], ["pauses", "Récréations et pauses"]] },
+      { t: "texte", k: "note", label: "Note en bas de page", placeholder: "ex. Horaires de récréation à confirmer" },
     ],
-    feuille: (c) => ({ classe: "ep-edt", tete: `<h1>${esc(c.titre)}</h1>${c.sous ? `<p>${esc(c.sous)}</p>` : ""}`, blocs: [edtImprimable(c, slots)] }),
+    feuille: (c) => {
+      const sem = c.quand === "semaine" && c.semaine ? semaineEdt(c, vu) : null;
+      const sous = [c.sous, sem && datesSemaine(c)].filter(Boolean);
+      return { classe: "ep-edt", tete: `<h1>${esc(c.titre)}</h1>${sous.map((t) => `<p>${esc(t)}</p>`).join("")}`,
+        // Un seul bloc qui n'est jamais coupé : l'emploi du temps tient sur une feuille, le texte rétrécit s'il le faut.
+        blocs: [`<div class="ep-entier ep-edtbloc">${edtImprimable(c, sem ? sem.slots : slots, sem?.entete)}${c.note?.trim() ? `<p class="ep-pied">${esc(c.note.trim())}</p>` : ""}</div>`] };
+    },
   });
 }
-function edtImprimable(c, tous = slotsEdt(edtAffiche().id)) {
+// Semaine datée : jours choisis de la semaine du lundi de c.semaine. Les jours adaptés du cahier journal gardent
+// leurs horaires ; la précision d'un créneau devient la fiche ou la première ligne du contenu de ce jour-là.
+const datesEdt = (c) => { const l = lundiDe(c.semaine); return JOURS.filter((d) => (c.jours ?? []).includes(d)).map((d) => [d, addDays(l, JOURS.indexOf(d))]); };
+function datesSemaine(c) {
+  const L = datesEdt(c); if (!L.length) return "";
+  const f = (x, o) => new Date(x + "T12:00").toLocaleDateString("fr-FR", o).replace(/^1 /, "1er ");
+  const a = L[0][1], b = L[L.length - 1][1];
+  if (a === b) return capit(f(a, { weekday: "long", day: "numeric", month: "long", year: "numeric" }));
+  const memeAn = a.slice(0, 4) === b.slice(0, 4), memeMois = a.slice(0, 7) === b.slice(0, 7);
+  return `Du ${f(a, memeMois ? { day: "numeric" } : memeAn ? { day: "numeric", month: "long" } : { day: "numeric", month: "long", year: "numeric" })} au ${f(b, { day: "numeric", month: "long", year: "numeric" })}`;
+}
+function semaineEdt(c, vu) {
+  const enCours = vu.id === edtActif().id, slots = [], entete = {};
+  for (const [d, date] of datesEdt(c)) {
+    entete[d] = `${d} ${new Date(date + "T12:00").getDate()}`;
+    const J = state.journal[date], st = statutJour(date);
+    if (st && st.type !== "weekend" && !J?.slots) { slots.push({ id: "ferie-" + d, jour: d, ferie: st.nom, discipline: st.nom, couleur: "#e5e5e5" }); continue; }
+    for (const s of enCours ? creneauxDuJour(date) : slotsEdt(vu.id).filter((x) => x.jour === d)) {
+      const k = enCours && c.journal ? J?.creneaux?.[s.id] : null, f = k?.ficheId && state.fiches.find((y) => y.id === k.ficheId);
+      const detail = f?.titre || k?.notes?.trim().split("\n")[0];
+      slots.push({ ...s, jour: d, ...(detail ? { libelle: detail } : {}) });
+    }
+  }
+  // Un jour férié ou de vacances occupe toute la hauteur de sa colonne.
+  const vrais = slots.filter((s) => !s.ferie);
+  const t0 = vrais.length ? vrais.map((s) => s.debut).sort()[0] : "08:30", t1 = vrais.length ? vrais.map((s) => s.fin).sort().pop() : "16:30";
+  for (const s of slots) if (s.ferie) Object.assign(s, { debut: t0, fin: t1 });
+  return { slots, entete: (d) => entete[d] ?? d };
+}
+function edtImprimable(c, tous = slotsEdt(edtAffiche().id), entete = (d) => d) {
   const jours = JOURS.filter((d) => (c.jours ?? []).includes(d));
   if (!jours.length) return `<p class="hint">Coche au moins un jour.</p>`;
   const garder = (s) => jours.includes(s.jour) && (c.pauses || disciplineDe(s) !== "pause");
@@ -384,9 +424,9 @@ function edtImprimable(c, tous = slotsEdt(edtAffiche().id)) {
     return `${t ? `<div class="ep-t">${t}</div>` : ""}<div class="ep-l">${nom}</div>${c.precision && s.libelle ? `<div class="ep-p">${esc(s.libelle)}</div>` : ""}${extras(s) ? `<div>${extras(s)}</div>` : ""}`;
   };
   const fond = (s) => `--c:${s.couleur || "#e5e5e5"}`;
-  if (c.vue === "tableau") return edtTableau(slots, jours, c, extras);
+  if (c.vue === "tableau") return edtTableau(slots, jours, c, extras, entete);
   if (c.vue === "colonnes") {
-    return `<div class="ep-cols" style="--n:${jours.length}">${jours.map((d) => `<section><h2>${d}</h2>${enParallele(slots.filter((s) => s.jour === d)).map((g) =>
+    return `<div class="ep-cols" style="--n:${jours.length}">${jours.map((d) => `<section><h2>${esc(entete(d))}</h2>${enParallele(slots.filter((s) => s.jour === d)).map((g) =>
       `<div class="ep-par">${g.map((s) => `<div class="ep-slot" style="${fond(s)}">${contenu(s, false)}</div>`).join("")}</div>`).join("")}</section>`).join("")}</div>`;
   }
   const t0 = Math.floor(Math.min(...slots.map((s) => hm2min(s.debut))) / 15) * 15;
@@ -400,14 +440,14 @@ function edtImprimable(c, tous = slotsEdt(edtAffiche().id)) {
     return `<div class="ep-slot${court ? " court" : ""}" style="${fond(s)};top:${pc(hm2min(s.debut))}%;height:${(dur / tot) * 100}%;left:${(k / g.length) * 100}%;width:${100 / g.length}%">${contenu(s, court)}</div>`;
   })).join("");
   return `<div class="ep-grille" style="--n:${jours.length}">
-    <div class="ep-jours"><span></span>${jours.map((d) => `<h2>${d}</h2>`).join("")}</div>
+    <div class="ep-jours"><span></span>${jours.map((d) => `<h2>${esc(entete(d))}</h2>`).join("")}</div>
     <div class="ep-zone"><div class="ep-heures">${heures}</div>${jours.map((d) => `<div class="ep-jour">${lignes}${col(d)}</div>`).join("")}</div>
   </div>`;
 }
 // Tableau à lignes horaires, comme les emplois du temps affichés en classe : un moment identique
 // plusieurs jours de suite (accueil, récréation…) ne fait qu'une case qui traverse les colonnes.
 const hTab = (m) => `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, "0") : ""}`;
-function edtTableau(slots, jours, c, extras) {
+function edtTableau(slots, jours, c, extras, entete = (d) => d) {
   const bornes = [...new Set(slots.flatMap((s) => [hm2min(s.debut), hm2min(s.fin)]))].sort((a, b) => a - b);
   const R = bornes.length - 1;
   // Par jour : les groupes de créneaux (deux niveaux en parallèle = un groupe), avec leur ligne de départ et leur hauteur.
@@ -425,7 +465,7 @@ function edtTableau(slots, jours, c, extras) {
   const cellule = (x, span) => {
     const un = x.g.length === 1, s0 = x.g[0];
     const dur = c.duree && un ? ` <span class="ep-dur">${dureeTxt(s0.debut, s0.fin)}</span>` : "";
-    const corps = x.g.map((s) => `<div class="ep-tc"><b>${esc(s.discipline || "")}</b>${c.niveau && s.niveau ? ` <span class="ep-niv">${esc(s.niveau)}</span>` : ""}${c.precision && s.libelle ? `<span class="ep-p"> : ${esc(s.libelle)}</span>` : ""}${!un && c.duree ? ` <span class="ep-dur">${dureeTxt(s.debut, s.fin)}</span>` : ""}${extras(s) ? ` ${extras(s)}` : ""}</div>`).join("");
+    const corps = x.g.map((s) => `<div class="ep-tc"><b>${esc(s.discipline || "")}</b>${c.niveau && s.niveau ? ` <span class="ep-niv">${esc(s.niveau)}</span>` : ""}${c.precision && s.libelle ? `<span class="ep-p">${esc(s.libelle)}</span>` : ""}${!un && c.duree ? ` <span class="ep-dur">${dureeTxt(s.debut, s.fin)}</span>` : ""}${extras(s) ? ` ${extras(s)}` : ""}</div>`).join("");
     return `<td rowspan="${x.n}" colspan="${span}" style="--c:${s0.couleur || "#fff"}"${x.g.length > 1 ? ` class="ep-tpar"` : ""}>${corps}${dur}</td>`;
   };
   let html = "";
@@ -441,7 +481,7 @@ function edtTableau(slots, jours, c, extras) {
     }
     html += `<tr>${tr}</tr>`;
   }
-  return `<table class="ep-tableau"><thead><tr>${c.horaires ? `<th>Horaires</th>` : ""}${jours.map((d) => `<th>${d}</th>`).join("")}</tr></thead><tbody>${html}</tbody></table>`;
+  return `<table class="ep-tableau"><thead><tr>${c.horaires ? `<th>Horaires</th>` : ""}${jours.map((d) => `<th>${esc(entete(d))}</th>`).join("")}</tr></thead><tbody>${html}</tbody></table>`;
 }
 // ---------- maternelle : repères du programme dans l'emploi du temps ----------
 // Pas d'horaire par domaine en maternelle : on vérifie ce que le programme demande chaque jour ou chaque semaine,
@@ -1322,6 +1362,7 @@ function ouvrirImpression(cfg) {
     const tete = `<span class="field-label">${f.label}</span>`;
     if (f.t === "seg") return `<div class="field">${tete}${seg(f.k, f.options)}</div>`;
     if (f.t === "texte") return `<label class="field imp-txt">${tete}<input data-t="${f.k}" value="${esc(c[f.k] ?? "")}" placeholder="${esc(f.placeholder ?? "")}"></label>`;
+    if (f.t === "date") return `<label class="field imp-txt">${tete}<input type="date" data-t="${f.k}" value="${esc(c[f.k] ?? "")}"></label>`;
     if (f.t === "cases") return `<div class="field">${tete}<div class="days-pick imp-cases">${f.options.map(([v, l]) => `<label><input type="checkbox" data-c="${f.k}" value="${esc(v)}" ${(c[f.k] ?? []).includes(v) ? "checked" : ""}> ${l}</label>`).join("")}</div></div>`;
     if (f.t === "bascules") return `<div class="field">${tete}<div class="imp-bascules">${f.items.filter((x) => !x[2] || x[2](c)).map(([k, l]) => `<label class="check"><input type="checkbox" data-b="${k}" ${c[k] ? "checked" : ""}> ${l}</label>`).join("")}</div></div>`;
     return "";
@@ -1377,6 +1418,7 @@ function ouvrirImpression(cfg) {
 // Un bloc trop long pour le reste de la feuille est coupé s'il le peut : lignes d'un tableau (l'en-tête est
 // répété, le pied de tableau reste à la fin) ou enfants d'un élément .ep-coupe ; la suite porte la classe ep-suite.
 // Un bloc .ep-saut commence toujours une nouvelle feuille (ex. une fiche par élève).
+// Un bloc .ep-entier n'est jamais coupé (ex. l'emploi du temps sur une feuille) : seule la taille du texte baisse.
 function composerFeuilles(ap, { tete = "", blocs = [], classe = "", style = "" }, c) {
   const pays = c.o === "paysage", pw = (pays ? 297 : 210) * MM;
   ap.innerHTML = "";
@@ -1397,7 +1439,7 @@ function composerFeuilles(ap, { tete = "", blocs = [], classe = "", style = "" }
     let b = corps.lastElementChild; if (!b) continue;
     if (b.classList.contains("ep-saut") && corps.children.length > 1) { corps = nouvelle(); corps.append(b); }
     for (let garde = 0; deborde(corps) && garde < 200; garde++) {
-      const z = zone(b), seul = corps.children.length === 1;
+      const z = b.classList.contains("ep-entier") ? null : zone(b), seul = corps.children.length === 1;
       if (!z || z.children.length < 2) { if (seul) break; corps = nouvelle(); corps.append(b); continue; }
       const suite = b.cloneNode(true), zs = zone(suite);
       zs.replaceChildren();
