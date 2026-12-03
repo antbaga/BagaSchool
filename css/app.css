@@ -1860,3 +1860,11 @@ body.projection .ec-space{max-height:calc(100vh - 120px)}
 .atp-groupes ul{margin:0;padding-left:4mm}
 .ep-sobre .atp-bande,.ep-sobre .atp-rot td,.ep-sobre .atp-rot tbody th{background:#fff}
 .ep-sobre .atp-carte{border-color:#888}
+/* v0.68 : transfert entre appareils (Réglages) */
+.imp-choix{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+@media (max-width:620px){.imp-choix{grid-template-columns:1fr}}
+.etapes-transfert{margin:6px 0 8px;padding-left:22px;line-height:1.5}
+.etapes-transfert li{margin:4px 0}
+.sheet button.link{background:none;border:0;padding:0 2px;min-height:0;color:var(--primary);cursor:pointer;font:inherit;font-weight:800;display:inline-flex;align-items:center;gap:4px}
+.sheet button.link .pi{width:16px;height:16px}
+.colle>label.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;margin:0}

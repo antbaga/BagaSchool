@@ -131,7 +131,7 @@ ${texte()?.perso ? `<button class="pill" id="fluModif">Modifier</button>` : ""}<
     const sel = eleveId ? eleves().filter((e) => e.id === eleveId) : eleves();
     if (!eleves().length) return `<p class="hint">Ajoute tes élèves dans <a href="#/classe">Mes élèves</a> pour garder leurs résultats.</p>`;
     return `<div class="flu-histo">
-      <p class="hint">Les résultats sont inclus dans l'export de sauvegarde et, avec un compte, synchronisés entre tes appareils.</p>
+      <p class="hint">Les résultats restent sur cet appareil et sont inclus dans l'export de tes données.</p>
       <table class="flu-table"><thead><tr><th>Élève</th><th>Dernier</th><th>Évolution</th><th>Détail</th></tr></thead><tbody>
       ${sel.map((e) => {
         const rs = recs.filter((r) => r.eleveId === e.id).sort((a, b) => a.date.localeCompare(b.date));
