@@ -15,6 +15,8 @@
 .el-outils{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .el-ou{background:#fff;box-shadow:0 3px 0 #e6dccd;border-radius:14px;min-width:46px;min-height:46px;font-size:17px}
 .el-ou.on{background:#ffd0d6;box-shadow:0 3px 0 #e0556a}
+.colle>.el-ou{box-shadow:0 3px 0 #e6dccd}.colle>.el-ou+.el-ou:not(.on){box-shadow:inset 1px 0 0 #e6dccd,0 3px 0 #e6dccd}.colle>.el-ou.on{box-shadow:0 3px 0 #e0556a}
+.el-defi-bar.colle{display:flex;justify-content:center}
 .el-defi-bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .el-defi-bar[hidden],.el-consigne[hidden]{display:none}
 .el-defi-bar .big-btn{font-size:18px;min-height:48px;padding:10px 22px}

@@ -345,8 +345,8 @@ function express(el) {
     let tete = `<div class="tool-top wrap">${segNiveau(niv)}<div class="seg cj-jeux">${JEUX.map((j) => `<button data-jeu="${j.id}" class="${jeu === j.id ? "on" : ""}">${j.icone} ${j.nom}</button>`).join("")}</div></div>`;
     if (jeu === "course") {
       tete += `<div class="tool-top wrap cj-filtres">
-      ${td.length > 1 ? `<span class="cj-lab">Temps</span>${td.map((t) => `<button class="pill ${temps.has(t) ? "on" : ""}" data-t="${t}">${TEMPS[t]}</button>`).join("")}` : `<span class="cj-lab">Temps : ${TEMPS[td[0]]}</span>`}
-      ${fd.length > 1 ? `<span class="cj-lab">Verbes</span>${fd.map((g) => `<button class="pill ${familles.has(g) ? "on" : ""}" data-g="${g}">${FAMILLES[g]}</button>`).join("")}` : ""}</div>`;
+      ${td.length > 1 ? `<span class="cj-lab">Temps</span><span class="colle">${td.map((t) => `<button class="pill ${temps.has(t) ? "on" : ""}" data-t="${t}">${TEMPS[t]}</button>`).join("")}</span>` : `<span class="cj-lab">Temps : ${TEMPS[td[0]]}</span>`}
+      ${fd.length > 1 ? `<span class="cj-lab">Verbes</span><span class="colle">${fd.map((g) => `<button class="pill ${familles.has(g) ? "on" : ""}" data-g="${g}">${FAMILLES[g]}</button>`).join("")}</span>` : ""}</div>`;
       return renderCourse(tete);
     }
     if (jeu === "temps" && td.length < 2) {
@@ -354,8 +354,8 @@ function express(el) {
       return;
     }
     tete += `<div class="tool-top wrap cj-filtres">
-      ${td.length > 1 ? `<span class="cj-lab">Temps</span>${td.map((t) => `<button class="pill ${temps.has(t) ? "on" : ""}" data-t="${t}">${TEMPS[t]}</button>`).join("")}` : `<span class="cj-lab">Temps : ${TEMPS[td[0]]}</span>`}
-      ${fd.length > 1 ? `<span class="cj-lab">Verbes</span>${fd.map((g) => `<button class="pill ${familles.has(g) ? "on" : ""}" data-g="${g}">${FAMILLES[g]}</button>`).join("")}` : ""}
+      ${td.length > 1 ? `<span class="cj-lab">Temps</span><span class="colle">${td.map((t) => `<button class="pill ${temps.has(t) ? "on" : ""}" data-t="${t}">${TEMPS[t]}</button>`).join("")}</span>` : `<span class="cj-lab">Temps : ${TEMPS[td[0]]}</span>`}
+      ${fd.length > 1 ? `<span class="cj-lab">Verbes</span><span class="colle">${fd.map((g) => `<button class="pill ${familles.has(g) ? "on" : ""}" data-g="${g}">${FAMILLES[g]}</button>`).join("")}</span>` : ""}
       <button class="pill" id="go">${picto("shuffle")} Nouvelle série</button></div>`;
     if (!serie.length) { el.innerHTML = tete + `<div class="tool-center"><p class="cj-vide">Choisis au moins un temps et une famille de verbes${jeu === "temps" ? " (le jeu compare au moins deux temps)" : ""}.</p></div>`; return; }
     if (fini) {

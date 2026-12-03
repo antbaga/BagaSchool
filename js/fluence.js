@@ -96,15 +96,12 @@ function fluence(el, ctx) {
     </div>
     <div class="tool-top wrap flu-opts">
       <div class="seg" role="group" aria-label="Durée">${[60, 120].map((d) => `<button data-duree="${d}" class="${opts.duree === d ? "on" : ""}">${d / 60} min</button>`).join("")}</div>
-      <button class="pill ${opts.chrono ? "on" : ""}" id="fluChr" title="Afficher le temps restant">${picto("timer")} Chrono visible</button>
+      <span class="colle"><button class="pill ${opts.chrono ? "on" : ""}" id="fluChr" title="Afficher le temps restant">${picto("timer")} Chrono visible</button>
       <button class="pill ${opts.discret ? "on" : ""}" id="fluDis" title="Erreurs marquées par un simple point, moins visibles pour l'élève">${picto("eye-off")} Marques discrètes</button>
-      <button class="pill ${opts.reperes ? "on" : ""}" id="fluRep" title="Numéros tous les 10 mots">${picto("list-ordered")} Repères</button>
-      <button class="pill" id="fluMoins" aria-label="Texte plus petit">A−</button><button class="pill" id="fluPlus" aria-label="Texte plus grand">A+</button>
-      ${mots() ? `<button class="pill" id="fluMel" title="Changer l'ordre des mots">${picto("shuffle")} Mélanger</button>` : ""}
-      <button class="pill" id="fluNouv">${picto("pencil")} ${mots() ? "Ma liste" : "Mon texte"}</button>
-      ${texte()?.perso ? `<button class="pill" id="fluModif">Modifier</button>` : ""}
-      <button class="pill" id="fluImpr">${picto("printer")} Imprimer</button>
-      <button class="pill" id="fluHisto">${picto("trending-up")} Historique</button>
+      <button class="pill ${opts.reperes ? "on" : ""}" id="fluRep" title="Numéros tous les 10 mots">${picto("list-ordered")} Repères</button></span>
+      <span class="colle"><button class="pill" id="fluMoins" aria-label="Texte plus petit">A−</button><button class="pill" id="fluPlus" aria-label="Texte plus grand">A+</button></span>
+      <span class="colle">${mots() ? `<button class="pill" id="fluMel" title="Changer l'ordre des mots">${picto("shuffle")} Mélanger</button>` : ""}<button class="pill" id="fluNouv">${picto("pencil")} ${mots() ? "Ma liste" : "Mon texte"}</button>
+${texte()?.perso ? `<button class="pill" id="fluModif">Modifier</button>` : ""}<button class="pill" id="fluImpr">${picto("printer")} Imprimer</button><button class="pill" id="fluHisto">${picto("trending-up")} Historique</button></span>
     </div>`;
 
   const barreAction = () => {
@@ -122,9 +119,9 @@ function fluence(el, ctx) {
       <div class="flu-score"><b>${s.mclm}</b><span>mots correctement lus par minute</span></div>
       <div class="flu-stats"><span>${picto("book-open")} ${s.lus} mots lus</span><span>${picto("x")} ${s.err} erreur(s)</span><span>${picto("target")} ${s.precision} % de mots justes</span><span>${picto("timer")} ${Math.round(ecoule)} s</span></div>
       ${texte()?.liste ? `${ecoule < 20 ? `<p class="hint">${picto("triangle-alert")} Lecture de moins de 20 secondes : le score ramené à une minute est peu fiable.</p>` : ""}<p class="hint flu-src">Pas de repère officiel intégré pour les listes de mots (les repères portent sur la lecture d'un texte) : compare surtout l'élève à lui-même, dans l'historique.</p>` : repereHTML(s.mclm)}
-      <div class="pills rc-keep">
+      <div class="pills separes rc-keep">
         ${e ? (enregistre ? `<span class="banner ok">Enregistré pour ${esc(e.prenom)} ✓</span>` : `<button class="big-btn" id="fluSave">${picto("save")} Enregistrer pour ${esc(e.prenom)}</button>`) : eleves().length ? `<span class="hint">Choisis un élève en haut pour garder ce résultat.</span>` : ""}
-        <button class="pill" id="fluVoir">Revoir ${texte()?.liste ? "la liste" : "le texte"}</button><button class="pill" id="fluRaz">Nouvelle lecture</button>
+        <span class="colle"><button class="pill" id="fluVoir">Revoir ${texte()?.liste ? "la liste" : "le texte"}</button><button class="pill" id="fluRaz">Nouvelle lecture</button></span>
       </div></div>`;
   };
 
@@ -155,7 +152,7 @@ function fluence(el, ctx) {
       <label>Titre<input id="fluT" value="${esc(edition?.titre ?? "")}" placeholder="${mots() ? "ex. Mots de la semaine" : "ex. Texte Eduscol, période 2"}"></label>
       <label>${mots() ? "Mots (séparés par des espaces ou un par ligne)" : "Texte (colle ou tape le texte que l'élève lira)"}<textarea id="fluX" rows="10">${esc(edition?.texte ?? "")}</textarea></label>
       <p class="hint" id="fluNb"></p>
-      <div class="pills"><button class="big-btn" id="fluEnr">Enregistrer pour le ${niv}</button><button class="pill" id="fluAnn">Annuler</button>${edition?.id ? `<button class="pill" id="fluSuppr">Supprimer</button>` : ""}</div>
+      <div class="pills separes"><button class="big-btn" id="fluEnr">Enregistrer pour le ${niv}</button><button class="pill" id="fluAnn">Annuler</button>${edition?.id ? `<button class="pill" id="fluSuppr">Supprimer</button>` : ""}</div>
     </div>`;
 
   const render = () => {

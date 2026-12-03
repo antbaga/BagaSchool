@@ -32,9 +32,9 @@ function minuteur(el) {
     <div class="tool-center">
       <div class="ring-wrap"><svg viewBox="0 0 200 200" class="ring"><circle cx="100" cy="100" r="88" class="ring-bg"/><circle cx="100" cy="100" r="88" class="ring-fg" id="rf"/></svg>
         <div class="ring-time" id="rt"></div></div>
-      <div class="pills">${[1, 2, 3, 5, 10, 15, 20].map((m) => `<button class="pill" data-m="${m}">${m} min</button>`).join("")}</div>
-      <div class="pills"><button class="pill" data-add="-60">− 1 min</button><button class="pill" data-add="-10">− 10 s</button><button class="pill" data-add="10">+ 10 s</button><button class="pill" data-add="60">+ 1 min</button></div>
-      <div class="pills"><button class="big-btn" id="go">${picto("play")} Démarrer</button><button class="big-btn soft" id="rs">${picto("rotate-ccw")}</button></div>
+      <div class="pills colle">${[1, 2, 3, 5, 10, 15, 20].map((m) => `<button class="pill" data-m="${m}">${m} min</button>`).join("")}</div>
+      <div class="pills colle"><button class="pill" data-add="-60">− 1 min</button><button class="pill" data-add="-10">− 10 s</button><button class="pill" data-add="10">+ 10 s</button><button class="pill" data-add="60">+ 1 min</button></div>
+      <div class="pills colle"><button class="big-btn" id="go">${picto("play")} Démarrer</button><button class="big-btn soft" id="rs">${picto("rotate-ccw")}</button></div>
     </div>`;
   const C = 2 * Math.PI * 88, rf = el.querySelector("#rf"), rt = el.querySelector("#rt"), go = el.querySelector("#go");
   rf.style.strokeDasharray = C;
@@ -299,9 +299,9 @@ function calcul(el) {
   const centreSerie = () => {
     const tot = duree * 1000, reste = Math.max(0, Math.ceil((tot - ecoule()) / 1000));
     const corr = `<ol class="cm-liste ${voirRep ? "rep" : ""}">${serie.map((x) => `<li>${ecrire(x, voirRep)}</li>`).join("")}</ol>`;
-    if (fini) return `<div class="cm-fin"><h3>${picto("alarm-clock")} Temps écoulé !</h3>${corr}<div class="pills"><button class="big-btn soft" id="cmRep">${voirRep ? "" + picto("eye-off") + " Cacher les réponses" : "" + picto("eye") + " Correction"}</button><button class="big-btn" id="cmGo">${picto("rotate-cw")} Nouvelle série</button></div></div>`;
+    if (fini) return `<div class="cm-fin"><h3>${picto("alarm-clock")} Temps écoulé !</h3>${corr}<div class="pills colle"><button class="big-btn soft" id="cmRep">${voirRep ? "" + picto("eye-off") + " Cacher les réponses" : "" + picto("eye") + " Correction"}</button><button class="big-btn" id="cmGo">${picto("rotate-cw")} Nouvelle série</button></div></div>`;
     if (pos < 0) return `<div class="cm-pret"><p class="muted">${aff === "defile" ? `${nb} calculs défilent tout seuls, un toutes les ${(Math.round(duree / nb * 10) / 10).toLocaleString("fr-FR")} s. Les élèves écrivent les réponses sur leur ardoise ou leur cahier.` : `${nb} calculs affichés d'un coup, ${fmtT(duree)} pour tout faire.`}</p><button class="big-btn" id="cmGo">${picto("play")} Démarrer</button></div>`;
-    const barre = `<div class="cm-chrono"><div class="cm-bar"><i style="width:${100 - (ecoule() / tot) * 100}%"></i></div><span class="cm-temps">${fmtT(reste)}</span><button class="pill" id="cmPause">${pause ? "" + picto("play") + " Reprendre" : "" + picto("pause") + " Pause"}</button><button class="pill" id="cmStop">${picto("square")} Arrêter</button></div>`;
+    const barre = `<div class="cm-chrono"><div class="cm-bar"><i style="width:${100 - (ecoule() / tot) * 100}%"></i></div><span class="cm-temps">${fmtT(reste)}</span><span class="colle"><button class="pill" id="cmPause">${pause ? "" + picto("play") + " Reprendre" : "" + picto("pause") + " Pause"}</button><button class="pill" id="cmStop">${picto("square")} Arrêter</button></span></div>`;
     if (aff === "defile") { const x = serie[pos]; return `${barre}<p class="muted">Calcul ${pos + 1} / ${nb}</p><div class="calc-q">${ecrire(x, false).replace(/<span class="calc-r hide">\?<\/span>/, "…")}</div><div class="cm-defile-bar"><i></i></div>`; }
     return `<div class="cm-tab-wrap">${barre}<ol class="cm-liste cm-grille">${serie.map((x) => `<li>${ecrire(x, false).replace(/<span class="calc-r hide">\?<\/span>/, '<span class="cm-trou"></span>')}</li>`).join("")}</ol></div>`;
   };
@@ -315,15 +315,15 @@ function calcul(el) {
         <div class="seg"><button data-mode="niveau" class="${mode === "niveau" ? "on" : ""}">Par niveau</button><button data-mode="libre" class="${mode === "libre" ? "on" : ""}">Libre</button></div>
         ${mode === "niveau" ? `
         <div class="seg">${Object.keys(CM_NIV).map((n) => `<button data-niv="${n}" class="${niv === n ? "on" : ""}">${n}</button>`).join("")}</div>
-        <div class="tables">${CM_NIV[niv].map((k) => `<button class="mini ${types.has(k) ? "on" : ""}" data-ty="${k}">${CM_TYPES[k][0]}</button>`).join("")}</div>` : `
+        <div class="tables"><span class="colle">${CM_NIV[niv].map((k) => `<button class="mini ${types.has(k) ? "on" : ""}" data-ty="${k}">${CM_TYPES[k][0]}</button>`).join("")}</span></div>` : `
         <div class="seg">${Object.entries(OPS).map(([k, v]) => `<button class="${ops.has(k) ? "on" : ""}" data-op="${k}" title="${v}">${k}</button>`).join("")}</div>
         ${ops.has("+") || ops.has("−") ? `<label class="inline">Jusqu'à <select id="mx">${[10, 20, 50, 100, 1000].map((m) => `<option ${m === max ? "selected" : ""}>${m}</option>`).join("")}</select></label>` : ""}
-        ${ops.has("×") || ops.has("÷") ? `<div class="tables">Tables : ${[2, 3, 4, 5, 6, 7, 8, 9, 10].map((t) => `<button class="mini ${tables.includes(t) ? "on" : ""}" data-t="${t}">${t}</button>`).join("")}</div>` : ""}`}
+        ${ops.has("×") || ops.has("÷") ? `<div class="tables">Tables : <span class="colle">${[2, 3, 4, 5, 6, 7, 8, 9, 10].map((t) => `<button class="mini ${tables.includes(t) ? "on" : ""}" data-t="${t}">${t}</button>`).join("")}</span></div>` : ""}`}
       </div>
       ${aff === "un" ? `<div class="tool-center">
         ${q && q.k ? `<p class="muted">${CM_TYPES[q.k][0]}</p>` : ""}
         <div class="calc-q">${question()}</div>
-        <div class="pills"><button class="big-btn soft" id="sh" ${q ? "" : "disabled"}>${picto("eye")} Réponse</button><button class="big-btn" id="nx">Suivant ${picto("arrow-right")}</button></div>
+        <div class="pills colle"><button class="big-btn soft" id="sh" ${q ? "" : "disabled"}>${picto("eye")} Réponse</button><button class="big-btn" id="nx">Suivant ${picto("arrow-right")}</button></div>
       </div>` : `<div class="tool-center cm-serie cm-${aff}">${centreSerie()}</div>`}`;
   };
   render();
@@ -361,7 +361,7 @@ function cadre(el) {
       <div class="tool-top">
         <div class="seg"><button class="${frames === 1 ? "on" : ""}" data-f="1">1 cadre</button><button class="${frames === 2 ? "on" : ""}" data-f="2">2 cadres</button></div>
         <div class="seg"><button class="${color === 1 ? "on" : ""}" data-c="1"><span class="dot c1"></span> Rouge</button><button class="${color === 2 ? "on" : ""}" data-c="2"><span class="dot c2"></span> Bleu</button></div>
-        <button class="pill" id="cnt">${showCount ? "Masquer" : "Afficher"} le nombre</button><button class="pill" id="clr">Vider</button>
+        <span class="colle"><button class="pill" id="cnt">${showCount ? "Masquer" : "Afficher"} le nombre</button><button class="pill" id="clr">Vider</button></span>
       </div>
       <div class="tool-center">
         ${Array.from({ length: frames }, (_, f) => `<div class="tenframe">${cells.slice(f * 10, f * 10 + 10).map((v, i) => `<button class="cell" data-i="${f * 10 + i}">${v ? `<span class="dot c${v}"></span>` : ""}</button>`).join("")}</div>`).join("")}
@@ -392,7 +392,7 @@ function droite(el) {
         <label class="inline">De <input type="number" id="fr" value="${from}"></label>
         <label class="inline">à <input type="number" id="to" value="${to}"></label>
         <label class="inline">pas de <input type="number" id="st" value="${step}" step="any" min="0"></label>
-        <button class="pill" id="hd">${hidden ? "Afficher" : "Masquer"} les nombres</button><button class="pill" id="clr">Effacer les repères</button>
+        <span class="colle"><button class="pill" id="hd">${hidden ? "Afficher" : "Masquer"} les nombres</button><button class="pill" id="clr">Effacer les repères</button></span>
       </div>
       <div class="tool-center">
         ${ok ? `<div class="nline" style="--n:${n}">
@@ -426,7 +426,7 @@ function fractions(el) {
   let dens = [1, 2, 3, 4, 6, 8], filled = new Set();
   const render = () => {
     el.innerHTML = `
-      <div class="tool-top wrap"><div class="tables">Barres : ${[1, 2, 3, 4, 5, 6, 8, 10, 12].map((d) => `<button class="mini ${dens.includes(d) ? "on" : ""}" data-d="${d}">${d === 1 ? "1" : "1/" + d}</button>`).join("")}</div><button class="pill" id="clr">Effacer</button></div>
+      <div class="tool-top wrap"><div class="tables">Barres : <span class="colle">${[1, 2, 3, 4, 5, 6, 8, 10, 12].map((d) => `<button class="mini ${dens.includes(d) ? "on" : ""}" data-d="${d}">${d === 1 ? "1" : "1/" + d}</button>`).join("")}</span></div><button class="pill" id="clr">Effacer</button></div>
       <div class="fbars">${dens.map((d) => `<div class="fbar">${Array.from({ length: d }, (_, i) => `<button class="fseg f${d % 6} ${filled.has(d + ":" + i) ? "on" : ""}" data-s="${d}:${i}">${d === 1 ? "1" : `<sup>1</sup>⁄<sub>${d}</sub>`}</button>`).join("")}</div>`).join("")}</div>
       <p class="muted">Touche une part pour la colorier.</p>`;
   };
@@ -455,7 +455,7 @@ function pendu(el) {
         <p>Tape le mot à faire deviner (les élèves ne le voient pas).</p>
         <form id="f" class="pills"><input type="password" id="w" class="word-input" autocomplete="off" placeholder="Mot secret" required><button class="big-btn">C'est parti</button></form>
         <p class="muted">ou</p>
-        <div class="pills"><select id="pn" aria-label="Niveau">${NIVS.map((n) => `<option ${n === niv ? "selected" : ""}>${n}</option>`).join("")}</select><button type="button" class="pill" id="hasard">${picto("dices")} Mot au hasard</button></div>
+        <div class="pills colle"><select id="pn" aria-label="Niveau">${NIVS.map((n) => `<option ${n === niv ? "selected" : ""}>${n}</option>`).join("")}</select><button type="button" class="pill" id="hasard">${picto("dices")} Mot au hasard</button></div>
       </div>`;
     el.querySelector("#f").onsubmit = (e) => { e.preventDefault(); const w = el.querySelector("#w").value.trim(); if (w) lancer(w); };
     el.querySelector("#pn").onchange = (e) => { niv = e.target.value; };
@@ -478,7 +478,7 @@ function pendu(el) {
           ${win ? `<div class="banner ok">Bravo ! ${picto("party-popper")}</div>` : lose ? `<div class="banner ko">Perdu… le mot était affiché.</div>` : `<p class="muted">Erreurs : ${wrong.size} / ${MAX}</p>`}
           <div class="keys rc-keep">${"ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((k) => `<button class="key ${found.has(k) ? "good" : wrong.has(k) ? "bad" : ""}" data-k="${k}" ${found.has(k) || wrong.has(k) || win || lose ? "disabled" : ""}>${k}</button>`).join("")}</div>
           ${indice ? (voirIndice || win || lose ? `<p class="hang-indice">${picto("lightbulb")} ${indice.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]))}</p>` : `<button class="pill" id="ind">${picto("lightbulb")} Indice</button>`) : ""}
-          <div class="pills"><button class="pill" id="new">Nouveau mot</button>${indice ? `<button class="pill" id="hasard">${picto("dices")} Autre mot au hasard</button>` : ""}</div>
+          <div class="pills colle"><button class="pill" id="new">Nouveau mot</button>${indice ? `<button class="pill" id="hasard">${picto("dices")} Autre mot au hasard</button>` : ""}</div>
         </div>
       </div>`;
   };

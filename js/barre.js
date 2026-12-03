@@ -35,9 +35,9 @@ function minuteur(el, fen) {
   const C = 2 * Math.PI * 44;
   el.innerHTML = `
     <div class="qt-anneau"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" class="qt-a-fond"/><circle cx="50" cy="50" r="44" class="qt-a-plein" style="stroke-dasharray:${C}"/></svg><div class="qt-temps"></div></div>
-    <div class="qt-ligne">${[1, 2, 3, 5, 10, 15].map((m) => `<button class="qt-pt" data-m="${m}">${m}′</button>`).join("")}</div>
-    <div class="qt-ligne"><button class="qt-pt" data-add="-60">−1 min</button><button class="qt-pt" data-add="60">+1 min</button></div>
-    <div class="qt-ligne"><button class="qt-go" data-a="go"></button><button class="qt-pt" data-a="rs" aria-label="Recommencer">${picto("rotate-ccw")}</button></div>`;
+    <div class="qt-ligne colle">${[1, 2, 3, 5, 10, 15].map((m) => `<button class="qt-pt" data-m="${m}">${m}′</button>`).join("")}</div>
+    <div class="qt-ligne colle"><button class="qt-pt" data-add="-60">−1 min</button><button class="qt-pt" data-add="60">+1 min</button></div>
+    <div class="qt-ligne colle"><button class="qt-go" data-a="go"></button><button class="qt-pt" data-a="rs" aria-label="Recommencer">${picto("rotate-ccw")}</button></div>`;
   const plein = el.querySelector(".qt-a-plein"), tps = el.querySelector(".qt-temps"), go = el.querySelector("[data-a=go]");
   const draw = () => {
     const s = Math.max(0, Math.ceil(left));
@@ -73,7 +73,7 @@ function chrono(el) {
   const ecoule = () => base + (debut ? performance.now() - debut : 0);
   const fmt = (ms) => { const t = Math.floor(ms / 100); return `${Math.floor(t / 600)}:${pad(Math.floor(t / 10) % 60)}<small>,${t % 10}</small>`; };
   el.innerHTML = `<div class="qt-chrono"></div>
-    <div class="qt-ligne"><button class="qt-go" data-a="go"></button><button class="qt-pt" data-a="tour">${picto("flag")} Tour</button><button class="qt-pt" data-a="rs" aria-label="Remettre à zéro">${picto("rotate-ccw")}</button></div>
+    <div class="qt-ligne colle"><button class="qt-go" data-a="go"></button><button class="qt-pt" data-a="tour">${picto("flag")} Tour</button><button class="qt-pt" data-a="rs" aria-label="Remettre à zéro">${picto("rotate-ccw")}</button></div>
     <ol class="qt-tours"></ol>`;
   const aff = el.querySelector(".qt-chrono"), go = el.querySelector("[data-a=go]"), lt = el.querySelector(".qt-tours");
   const draw = () => { aff.innerHTML = fmt(ecoule()); go.innerHTML = debut ? picto("pause") + " Pause" : "" + picto("play") + " Démarrer"; lt.innerHTML = tours.map((t) => `<li>${fmt(t)}</li>`).join(""); };
@@ -148,7 +148,7 @@ function voix(el) {
   const r = () => {
     const v = VOIX[cur];
     el.innerHTML = `<div class="qt-voix" style="background:${v.c}"><span>${illu(v.e)}</span><b>${v.n}</b><em>${v.t}</em></div>
-      <div class="qt-ligne">${VOIX.map((x, i) => `<button class="qt-pt qt-vn ${i === cur ? "on" : ""}" data-i="${i}" style="--c:${x.c}" aria-label="${x.t}">${x.n}</button>`).join("")}</div>`;
+      <div class="qt-ligne colle">${VOIX.map((x, i) => `<button class="qt-pt qt-vn ${i === cur ? "on" : ""}" data-i="${i}" style="--c:${x.c}" aria-label="${x.t}">${x.n}</button>`).join("")}</div>`;
   };
   r();
   el.onclick = (e) => { const t = e.target.closest("[data-i]"); if (t) { cur = +t.dataset.i; r(); } };

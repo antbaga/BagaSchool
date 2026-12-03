@@ -201,7 +201,7 @@ function gramatica(el) {
   const NOMS_EQ = ["Equipo A", "Equipo B"];
   const cualHTML = () => {
     const d = sujets();
-    const tete = `<div class="tool-top wrap homo-choix gr-choix">${d.map((s) => `<button class="pill ${choix.has(s.id) ? "on" : ""}" data-s="${s.id}">${esc(s.nom)}</button>`).join("")}</div>
+    const tete = `<div class="tool-top wrap homo-choix gr-choix"><span class="colle">${d.map((s) => `<button class="pill ${choix.has(s.id) ? "on" : ""}" data-s="${s.id}">${esc(s.nom)}</button>`).join("")}</span></div>
       <div class="tool-top wrap"><button class="pill ${cfg.equipes ? "on" : ""}" id="eq">${picto("users")} Équipes</button><button class="pill" id="go">${picto("shuffle")} Nouvelle série</button></div>`;
     if (!serie.length) return tete + `<div class="tool-center"><p class="hint">Choisis au moins un point de grammaire.</p></div>`;
     const tableau = cfg.equipes ? `<div class="gr-eq">${NOMS_EQ.map((n, j) => `<span class="gr-eq-${j ? "b" : "a"} ${!fini && equipe() === j ? "actif" : ""}">${n} · ${scoreEq[j]}</span>`).join("")}</div>` : "";

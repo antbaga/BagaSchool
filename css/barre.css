@@ -34,6 +34,7 @@ body.projection .qt-coin{display:grid;place-items:center}
 .qt-ligne{display:flex;flex-wrap:wrap;gap:.35em;justify-content:center;align-items:center}
 .qt-pt{padding:.45em .7em;border-radius:.8em;background:#f4f1fb;font-size:.95em!important;min-width:2.6em;min-height:2.6em!important}
 .qt-pt.on{background:var(--primary-soft);box-shadow:inset 0 0 0 2px var(--primary)}
+.qt-ligne.colle{display:flex;flex-wrap:nowrap;width:fit-content;max-width:100%;margin-inline:auto}.colle>.qt-pt.on{box-shadow:inset 0 0 0 2px var(--primary)}
 .qt-go{padding:.55em 1em;border-radius:.9em;background:var(--primary);color:#fff;box-shadow:0 .2em 0 #0002;min-height:2.8em!important}
 .qt-aide{margin:0;font-size:.85em;color:var(--muted);text-align:center;max-width:16em}
 .qt-err{color:#c2364a}

@@ -347,8 +347,8 @@ function legende(el) {
         <div class="seg">${modesDispo().map((m) => `<button data-mode="${m.id}" class="${m.id === mode ? "on" : ""}">${m.nom}</button>`).join("")}</div></div>
       <div class="tool-top wrap">
         <div class="seg"><button data-saisie="etq" class="${saisie === "etq" ? "on" : ""}">${picto("tag")} Étiquettes</button><button data-saisie="ecrire" class="${saisie === "ecrire" ? "on" : ""}">${picto("pencil")} Écrire</button></div>
-        ${saisie === "etq" ? `<button class="pill gl-opt ${avecIntrus ? "on" : ""}" id="intrus">${picto("eye-off")} Intrus</button>` : ""}
-        ${mode === "fig" ? `<button class="pill gl-opt ${avecCodage ? "on" : ""}" id="codage" title="Angles droits et côtés de même longueur">${picto("triangle-right")} Codage</button>` : ""}
+        <span class="colle">${saisie === "etq" ? `<button class="pill gl-opt ${avecIntrus ? "on" : ""}" id="intrus">${picto("eye-off")} Intrus</button>` : ""}
+        ${mode === "fig" ? `<button class="pill gl-opt ${avecCodage ? "on" : ""}" id="codage" title="Angles droits et côtés de même longueur">${picto("triangle-right")} Codage</button>` : ""}</span>
       </div>
       <div class="tool-center rc-board gl-zone">
         <p class="gl-consigne">${consigne()}</p>

@@ -152,8 +152,8 @@ function mots(el) {
         </select>
       </div>
       <div class="tool-top wrap">
-        <button class="pill" id="verif">Vérifier</button><button class="pill" id="sol">Solution</button><button class="pill" id="raz">Recommencer</button>
-        <span class="grow"></span><button class="pill" id="edit">${estPerso() ? "" + picto("pencil") + " Modifier" : "" + picto("pencil") + " Copier et modifier"}</button><button class="pill" id="nouv">+ Nouvelle activité</button>
+        <span class="colle"><button class="pill" id="verif">Vérifier</button><button class="pill" id="sol">Solution</button><button class="pill" id="raz">Recommencer</button></span>
+        <span class="grow"></span><span class="colle"><button class="pill" id="edit">${estPerso() ? "" + picto("pencil") + " Modifier" : "" + picto("pencil") + " Copier et modifier"}</button><button class="pill" id="nouv">+ Nouvelle activité</button></span>
       </div>
       <div class="etq-board rc-board">
         <p class="etq-consigne">${s.mode === "tri" ? "Range chaque étiquette dans la bonne colonne." : s.mode === "ordre" ? "Remets les mots dans l'ordre pour retrouver la phrase." : "Complète les phrases avec les étiquettes."}</p>
@@ -301,7 +301,7 @@ function homophones(el) {
     const d = dispo();
     const tete = `
       <div class="tool-top wrap">${segNiveau(niv)}</div>
-      <div class="tool-top wrap homo-choix">${d.map((h) => `<button class="pill ${choix.has(h.id) ? "on" : ""}" data-h="${h.id}">${escF(h.nom)}</button>`).join("")}<button class="pill" id="go">${picto("shuffle")} Nouvelle série</button></div>`;
+      <div class="tool-top wrap homo-choix"><span class="colle">${d.map((h) => `<button class="pill ${choix.has(h.id) ? "on" : ""}" data-h="${h.id}">${escF(h.nom)}</button>`).join("")}</span><button class="pill" id="go">${picto("shuffle")} Nouvelle série</button></div>`;
     if (!serie.length) { el.innerHTML = tete + `<div class="tool-center"><p class="hint">Choisis au moins un homophone.</p></div>`; return; }
     if (fini) {
       const err = reponses.filter((r) => !r.ok);
@@ -513,7 +513,7 @@ function accords(el) {
     const vars = parts.map((p, k) => [p, k]).filter(([p]) => p.var);
     const juste = vars.every(([p, k]) => etat[k] === p.var.bonne);
     el.innerHTML = tete + `
-      <div class="tool-top wrap"><button class="pill" id="verif">Vérifier</button><button class="pill" id="sol">Solution</button><button class="pill" id="suiv">Suivant ${picto("arrow-right")}</button><span class="hint">${(i % liste.length) + 1} / ${liste.length} · ${picto("star")} ${score}</span></div>
+      <div class="tool-top wrap"><span class="colle"><button class="pill" id="verif">Vérifier</button><button class="pill" id="sol">Solution</button><button class="pill" id="suiv">Suivant ${picto("arrow-right")}</button></span><span class="hint">${(i % liste.length) + 1} / ${liste.length} · ${picto("star")} ${score}</span></div>
       <div class="tool-center rc-board">
         <p class="hint">Touche les mots en couleur pour choisir la bonne forme.</p>
         <p class="acc-phrase">${parts.map((p, k) => p.var ? motHTML(p, k) : escF(p.txt)).join("")}</p>

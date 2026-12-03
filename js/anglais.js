@@ -173,7 +173,7 @@ function anglais(el, ctx = {}) {
   const vueChoix = () => {
     const c = new Set(items().map((it) => it[0])), n = nbChoisis(), N = tous().length;
     return `<p class="center en-choix-aide">${n === N ? `Tout le thème : ${N} mots.` : `<b>${n}</b> mot${n > 1 ? "s" : ""} choisi${n > 1 ? "s" : ""} sur ${N}.`} Touchez les images pour choisir les mots à travailler. Tous les jeux de ce thème n'utiliseront que ceux-là.</p>
-      <div class="pills">${n < N ? `<button class="big-btn soft" id="ctous">Tout le thème</button>` : ""}<button class="big-btn" id="cok">${n < N ? `Jouer avec ces ${n} mots` : "Jouer avec tout le thème"}</button></div>
+      <div class="pills separes">${n < N ? `<button class="big-btn soft" id="ctous">Tout le thème</button>` : ""}<button class="big-btn" id="cok">${n < N ? `Jouer avec ces ${n} mots` : "Jouer avec tout le thème"}</button></div>
       <div class="en-choix ${n < N ? "partiel" : ""}">${tous().map((it) => `<button class="en-choix-it rc-keep ${n < N && c.has(it[0]) ? "on" : ""}" data-w="${esc(it[0])}" aria-label="${esc(it[0])}" aria-pressed="${n < N && c.has(it[0])}">${imageHTML(it)}<span class="en-mot">${esc(it[0])}</span></button>`).join("")}</div>`;
   };
   const render = () => {
