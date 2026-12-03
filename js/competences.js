@@ -11,8 +11,15 @@
 //
 // Format : un objet par compétence. `id` doit rester stable (il est stocké dans
 // les fiches et évaluations de l'utilisatrice).
+import { REPERES_MAT, SOURCE_MATERNELLE, DISCIPLINES_MAT } from "./data/maternelle.js";
 
 export const SOURCES = {
+  "c1-2026": {
+    label: SOURCE_MATERNELLE.label,
+    url: SOURCE_MATERNELLE.url,
+    couverture: "Les six domaines et les titres officiels de leurs parties (PS, MS, GS). Le détail de chaque objectif n'est pas encore recopié : ajoute ceux dont tu as besoin depuis le programme.",
+    verified: false,
+  },
   "fr-c3-2025": {
     label: "Programme de français, cycle 3 (CM1-CM2)",
     url: "https://education.gouv.fr/sites/default/files/ensel620_annexe1.pdf",
@@ -464,6 +471,16 @@ for (const [src, b] of Object.entries(BLOCS)) {
   }
 }
 
+// Maternelle : un repère par titre officiel de partie ou sous-partie, pour chaque section (js/data/maternelle.js).
+{
+  const n = {};
+  for (const [niveau, discipline, domaine, sousDomaine, texte] of REPERES_MAT) {
+    const key = `${niveau}-${discipline}`.toLowerCase().normalize("NFD").replace(/[^a-z0-9-]/g, "");
+    n[key] = (n[key] || 0) + 1;
+    COMPETENCES.push({ id: `c1-2026-${key}-${n[key]}`, cycle: 1, niveau, discipline, domaine, sousDomaine, texte, source: "c1-2026" });
+  }
+}
+
 export const NIVEAUX = ["PS", "MS", "GS", "CP", "CE1", "CE2", "CM1", "CM2"];
 export const DISCIPLINES = ["Français", "Mathématiques", "Questionner le monde", "Sciences et technologie",
-  "Histoire-géographie", "Langues vivantes", "Arts plastiques", "Éducation musicale", "EPS", "EMC", "Autre"];
+  "Histoire-géographie", "Langues vivantes", "Arts plastiques", "Éducation musicale", "EPS", "EMC", ...DISCIPLINES_MAT, "Autre"];
