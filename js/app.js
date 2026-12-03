@@ -37,6 +37,7 @@ import * as res from "./ressources.js";
 import { viewPartager, viewVoir } from "./partage.js";
 import { grilleHoraire, fusionQLM, SOURCE_HORAIRES, LIEN_HORAIRES, TOTAL_HEBDO } from "./data/horaires.js";
 import { proposerEmploiDuTemps, matieresDepuisGrille, tempsDisponible, blocs, cout } from "./edt-auto.js";
+import { remplirSemaine } from "./journal-auto.js";
 import { NIVEAUX_MAT, DISCIPLINES_MAT, MOMENTS_MAT, ORGANISATIONS, MODELES_EDT_MAT, FREQUENCES_MAT, AUTRES_REPERES_MAT, SOURCE_MATERNELLE } from "./data/maternelle.js";
 import { initInstallation, estInstallee, contenuInstallation, lancerInstallation, plateforme } from "./installer.js";
 import { picto } from "./pictos.js";
@@ -46,7 +47,7 @@ import { lancerVisite } from "./visite.js";
 import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.js";
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 
-export const VERSION = "0.74";
+export const VERSION = "0.75";
 
 // ---------- état ----------
 let state = {};
@@ -2787,6 +2788,16 @@ function progressionSemaine(date) {
   }
   return out;
 }
+const seancesUtilisees = () => new Set(Object.values(state.journal).flatMap((j) => Object.values(j.creneaux ?? {}).map((c) => c.seance)).filter(Boolean));
+// Une programmation correspond à un cours : même matière (nom exact ou matière reconnue) et niveau compatible.
+const progVaSur = (p, s) => { const dp = (p.discipline || "").trim().toLowerCase(), d = (disciplineDe(s) || s.discipline || "").toLowerCase();
+  return !!dp && (dp === d || dp === (s.discipline || "").trim().toLowerCase()) && (!s.niveau || !p.niveau || p.niveau === s.niveau); };
+// Met une séance de progression dans un créneau du journal, sans écraser ce qui y est déjà écrit.
+function appliquerSeance(c, x) {
+  Object.assign(c, { seance: x.cle, notes: c.notes?.trim() ? c.notes : x.titre, objectif: c.objectif?.trim() ? c.objectif : x.se.objectif || "" });
+  if (!c.competences?.length && x.s.competences?.length) c.competences = [...x.s.competences];
+  if (!c.ficheId && x.se.ficheId && state.fiches.some((f) => f.id === x.se.ficheId)) c.ficheId = x.se.ficheId;
+}
 // ---------- bilan des séances : fait / à reporter / modifié, et décalage au prochain cours ----------
 const STATUTS = [["fait", "✓", "Fait"], ["reporter", picto("redo-2"), "À reporter"], ["modifie", picto("pencil"), "Modifié"]];
 const CONTENU = ["ficheId", "notes", "objectif", "competences", "differenciation", "supports", "seance"];
@@ -2901,10 +2912,8 @@ function viewJournal(dateISO) {
       <label>Différenciation<textarea data-p="differenciation" rows="1" placeholder="Aides, groupes, adaptations…">${esc(c.differenciation ?? "")}</textarea></label></details>`;
   };
   const prevues = progressionSemaine(date).filter((x) => x.se);
-  const utilisees = new Set(Object.values(state.journal).flatMap((j) => Object.values(j.creneaux ?? {}).map((c) => c.seance)).filter(Boolean));
-  const discProg = (x) => (x.p.discipline || "").toLowerCase();
-  const suggestionPour = (s) => { const d = (disciplineDe(s) || s.discipline || "").toLowerCase();
-    return prevues.find((x) => !utilisees.has(x.cle) && (discProg(x) === d || discProg(x) === (s.discipline || "").toLowerCase()) && (!s.niveau || !x.p.niveau || x.p.niveau === s.niveau)); };
+  const utilisees = seancesUtilisees();
+  const suggestionPour = (s) => prevues.find((x) => !utilisees.has(x.cle) && progVaSur(x.p, s));
   const sugg = Object.fromEntries(slots.map((s) => [s.id, contenuVide(J.creneaux[s.id]) ? suggestionPour(s) : null]).filter(([, x]) => x));
   const suggestionHTML = (s, c) => { const x = sugg[s.id]; if (!x) return "";
     return `<div class="jt-sugg no-print">${picto("calendar-days")} Prévu : <b>${esc(x.s.titre || "Séquence")}</b> · ${esc(x.titre)} <button class="pill" data-utiliser="${s.id}">Utiliser</button></div>`; };
@@ -2915,6 +2924,7 @@ function viewJournal(dateISO) {
     <div class="toolbar no-print">
       <span class="colle jt-nav"><a class="btn ghost" href="#/journal/${addDays(date, -1)}" aria-label="Jour précédent">${picto("chevron-left")}</a><input type="date" id="dp" value="${date}"><a class="btn ghost" href="#/journal/${addDays(date, 1)}" aria-label="Jour suivant">${picto("chevron-right")}</a><a class="btn ghost" href="#/journal/${isoLocal(new Date())}">Aujourd'hui</a></span>
       <span class="grow"></span>
+      <button class="primary" id="jtRemplir">${picto("sparkles")} Remplir ma semaine</button>
       <span class="colle jt-actions"><a class="btn ghost" href="#/partager/${date}">${picto("users")} Partager la journée</a><button class="ghost" id="imprevu">${picto("zap")} Imprévu</button><button class="ghost" id="dup">${picto("clipboard-list")} Dupliquer</button><button class="ghost" id="pmenu">${picto("printer")} Imprimer ou PDF</button></span>
     </div>
     <div class="sheet journal">
@@ -2926,7 +2936,8 @@ function viewJournal(dateISO) {
       ${(() => { const L = progressionSemaine(date); if (!L.length) return "";
         return `<details class="jt-prog no-print"><summary>${picto("calendar-days")} Prévu cette semaine dans tes progressions (${L.filter((x) => !x.note).length})</summary><ul>${L.map((x) => `<li><a href="#/programmations/${x.p.id}/progression" data-progper="${x.p.id}:${x.pi}"><b>${esc(x.p.discipline)}</b></a> · ${x.note ? `<i>${esc(x.note)}</i>` : `${esc(x.s.titre)} — ${esc(x.titre)}`}</li>`).join("")}</ul></details>`; })()}
       <div class="journal-meta">${elevesClasse().length ? `<a href="#/appel/${date}" class="chip-link">${picto("users")} ${app_ ? `${elevesClasse().length - absents.length} présent(s), ${absents.length} absent(s)${absents.length ? " : " + absents.map((e) => esc(e.prenom)).join(", ") : ""}` : "Faire l'appel"}</a>` : ""}</div>
-      ${Object.keys(sugg).length > 1 ? `<p class="hint jt-source no-print">${picto("calendar-days")} ${Object.keys(sugg).length} séances de tes progressions sont prévues cette semaine pour ce jour. <button class="link" id="toutRemplir">Tout remplir</button></p>` : ""}
+      ${rsAnnul && date >= rsAnnul.lundi && date <= addDays(rsAnnul.lundi, 6) ? `<p class="banner-soft jt-rs no-print">${picto("circle-check")} ${rsAnnul.n} séance${rsAnnul.n > 1 ? "s" : ""} placée${rsAnnul.n > 1 ? "s" : ""} dans ta semaine. <button class="link" id="rsAnnuler">Annuler</button></p>` : ""}
+      ${Object.keys(sugg).length > 1 ? `<p class="hint jt-source no-print">${picto("calendar-days")} ${Object.keys(sugg).length} séances de tes progressions sont prévues cette semaine pour ce jour. <button class="link" id="toutRemplir">Tout remplir</button> ou <button class="link" id="jtRemplir2">remplir toute la semaine</button></p>` : ""}
       ${slots.length || perso ? `<p class="hint jt-source no-print">${perso
         ? `${picto("pencil")} Horaires adaptés pour ce jour seulement. Touche un horaire pour le modifier. <button class="link" id="reset">Reprendre l'emploi du temps</button>`
         : `Horaires repris de ton <a href="#/edt">emploi du temps</a>. <button class="link" id="adapt">Modifier pour ce jour</button>`}</p>` : ""}
@@ -3029,16 +3040,174 @@ function viewJournal(dateISO) {
     if (t.id === "ipRm") { delete J.imprevu; persist(); redraw(); }
     if (t.dataset.st) { const c = C(sid), k = t.dataset.st; c.statut = c.statut === k || (!c.statut && c.fait && k === "fait") ? undefined : k; if (!c.statut) delete c.statut; c.fait = c.statut === "fait"; if (c.statut !== "reporter") delete c.reporteVers; persist(); redraw(); }
     if (t.dataset.decaler) { const s = slots.find((x) => x.id === t.dataset.decaler), d = decalerSeance(date, s); if (!d) alert("Aucun cours libre de cette matière dans les 12 prochaines semaines."); persist(); redraw(); }
-    const utiliser = (sid2) => { const x = sugg[sid2]; if (!x) return; const c = C(sid2);
-      Object.assign(c, { seance: x.cle, notes: c.notes?.trim() ? c.notes : x.titre, objectif: c.objectif?.trim() ? c.objectif : x.se.objectif || "" });
-      if (!c.competences?.length && x.s.competences?.length) c.competences = [...x.s.competences];
-      if (!c.ficheId && x.se.ficheId && state.fiches.some((f) => f.id === x.se.ficheId)) c.ficheId = x.se.ficheId; };
+    const utiliser = (sid2) => { const x = sugg[sid2]; if (x) appliquerSeance(C(sid2), x); };
     if (t.dataset.utiliser) { utiliser(t.dataset.utiliser); persist(); redraw(); }
     if (t.id === "toutRemplir") { Object.keys(sugg).forEach(utiliser); persist(); redraw(); }
+    if (t.id === "jtRemplir" || t.id === "jtRemplir2") remplirMaSemaine(date, redraw);
+    if (t.id === "rsAnnuler" && rsAnnul) {
+      for (const [d, sid, avant] of rsAnnul.snap) { const J2 = (state.journal[d] ??= { creneaux: {}, notes: "" }); if (avant) J2.creneaux[sid] = avant; else delete J2.creneaux[sid]; }
+      rsAnnul = null; persist(); redraw();
+    }
     if (t.dataset.addsup !== undefined) choisirSupport(C(sid), dossierDe(sid), () => { persist(); redraw(); });
     if (t.dataset.rmsup) { const c = C(sid); c.supports = (c.supports ?? []).filter((x) => x.id !== t.dataset.rmsup); persist(); redraw(); }
     if (t.id === "pmenu") return imprimerJournal(date);
   };
+}
+// ---------- « Remplir ma semaine » (v0.75) : les séances des progressions placées sur les cours de la semaine ----------
+// Même mécanique que l'assistant d'emploi du temps : une proposition, des suggestions d'un clic, des cours verrouillables,
+// « Régénérer » pour une autre disposition. Seuls les cours encore vides du cahier journal sont remplis.
+let rsAnnul = null; // dernier remplissage, pour « Annuler » : { lundi, n, snap: [[date, sid, contenu d'avant | null]] }
+// Séances des semaines précédentes de la même période, pas encore mises dans le cahier journal.
+function seancesEnRetard(lundi) {
+  const out = [];
+  for (const p of state.programmations) p.periodes.forEach((seqs, pi) => {
+    const { dates, liste } = semainesPeriode(p.annee, pi); if (!dates) return;
+    const wi = liste.findIndex((w) => lundi >= w.lundi && lundi <= addDays(w.lundi, 6)); if (wi <= 0) return;
+    seqs.forEach((s, si) => s.seances.forEach((se, k) => { if (typeof se.semaine === "number" && se.semaine < wi) out.push({ p, pi, s, se, cle: `${p.id}:${pi}:${si}:${k}`, titre: se.titre || `Séance ${k + 1}`, retard: true }); }));
+  });
+  return out;
+}
+function semaineAPlacer(lundi) {
+  const jours = state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"];
+  const utilisees = seancesUtilisees(), libre = (x) => x.se && !utilisees.has(x.cle);
+  const rang = (x) => x.cle.split(":").slice(1).map(Number);
+  const tri = (a, b) => { const A = rang(a), B = rang(b); return A[0] - B[0] || A[1] - B[1] || A[2] - B[2]; };
+  const cette = progressionSemaine(lundi).filter(libre).sort(tri);
+  const retard = seancesEnRetard(lundi).filter(libre).sort(tri);
+  const avance = progressionSemaine(addDays(lundi, 7)).filter(libre).sort(tri).map((x) => ({ ...x, avance: true }));
+  const progs = [...new Map([...retard, ...cette, ...avance].map((x) => [x.p.id, x.p])).values()];
+  const colonnes = [], cours = [];
+  for (let i = 0; i < 6; i++) {
+    const d = addDays(lundi, i), J = state.journal[d], st = statutJour(d), jour = jourDe(d);
+    if (!J?.slots && !(jours.includes(jour) && (!st || st.type === "weekend"))) { if (jours.includes(jour)) colonnes.push({ date: d, ferme: st?.nom ?? "Pas de classe" }); continue; }
+    const ip = J?.imprevu;
+    if (ip?.journee) { colonnes.push({ date: d, ferme: ip.type === "sortie" ? ip.libelle || "Sortie" : ip.type === "absent" ? "Absent·e" : "École fermée" }); continue; }
+    const cases = creneauxDuJour(d).filter((s) => disciplineDe(s) !== "pause").map((s) => {
+      const c = J?.creneaux?.[s.id], imprevu = !!ip && s.debut < ip.fin && s.fin > ip.debut;
+      const x = { k: `${d}|${s.id}`, jour: d, s, c, imprevu, groupes: progs.filter((p) => progVaSur(p, s)).map((p) => p.id), rempli: imprevu || !contenuVide(c) };
+      cours.push(x); return x;
+    });
+    colonnes.push({ date: d, cases });
+  }
+  return { cette, retard, avance, progs, colonnes, cours };
+}
+function remplirMaSemaine(date, apres) {
+  // Le week-end (sans classe le samedi), on prépare la semaine qui vient.
+  const wd = new Date(date + "T12:00").getDay();
+  let lundi = addDays(lundiDe(date), wd === 0 || (wd === 6 && !(state.reglages.jours ?? []).includes("Samedi")) ? 7 : 0);
+  let o, variante, D, r, parCle;
+  const neuf = () => { o = { retard: false, avance: false, verrous: {}, vides: [] }; variante = 0; };
+  const files = (q) => { const f = {}; for (const x of [...(q.retard ? D.retard : []), ...D.cette, ...(q.avance ? D.avance : [])]) (f[x.p.id] ??= []).push(x); return f; };
+  const essai = (q) => remplirSemaine({ cours: D.cours, files: files(q), verrous: q.verrous, vides: q.vides }, variante);
+  const nb = (x) => Object.keys(x.placements).length;
+  const calc = () => { D = semaineAPlacer(lundi); parCle = new Map([...D.retard, ...D.cette, ...D.avance].map((x) => [x.cle, x])); r = essai(o); };
+  const jourCourt = (d) => capit(new Date(d + "T12:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" }));
+  const carte = (x) => {
+    const s = x.s, tete = `<span class="rs-tete"><span class="rs-h">${esc(s.debut)}</span> <b>${esc(s.discipline)}</b>${badgeNiveau(s)}</span>`;
+    if (x.rempli) {
+      const f = state.fiches.find((y) => y.id === x.c?.ficheId);
+      const t = x.imprevu ? "Imprévu" : f?.titre || (x.c?.notes || "").trim().split("\n")[0] || parCle.get(x.c?.seance)?.titre || "Déjà rempli";
+      return `<div class="rs-cours rempli" style="--c:${s.couleur}" title="Déjà rempli dans le cahier journal : pas modifié">${tete}<span class="rs-t">${esc(t)}</span></div>`;
+    }
+    const it = parCle.get(r.placements[x.k]);
+    if (it) {
+      const v = !!o.verrous[x.k];
+      return `<div class="rs-cours prop${v ? " verrou" : ""}" style="--c:${s.couleur}"><button type="button" class="rs-main" data-k="${x.k}" aria-pressed="${v}" title="${v ? "Verrouillé : touche pour déverrouiller" : "Touche pour verrouiller"}"><i class="ae-cad">${picto("lock")}</i>${tete}<span class="rs-seq">${esc(it.s.titre || "Séquence")}</span><span class="rs-t">${esc(it.titre)}</span>${it.retard ? `<small class="rs-tag">En retard</small>` : it.avance ? `<small class="rs-tag">Semaine suivante</small>` : ""}</button><button type="button" class="rs-x" data-vide="${x.k}" title="Laisser ce cours vide" aria-label="Laisser ce cours vide">${picto("x")}</button></div>`;
+    }
+    if (o.vides.includes(x.k)) return `<div class="rs-cours vide">${tete}<span class="rs-t">Laissé vide <button type="button" class="link" data-revide="${x.k}">Rétablir</button></span></div>`;
+    return `<div class="rs-cours rien">${tete}<span class="rs-t">${x.groupes.length ? "Plus de séance prévue" : "Rien de prévu"}</span></div>`;
+  };
+  const grille = () => !D.colonnes.length ? `<div class="empty"><p>Pas de classe cette semaine.</p></div>`
+    : `<div class="rs-semaine" style="--n:${D.colonnes.length}">${D.colonnes.map((c) => `<div class="rs-jour"><b class="rs-jt">${jourCourt(c.date)}</b>${c.ferme ? `<div class="rs-ferme">${esc(c.ferme)}</div>` : c.cases.length ? c.cases.map(carte).join("") : `<div class="rs-ferme">Aucun créneau</div>`}</div>`).join("")}</div>`;
+  const suggestions = () => {
+    const out = [];
+    if (!o.retard && D.retard.length) { const g = nb(essai({ ...o, retard: true })) - nb(r);
+      out.push({ k: "retard", texte: `Rattraper ${D.retard.length} séance${D.retard.length > 1 ? "s" : ""} en retard`, effet: `Pas encore faite${D.retard.length > 1 ? "s" : ""} les semaines précédentes : placée${D.retard.length > 1 ? "s" : ""} avant celles de cette semaine${g > 0 ? ` (+${g} cours rempli${g > 1 ? "s" : ""})` : ""}.` }); }
+    if (!o.avance && D.avance.length && r.vacants.length) { const g = nb(essai({ ...o, avance: true })) - nb(r);
+      if (g > 0) out.push({ k: "avance", texte: "Prendre de l'avance", effet: `${g} cours encore libre${g > 1 ? "s" : ""} reçoi${g > 1 ? "vent" : "t"} les séances suivantes de tes progressions.` }); }
+    return out;
+  };
+  const cote = () => {
+    const n = nb(r), deja = D.cours.filter((x) => x.rempli && !x.imprevu).length, nbV = Object.keys(o.verrous).length;
+    const nomProg = (g) => D.progs.find((p) => p.id === g)?.discipline ?? "";
+    const sansCours = new Set(r.restantes.filter((x) => !D.cours.some((c) => c.groupes.includes(x.g))).map((x) => x.g));
+    const etat = !D.cette.length && !D.retard.length && !(o.avance && D.avance.length)
+      ? `<div class="ae-etat">${picto("info")}<div>Aucune séance n'est prévue cette semaine dans tes progressions. <a href="#/programmations" data-close>Ouvrir mes programmations</a></div></div>`
+      : r.restantes.length
+        ? `<div class="ae-etat">${picto("info")}<div><b>${r.restantes.length} séance${r.restantes.length > 1 ? "s" : ""} sans cours libre</b>${r.restantes.slice(0, 6).map((x) => `<br>${esc(x.p.discipline)} · ${esc(x.titre)}`).join("")}${r.restantes.length > 6 ? "<br>…" : ""}
+          ${[...sansCours].map((g) => `<br><span class="hint">Aucun cours « ${esc(nomProg(g))} » cette semaine dans ton emploi du temps : vérifie que la matière porte le même nom des deux côtés.</span>`).join("")}</div></div>`
+        : `<p class="ae-etat ok">${picto("circle-check")} Toutes les séances prévues ont un cours.</p>`;
+    const sg = suggestions();
+    return `${etat}
+      <p class="hint">${n} cours à remplir${deja ? ` · ${deja} déjà rempli${deja > 1 ? "s" : ""}, pas modifié${deja > 1 ? "s" : ""}` : ""}.<br>${picto("shuffle")} ${esc(r.disposition)}</p>
+      ${sg.length ? `<h3 class="ae-st">Suggestions</h3><div class="ae-suggs">${sg.map((s) => `<button type="button" class="ae-sugg" data-sugg="${s.k}">${picto("lightbulb")}<span><b>${esc(s.texte)}</b><small>${esc(s.effet)}</small></span>${picto("check")}</button>`).join("")}</div>` : ""}
+      ${o.retard ? `<p class="hint ae-astuce">${picto("check")} Séances en retard incluses. <button type="button" class="link" data-off="retard">Retirer</button></p>` : ""}
+      ${o.avance ? `<p class="hint ae-astuce">${picto("check")} Séances de la semaine suivante incluses. <button type="button" class="link" data-off="avance">Retirer</button></p>` : ""}
+      <p class="hint ae-astuce">${picto("lock")} ${nbV ? `${nbV} séance${nbV > 1 ? "s" : ""} verrouillée${nbV > 1 ? "s" : ""} : « Régénérer » ne ${nbV > 1 ? "les" : "la"} déplace pas. <button type="button" class="link" id="rsDeverr">Tout déverrouiller</button>` : "Une séance est bien placée ? Touche-la pour la verrouiller, puis « Régénérer » refait le reste. La croix laisse un cours vide."}</p>`;
+  };
+  neuf();
+  openModal(`<h2>${picto("sparkles")} Remplir ma semaine</h2>
+    <p class="hint">Les séances prévues dans tes progressions sont placées dans l'ordre sur les cours de la même matière, avec leur fiche. Ce qui est déjà écrit dans le cahier journal n'est pas touché.</p>
+    <div class="rs-nav"><span class="colle"><button type="button" class="ghost" id="rsPrev" aria-label="Semaine précédente">${picto("chevron-left")}</button><span class="rs-sem" id="rsSem"></span><button type="button" class="ghost" id="rsNext" aria-label="Semaine suivante">${picto("chevron-right")}</button></span></div>
+    <div class="ae-vue"><div id="rsGrille"></div><aside class="ae-cote" id="rsCote"></aside></div>
+    <div class="actions"><button type="button" data-close class="ghost">Annuler</button>
+      <button type="button" class="ghost" id="rsRegen">${picto("refresh-cw")} Régénérer</button>
+      <button type="button" class="primary" id="rsValider"></button></div>`, (m) => {
+    m.classList.add("modal-large"); m.scrollTop = 0; modal.scrollTop = 0;
+    const dessiner = (effet) => {
+      calc();
+      $("#rsSem", m).textContent = `Semaine du ${fmtCourt(lundi)}`;
+      $("#rsGrille", m).innerHTML = grille(); $("#rsCote", m).innerHTML = cote();
+      const n = nb(r), b = $("#rsValider", m);
+      b.innerHTML = `${picto("check")} ${n ? `Remplir ${n} cours` : "Rien à remplir"}`; b.disabled = !n;
+      if (!effet) return;
+      vague($$("#rsGrille .rs-cours.prop:not(.verrou)", m), "entre");
+      vague($$("#rsCote .ae-sugg", m));
+      if (effet === "ok" && !r.restantes.length) FX.bravo($("#rsCote .ae-etat", m));
+    };
+    dessiner("entre");
+    const semaine = (dj) => { lundi = addDays(lundi, dj); neuf(); dessiner("entre"); };
+    $("#rsPrev", m).onclick = () => semaine(-7);
+    $("#rsNext", m).onclick = () => semaine(7);
+    $("#rsGrille", m).onclick = (e) => {
+      const v = e.target.closest("[data-vide]"), rv = e.target.closest("[data-revide]"), b = e.target.closest("[data-k]");
+      if (v) { delete o.verrous[v.dataset.vide]; o.vides.push(v.dataset.vide); return dessiner(); }
+      if (rv) { o.vides = o.vides.filter((k) => k !== rv.dataset.revide); return dessiner(); }
+      if (!b) return;
+      const k = b.dataset.k;
+      if (o.verrous[k]) delete o.verrous[k]; else o.verrous[k] = r.placements[k];
+      b.parentElement.classList.toggle("verrou", !!o.verrous[k]); b.setAttribute("aria-pressed", !!o.verrous[k]);
+      FX.bosse(b);
+      $("#rsCote", m).innerHTML = cote();
+    };
+    $("#rsCote", m).onclick = (e) => {
+      if (e.target.closest("#rsDeverr")) { o.verrous = {}; $$("#rsGrille .verrou", m).forEach((x) => { x.classList.remove("verrou"); $(".rs-main", x)?.setAttribute("aria-pressed", "false"); }); $("#rsCote", m).innerHTML = cote(); return; }
+      const off = e.target.closest("[data-off]"); if (off) { o[off.dataset.off] = false; return dessiner("entre"); }
+      const b = e.target.closest("[data-sugg]"); if (!b) return;
+      o[b.dataset.sugg] = true; FX.juste(b);
+      setTimeout(() => dessiner("ok"), moinsAnim() ? 0 : 220);
+    };
+    $("#rsRegen", m).onclick = (e) => {
+      variante++;
+      const ic = e.currentTarget.querySelector("svg"); ic?.classList.remove("ae-tourne"); void ic?.getBoundingClientRect(); ic?.classList.add("ae-tourne");
+      dessiner("entre");
+    };
+    $("#rsValider", m).onclick = () => {
+      const snap = [];
+      for (const [k, cle] of Object.entries(r.placements)) {
+        const [d, sid] = k.split("|"), x = parCle.get(cle); if (!x) continue;
+        const J = (state.journal[d] ??= { creneaux: {}, notes: "" }), avant = J.creneaux[sid];
+        if (!contenuVide(avant)) continue; // rempli entre-temps : on n'y touche pas
+        snap.push([d, sid, avant ? structuredClone(avant) : null]);
+        appliquerSeance((J.creneaux[sid] ??= {}), x);
+      }
+      if (!snap.length) return closeModal(true);
+      rsAnnul = { lundi, n: snap.length, snap };
+      save("journal"); closeModal(true);
+      if (lundiDe(date) === lundi) apres(); else location.hash = `#/journal/${snap.map((x) => x[0]).sort()[0]}`;
+      fete();
+    };
+  });
 }
 // Cahier journal imprimé : un jour ou toute la semaine, un tableau par jour (coupé entre les feuilles si besoin).
 function imprimerJournal(date, portee = "jour") {
