@@ -514,11 +514,13 @@ p.comp{margin:6px 0 6px 8px}
 .section-title{font-size:20px;margin:22px 0 4px}.section-desc{margin:0 0 10px}
 /* Au tableau : recherche, niveau, catégories, favoris */
 /* Barre des outils : une seule ligne (favoris, catégorie, recherche, filtres), téléphone comme TBI. */
-.outils-barre{display:flex;flex-wrap:nowrap;gap:8px;align-items:stretch;margin:4px 0 12px}
-.outils-barre input{flex:1 1 auto;min-width:0;width:auto;margin:0}
-.outils-barre select{flex:0 1 auto;width:auto;max-width:13em;min-width:0;margin:0;font-weight:700;text-overflow:ellipsis}
+.outils-barre{display:flex;flex-wrap:nowrap;gap:0;align-items:stretch;margin:4px 0 12px}
+.outils-barre>*{border-radius:0;margin:0 0 0 -2px;position:relative}.outils-barre>:first-child{margin-left:0;border-radius:var(--r-sm) 0 0 var(--r-sm)}.outils-barre>:last-child{border-radius:0 var(--r-sm) var(--r-sm) 0}
+.outils-barre>:hover,.outils-barre>.on,.outils-barre>.ouvert{z-index:1}.outils-barre>:focus,.outils-barre>:focus-visible{z-index:2}
+.outils-barre input{flex:1 1 auto;min-width:0;width:auto}
+.outils-barre select{flex:0 1 auto;width:auto;max-width:13em;min-width:0;font-weight:700;text-overflow:ellipsis}
 .outils-barre select.on{border-color:#c9c2ff;color:var(--primary)}
-.ob-btn{position:relative;flex:none;display:grid;place-items:center;width:48px;min-height:0;padding:0;border:2px solid var(--line);border-radius:var(--r-sm);background:#fff;color:var(--muted);cursor:pointer}
+.ob-btn{position:relative;flex:none;display:grid;place-items:center;width:48px;min-height:0;padding:0;border:2px solid var(--line);background:#fff;color:var(--muted);cursor:pointer}
 .ob-btn .pi{width:22px;height:22px}
 .ob-btn:hover{border-color:#c9c2ff;color:var(--ink)}
 .ob-fav.on{color:#f5b400;border-color:#f5d36b;background:#fff8e1}.ob-fav.on .pi{fill:currentColor}
@@ -528,7 +530,7 @@ p.comp{margin:6px 0 6px 8px}
 .outils-panneau[hidden]{display:none}
 .op-lbl{font-weight:800;color:var(--muted)}
 .outils-panneau #outilsProfil{white-space:nowrap}
-@media (max-width:600px){.outils-barre{gap:6px}.outils-barre select{max-width:31vw;padding-left:8px;padding-right:4px;font-size:15px}.outils-barre input{padding-left:10px;padding-right:8px}.ob-btn{width:44px}}
+@media (max-width:600px){.outils-barre select{max-width:31vw;padding-left:8px;padding-right:4px;font-size:15px}.outils-barre input{padding-left:10px;padding-right:8px}.ob-btn{width:44px}}
 .sub-title{font-size:16px;color:var(--muted);margin:14px 0 8px}
 .tile-wrap{position:relative;display:flex}.tile-wrap>.tile{flex:1}
 .tile-star{position:absolute;top:6px;right:6px;width:36px;height:36px;min-height:0;padding:0;border:0;border-radius:50%;background:transparent;font-size:22px;line-height:1;color:#c9c2dc;cursor:pointer}

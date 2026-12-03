@@ -44,7 +44,7 @@ import { panneauLiaison, scanner, viewLier, autreAppareil } from "./liaison.js";
 import { lancerVisite } from "./visite.js";
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 
-export const VERSION = "0.64";
+export const VERSION = "0.64.1";
 
 // ---------- état ----------
 let state = {};
