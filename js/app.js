@@ -32,11 +32,11 @@ import { chercherAdresse, chercherEcole, distanceRoute, lienGeoportail } from ".
 import { installerAnnotation, tapFiable } from "./annoter.js";
 import { glisser } from "./glisser.js";
 import { installerBarre } from "./barre.js";
-import { initAnimations, animReduites, setAnimReduites, entree } from "./anim.js";
+import { initAnimations, animReduites, setAnimReduites, entree, FX, vague, fete, moinsAnim } from "./anim.js";
 import * as res from "./ressources.js";
 import { viewPartager, viewVoir } from "./partage.js";
 import { grilleHoraire, fusionQLM, SOURCE_HORAIRES, LIEN_HORAIRES, TOTAL_HEBDO } from "./data/horaires.js";
-import { proposerEmploisDuTemps, matieresDepuisGrille, tempsDisponible, blocs } from "./edt-auto.js";
+import { proposerEmploiDuTemps, matieresDepuisGrille, tempsDisponible, blocs, cout } from "./edt-auto.js";
 import { NIVEAUX_MAT, DISCIPLINES_MAT, MOMENTS_MAT, ORGANISATIONS, MODELES_EDT_MAT, FREQUENCES_MAT, AUTRES_REPERES_MAT, SOURCE_MATERNELLE } from "./data/maternelle.js";
 import { initInstallation, estInstallee, contenuInstallation, lancerInstallation, plateforme } from "./installer.js";
 import { picto } from "./pictos.js";
@@ -46,7 +46,7 @@ import { lancerVisite } from "./visite.js";
 import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.js";
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 
-export const VERSION = "0.72";
+export const VERSION = "0.73";
 
 // ---------- état ----------
 let state = {};
@@ -317,7 +317,7 @@ function viewEdt() {
   const nivTxt = niveauxEdt(vu).join("-");
   app.innerHTML = `
     <div class="edt-choix">
-      <div class="seg wrap" role="tablist" aria-label="Mes emplois du temps">${liste.map((e) => `<button type="button" data-edtvu="${e.id}" class="${e.id === vu.id ? "on" : ""}">${esc(e.nom)}${liste.length > 1 && e.id === actif.id ? ` <span class="edt-encours">en cours</span>` : ""}</button>`).join("")}</div>
+      <div class="seg wrap" role="tablist" aria-label="Mes emplois du temps">${liste.map((e) => `<button type="button" data-edtvu="${e.id}" class="${e.id === vu.id ? "on" : ""}">${esc(e.nom)}${liste.length > 1 && e.id === actif.id ? ` <span class="edt-encours" title="C'est lui qui remplit ta journée et ton cahier journal">utilisé</span>` : ""}</button>`).join("")}</div>
       <span class="colle"><button type="button" class="ghost small" id="edtReg">${picto("settings")} ${nivTxt ? `${esc(nivTxt)} · ` : ""}Nom et niveaux</button>
       <button type="button" class="ghost small" id="edtNew">+ Autre emploi du temps</button></span>
     </div>
@@ -352,15 +352,18 @@ function viewEdt() {
     if (e.target.closest("#edtAuto, #edtAuto2")) return assistantEdt();
   };
 }
-// ---------- assistant : proposer un emploi du temps (v0.72) ----------
-// La prof donne ses matières et le temps voulu par semaine ; js/edt-auto.js calcule trois propositions, localement.
-// La proposition choisie remplit l'emploi du temps affiché s'il est vide, sinon devient un nouvel emploi du temps.
+// ---------- assistant : proposer un emploi du temps (v0.72, revu en v0.73) ----------
+// La prof donne ses matières et le temps voulu par semaine ; js/edt-auto.js calcule UNE répartition, localement,
+// avec des suggestions applicables d'un clic. Elle peut verrouiller des créneaux et régénérer le reste.
+// La répartition validée remplit l'emploi du temps affiché s'il est vide, sinon devient un nouvel emploi du temps.
 const DUREES_SEANCE = [20, 30, 40, 45, 50, 60, 70, 90, 120];
+const AUTRE_MATIERE = "__autre";
 const COUL_MATIERE = { "Français": 0, "Mathématiques": 1, "EPS": 2, "Éducation musicale": 3, "Langues vivantes": 4, "Arts plastiques": 5, "Sciences et technologie": 6, "Questionner le monde": 6, "Histoire-géographie": 3, "EMC": 5 };
 function couleurMatiere(nom, k = 0) {
   const meme = state.edt.find((s) => s.discipline?.toLowerCase() === nom.toLowerCase());
   return meme?.couleur ?? COULEURS[COUL_MATIERE[nom] ?? k % 7];
 }
+const matieresConnues = () => [...disciplinesPour(niveauxEdt()).filter((d) => d !== "Autre"), "Rituels", "Lecture", "Calcul mental", "Anglais"];
 function parametresAssistant() {
   const vu = edtAffiche(), sauv = state.reglages.assistantEdt;
   const recre = slotsEdt(vu.id).filter((s) => /r[ée]cr[ée]ation/i.test(s.discipline ?? ""));
@@ -371,26 +374,30 @@ function parametresAssistant() {
     matin: { debut: "08:30", fin: "11:30" }, aprem: { debut: "13:30", fin: "16:30" },
     recreMatin: rM ? { debut: rM.debut, fin: rM.fin } : { debut: "10:00", fin: "10:15" },
     recreAprem: rA ? { debut: rA.debut, fin: rA.fin } : { debut: "15:00", fin: "15:15" },
-    matieres: niv ? matieresDepuisGrille(grilleHoraire(niv, anneeScolaire())) : [],
+    matieres: niv ? matieresDepuisGrille(grilleHoraire(niv, anneeScolaire())) : [], dureeMin: false,
   };
-  return { ...base, ...(sauv ?? {}), jours: state.reglages.jours ?? base.jours, niv };
+  return { ...base, ...(sauv ?? {}), jours: state.reglages.jours ?? base.jours, niv, verrous: [] };
 }
+const libSeance = (d, min) => `Séances ${min ? "d'au moins" : "de"} ${d < 60 ? d + " min" : dureeTxt("00:00", min2hm(d))}`;
 function assistantEdt(p = parametresAssistant()) {
   const niv = p.niv ?? niveauxEdt().find((n) => grilleHoraire(n, anneeScolaire()));
   const hh = (m) => Math.floor((m || 0) / 60), mm = (m) => (m || 0) % 60;
-  const ligne = (m = { nom: "", minutes: 60, rythme: "seance", duree: 45, moment: "" }) => {
+  const connues = matieresConnues();
+  const ligne = (m = { nom: "", minutes: 60, rythme: "seance", duree: 45, moment: "" }, perso = false) => {
     const durees = m.duree && !DUREES_SEANCE.includes(m.duree) ? [...DUREES_SEANCE, m.duree].sort((a, b) => a - b) : DUREES_SEANCE;
+    const autre = perso || (m.nom && !connues.includes(m.nom));
     return `<div class="ae-ligne">
-      <input class="ae-nom" list="aeDisc" value="${esc(m.nom)}" placeholder="Matière" aria-label="Matière">
+      <span class="ae-nomz"><select class="ae-nom" aria-label="Matière"><option value="" ${!m.nom && !autre ? "selected" : ""} disabled>Choisir une matière</option>${connues.map((d) => `<option ${d === m.nom ? "selected" : ""}>${esc(d)}</option>`).join("")}<option value="${AUTRE_MATIERE}" ${autre ? "selected" : ""}>Autre (à nommer)…</option></select>
+      <input class="ae-perso" value="${esc(autre ? m.nom : "")}" placeholder="Nom de la matière" aria-label="Nom de la matière" ${autre ? "" : "hidden"}></span>
       <span class="ae-temps"><input type="number" class="ae-h" min="0" max="20" value="${hh(m.minutes)}" aria-label="Heures par semaine"> h <input type="number" class="ae-m" min="0" max="55" step="5" value="${String(mm(m.minutes)).padStart(2, "0")}" aria-label="Minutes"></span>
-      <select class="ae-rythme" aria-label="Rythme"><option value="jour" ${m.rythme === "jour" ? "selected" : ""}>Chaque jour</option>${durees.map((d) => `<option value="${d}" ${m.rythme !== "jour" && m.duree === d ? "selected" : ""}>Séances de ${d < 60 ? d + " min" : dureeTxt("00:00", min2hm(d))}</option>`).join("")}</select>
+      <select class="ae-rythme" aria-label="Rythme"><option value="jour" ${m.rythme === "jour" ? "selected" : ""}>Chaque jour</option>${durees.map((d) => `<option value="${d}" ${m.rythme !== "jour" && m.duree === d ? "selected" : ""}>${libSeance(d, p.dureeMin)}</option>`).join("")}</select>
       <select class="ae-moment" aria-label="Moment"><option value="">Matin ou après-midi</option><option value="matin" ${m.moment === "matin" ? "selected" : ""}>Plutôt le matin</option><option value="aprem" ${m.moment === "aprem" ? "selected" : ""}>Plutôt l'après-midi</option></select>
       <button type="button" class="ghost small ae-sup" title="Retirer" aria-label="Retirer">${picto("x")}</button>
     </div>`;
   };
   const heure = (name, v) => `<input type="time" name="${name}" value="${esc(v ?? "")}" step="300">`;
   openModal(`<h2>${picto("sparkles")} Proposer un emploi du temps</h2>
-    <p class="hint">Indique tes matières et le temps de chacune par semaine : l'app te propose plusieurs emplois du temps, que tu pourras ensuite modifier comme d'habitude.</p>
+    <p class="hint">Indique tes matières et le temps de chacune par semaine : l'app te propose un emploi du temps, que tu peux affiner, puis modifier comme d'habitude.</p>
     <form id="f" class="ae">
       <section class="ae-bloc"><h3>Ta semaine</h3>
         <div class="days-pick ae-jours">${JOURS.map((d) => `<label><input type="checkbox" value="${d}" ${p.jours.includes(d) ? "checked" : ""}> ${d.slice(0, 3)}</label>`).join("")}</div>
@@ -404,89 +411,166 @@ function assistantEdt(p = parametresAssistant()) {
         <p class="hint">Laisse une récréation vide s'il n'y en a pas.</p>
       </section>
       <section class="ae-bloc"><div class="label-row"><h3>Tes matières</h3>${niv ? `<button type="button" class="ghost small" id="aeOff">${picto("rotate-ccw")} Horaires officiels ${esc(niv)}</button>` : ""}</div>
-        <div id="aeLignes">${p.matieres.map(ligne).join("")}</div>
-        <datalist id="aeDisc">${[...disciplinesPour(niveauxEdt()).filter((d) => d !== "Autre"), "Rituels", "Lecture", "Calcul mental", "Anglais"].map((d) => `<option value="${esc(d)}">`).join("")}</datalist>
-        <button type="button" class="ghost small" id="aeAdd">${picto("plus")} Ajouter une matière</button>
+        <div id="aeLignes">${p.matieres.map((m) => ligne(m)).join("")}</div>
+        <span class="colle"><button type="button" class="ghost small" id="aeAdd">${picto("plus")} Ajouter une matière</button><button type="button" class="ghost small" id="aeAutre">${picto("pencil")} Matière personnalisée</button></span>
+        <label class="check ae-min"><input type="checkbox" name="dureeMin" ${p.dureeMin ? "checked" : ""}> Durées de séance minimales : une séance peut durer plus longtemps pour éviter les trous</label>
         <p class="ae-total" id="aeTotal"></p>
       </section>
       <div class="actions"><button type="button" data-close class="ghost">Annuler</button><button class="primary">${picto("sparkles")} Proposer</button></div>
     </form>`, (m) => {
     m.classList.add("modal-large");
     const f = $("#f", m);
+    const nomDe = (l) => { const v = $(".ae-nom", l).value; return (v === AUTRE_MATIERE ? $(".ae-perso", l).value : v).trim(); };
     const lire = () => {
       const t = (n) => f[n].value || "";
       const paire = (a, b) => (t(a) && t(b) && t(b) > t(a) ? { debut: t(a), fin: t(b) } : null);
       return {
         jours: JOURS.filter((d) => $(`.ae-jours input[value="${d}"]`, m).checked),
-        demiJours: f.demi.checked ? ["Mercredi", "Samedi"] : [],
+        demiJours: f.demi.checked ? ["Mercredi", "Samedi"] : [], dureeMin: f.dureeMin.checked,
         matin: { debut: t("mD"), fin: t("mF") }, aprem: { debut: t("aD"), fin: t("aF") },
         recreMatin: paire("rmD", "rmF"), recreAprem: paire("raD", "raF"),
         matieres: $$(".ae-ligne", m).map((l) => {
           const r = $(".ae-rythme", l).value;
-          return { nom: $(".ae-nom", l).value.trim(), precision: "", minutes: (+$(".ae-h", l).value || 0) * 60 + (+$(".ae-m", l).value || 0), rythme: r === "jour" ? "jour" : "seance", duree: r === "jour" ? 0 : +r, moment: $(".ae-moment", l).value };
+          return { nom: nomDe(l), precision: "", minutes: (+$(".ae-h", l).value || 0) * 60 + (+$(".ae-m", l).value || 0), rythme: r === "jour" ? "jour" : "seance", duree: r === "jour" ? 0 : +r, moment: $(".ae-moment", l).value };
         }).filter((x) => x.nom),
       };
     };
     const total = () => {
       const q = lire(), dispo = tempsDisponible(q), dem = q.matieres.reduce((s, x) => s + x.minutes, 0);
       $("#aeTotal", m).innerHTML = `Total demandé : <b>${hTxt(dem)}</b> · temps de classe hors récréations : <b>${hTxt(dispo)}</b>`
-        + (dem > dispo ? `<span class="hint">Les horaires officiels comptent les récréations dans les 24 h : chaque matière sera réduite dans la même proportion.</span>` : dem < dispo ? `<span class="hint">Le temps restant (${hTxt(dispo - dem)}) sera laissé « À choisir ».</span>` : "");
+        + (dem > dispo ? `<span class="hint">Les horaires officiels comptent les récréations dans les 24 h : chaque matière sera réduite dans la même proportion.</span>` : dem < dispo ? `<span class="hint">Il reste ${hTxt(dispo - dem)} sans matière : l'app te proposera quoi en faire.</span>` : "");
     };
     f.addEventListener("input", total); f.addEventListener("change", total); total();
-    $("#aeAdd", m).onclick = () => { $("#aeLignes", m).insertAdjacentHTML("beforeend", ligne()); $("#aeLignes .ae-ligne:last-child .ae-nom", m).focus(); total(); };
-    $("#aeOff", m)?.addEventListener("click", () => { $("#aeLignes", m).innerHTML = matieresDepuisGrille(grilleHoraire(niv, anneeScolaire())).map(ligne).join(""); total(); });
+    f.dureeMin.addEventListener("change", () => $$(".ae-rythme option:not([value=jour])", m).forEach((o) => (o.textContent = libSeance(+o.value, f.dureeMin.checked))));
+    const ajouter = (perso) => { $("#aeLignes", m).insertAdjacentHTML("beforeend", ligne(undefined, perso)); const l = $("#aeLignes .ae-ligne:last-child", m); (perso ? $(".ae-perso", l) : $(".ae-nom", l)).focus(); entree(l); total(); };
+    $("#aeAdd", m).onclick = () => ajouter(false);
+    $("#aeAutre", m).onclick = () => ajouter(true);
+    $("#aeOff", m)?.addEventListener("click", () => { $("#aeLignes", m).innerHTML = matieresDepuisGrille(grilleHoraire(niv, anneeScolaire())).map((x) => ligne(x)).join(""); total(); });
     $("#aeLignes", m).onclick = (e) => { const b = e.target.closest(".ae-sup"); if (b) { b.closest(".ae-ligne").remove(); total(); } };
+    $("#aeLignes", m).addEventListener("change", (e) => {
+      const s = e.target.closest(".ae-nom"); if (!s) return;
+      const i = $(".ae-perso", s.closest(".ae-ligne")); i.hidden = s.value !== AUTRE_MATIERE; if (!i.hidden) i.focus();
+    });
     f.onsubmit = (e) => {
       e.preventDefault();
       const q = lire();
       if (!q.jours.length) return alertInline(m, "Coche au moins un jour.");
       if (!(q.matin.fin > q.matin.debut)) return alertInline(m, "Vérifie les horaires du matin.");
+      if ($$(".ae-ligne", m).some((l) => $(".ae-nom", l).value === AUTRE_MATIERE && !nomDe(l))) return alertInline(m, "Donne un nom à ta matière personnalisée.");
       if (!q.matieres.some((x) => x.minutes > 0)) return alertInline(m, "Ajoute au moins une matière avec un temps par semaine.");
-      state.reglages.assistantEdt = { demiJours: q.demiJours, matin: q.matin, aprem: q.aprem, recreMatin: q.recreMatin, recreAprem: q.recreAprem, matieres: q.matieres };
-      if (q.jours.join() !== (state.reglages.jours ?? []).join()) state.reglages.jours = q.jours;
-      save("reglages");
+      // Les créneaux verrouillés restent s'ils tiennent encore dans la nouvelle semaine et que leur matière existe.
+      const B = blocs(q, false), noms = q.matieres.map((x) => x.nom);
+      q.verrous = (p.verrous ?? []).filter((v) => noms.includes(v.discipline) && B.some((b) => b.jour === v.jour && b.debut <= hm2min(v.debut) && b.fin >= hm2min(v.fin)));
+      memoriserAssistant(q);
+      if (q.jours.join() !== (state.reglages.jours ?? []).join()) { state.reglages.jours = q.jours; save("reglages"); }
       propositionsEdt({ ...q, niv });
     };
   });
 }
-function propositionsEdt(p) {
-  const { propositions, reduction } = proposerEmploisDuTemps(p);
+function memoriserAssistant(q) {
+  state.reglages.assistantEdt = { demiJours: q.demiJours, matin: q.matin, aprem: q.aprem, recreMatin: q.recreMatin, recreAprem: q.recreAprem, matieres: q.matieres, dureeMin: !!q.dureeMin };
+  save("reglages");
+}
+// Écran de la proposition : une grille, des créneaux verrouillables, des suggestions, Régénérer et Valider.
+function propositionsEdt(p, variante = 0) {
   const vu = edtAffiche(), estVide = !slotsEdt(vu.id).length;
-  const B = blocs(p), debutJ = Math.min(...B.map((b) => b.debut)), finJ = Math.max(...B.map((b) => b.fin));
-  const hmn = (t) => hm2min(t);
-  const k = {}; p.matieres.forEach((x, i) => (k[x.nom] = i));
-  const couleur = (s) => (s.pause ? COULEURS[7] : s.libre ? "#fff" : couleurMatiere(s.discipline, k[s.discipline]));
-  // Aperçu : la pause de midi est tassée à 20 minutes de hauteur.
-  const mF = hmn(p.matin.fin), aD = Math.max(mF, hmn(p.aprem.debut)), midi = aD > mF ? 20 : 0;
-  const y = (t) => (t <= mF ? t - debutJ : t >= aD ? t - aD + mF - debutJ + midi : mF - debutJ + ((t - mF) / (aD - mF)) * midi);
-  const haut = y(finJ) || 1;
-  const COURT = { "Mathématiques": "Maths", "Langues vivantes": "Langues", "Sciences et technologie": "Sciences", "Histoire-géographie": "Histoire-géo", "Éducation musicale": "Musique", "Arts plastiques": "Arts", "Questionner le monde": "QLM", "Récréation": "Récré" };
-  const apercu = (pr) => `<div class="ae-semaine" style="--n:${p.jours.length}">${p.jours.map((j) => `<div class="ae-jour"><b>${j.slice(0, 3)}</b><div class="ae-col">${pr.slots.filter((s) => s.jour === j).map((s) => {
-    const top = (y(hmn(s.debut)) / haut) * 100, h = ((y(hmn(s.fin)) - y(hmn(s.debut))) / haut) * 100;
-    return `<span class="ae-cours${s.pause ? " pause" : ""}${s.libre ? " libre" : ""}" style="top:${top}%;height:${h}%;background:${couleur(s)}" title="${esc(`${s.debut}–${s.fin} ${s.discipline}`)}">${s.pause && /m[ée]ridienne/i.test(s.discipline) ? "" : esc(COURT[s.discipline] ?? s.discipline)}</span>`;
-  }).join("")}</div></div>`).join("")}</div>`;
-  const alerte = (pr) => [
-    ...pr.manques.map((x) => `${esc(x.nom)} : ${hTxt(x.minutes)} n'ont pas trouvé de place`),
-    pr.libres ? `${hTxt(pr.libres)} « À choisir »` : "",
-  ].filter(Boolean);
-  openModal(`<h2>${picto("sparkles")} ${propositions.length > 1 ? `${propositions.length} propositions` : "Une proposition"}</h2>
-    <p class="hint">${reduction < 1 ? `Tes matières dépassaient le temps de classe hors récréations : chacune a été réduite d'environ ${Math.round((1 - reduction) * 100)} %. ` : ""}Choisis celle qui te convient, puis retouche les créneaux comme tu veux. ${estVide ? `Elle remplira « ${esc(vu.nom)} ».` : `Elle deviendra un nouvel emploi du temps : « ${esc(vu.nom)} » ne change pas.`}</p>
-    <div class="ae-props">${propositions.map((pr, i) => `<article class="ae-prop">
-      <h3>${esc(pr.titre)}</h3><p class="hint">${esc(pr.resume)}</p>
-      ${apercu(pr)}
-      ${alerte(pr).length ? `<p class="ae-alerte">${picto("info")} ${alerte(pr).join(" · ")}</p>` : ""}
-      <button type="button" class="primary" data-choisir="${i}">${picto("check")} Choisir celle-ci</button>
-    </article>`).join("")}</div>
-    <div class="actions"><button type="button" class="ghost" id="aeRetour">${picto("arrow-left")} Modifier mes matières</button><button type="button" data-close class="ghost">Fermer</button></div>`, (m) => {
-    m.classList.add("modal-large");
+  let r = null;
+  const COURT = { "Mathématiques": "Maths", "Langues vivantes": "Langues", "Sciences et technologie": "Sciences", "Histoire-géographie": "Histoire-géo", "Éducation musicale": "Musique", "Questionner le monde": "QLM", "Récréation": "Récré" };
+  // Couleurs : celle déjà utilisée dans tes emplois du temps, sinon la couleur habituelle, sinon une couleur encore libre.
+  const palette = () => {
+    const c = {}, prises = new Set();
+    for (const x of p.matieres) { const v = state.edt.find((s) => s.discipline?.toLowerCase() === x.nom.toLowerCase())?.couleur ?? (COUL_MATIERE[x.nom] !== undefined ? COULEURS[COUL_MATIERE[x.nom]] : null); if (v) { c[x.nom] = v; prises.add(v); } }
+    const libres = COULEURS.slice(0, 7).filter((v) => !prises.has(v));
+    p.matieres.filter((x) => !c[x.nom]).forEach((x, i) => (c[x.nom] = libres[i % (libres.length || 1)] ?? COULEURS[i % 7]));
+    return c;
+  };
+  const couleur = (s) => (s.pause ? COULEURS[7] : s.libre ? "#fff" : palette()[s.discipline] ?? couleurMatiere(s.discipline));
+  const estVerrou = (s) => (p.verrous ?? []).some((v) => v.jour === s.jour && v.debut === s.debut);
+  const grille = () => {
+    const B = blocs(p, false), debutJ = Math.min(...B.map((b) => b.debut)), finJ = Math.max(...B.map((b) => b.fin));
+    // La pause de midi est tassée à 20 minutes de hauteur.
+    const mF = hm2min(p.matin.fin), aD = Math.max(mF, hm2min(p.aprem.debut)), midi = aD > mF ? 20 : 0;
+    const y = (t) => (t <= mF ? t - debutJ : t >= aD ? t - aD + mF - debutJ + midi : mF - debutJ + ((t - mF) / (aD - mF)) * midi);
+    const haut = y(finJ) || 1;
+    return `<div class="ae-semaine" style="--n:${p.jours.length}">${p.jours.map((j) => `<div class="ae-jour"><b>${j.slice(0, 3)}</b><div class="ae-col">${r.slots.map((s, i) => [s, i]).filter(([s]) => s.jour === j).map(([s, i]) => {
+      const d = hm2min(s.fin) - hm2min(s.debut), top = (y(hm2min(s.debut)) / haut) * 100, h = ((y(hm2min(s.fin)) - y(hm2min(s.debut))) / haut) * 100;
+      const midiP = s.pause && /m[ée]ridienne/i.test(s.discipline), clic = !s.pause && !s.libre, v = clic && estVerrou(s);
+      const nom = midiP ? "" : esc(d < 40 ? COURT[s.discipline] ?? s.discipline : s.discipline);
+      const tag = clic ? "button" : "span";
+      return `<${tag} ${clic ? `type="button" data-i="${i}" aria-pressed="${v}"` : ""} class="ae-cours${s.pause ? " pause" : ""}${s.libre ? " libre" : ""}${v ? " verrou" : ""}${d < 25 ? " mini" : ""}" style="top:${top}%;height:${h}%;--c:${couleur(s)}" title="${esc(`${s.debut}–${s.fin} ${s.discipline}${clic ? (v ? " · verrouillé, touche pour déverrouiller" : " · touche pour verrouiller") : ""}`)}">${clic ? `<i class="ae-cad">${picto("lock")}</i>` : ""}<span>${nom}</span>${d >= 40 && !s.pause ? `<small>${esc(s.debut)}–${esc(s.fin)}</small>` : ""}</${tag}>`;
+    }).join("")}</div></div>`).join("")}</div>`;
+  };
+  const cote = () => {
+    const manque = r.manques.reduce((t, x) => t + x.minutes, 0), nbV = (p.verrous ?? []).length;
+    const etat = !manque && !r.libres
+      ? `<p class="ae-etat ok">${picto("circle-check")} Tout rentre dans la semaine.</p>`
+      : `<div class="ae-etat">${picto("info")}<div>${r.manques.map((x) => `<b>${esc(x.nom)}</b> : ${hTxt(x.minutes)} sans place`).join("<br>")}${r.libres ? `${r.manques.length ? "<br>" : ""}<b>${hTxt(r.libres)}</b> « À choisir »` : ""}</div></div>`;
+    return `${etat}
+      ${r.reduction < 1 ? `<p class="hint">Tes matières dépassaient le temps de classe hors récréations : chacune a été réduite d'environ ${Math.round((1 - r.reduction) * 100)} %.</p>` : ""}
+      ${r.suggestions.length ? `<h3 class="ae-st">Pour que ça passe</h3><div class="ae-suggs">${r.suggestions.map((s, i) => `<button type="button" class="ae-sugg" data-sugg="${i}">${picto("lightbulb")}<span><b>${esc(s.texte)}</b><small>${esc(s.effet)}</small></span>${picto("check")}</button>`).join("")}</div>` : ""}
+      <p class="hint ae-astuce">${picto("lock")} ${nbV ? `${nbV} créneau${nbV > 1 ? "x" : ""} verrouillé${nbV > 1 ? "s" : ""} : « Régénérer » ne ${nbV > 1 ? "les" : "le"} touche pas. <button type="button" class="link" id="aeDeverr">Tout déverrouiller</button>` : "Un créneau te plaît ? Touche-le pour le verrouiller, puis « Régénérer » refait le reste."}</p>`;
+  };
+  openModal(`<h2>${picto("sparkles")} Ton emploi du temps proposé</h2>
+    <div class="ae-vue"><div class="ae-grille" id="aeGrille"></div><aside class="ae-cote" id="aeCote"></aside></div>
+    <div class="actions"><button type="button" class="ghost" id="aeRetour">${picto("arrow-left")} Modifier mes matières</button>
+      <button type="button" class="ghost" id="aeRegen">${picto("refresh-cw")} Régénérer</button>
+      <button type="button" class="primary" id="aeValider">${picto("check")} Valider cet emploi du temps</button></div>
+    ${estVide ? `<p class="hint ae-dest">Il remplira « ${esc(vu.nom)} ». Tu pourras ensuite modifier chaque créneau.</p>` : `<div class="ae-dest"><span class="hint">« ${esc(vu.nom)} » a déjà des créneaux :</span>
+      <div class="seg" id="aeDest"><button type="button" data-dest="nouveau" class="on">Garder les deux</button><button type="button" data-dest="remplacer">Remplacer « ${esc(vu.nom)} »</button></div></div>`}`, (m) => {
+    m.classList.add("modal-large"); m.scrollTop = 0; modal.scrollTop = 0;
+    const dessiner = (effet) => {
+      r = proposerEmploiDuTemps(p, variante);
+      $("#aeGrille", m).innerHTML = grille(); $("#aeCote", m).innerHTML = cote();
+      if (!effet) return;
+      vague($$("#aeGrille .ae-cours:not(.verrou):not(.pause)", m), "entre");
+      vague($$("#aeCote .ae-sugg", m));
+      if (effet === "ok" && !cout(r)) FX.bravo($("#aeCote .ae-etat", m));
+    };
+    dessiner("entre");
+    $("#aeGrille", m).onclick = (e) => {
+      const b = e.target.closest("[data-i]"); if (!b) return;
+      const s = r.slots[+b.dataset.i];
+      if (estVerrou(s)) p.verrous = p.verrous.filter((v) => !(v.jour === s.jour && v.debut === s.debut));
+      else (p.verrous ??= []).push({ jour: s.jour, debut: s.debut, fin: s.fin, discipline: s.discipline, libelle: s.libelle ?? "" });
+      b.classList.toggle("verrou", estVerrou(s)); b.setAttribute("aria-pressed", estVerrou(s));
+      FX.bosse(b);
+      $("#aeCote", m).innerHTML = cote();
+    };
+    $("#aeCote", m).onclick = (e) => {
+      if (e.target.closest("#aeDeverr")) { p.verrous = []; $$("#aeGrille .verrou", m).forEach((b) => { b.classList.remove("verrou"); b.setAttribute("aria-pressed", "false"); }); $("#aeCote", m).innerHTML = cote(); return; }
+      const b = e.target.closest("[data-sugg]"); if (!b) return;
+      const s = r.suggestions[+b.dataset.sugg];
+      FX.juste(b);
+      p = { ...s.p, verrous: p.verrous, niv: p.niv }; memoriserAssistant(p);
+      setTimeout(() => dessiner("ok"), moinsAnim() ? 0 : 220);
+    };
+    $("#aeRegen", m).onclick = (e) => {
+      variante++;
+      const ic = e.currentTarget.querySelector("svg"); ic?.classList.remove("ae-tourne"); void ic?.getBoundingClientRect(); ic?.classList.add("ae-tourne");
+      dessiner("entre");
+    };
     $("#aeRetour", m).onclick = () => assistantEdt(p);
-    $(".ae-props", m).onclick = (e) => {
-      const b = e.target.closest("[data-choisir]"); if (!b) return;
-      const pr = propositions[+b.dataset.choisir];
+    let dest = "nouveau";
+    $("#aeDest", m)?.addEventListener("click", (e) => { const b = e.target.closest("[data-dest]"); if (!b) return; dest = b.dataset.dest; $$("#aeDest button", m).forEach((x) => x.classList.toggle("on", x === b)); });
+    $("#aeValider", m).onclick = () => {
       let cible = vu.id;
-      if (!estVide) { const x = { id: uid(), nom: pr.titre, ...(vu.niveaux?.length ? { niveaux: [...vu.niveaux] } : {}) }; listeEdts().push(x); cible = x.id; }
-      state.edt.push(...pr.slots.map((s) => ({ id: uid(), edt: cible, jour: s.jour, debut: s.debut, fin: s.fin, discipline: s.discipline, libelle: s.libelle ?? "", couleur: couleur(s) })));
+      if (!estVide && dest === "nouveau") { const x = { id: uid(), nom: "Emploi du temps proposé", ...(vu.niveaux?.length ? { niveaux: [...vu.niveaux] } : {}) }; listeEdts().push(x); cible = x.id; }
+      if (!estVide && dest === "remplacer") {
+        // Comme un changement d'emploi du temps : les jours déjà remplis du cahier journal gardent leurs horaires.
+        if (vu.id === edtActif().id) {
+          const ancien = slotsEdt(vu.id);
+          for (const [date, J] of Object.entries(state.journal ?? {})) {
+            if (J.slots || !Object.values(J.creneaux ?? {}).some((c) => !contenuVide(c))) continue;
+            J.slots = structuredClone(ancien.filter((x) => x.jour === jourDe(date)));
+          }
+          save("journal");
+        }
+        if (edts()[0].id === vu.id) for (const x of state.edt) x.edt = edtDe(x); // les créneaux sans s.edt appartiennent au premier
+        state.edt = state.edt.filter((x) => edtDe(x) !== vu.id);
+      }
+      state.edt.push(...r.slots.map((s) => ({ id: uid(), edt: cible, jour: s.jour, debut: s.debut, fin: s.fin, discipline: s.discipline, libelle: s.libelle ?? "", couleur: couleur(s) })));
       edtVu = cible; save("edt"); save("reglages"); closeModal(true); viewEdt();
+      fete();
     };
   });
 }
