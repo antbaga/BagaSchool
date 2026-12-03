@@ -1,0 +1,538 @@
+// Modèles « À imprimer » pour la maternelle (PS, MS, GS), rangés avec les autres dans GENERATEURS (imprimer.js).
+// Même contrat que les autres générateurs : { id, nom, couleur, desc, cat, niveaux, params, render(p, ctx) -> [pages] }.
+// Repères : programme du cycle 1, BO n°41 du 31/10/2024 consolidé (BO n°19 du 7/05/2026), titres repris dans js/data/maternelle.js.
+// Dimensions en millimètres (page A4, zone utile 182 × 273 mm).
+
+import { IMAGIER, sansDeterminant } from "./data/imagier.js";
+
+const MAT = ["PS", "MS", "GS"];
+const MAT_CP = ["PS", "MS", "GS", "CP"];
+const ri = (rnd, a, b) => a + Math.floor(rnd() * (b - a + 1));
+const melange = (a, rnd) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const page = (inner, cls = "") => `<div class="page mat ${cls}">${inner}</div>`;
+const lignes = (t) => String(t ?? "").split("\n").map((s) => s.trim()).filter(Boolean);
+// En-tête maternelle : prénom, titre, consigne (lue par l'adulte).
+const entete = (p, esc, titre = p.titre, consigne = p.consigne) => `
+  <div class="ws-head"><span>Prénom : <i class="ws-dots"></i></span><span>Date : <i class="ws-dots short"></i></span></div>
+  <h1 class="ws-title">${esc(titre)}</h1>${consigne ? `<p class="ws-consigne"><b class="ws-num">1</b> ${esc(consigne)}</p>` : ""}`;
+
+// ---------- Écritures ----------
+// capitales et script : Andika (police dessinée pour l'apprentissage de la lecture) ; cursive : Playwrite FR Trad.
+// corps = hauteur des majuscules (capitales) ou des minuscules sans hampe (script, cursive), en mm.
+const POLICE = { capitales: "'Andika','Nunito',sans-serif", script: "'Andika','Nunito',sans-serif", cursive: "'Playwrite FR Trad',cursive" };
+const RATIO = { capitales: 0.7, script: 0.53 };
+const enGraphie = (t, e) => (e === "capitales" ? String(t).toLocaleUpperCase("fr-FR") : String(t));
+const taillePolice = (e, corps, xr) => corps / (e === "cursive" ? xr || 0.42 : RATIO[e] ?? 0.6);
+const ECRITURES = [["capitales", "Capitales"], ["script", "Script"], ["cursive", "Cursive"]];
+const NOM_ECR = { capitales: "capitales", script: "script", cursive: "cursive" };
+// Texte HTML dans une écriture (étiquettes, cartes) : taille en pt.
+const txt = (t, e, pt, esc, cls = "") => `<span class="mt-ecr ${e} ${cls}" style="font-size:${pt}pt">${esc(enGraphie(t, e))}</span>`;
+
+// Une ligne d'écriture en SVG, avec ses lignes guides. ton : "modele" (foncé), "repasser" (gris clair), "vide" (lignes seules).
+function ligneSVG(texte, e, { corps, xr, ton = "modele", W = 182, esc }) {
+  const caps = e === "capitales";
+  const haut = caps ? corps * 1.45 : corps * 2.15, bas = caps ? corps * 0.45 : corps * 0.95, H = haut + bas;
+  let s = `<svg class="mt-ligne" viewBox="0 0 ${W} ${H}" width="${W}mm" height="${H}mm">`;
+  const y0 = haut;
+  s += `<line x1="0" x2="${W}" y1="${y0}" y2="${y0}" stroke="#7b8fd6" stroke-width="0.35"/>`;
+  s += `<line x1="0" x2="${W}" y1="${y0 - corps}" y2="${y0 - corps}" stroke="#c9d3f2" stroke-width="0.25"/>`;
+  if (!caps) s += `<line x1="0" x2="${W}" y1="${y0 - corps * 2}" y2="${y0 - corps * 2}" stroke="#e3e8f7" stroke-width="0.2" stroke-dasharray="1 1"/>`;
+  if (ton !== "vide" && texte) {
+    const fill = ton === "modele" ? "#2b2b55" : "#c3c7de";
+    s += `<text x="4" y="${y0}" font-family="${POLICE[e]}" font-size="${taillePolice(e, corps, xr).toFixed(2)}" fill="${fill}"${caps ? ' letter-spacing="1.5"' : ""}>${esc(enGraphie(texte, e))}</text>`;
+  }
+  return s + "</svg>";
+}
+// Prénom en capitales dans des cases (une lettre par case) ; vide = cases à remplir.
+function casesSVG(texte, { corps, ton = "modele", esc }) {
+  const lettres = [...enGraphie(texte, "capitales")].filter((c) => c.trim());
+  const c = corps * 1.5, gap = 1.2, W = Math.min(182, lettres.length * (c + gap)), H = c + 1;
+  let s = `<svg class="mt-ligne" viewBox="0 0 ${W} ${H}" width="${W}mm" height="${H}mm">`;
+  lettres.forEach((l, i) => {
+    const x = i * (c + gap);
+    s += `<rect x="${x + 0.3}" y="0.3" width="${c}" height="${c}" rx="1.5" fill="#fff" stroke="#9aa3c9" stroke-width="0.4"/>`;
+    if (ton !== "vide") s += `<text x="${x + 0.3 + c / 2}" y="${0.3 + c / 2 + corps / 2}" text-anchor="middle" font-family="${POLICE.capitales}" font-weight="700" font-size="${taillePolice("capitales", corps).toFixed(2)}" fill="${ton === "modele" ? "#2b2b55" : "#c3c7de"}">${esc(l)}</text>`;
+  });
+  return s + "</svg>";
+}
+
+// ---------- Petits dessins (formes, dé) ----------
+const COULEURS = { rouge: "#e53935", bleu: "#1e63d6", jaune: "#ffd23f", vert: "#2e9d4a", orange: "#ff8a1f", violet: "#8e44ad", rose: "#ff8fc7", marron: "#8d5a2b", noir: "#222222", blanc: "#ffffff", gris: "#9aa0a6" };
+const FORMES = { rond: "Rond", carre: "Carré", triangle: "Triangle", rectangle: "Rectangle", etoile: "Étoile", coeur: "Cœur" };
+// Forme centrée en (cx, cy), de taille t (mm). fill "none" = à colorier.
+function forme(k, cx, cy, t, fill = "none", stroke = "#3b3355", sw = 0.6) {
+  const r = t / 2, a = `fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"`;
+  if (k === "rond") return `<circle cx="${cx}" cy="${cy}" r="${r}" ${a}/>`;
+  if (k === "carre") return `<rect x="${cx - r * 0.88}" y="${cy - r * 0.88}" width="${r * 1.76}" height="${r * 1.76}" ${a}/>`;
+  if (k === "rectangle") return `<rect x="${cx - r}" y="${cy - r * 0.55}" width="${r * 2}" height="${r * 1.1}" ${a}/>`;
+  if (k === "triangle") return `<polygon points="${cx},${cy - r} ${cx + r * 1.05},${cy + r * 0.8} ${cx - r * 1.05},${cy + r * 0.8}" ${a}/>`;
+  if (k === "etoile") return `<polygon points="${Array.from({ length: 10 }, (_, i) => { const an = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.45 : r; return `${(cx + rr * Math.cos(an)).toFixed(2)},${(cy + rr * Math.sin(an)).toFixed(2)}`; }).join(" ")}" ${a}/>`;
+  if (k === "coeur") return `<path d="M${cx},${cy + r * 0.85} C${cx - r * 1.4},${cy - r * 0.1} ${cx - r * 0.75},${cy - r * 1.2} ${cx},${cy - r * 0.45} C${cx + r * 0.75},${cy - r * 1.2} ${cx + r * 1.4},${cy - r * 0.1} ${cx},${cy + r * 0.85} Z" ${a}/>`;
+  return "";
+}
+// Constellation du dé (1 à 6) ; de 7 à 10 : deux dés (5 + le reste).
+const PIPS = { 1: [[1, 1]], 2: [[0, 0], [2, 2]], 3: [[0, 0], [1, 1], [2, 2]], 4: [[0, 0], [2, 0], [0, 2], [2, 2]], 5: [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]], 6: [[0, 0], [2, 0], [0, 1], [2, 1], [0, 2], [2, 2]] };
+function de(n, x, y, t) {
+  const un = (k, dx) => {
+    let s = `<rect x="${dx}" y="${y}" width="${t}" height="${t}" rx="${t * 0.18}" fill="#fff" stroke="#3b3355" stroke-width="0.5"/>`;
+    for (const [i, j] of PIPS[k] ?? []) s += `<circle cx="${dx + t * (0.22 + i * 0.28)}" cy="${y + t * (0.22 + j * 0.28)}" r="${t * 0.09}" fill="#3b3355"/>`;
+    return s;
+  };
+  if (n <= 6) return n > 0 ? un(n, x) : `<rect x="${x}" y="${y}" width="${t}" height="${t}" rx="${t * 0.18}" fill="#fff" stroke="#3b3355" stroke-width="0.5"/>`;
+  return un(5, x) + un(n - 5, x + t * 1.12);
+}
+const largeurDe = (n, t) => (n > 6 ? t * 2.12 : t);
+// Ronds rangés par 5 (comme une boîte de 10), pour les collections organisées.
+function ronds(n, x, y, t, plein = true) {
+  let s = "";
+  for (let i = 0; i < n; i++) s += `<circle cx="${x + (i % 5) * t * 1.15 + t / 2}" cy="${y + Math.floor(i / 5) * t * 1.15 + t / 2}" r="${t * 0.42}" fill="${plein ? "#3b3355" : "none"}" stroke="#3b3355" stroke-width="0.5"/>`;
+  return s;
+}
+const MOTS_NOMBRES = ["zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize", "quatorze", "quinze", "seize", "dix-sept", "dix-huit", "dix-neuf", "vingt"];
+
+// Petits objets à compter : illustrations de l'imagier.
+const OBJETS = { pommes: "food-apple", fraises: "food-strawberry", ballons: "toys-ball", poissons: "animals-fish", etoiles: "christmas-star", voitures: "transport-car", papillons: "animals-butterfly", oursons: "toys-teddy-bear", cadeaux: "christmas-present", citrouilles: "halloween-pumpkin" };
+const NOM_OBJETS = { pommes: "Pommes", fraises: "Fraises", ballons: "Ballons", poissons: "Poissons", etoiles: "Étoiles", voitures: "Voitures", papillons: "Papillons", oursons: "Oursons", cadeaux: "Cadeaux", citrouilles: "Citrouilles" };
+const imgObjet = (k) => `img/anglais/ia/${OBJETS[k] ?? OBJETS.pommes}.webp`;
+const imgSVG = (src, x, y, t) => `<image href="${src}" x="${x}" y="${y}" width="${t}" height="${t}" preserveAspectRatio="xMidYMid meet"/>`;
+// n positions sans chevauchement dans un cadre w × h (cases de taille t), rangées ou en vrac.
+function positions(n, w, h, t, vrac, rnd) {
+  const cols = Math.max(1, Math.floor(w / (t * 1.1))), rows = Math.max(1, Math.floor(h / (t * 1.1)));
+  if (!vrac) {
+    const parLigne = n <= 5 ? n : Math.ceil(n / 2), out = [];
+    const lw = parLigne * t * 1.1, nl = Math.ceil(n / parLigne), lh = nl * t * 1.1;
+    for (let i = 0; i < n; i++) out.push([(w - lw) / 2 + (i % parLigne) * t * 1.1, (h - lh) / 2 + Math.floor(i / parLigne) * t * 1.1]);
+    return out;
+  }
+  const cells = melange(Array.from({ length: cols * rows }, (_, i) => i), rnd).slice(0, n);
+  const cw = w / cols, ch = h / rows;
+  return cells.map((c) => [(c % cols) * cw + (cw - t) * rnd(), Math.floor(c / cols) * ch + (ch - t) * rnd()]);
+}
+const plage = (v) => ({ "3": [1, 3], "5": [1, 5], "6": [1, 6], "10": [1, 10] }[v] ?? [1, 5]);
+
+// Représentation d'un nombre (chiffre, dé, les deux) dans un carré de t mm en (x, y).
+function nombreSVG(n, rep, x, y, t) {
+  const chiffre = (cx, cy, fs) => `<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-family="${POLICE.script}" font-weight="700" font-size="${fs}" fill="#2b2b55">${n}</text>`;
+  if (rep === "de") { const d = Math.min(t, t * 2 / largeurDe(n, 1) * 0.5) * 0.9; return de(n, x + (t - largeurDe(n, d)) / 2, y + (t - d) / 2, d); }
+  if (rep === "les2") { const d = t * 0.42; return chiffre(x + t / 2, y + t * 0.28, t * 0.5) + de(n, x + (t - largeurDe(n, d)) / 2, y + t * 0.55, d); }
+  return chiffre(x + t / 2, y + t / 2, t * 0.8);
+}
+
+// ---------- Thèmes de l'imagier ----------
+const optsThemes = Object.entries(IMAGIER).map(([k, v]) => [k, v.nom]);
+const theme = (p) => IMAGIER[p.theme] ?? IMAGIER.animaux;
+const changeTheme = (p, k) => {
+  if (!IMAGIER[p.theme]) p.theme = "animaux";
+  const ws = theme(p).items.map((x) => x.mot);
+  if (k === "theme" || !Array.isArray(p.mots) || !p.mots.some((m) => ws.includes(m))) { p.mots = ws.slice(0, 12); return true; }
+  if (!k) p.mots = p.mots.filter((m) => ws.includes(m));
+  return false;
+};
+const motAffiche = (mot, p) => (p.determinant ? mot : sansDeterminant(mot));
+const imgHTML = (it, esc) => `<img class="mt-img" src="${it.img}" alt="${esc(it.mot)}" decoding="async" draggable="false">`;
+
+export const GEN_MAT = [
+  // ---------- Mon prénom ----------
+  {
+    id: "prenom", nom: "Mon prénom", couleur: "#ffd0dc", cat: "francais", niveaux: MAT_CP, cursive: true, aleatoire: false,
+    desc: "Le prénom de chaque élève : modèle, à repasser, à écrire", motsCles: "maternelle écrire prénom capitales cursive lettres mobiles",
+    params: [
+      { key: "source", label: "Prénoms", type: "seg", options: [["classe", "Mes élèves"], ["liste", "Liste ci-dessous"]], def: "classe" },
+      { key: "liste", label: "Liste (un prénom par ligne)", type: "textarea", def: "" },
+      { key: "ecriture", label: "Écriture", type: "seg", options: ECRITURES, def: "capitales" },
+      { key: "repasser", label: "Lignes à repasser", type: "seg", options: [["0", "0"], ["1", "1"], ["2", "2"], ["3", "3"]], def: "2" },
+      { key: "ecrire", label: "Lignes pour écrire seul", type: "seg", options: [["0", "0"], ["1", "1"], ["2", "2"], ["3", "3"]], def: "2" },
+      { key: "cases", label: "Capitales : une case par lettre", type: "toggle", def: true },
+      { key: "mobiles", label: "Lettres à découper pour reconstituer le prénom", type: "toggle", def: false },
+      { key: "parPage", label: "Élèves par page", type: "seg", options: [["1", "1 (très grand)"], ["2", "2"], ["3", "3"]], def: "2" },
+    ],
+    render(p, { esc, eleves, xRatio }) {
+      const noms = p.source === "classe" ? eleves.map((e) => e.prenom) : lignes(p.liste);
+      if (!noms.length) return [page(`<div class="ws-empty">Aucun prénom. Ajoute tes élèves dans « Mes élèves » ou choisis « Liste ci-dessous ».</div>`)];
+      const e = p.ecriture, n = +p.parPage, cases = e === "capitales" && p.cases;
+      const nbL = 1 + +p.repasser + +p.ecrire;
+      const hauteurBloc = (273 - 4 * (n - 1)) / n - (p.mobiles ? 24 : 0) - 14;
+      const facteur = e === "capitales" ? (cases ? 1.62 : 2.0) : 3.25;
+      const corps = Math.max(5, Math.min(e === "capitales" ? 26 : 13, hauteurBloc / (nbL * facteur)));
+      const bloc = (nom) => {
+        const L = (ton) => (cases ? casesSVG(nom, { corps, ton, esc }) : ligneSVG(nom, e, { corps, xr: xRatio, ton, esc }));
+        const rows = [L("modele"), ...Array.from({ length: +p.repasser }, () => L("repasser")), ...Array.from({ length: +p.ecrire }, () => L("vide"))];
+        const mob = p.mobiles ? `<div class="mt-mobiles">${melange([...enGraphie(nom, e)].filter((c) => c.trim()), seedRnd(nom)).map((l) => `<span>${txt(l, e, e === "cursive" ? 22 : 26, esc)}</span>`).join("")}</div>` : "";
+        return `<div class="mt-prenom n${n}"><div class="mt-prenom-tete"><b>${esc(nom)}</b><span>Écriture ${NOM_ECR[e]}</span></div><div class="mt-rows">${rows.join("")}</div>${mob}</div>`;
+      };
+      const pages = [];
+      for (let i = 0; i < noms.length; i += n) pages.push(page(`<div class="mt-prenoms">${noms.slice(i, i + n).map(bloc).join("")}</div>`, "prenoms"));
+      return pages;
+    },
+  },
+  // ---------- Étiquettes de mots ----------
+  {
+    id: "etiquettes-mots", nom: "Étiquettes de mots", couleur: "#ffe3a3", cat: "francais", niveaux: MAT_CP, cursive: true, aleatoire: true,
+    desc: "Jours, mois, couleurs, titres d'albums ; phrases à reconstituer", motsCles: "maternelle étiquettes jours semaine mois saisons couleurs titre album phrase reconstituer",
+    params: [
+      { key: "liste", label: "Mots", type: "seg", options: [["jours", "Jours"], ["mois", "Mois"], ["saisons", "Saisons"], ["couleurs", "Couleurs"], ["libre", "Mes mots"]], def: "jours" },
+      { key: "texte", label: "Mes mots : un mot, un titre ou une phrase par ligne", type: "textarea", def: "Roule galette\nLa moufle\nPetit ours brun" },
+      { key: "ecritures", label: "Écritures sur chaque étiquette", type: "multi", options: ECRITURES, def: ["capitales", "script", "cursive"] },
+      { key: "mode", label: "Présentation", type: "seg", options: [["etiquettes", "Étiquettes"], ["reconstituer", "Modèle et mots à découper"]], def: "etiquettes" },
+      { key: "taille", label: "Taille", type: "seg", options: [["1", "Bandes (1 par ligne)"], ["2", "Grandes (2 par ligne)"], ["3", "Petites (3 par ligne)"]], def: "2" },
+    ],
+    render(p, { esc, rnd }) {
+      const PRESETS = { jours: "lundi\nmardi\nmercredi\njeudi\nvendredi\nsamedi\ndimanche", mois: "janvier\nfévrier\nmars\navril\nmai\njuin\njuillet\naoût\nseptembre\noctobre\nnovembre\ndécembre", saisons: "le printemps\nl'été\nl'automne\nl'hiver", couleurs: "rouge\nbleu\njaune\nvert\norange\nviolet\nrose\nmarron\nnoir\nblanc\ngris" };
+      const mots = lignes(p.liste === "libre" ? p.texte : PRESETS[p.liste]);
+      const ecr = ECRITURES.map(([k]) => k).filter((k) => (p.ecritures ?? []).includes(k));
+      if (!mots.length || !ecr.length) return [page(`<div class="ws-empty">${mots.length ? "Choisis au moins une écriture." : "Écris tes mots dans « Mes mots », un par ligne."}</div>`)];
+      const pal = ["#ffb3c1", "#ffd6a5", "#fdffb6", "#caffbf", "#9bf6ff", "#bdb2ff", "#ffc6ff"];
+      const pages = [];
+      if (p.mode === "reconstituer") {
+        // Pour chaque titre ou phrase : le modèle, puis les mots dans le désordre à découper (première écriture choisie).
+        const e = ecr[0], parPage = 4;
+        for (let i = 0; i < mots.length; i += parPage) {
+          pages.push(page(entete({ titre: "Je reconstitue", consigne: "Découpe les mots et colle-les dans l'ordre, sous le modèle." }, esc)
+            + mots.slice(i, i + parPage).map((m) => {
+              const ws = m.split(/\s+/);
+              const pt = Math.max(16, Math.min(34, 520 / Math.max(10, m.length)));
+              return `<div class="mt-recon"><div class="mt-recon-modele">${txt(m, e, pt, esc)}</div><div class="mt-recon-colle"></div>
+                <div class="mt-recon-mots">${melange(ws, rnd).map((w) => `<span>${txt(w, e, pt, esc)}</span>`).join("")}</div></div>`;
+            }).join("")));
+        }
+        return pages;
+      }
+      const cols = +p.taille, haut = { 1: 34, 2: 40, 3: 32 }[cols] * (0.55 + 0.25 * ecr.length) / 1.3;
+      const per = cols * Math.max(1, Math.floor(273 / (haut + 4)));
+      const pt = { 1: 30, 2: 24, 3: 17 }[cols] * (ecr.length > 2 ? 0.85 : 1);
+      for (let i = 0; i < mots.length; i += per) {
+        pages.push(page(`<div class="mt-etiq cols${cols}">${mots.slice(i, i + per).map((m, k) => {
+          const coul = p.liste === "couleurs" ? COULEURS[m] : null;
+          return `<div class="mt-etiq-c" style="--lc:${coul ? (m === "blanc" ? "#d6d6dc" : coul) : pal[(i + k) % pal.length]};min-height:${haut}mm">${coul ? `<span class="mt-pastille" style="background:${coul}"></span>` : ""}<div>${ecr.map((e) => `<div>${txt(m, e, e === "cursive" ? pt * 0.95 : pt, esc)}</div>`).join("")}</div></div>`;
+        }).join("")}</div>`, "etiquettes"));
+      }
+      return pages;
+    },
+  },
+  // ---------- Alphabet ----------
+  {
+    id: "alphabet", nom: "Alphabet", couleur: "#d7ccff", cat: "francais", niveaux: MAT_CP, cursive: true, aleatoire: false,
+    desc: "Cartes lettres et frise de table dans les trois écritures", motsCles: "maternelle lettres alphabet abécédaire capitales script cursive frise",
+    params: [
+      { key: "format", label: "Format", type: "seg", options: [["cartes", "Cartes lettres"], ["frise", "Frise de table"], ["tableau", "Tableau des trois écritures"]], def: "cartes" },
+      { key: "ecritures", label: "Écritures", type: "multi", options: ECRITURES, def: ["capitales", "script", "cursive"] },
+      { key: "lettres", label: "Lettres", type: "seg", options: [["toutes", "Toutes"], ["voyelles", "Voyelles"], ["choix", "Mes lettres"]], def: "toutes" },
+      { key: "choix", label: "Mes lettres (ex. : LEA, ou les lettres d'un prénom)", type: "text", def: "" },
+      { key: "taille", label: "Cartes par page", type: "seg", options: [["4", "4"], ["9", "9"], ["16", "16"]], def: "9" },
+      { key: "coupe", label: "Pointillés pour découper", type: "toggle", def: true },
+    ],
+    render(p, { esc }) {
+      const ALPHA = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+      const sansAcc = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
+      let L = p.lettres === "voyelles" ? ["A", "E", "I", "O", "U", "Y"] : p.lettres === "choix" ? [...new Set([...sansAcc(p.choix)].filter((c) => ALPHA.includes(c)))] : ALPHA;
+      const ecr = ECRITURES.map(([k]) => k).filter((k) => (p.ecritures ?? []).includes(k));
+      if (!L.length || !ecr.length) return [page(`<div class="ws-empty">${L.length ? "Choisis au moins une écriture." : "Écris les lettres voulues dans « Mes lettres »."}</div>`)];
+      const forme = (l, e) => (e === "capitales" ? l : l.toLowerCase());
+      if (p.format === "tableau") {
+        const per = 13, pages = [];
+        for (let i = 0; i < L.length; i += per) pages.push(page(`<h1 class="ws-title">L'alphabet</h1><table class="mt-alpha-t"><thead><tr>${ecr.map((e) => `<th>${NOM_ECR[e]}</th>`).join("")}</tr></thead><tbody>${L.slice(i, i + per).map((l) => `<tr>${ecr.map((e) => `<td>${txt(forme(l, e), e, e === "cursive" ? 19 : 30, esc)}</td>`).join("")}</tr>`).join("")}</tbody></table>`));
+        return pages;
+      }
+      if (p.format === "frise") {
+        // Bandes de 9 lettres à coller bout à bout sur la table.
+        const bandes = [];
+        for (let i = 0; i < L.length; i += 9) bandes.push(L.slice(i, i + 9));
+        const pages = [];
+        for (let i = 0; i < bandes.length; i += 4) pages.push(page(`<p class="mt-note">Découpe les bandes et colle-les bout à bout.</p>${bandes.slice(i, i + 4).map((b) => `<div class="mt-frise">${b.map((l) => `<div>${ecr.map((e) => txt(forme(l, e), e, e === "cursive" ? 20 : e === "capitales" ? 26 : 22, esc)).join("")}</div>`).join("")}</div>`).join("")}`));
+        return pages;
+      }
+      // Taille de lettre d'après la place sur la carte (1 pt ≈ 0,35 mm).
+      const n = +p.taille, side = Math.sqrt(n), hLigne = Math.min((273 / side) * 0.85 / ecr.length, (182 / side) * 0.8), pt = hLigne * 2.1;
+      const pages = [];
+      for (let i = 0; i < L.length; i += n) {
+        pages.push(page(`<div class="mt-grille ${p.coupe ? "coupe" : ""}" style="--c:${side};--r:${side}">${L.slice(i, i + n).map((l) => `<div class="mt-carte">${ecr.map((e) => txt(forme(l, e), e, e === "cursive" ? pt * 0.72 : pt, esc)).join("")}</div>`).join("")}</div>`, "cartes"));
+      }
+      return pages;
+    },
+  },
+  // ---------- Imagier, loto, memory ----------
+  {
+    id: "imagier", nom: "Imagier", couleur: "#c9ecd4", cat: "francais", niveaux: MAT_CP, cursive: true, aleatoire: true,
+    desc: "Cartes images et mots, loto et memory par thème", motsCles: "maternelle vocabulaire imagier loto memory images mots animaux",
+    params: [
+      { key: "theme", label: "Thème", type: "select", options: optsThemes, def: "animaux" },
+      { key: "mots", label: "Mots", type: "multi", options: (p) => theme(p).items.map((x) => [x.mot, sansDeterminant(x.mot)]), def: [], toutRien: true },
+      { key: "format", label: "Format", type: "seg", options: [["imagier", "Imagier"], ["loto", "Loto"], ["memory", "Memory"]], def: "imagier" },
+      { key: "ecriture", label: "Le mot", type: "seg", options: [...ECRITURES, ["sans", "Sans le mot"]], def: "capitales" },
+      { key: "determinant", label: "Avec le déterminant (le, la, l'…)", type: "toggle", def: true },
+      { key: "taille", label: "Imagier et memory : cartes par page", type: "seg", options: [["4", "4"], ["6", "6"], ["9", "9"], ["12", "12"]], def: "6" },
+      { key: "planches", label: "Loto : planches", type: "seg", options: [["4", "4"], ["6", "6"], ["8", "8"]], def: "4" },
+      { key: "cases", label: "Loto : images par planche", type: "seg", options: [["4", "4"], ["6", "6"], ["9", "9"]], def: "6" },
+      { key: "paires", label: "Memory", type: "seg", options: [["images", "Deux images pareilles"], ["mot", "Une image et son mot"]], def: "images" },
+      { key: "coupe", label: "Pointillés pour découper", type: "toggle", def: true },
+    ],
+    change: changeTheme,
+    render(p, { esc, rnd }) {
+      const its = theme(p).items.filter((x) => p.mots.includes(x.mot));
+      if (!its.length) return [page(`<div class="ws-empty">Aucun mot choisi. Touche les mots à imprimer, ou « Tous ».</div>`)];
+      const avecMot = p.ecriture !== "sans";
+      const dims = { 4: [2, 2], 6: [2, 3], 9: [3, 3], 12: [3, 4] };
+      const ptMot = { 4: 26, 6: 22, 9: 16, 12: 14 };
+      const carte = (it, n, quoi = "les2") => `<div class="mt-carte ${quoi === "mot" ? "" : "img"}">${quoi !== "mot" ? `<div class="mt-img-box">${imgHTML(it, esc)}</div>` : ""}${(quoi === "mot" || (quoi === "les2" && avecMot)) ? `<div class="mt-mot">${txt(motAffiche(it.mot, p), p.ecriture === "sans" ? "capitales" : p.ecriture, quoi === "mot" ? ptMot[n] * 1.3 : ptMot[n], esc)}</div>` : ""}</div>`;
+      const grilles = (cartes, n, cls = "") => {
+        const [c, r] = dims[n], pages = [];
+        for (let i = 0; i < cartes.length; i += n) pages.push(page(`<div class="mt-grille ${p.coupe ? "coupe" : ""} ${cls}" style="--c:${c};--r:${r}">${cartes.slice(i, i + n).join("")}</div>`, "cartes"));
+        return pages;
+      };
+      if (p.format === "memory") {
+        const n = +p.taille;
+        const cartes = its.flatMap((it) => [carte(it, n, "image"), carte(it, n, p.paires === "mot" ? "mot" : "image")]);
+        return grilles(cartes, n);
+      }
+      if (p.format === "loto") {
+        const k = +p.cases, [c, r] = { 4: [2, 2], 6: [3, 2], 9: [3, 3] }[k], nb = +p.planches;
+        if (its.length < k) return [page(`<div class="ws-empty">Il faut au moins ${k} mots pour des planches de ${k} images (${its.length} choisis).</div>`)];
+        const planches = Array.from({ length: nb }, (_, i) => melange(its, rnd).slice(0, k));
+        const pages = [];
+        for (let i = 0; i < nb; i += 2) {
+          pages.push(page(planches.slice(i, i + 2).map((pl, j) => `<div class="mt-loto"><div class="mt-loto-tete">Planche ${i + j + 1}</div><div class="mt-loto-g" style="--c:${c};--r:${r}">${pl.map((it) => `<div>${imgHTML(it, esc)}${avecMot ? `<span>${txt(motAffiche(it.mot, p), p.ecriture, k > 6 ? 13 : 16, esc)}</span>` : ""}</div>`).join("")}</div></div>`).join(""), "loto"));
+        }
+        // Cartes à tirer : chaque mot une fois.
+        return [...pages, ...grilles(its.map((it) => carte(it, 12)), 12)];
+      }
+      return grilles(its.map((it) => carte(it, +p.taille)), +p.taille);
+    },
+  },
+  // ---------- Compter ----------
+  {
+    id: "compter", nom: "Compter", couleur: "#cfe6ff", cat: "maths", niveaux: MAT, aleatoire: true,
+    desc: "Colorier, entourer, écrire ou relier selon la quantité", motsCles: "maternelle nombres quantités dénombrer collections dé constellation",
+    params: [
+      { key: "exercice", label: "Exercice", type: "seg", options: [["colorier", "Colorie autant que le nombre"], ["entourer", "Compte et entoure le bon nombre"], ["ecrire", "Compte et écris"], ["relier", "Relie au bon nombre"]], def: "colorier" },
+      { key: "plage", label: "Nombres", type: "seg", options: [["3", "1 à 3"], ["5", "1 à 5"], ["6", "1 à 6"], ["10", "1 à 10"]], def: "5" },
+      { key: "rep", label: "Le nombre est donné", type: "seg", options: [["chiffre", "En chiffre"], ["de", "Avec le dé"], ["les2", "Les deux"]], def: "les2" },
+      { key: "objets", label: "Objets à compter", type: "select", options: Object.entries(NOM_OBJETS), def: "pommes" },
+      { key: "colorier", label: "À colorier", type: "select", options: [["rond", "Ronds"], ["etoile", "Étoiles"], ["coeur", "Cœurs"], ["carre", "Carrés"]], def: "rond" },
+      { key: "vrac", label: "Objets en vrac (sinon rangés)", type: "toggle", def: false },
+      { key: "n", label: "Lignes", type: "seg", options: [["4", "4"], ["5", "5"], ["6", "6"]], def: "5" },
+    ],
+    render(p, { esc, rnd }) {
+      const [a, b] = plage(p.plage), n = +p.n, W = 182;
+      const tirage = () => { const l = []; for (let i = 0; i < n; i++) { let x; do x = ri(rnd, a, b); while (b - a >= n && l.includes(x)); l.push(x); } return l; };
+      const nbs = tirage(), hRow = Math.min(44, 225 / n), src = imgObjet(p.objets);
+      const titres = { colorier: ["Je colorie", "Colorie autant de formes que le nombre."], entourer: ["Je compte", "Compte les objets et entoure le bon nombre."], ecrire: ["Je compte", "Compte les objets et écris le nombre dans la case."], relier: ["Je relie", "Relie chaque collection au bon nombre."] };
+      const [titre, consigne] = titres[p.exercice];
+      let svg = "";
+      if (p.exercice === "relier") {
+        const H = n * hRow, ordre = melange(nbs, rnd);
+        svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}mm" height="${H}mm">`;
+        nbs.forEach((k, i) => {
+          const y = i * hRow + 2, t = Math.min(16, (hRow - 6) / (k > 5 ? 2.3 : 1.25));
+          svg += `<rect x="0" y="${y}" width="84" height="${hRow - 4}" rx="3" fill="none" stroke="#e0dcef" stroke-width="0.4"/>`;
+          positions(k, 78, hRow - 6, t, p.vrac, rnd).forEach(([x, yy]) => { svg += imgSVG(src, 3 + x, y + 1 + yy, t); });
+          svg += `<circle cx="89" cy="${y + (hRow - 4) / 2}" r="1.6" fill="#3b3355"/>`;
+          const m = ordre[i], s = hRow - 6, x0 = W - s - 0.5;
+          svg += `<circle cx="${x0 - 6}" cy="${y + (hRow - 4) / 2}" r="1.6" fill="#3b3355"/><rect x="${x0}" y="${y + 1}" width="${s}" height="${s}" rx="3" fill="none" stroke="#e0dcef" stroke-width="0.4"/>${nombreSVG(m, p.rep, x0, y + 1, s)}`;
+        });
+        svg += "</svg>";
+      } else {
+        const H = n * hRow;
+        svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}mm" height="${H}mm">`;
+        nbs.forEach((k, i) => {
+          const y = i * hRow + 1.5, h = hRow - 3;
+          svg += `<rect x="0" y="${y}" width="${W}" height="${h}" rx="3" fill="none" stroke="#e0dcef" stroke-width="0.4"/>`;
+          if (p.exercice === "colorier") {
+            svg += nombreSVG(k, p.rep, 3, y + 2, h - 4);
+            svg += `<line x1="${h + 2}" x2="${h + 2}" y1="${y + 3}" y2="${y + h - 3}" stroke="#e0dcef" stroke-width="0.4"/>`;
+            const tot = b, zone = W - h - 8, t = Math.min(h * 0.7, (zone / tot) * 0.82);
+            for (let j = 0; j < tot; j++) svg += forme(p.colorier, h + 6 + (zone / tot) * (j + 0.5), y + h / 2, t);
+          } else {
+            const zone = p.exercice === "entourer" ? 104 : 140, t = Math.min(k > 5 ? h * 0.43 : h * 0.7, 18);
+            positions(k, zone - 6, h - 4, t, p.vrac, rnd).forEach(([x, yy]) => { svg += imgSVG(src, 3 + x, y + 2 + yy, t); });
+            svg += `<line x1="${zone}" x2="${zone}" y1="${y + 3}" y2="${y + h - 3}" stroke="#e0dcef" stroke-width="0.4"/>`;
+            if (p.exercice === "ecrire") svg += `<rect x="${zone + (W - zone - (h - 8)) / 2}" y="${y + 4}" width="${h - 8}" height="${h - 8}" rx="3" fill="#fff" stroke="#9aa3c9" stroke-width="0.6"/>`;
+            else {
+              // Trois propositions, dont la bonne.
+              const props = new Set([k]); while (props.size < Math.min(3, b - a + 1)) props.add(ri(rnd, a, b));
+              const s = Math.min(h - 6, (W - zone - 8) / 3 - 2);
+              melange([...props], rnd).forEach((m, j) => { svg += nombreSVG(m, p.rep, zone + 4 + j * (s + 2), y + (h - s) / 2, s); });
+            }
+          }
+        });
+        svg += "</svg>";
+      }
+      return [page(entete({ titre, consigne }, esc) + svg)];
+    },
+  },
+  // ---------- Cartes nombres et bande numérique ----------
+  {
+    id: "nombres-cartes", nom: "Cartes nombres", couleur: "#ffd7bf", cat: "maths", niveaux: MAT_CP, aleatoire: false,
+    desc: "Chiffres, dés, collections, mots ; bande numérique de table", motsCles: "maternelle nombres cartes bande numérique dé constellation doigts affichage",
+    params: [
+      { key: "format", label: "Format", type: "seg", options: [["cartes", "Cartes"], ["bande", "Bande numérique"]], def: "cartes" },
+      { key: "plage", label: "Nombres", type: "seg", options: [["5", "1 à 5"], ["6", "1 à 6"], ["10", "1 à 10"], ["0-10", "0 à 10"], ["20", "1 à 20"], ["31", "1 à 31"]], def: "10" },
+      { key: "faces", label: "Cartes : représentations", type: "multi", options: [["chiffre", "Chiffre"], ["de", "Dé"], ["ronds", "Collection"], ["mot", "Mot"]], def: ["chiffre", "de", "ronds"] },
+      { key: "dispo", label: "Cartes", type: "seg", options: [["ensemble", "Tout sur une carte (affichage)"], ["separees", "Une carte par représentation (jeux d'association)"]], def: "ensemble" },
+      { key: "taille", label: "Cartes par page", type: "seg", options: [["4", "4"], ["6", "6"], ["9", "9"], ["12", "12"]], def: "6" },
+      { key: "points", label: "Bande : collection sous chaque nombre", type: "toggle", def: true },
+      { key: "coupe", label: "Pointillés pour découper", type: "toggle", def: true },
+    ],
+    render(p, { esc }) {
+      const [a, b] = p.plage === "0-10" ? [0, 10] : [1, +p.plage];
+      const nbs = Array.from({ length: b - a + 1 }, (_, i) => a + i);
+      if (p.format === "bande") {
+        // Bandes de 10 cases (15 mm) à coller bout à bout.
+        const bandes = []; for (let i = 0; i < nbs.length; i += 10) bandes.push(nbs.slice(i, i + 10));
+        const c = 17.6, h = p.points ? 30 : 20;
+        const bande = (l) => `<svg class="mt-bande" viewBox="0 0 ${l.length * c + 0.6} ${h + 0.6}" width="${l.length * c + 0.6}mm" height="${h + 0.6}mm">${l.map((k, i) => `<rect x="${0.3 + i * c}" y="0.3" width="${c}" height="${h}" fill="${k % 2 ? "#fff" : "#f3f1fb"}" stroke="#3b3355" stroke-width="0.4"/><text x="${0.3 + i * c + c / 2}" y="${p.points ? 11 : 13}" text-anchor="middle" font-family="${POLICE.script}" font-weight="700" font-size="11" fill="#2b2b55">${k}</text>${p.points && k && k <= 10 ? ronds(k, 0.3 + i * c + 0.6, 16, 3.1) : ""}`).join("")}</svg>`;
+        const pages = [];
+        for (let i = 0; i < bandes.length; i += 6) pages.push(page(`<p class="mt-note">Bande numérique de ${a} à ${b}${bandes.length > 1 ? " : découpe les bandes et colle-les bout à bout" : ""}.</p><div class="mt-bandes">${bandes.slice(i, i + 6).map(bande).join("")}</div>`));
+        if (p.points && b > 10) pages[0] = pages[0].replace("</p>", " Les collections sont dessinées jusqu'à 10.</p>");
+        return pages;
+      }
+      const faces = ["chiffre", "de", "ronds", "mot"].filter((f) => (p.faces ?? []).includes(f));
+      if (!faces.length) return [page(`<div class="ws-empty">Choisis au moins une représentation.</div>`)];
+      const n = +p.taille, [cc, rr] = { 4: [2, 2], 6: [2, 3], 9: [3, 3], 12: [3, 4] }[n];
+      const face = (k, f, t, seule) => {
+        if (f === "chiffre") return `<div class="mt-n-chiffre" style="font-size:${seule ? t * 0.55 : t * 0.3}mm">${k}</div>`;
+        if (f === "mot") return `<div class="mt-n-mot" style="font-size:${seule ? t * 0.16 : t * 0.1}mm">${MOTS_NOMBRES[k] ?? k}</div>`;
+        if (f === "de") { if (k > 10) return ""; const d = seule ? t * 0.42 : t * 0.26, w = largeurDe(k, d); return `<svg viewBox="0 0 ${w + 1} ${d + 1}" width="${w + 1}mm" height="${d + 1}mm">${de(k, 0.5, 0.5, d)}</svg>`; }
+        const tt = seule ? t * 0.13 : t * 0.085, rows = Math.ceil(Math.max(k, 1) / 5), w = tt * (Math.min(Math.max(k, 1), 5) * 1.15 - 0.15);
+        return `<svg viewBox="0 0 ${w} ${tt * 1.15 * rows}" width="${w}mm" height="${tt * 1.15 * rows}mm">${ronds(k, 0, 0, tt)}</svg>`;
+      };
+      const t = 182 / cc;
+      const cartes = p.dispo === "separees"
+        ? faces.flatMap((f) => nbs.filter((k) => !(f === "de" && k > 10)).map((k) => `<div class="mt-carte n">${face(k, f, t, true)}</div>`))
+        : nbs.map((k) => `<div class="mt-carte n">${faces.map((f) => face(k, f, t, false)).join("")}</div>`);
+      const pages = [];
+      for (let i = 0; i < cartes.length; i += n) pages.push(page(`<div class="mt-grille ${p.coupe ? "coupe" : ""}" style="--c:${cc};--r:${rr}">${cartes.slice(i, i + n).join("")}</div>`, "cartes"));
+      return pages;
+    },
+  },
+  // ---------- Motifs organisés (algorithmes) ----------
+  {
+    id: "motifs", nom: "Motifs organisés", couleur: "#ffd0dc", cat: "maths", niveaux: MAT_CP, aleatoire: true,
+    desc: "Algorithmes à continuer : formes, couleurs, images", motsCles: "maternelle algorithmes suites motifs organisés rythmes formes couleurs",
+    params: [
+      { key: "types", label: "Rythmes", type: "multi", options: [["AB", "AB"], ["AAB", "AAB"], ["ABB", "ABB"], ["ABC", "ABC"], ["AABB", "AABB"]], def: ["AB", "AAB", "ABB"] },
+      { key: "elements", label: "Éléments", type: "seg", options: [["couleurs", "Couleurs (une forme)"], ["formes", "Formes à colorier"], ["images", "Images"]], def: "couleurs" },
+      { key: "suite", label: "L'élève", type: "seg", options: [["dessine", "Continue sur la fiche"], ["colle", "Découpe et colle (pièces en bas)"]], def: "dessine" },
+      { key: "n", label: "Lignes", type: "seg", options: [["4", "4"], ["5", "5"], ["6", "6"]], def: "5" },
+    ],
+    render(p, { esc, rnd }) {
+      const types = (p.types ?? []).length ? p.types : ["AB"], n = +p.n, W = 182, cases = 10;
+      const colle = p.suite === "colle";
+      const hRow = Math.min(30, (colle ? 150 : 215) / n), t = Math.min(hRow - 6, (W - 4) / cases - 3.2), pas = (W - 4) / cases;
+      const coulKeys = ["rouge", "bleu", "jaune", "vert", "violet", "orange"], formeKeys = ["rond", "carre", "triangle", "etoile", "coeur"];
+      const imgKeys = Object.keys(OBJETS);
+      const dessin = (el, cx, cy) => p.elements === "couleurs" ? forme("rond", cx, cy, t, COULEURS[el]) : p.elements === "formes" ? forme(el, cx, cy, t) : imgSVG(imgObjet(el), cx - t / 2, cy - t / 2, t);
+      const pieces = [];
+      let svg = `<svg viewBox="0 0 ${W} ${n * hRow}" width="${W}mm" height="${n * hRow}mm">`;
+      for (let i = 0; i < n; i++) {
+        const ty = types[i % types.length], lettres = [...new Set(ty)];
+        const pool = melange(p.elements === "couleurs" ? coulKeys : p.elements === "formes" ? formeKeys : imgKeys, rnd).slice(0, lettres.length);
+        const el = (j) => pool[lettres.indexOf(ty[j % ty.length])];
+        const montre = Math.max(ty.length * 2, 4), y = i * hRow + 1.5, cy = y + (hRow - 3) / 2;
+        svg += `<rect x="0" y="${y}" width="${W}" height="${hRow - 3}" rx="3" fill="none" stroke="#e0dcef" stroke-width="0.4"/>`;
+        for (let j = 0; j < cases; j++) {
+          const cx = 2 + pas * (j + 0.5);
+          if (j < montre) svg += dessin(el(j), cx, cy);
+          else if (!colle && p.elements === "couleurs") svg += forme("rond", cx, cy, t); // rond vide à colorier
+          else { svg += `<rect x="${cx - t / 2 - 1}" y="${cy - t / 2 - 1}" width="${t + 2}" height="${t + 2}" rx="2" fill="none" stroke="#b8b2cc" stroke-width="0.4" stroke-dasharray="1.2 1"/>`; if (colle) pieces.push(el(j)); }
+        }
+      }
+      svg += "</svg>";
+      let bas = "";
+      if (colle) {
+        const ps = melange(pieces, rnd), c = t + 4, parL = Math.floor(W / c), rows = Math.ceil(ps.length / parL), H = rows * c;
+        bas = `<p class="mt-note">Pièces à découper :</p><svg viewBox="0 0 ${W} ${H + 1}" width="${W}mm" height="${H + 1}mm">${ps.map((el, k) => { const x = (k % parL) * c, y = Math.floor(k / parL) * c; return `<rect x="${x + 0.3}" y="${y + 0.3}" width="${c}" height="${c}" fill="none" stroke="#9a94ad" stroke-width="0.3" stroke-dasharray="1.5 1"/>${p.elements === "couleurs" ? forme("rond", x + c / 2, y + c / 2, t, COULEURS[el]) : p.elements === "formes" ? forme(el, x + c / 2, y + c / 2, t) : imgSVG(imgObjet(el), x + 2, y + 2, t)}`; }).join("")}</svg>`;
+      }
+      const consigne = colle ? "Découpe les pièces du bas et colle-les pour continuer chaque suite." : p.elements === "formes" ? "Colorie les formes, puis dessine la suite dans les cases." : p.elements === "couleurs" ? "Continue la suite : colorie les ronds des cases vides." : "Continue la suite : dessine dans les cases vides.";
+      return [page(entete({ titre: "Je continue la suite", consigne }, esc) + svg + bas)];
+    },
+  },
+  // ---------- Trier et ranger ----------
+  {
+    id: "trier", nom: "Trier et ranger", couleur: "#c9ecd4", cat: "maths", niveaux: MAT, aleatoire: true,
+    desc: "Formes, couleurs, tailles à découper et classer", motsCles: "maternelle tri classement formes couleurs grandeurs ranger du plus petit au plus grand",
+    params: [
+      { key: "critere", label: "Trier par", type: "seg", options: [["formes", "Forme"], ["couleurs", "Couleur"], ["taille", "Taille (grand, petit)"], ["ranger", "Ranger du plus petit au plus grand"]], def: "formes" },
+      { key: "groupes", label: "Catégories", type: "seg", options: [["2", "2"], ["3", "3"], ["4", "4"]], def: "3" },
+      { key: "n", label: "Pièces à découper", type: "seg", options: [["8", "8"], ["12", "12"], ["16", "16"]], def: "12" },
+      { key: "objet", label: "Ranger : image", type: "select", options: Object.entries(NOM_OBJETS), def: "oursons" },
+    ],
+    render(p, { esc, rnd }) {
+      const W = 182;
+      if (p.critere === "ranger") {
+        // 5 tailles de la même image, mélangées, à coller dans l'ordre.
+        const tailles = [12, 17, 22, 28, 34], src = imgObjet(p.objet), lignes2 = 2;
+        let s = `<svg viewBox="0 0 ${W} 60" width="${W}mm" height="60mm"><rect x="0.3" y="0.3" width="${W - 0.6}" height="44" rx="3" fill="none" stroke="#3b3355" stroke-width="0.4"/>`;
+        for (let i = 0; i < 5; i++) s += `<line x1="${(W / 5) * (i + 1)}" x2="${(W / 5) * (i + 1)}" y1="0.3" y2="44.3" stroke="#d6d2e6" stroke-width="0.3"/>`;
+        s += `<path d="M10,52 L${W - 10},52" stroke="#3b3355" stroke-width="0.6"/><path d="M${W - 14},49 L${W - 10},52 L${W - 14},55" fill="none" stroke="#3b3355" stroke-width="0.6"/><text x="10" y="58.5" font-size="4" font-family="${POLICE.script}" fill="#55506b">le plus petit</text><text x="${W - 10}" y="58.5" text-anchor="end" font-size="4" font-family="${POLICE.script}" fill="#55506b">le plus grand</text></svg>`;
+        const bloc = () => { const o = melange(tailles, rnd); return `<svg viewBox="0 0 ${W} 40" width="${W}mm" height="40mm">${o.map((t, i) => `<rect x="${i * (W / 5) + 0.3}" y="0.3" width="${W / 5 - 0.6}" height="38" fill="none" stroke="#9a94ad" stroke-width="0.3" stroke-dasharray="1.5 1"/>${imgSVG(src, i * (W / 5) + (W / 5 - t) / 2, 0.3 + (38 - t) / 2, t)}`).join("")}</svg>`; };
+        return [page(entete({ titre: "Je range", consigne: "Découpe les images et colle-les de la plus petite à la plus grande." }, esc) + Array.from({ length: lignes2 }, () => s).join('<div style="height:6mm"></div>') + `<p class="mt-note">Pièces à découper :</p>` + Array.from({ length: lignes2 }, bloc).join(""))];
+      }
+      const g = +p.groupes, n = +p.n;
+      const FK = ["rond", "carre", "triangle", "rectangle"], CK = ["rouge", "bleu", "jaune", "vert"];
+      const cats = p.critere === "taille" ? ["grand", "petit"] : (p.critere === "formes" ? FK : CK).slice(0, g);
+      const nomCat = (c) => ({ grand: "Grand", petit: "Petit", ...FORMES, rouge: "Rouge", bleu: "Bleu", jaune: "Jaune", vert: "Vert" })[c];
+      // Pièces : chaque catégorie au moins une fois ; les autres attributs varient pour qu'on trie vraiment sur le critère choisi.
+      const pieces = Array.from({ length: n }, (_, i) => {
+        const c = i < cats.length ? cats[i] : cats[ri(rnd, 0, cats.length - 1)];
+        const f = p.critere === "formes" ? c : FK[ri(rnd, 0, g - 1)], col = p.critere === "couleurs" ? c : CK[ri(rnd, 0, 3)];
+        const big = p.critere === "taille" ? c === "grand" : rnd() < 0.5;
+        return { f, col, big };
+      });
+      const hCat = 95, wc = W / cats.length;
+      let haut = `<svg viewBox="0 0 ${W} ${hCat}" width="${W}mm" height="${hCat}mm">`;
+      cats.forEach((c, i) => {
+        const x = i * wc;
+        haut += `<rect x="${x + 1}" y="0.3" width="${wc - 2}" height="${hCat - 0.6}" rx="3" fill="none" stroke="#3b3355" stroke-width="0.4"/><line x1="${x + 1}" x2="${x + wc - 1}" y1="28" y2="28" stroke="#3b3355" stroke-width="0.4"/>`;
+        const cx = x + wc / 2, sym = p.critere === "formes" ? forme(c, cx, 10.5, 13) : p.critere === "couleurs" ? forme("rond", cx, 10.5, 13, COULEURS[c]) : forme("rond", cx, 10.5, c === "grand" ? 15 : 7);
+        const nom = nomCat(c).toLocaleUpperCase("fr-FR"), fs = Math.min(6.5, (wc - 6) / (nom.length * 0.72));
+        haut += `${sym}<text x="${cx}" y="24.5" text-anchor="middle" font-family="${POLICE.capitales}" font-weight="700" font-size="${fs.toFixed(2)}" fill="#2b2b55">${esc(nom)}</text>`;
+      });
+      haut += "</svg>";
+      const parL = 8, c = W / parL, rows = Math.ceil(n / parL);
+      let bas = `<svg viewBox="0 0 ${W} ${rows * c + 1}" width="${W}mm" height="${rows * c + 1}mm">`;
+      pieces.forEach((pc, k) => {
+        const x = (k % parL) * c, y = Math.floor(k / parL) * c, t = pc.big ? c * 0.78 : c * 0.4;
+        bas += `<rect x="${x + 0.3}" y="${y + 0.3}" width="${c}" height="${c}" fill="none" stroke="#9a94ad" stroke-width="0.3" stroke-dasharray="1.5 1"/>${forme(pc.f, x + c / 2 + 0.3, y + c / 2 + 0.3, t, COULEURS[pc.col])}`;
+      });
+      bas += "</svg>";
+      const crit = { formes: "selon leur forme", couleurs: "selon leur couleur", taille: "selon leur taille" }[p.critere];
+      return [page(entete({ titre: "Je trie", consigne: `Découpe les pièces et colle-les dans la bonne colonne, ${crit}.` }, esc) + haut + `<p class="mt-note">Pièces à découper :</p>` + bas)];
+    },
+  },
+  // ---------- Puzzle ----------
+  {
+    id: "puzzle", nom: "Puzzle", couleur: "#ffe3a3", cat: "jeux", niveaux: MAT, aleatoire: true,
+    desc: "Une image de l'imagier en 2 à 12 pièces, avec son support", motsCles: "maternelle puzzle espace découper reconstituer image",
+    params: [
+      { key: "theme", label: "Thème", type: "select", options: optsThemes, def: "animaux" },
+      { key: "image", label: "Image", type: "select", options: (p) => theme(p).items.map((x) => [x.mot, sansDeterminant(x.mot)]), def: "" },
+      { key: "pieces", label: "Pièces", type: "seg", options: [["2", "2 bandes"], ["3", "3 bandes"], ["4", "4"], ["6", "6"], ["9", "9"], ["12", "12"]], def: "4" },
+      { key: "support", label: "Support", type: "seg", options: [["modele", "Avec le modèle en petit"], ["grille", "Cases tracées"], ["vide", "Cadre vide"]], def: "grille" },
+    ],
+    change(p, k) {
+      if (!IMAGIER[p.theme]) p.theme = "animaux";
+      const ws = theme(p).items.map((x) => x.mot);
+      if (k === "theme" || !ws.includes(p.image)) { p.image = ws[0]; return true; }
+      return false;
+    },
+    render(p, { esc, rnd }) {
+      const it = theme(p).items.find((x) => x.mot === p.image) ?? theme(p).items[0];
+      const [c, r] = { 2: [2, 1], 3: [3, 1], 4: [2, 2], 6: [3, 2], 9: [3, 3], 12: [4, 3] }[p.pieces] ?? [2, 2];
+      const S = 170, pw = S / c, ph = S / r;
+      let sup = `<div class="mt-puz-sup" style="width:${S}mm;height:${S}mm">`;
+      if (p.support === "grille") for (let i = 0; i < c * r; i++) sup += `<i style="left:${(i % c) * pw}mm;top:${Math.floor(i / c) * ph}mm;width:${pw}mm;height:${ph}mm"></i>`;
+      sup += "</div>";
+      const modele = p.support === "modele" ? `<div class="mt-puz-mini"><img src="${it.img}" alt=""></div>` : "";
+      const ordre = melange(Array.from({ length: c * r }, (_, i) => i), rnd);
+      const gap = 6, cols = c, w = (182 - gap * (cols - 1)) / cols - 1.5, k = Math.min(1, w / pw);
+      const pieces = ordre.map((i) => { const x = i % c, y = Math.floor(i / c); return `<div class="mt-puz-p" style="width:${pw * k}mm;height:${ph * k}mm"><img src="${it.img}" alt="" style="width:${S * k}mm;height:${S * k}mm;left:${-x * pw * k}mm;top:${-y * ph * k}mm"></div>`; }).join("");
+      return [
+        page(entete({ titre: "Mon puzzle", consigne: "Colle les pièces sur le cadre pour reconstituer l'image." }, esc) + `<div class="mt-puz-zone">${sup}${modele}</div>`),
+        page(`<p class="mt-note">Pièces à découper (${esc(sansDeterminant(it.mot))}) :</p><div class="mt-puz-pieces" style="gap:${gap}mm">${pieces}</div>`),
+      ];
+    },
+  },
+];
+
+// Graine fixe à partir d'un texte (lettres mobiles : même ordre à chaque impression).
+function seedRnd(s) { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.codePointAt(0), 16777619); let a = h >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }

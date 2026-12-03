@@ -1916,14 +1916,117 @@ const catOutil = (() => {
 const SOUS_DECOUVRIR = [["" + picto("telescope") + " Sciences et Terre", DECOUVRIR], ...DECOUVRIR_THEMES.map(([t, , l]) => [t, l])];
 const sansAccents = (t) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const CLE_NIV_OUTILS = "bagaschool-niveau-outils";
-// Barre des outils (une ligne) : étoile = favoris seulement, catégorie (menu), recherche, bouton filtres (niveaux).
+// Niveaux de classe pour les filtres (Au tableau, À imprimer : le choix est partagé).
+// niv() : "" = mes niveaux (ou tout, sans profil), "*" = tout, "CE1" = ce niveau.
+function niveauxFiltre() {
+  const mat = niveauxMat(), prim = niveauxClasse().filter((n) => NIVEAUX_CLASSE.includes(n)), es = niveauxEspagnol(), profil = prim.length > 0 || es.length > 0 || mat.length > 0;
+  const ecole = [...mat, ...prim];
+  const niv = () => { const v = localStorage.getItem(CLE_NIV_OUTILS) || ""; return !profil ? (v === "*" ? "" : v) : v === "*" || ecole.includes(v) ? v : ""; };
+  // Seulement de la maternelle à l'écran (niveau choisi, ou profil 100 % maternelle).
+  const seuleMat = () => (niv() && NIVEAUX_MAT.includes(niv())) || (profil && !niv() && mat.length > 0 && !prim.length && !es.length);
+  return { mat, prim, es, profil, ecole, niv, seuleMat };
+}
+// Tuile avec étoile de favori (outils et modèles à imprimer).
+const tuileEtoile = (a, id, fav, quoi) => `<div class="tile-wrap">${a}<button type="button" class="tile-star ${fav ? "on" : ""}" data-fav="${id}" aria-pressed="${fav}" aria-label="${fav ? `Retirer de ${quoi}` : `Ajouter à ${quoi}`}" title="${fav ? `Retirer de ${quoi}` : `Ajouter à ${quoi}`}">${fav ? "★" : "☆"}</button></div>`;
+// Page de tuiles avec la barre commune : étoile = favoris seulement, catégorie (menu), recherche, bouton filtres (niveaux).
+// Utilisée par Au tableau > Outils et Préparer > À imprimer, pour que les deux se comportent pareil.
+// cfg : filtre {cat, q, fav, panneau}, items, catDe(o), favs() (liste d'ids, modifiable), tuile(o), pourNiveau(o, N),
+//       sous(c) -> [[titre, liste]] (sous-titres d'une catégorie, facultatif), note(N, q, fav) -> texte, avant (HTML au-dessus), mots {...}.
+function pageFiltree(cfg) {
+  const { filtre, items, catDe, favs, tuile, pourNiveau, mots: m } = cfg;
+  const N = niveauxFiltre(), niv = N.niv;
+  if (filtre.fav === null) filtre.fav = favs().length > 0;
+  const grille = (list) => `<div class="tiles">${list.map(tuile).join("")}</div>`;
+  const section = (titre, list, desc = "") => list.length ? `<h2 class="section-title">${titre}</h2>${desc ? `<p class="hint section-desc">${desc}</p>` : ""}${grille(list)}` : "";
+  const dessiner = () => {
+    const q = sansAccents(filtre.q.trim()), fav = filtre.fav;
+    const visibles = items.filter((o) => pourNiveau(o, N));
+    const presentes = new Set(visibles.map(catDe));
+    if (filtre.cat !== "tout" && !presentes.has(filtre.cat) && !fav && !q) filtre.cat = "tout";
+    const dansCat = (o) => filtre.cat === "tout" || catDe(o) === filtre.cat;
+    const nomCat = CATS_OUTILS.find(([x]) => x === filtre.cat);
+    const elargir = (txt) => `<div class="empty"><span>${picto("search")}</span><p>${txt}</p><button class="primary" data-tous>Chercher dans tous les ${m.des}</button></div>`;
+    let html;
+    if (q) {
+      // La recherche ignore le niveau, mais garde l'étoile et la catégorie choisies.
+      const r = items.filter((o) => (!fav || favs().includes(o.id)) && dansCat(o) && sansAccents(`${o.nom} ${o.desc ?? ""} ${o.motsCles ?? ""}`).includes(q));
+      const restreint = fav || filtre.cat !== "tout";
+      const aucun = `Aucun ${m.un} ne correspond à « ${esc(filtre.q.trim())} »`;
+      html = r.length ? section(`${picto("search")} ${r.length} ${r.length > 1 ? m.des : m.un}`, r)
+        : restreint ? elargir(`${aucun}${fav ? " dans tes favoris" : ""}${nomCat ? ` dans ${esc(nomCat[2])}` : ""}.`)
+        : `<div class="empty"><span>${picto("search")}</span><p>${aucun}.</p></div>`;
+    } else if (fav) {
+      const tousFavs = favs().map((id) => items.find((o) => o.id === id)).filter(Boolean), lf = tousFavs.filter(dansCat);
+      html = lf.length ? section(`${picto("star")} ${m.favTitre}`, lf, m.favDesc)
+        : tousFavs.length ? `<div class="empty"><span>${picto("star")}</span><p>Aucun de tes favoris dans ${esc(nomCat?.[2] ?? "cette catégorie")}.</p><button class="primary" data-tous>Voir tous les ${m.des}</button></div>`
+        : `<div class="empty"><span>${picto("star")}</span><p>${m.favVide}</p><button class="primary" data-tous>Voir tous les ${m.des}</button></div>`;
+    } else if (filtre.cat === "tout") {
+      html = CATS_OUTILS.map(([c, ico, nom]) => {
+        const l = visibles.filter((o) => catDe(o) === c); if (!l.length) return "";
+        const ss = cfg.sous?.(c);
+        return `<h2 class="section-title">${ico} ${nom}</h2>${ss ? ss.map(([t, ll]) => { const x = ll.filter((o) => l.includes(o)); return x.length ? `<h3 class="sub-title">${t}</h3>${grille(x)}` : ""; }).join("") : grille(l)}`;
+      }).join("");
+    } else {
+      const [c, ico, nom] = nomCat ?? CATS_OUTILS[0];
+      const l = visibles.filter((o) => catDe(o) === c), ss = cfg.sous?.(c);
+      html = (ss ? ss.map(([t, ll]) => section(t, ll.filter((o) => l.includes(o)))).join("") : section(`${ico} ${nom}`, l)) || `<p class="hint">Rien pour ce niveau.</p>`;
+    }
+    const note = q || fav ? "" : cfg.note?.(N) ?? "";
+    $("#outilsListe").innerHTML = html + (note ? `<p class="hint">${note}</p>` : "");
+    // Barre : menu des catégories présentes (plus celle choisie), état de l'étoile et du bouton filtres.
+    const sel = $("#outilsCat");
+    sel.innerHTML = `<option value="tout">Tous</option>${CATS_OUTILS.filter(([c]) => presentes.has(c) || c === filtre.cat).map(([c, , nom]) => `<option value="${c}">${esc(nom)}</option>`).join("")}`;
+    sel.value = filtre.cat;
+    sel.classList.toggle("on", filtre.cat !== "tout");
+    const st = $("#outilsFav"), titre = fav ? `Afficher tous les ${m.des}` : `Afficher seulement mes ${m.des} favoris`;
+    st.classList.toggle("on", fav); st.setAttribute("aria-pressed", String(fav)); st.title = titre; st.setAttribute("aria-label", titre);
+    const fb = $("#outilsFiltresBtn");
+    fb.classList.toggle("actif", !!niv()); fb.classList.toggle("ouvert", filtre.panneau); fb.setAttribute("aria-expanded", String(filtre.panneau));
+    $("#outilsPanneau").hidden = !filtre.panneau;
+    $$("#outilsNiv [data-n]").forEach((b) => b.classList.toggle("on", b.dataset.n === niv()));
+  };
+  const { profil, ecole, es } = N;
+  const mesNiveaux = [...ecole, ...(es.length ? ["Espagnol"] : [])].join(" · ");
+  const boutonsNiv = profil
+    ? `<button type="button" data-n="">${esc(mesNiveaux)}</button>${ecole.length > 1 ? ecole.map((n) => `<button type="button" data-n="${n}">${n}</button>`).join("") : ""}<button type="button" data-n="*">Tout</button>`
+    : `${[...NIVEAUX_MAT, ...NIVEAUX_CLASSE].map((n) => `<button type="button" data-n="${n}">${n}</button>`).join("")}<button type="button" data-n="">Tous</button>`;
+  app.innerHTML = `${cfg.avant ?? ""}
+    <div class="outils-barre" role="search">
+      <button type="button" class="ob-btn ob-fav" id="outilsFav">${picto("star")}</button>
+      <select id="outilsCat" aria-label="Catégorie"></select>
+      <input type="search" id="outilsQ" placeholder="${innerWidth < 600 ? "Chercher" : m.chercher}" aria-label="${m.chercherAria}" value="${esc(filtre.q)}" autocomplete="off">
+      <button type="button" class="ob-btn ob-filtres" id="outilsFiltresBtn" aria-controls="outilsPanneau" aria-label="Filtres : niveau de classe" title="Filtres : niveau de classe">${picto("sliders-horizontal")}</button>
+    </div>
+    <div class="outils-panneau" id="outilsPanneau" hidden>
+      <span class="op-lbl">Niveau</span>
+      <div class="seg" id="outilsNiv" role="group" aria-label="Niveau">${boutonsNiv}</div>
+      <button type="button" class="link" id="outilsProfil">${profil ? "Changer mes niveaux" : "Choisir mes niveaux"}</button>
+    </div>
+    <div id="outilsListe"></div>`;
+  $("#outilsQ").oninput = (e) => { filtre.q = e.target.value; dessiner(); };
+  $("#outilsCat").onchange = (e) => { filtre.cat = e.target.value; dessiner(); };
+  app.onclick = (e) => {
+    const f = e.target.closest("[data-fav]");
+    if (f) {
+      e.preventDefault();
+      const l = favs(), i = l.indexOf(f.dataset.fav);
+      if (i >= 0) l.splice(i, 1); else l.push(f.dataset.fav);
+      save("reglages"); dessiner(); return;
+    }
+    if (e.target.closest("#outilsFav")) { filtre.fav = !filtre.fav; dessiner(); return; }
+    if (e.target.closest("#outilsFiltresBtn")) { filtre.panneau = !filtre.panneau; dessiner(); return; }
+    if (e.target.closest("[data-tous]")) { filtre.fav = false; filtre.cat = "tout"; dessiner(); return; }
+    const n = e.target.closest("[data-n]");
+    if (n) { localStorage.setItem(CLE_NIV_OUTILS, n.dataset.n); if (n.dataset.n && n.dataset.n !== "*") choisirNiveau(n.dataset.n); dessiner(); return; }
+    if (e.target.closest("#outilsProfil")) ouvrirProfil();
+  };
+  dessiner();
+}
 const filtreOutils = { cat: "tout", q: "", fav: null, panneau: false };
 const favOutils = () => (state.reglages.favOutils ??= []);
 const toolTile = (o, desc = false, etoile = false) => {
   const a = `<a class="tile" href="#/outils/${o.id}" style="--tile:${o.couleur}"><span class="tile-ico">${o.icone}</span><span class="tile-name">${esc(o.nom)}</span>${desc ? `<span class="tile-desc">${esc(o.desc)}</span>` : ""}</a>`;
-  if (!etoile) return a;
-  const fav = favOutils().includes(o.id);
-  return `<div class="tile-wrap">${a}<button type="button" class="tile-star ${fav ? "on" : ""}" data-fav="${o.id}" aria-pressed="${fav}" aria-label="${fav ? "Retirer de mes outils" : "Ajouter à mes outils"}" title="${fav ? "Retirer de mes outils" : "Ajouter à mes outils"}">${fav ? "★" : "☆"}</button></div>`;
+  return etoile ? tuileEtoile(a, o.id, favOutils().includes(o.id), "mes outils") : a;
 };
 // Outils utiles quel que soit le niveau (affichés aussi à un prof de collège).
 const OUTILS_GENERAUX = new Set(["minuteur", "tirage", "groupes", "voix", "feu", "ardoise", "cahier", "documents"]);
@@ -1931,12 +2034,7 @@ const OUTILS_GENERAUX = new Set(["minuteur", "tirage", "groupes", "voix", "feu",
 const OUTILS_MATERNELLE = new Set(["date", "des", "cadre", "memory", "flashcards", "anglais"]);
 function viewOutils() {
   retourOutil = null;
-  // Filtre de niveau (bagaschool-niveau-outils) : "" = mes niveaux (ou tout, sans profil), "*" = tout, "CE1" = ce niveau.
-  const mat = niveauxMat(), prim = niveauxClasse().filter((n) => NIVEAUX_CLASSE.includes(n)), es = niveauxEspagnol(), profil = prim.length > 0 || es.length > 0 || mat.length > 0;
-  const ecole = [...mat, ...prim];
-  const niv = () => { const v = localStorage.getItem(CLE_NIV_OUTILS) || ""; return !profil ? (v === "*" ? "" : v) : v === "*" || ecole.includes(v) ? v : ""; };
-  if (filtreOutils.fav === null) filtreOutils.fav = favOutils().length > 0;
-  const pourNiveau = (o) => {
+  const pourNiveau = (o, { niv, profil, es, ecole }) => {
     const f = niv(), c = catOutil(o);
     if (f === "*" || (!profil && !f)) return true;
     if (c === "espagnol") return profil && !f && es.length > 0;
@@ -1949,91 +2047,17 @@ function viewOutils() {
     if (!elem.length) return false;
     return !o.niveaux?.length || o.niveaux.some((n) => elem.includes(n));
   };
-  const grille = (list) => `<div class="tiles">${list.map((o) => toolTile(o, true, true)).join("")}</div>`;
-  const section = (titre, list, desc = "") => list.length ? `<h2 class="section-title">${titre}</h2>${desc ? `<p class="hint section-desc">${desc}</p>` : ""}${grille(list)}` : "";
-  const contenuCat = (c, list) => c === "decouvrir"
-    ? SOUS_DECOUVRIR.map(([t, l]) => section(t, l.filter((o) => list.includes(o)))).join("")
-    : grille(list);
-  const dessiner = () => {
-    const q = sansAccents(filtreOutils.q.trim()), fav = filtreOutils.fav;
-    const visibles = OUTILS.filter(pourNiveau);
-    const presentes = new Set(visibles.map(catOutil));
-    if (filtreOutils.cat !== "tout" && !presentes.has(filtreOutils.cat) && !fav && !q) filtreOutils.cat = "tout";
-    const dansCat = (o) => filtreOutils.cat === "tout" || catOutil(o) === filtreOutils.cat;
-    const nomCat = CATS_OUTILS.find(([x]) => x === filtreOutils.cat);
-    const elargir = (txt) => `<div class="empty"><span>${picto("search")}</span><p>${txt}</p><button class="primary" data-tous>Chercher dans tous les outils</button></div>`;
-    let html;
-    if (q) {
-      // La recherche ignore le niveau, mais garde l'étoile et la catégorie choisies.
-      const r = OUTILS.filter((o) => (!fav || favOutils().includes(o.id)) && dansCat(o) && sansAccents(`${o.nom} ${o.desc ?? ""}`).includes(q));
-      const restreint = fav || filtreOutils.cat !== "tout";
-      html = r.length ? section(`${picto("search")} ${r.length} outil${r.length > 1 ? "s" : ""}`, r)
-        : restreint ? elargir(`Aucun outil ne correspond à « ${esc(filtreOutils.q.trim())} »${fav ? " dans tes favoris" : ""}${nomCat ? ` dans ${esc(nomCat[2])}` : ""}.`)
-        : `<div class="empty"><span>${picto("search")}</span><p>Aucun outil ne correspond à « ${esc(filtreOutils.q.trim())} ».</p></div>`;
-    } else if (fav) {
-      const tousFavs = favOutils().map((id) => OUTILS.find((o) => o.id === id)).filter(Boolean), favs = tousFavs.filter(dansCat);
-      html = favs.length ? section("" + picto("star") + " Mes outils", favs, "Tes outils préférés, aussi sur l'accueil. Touche l'étoile d'un outil pour l'ajouter ou le retirer.")
-        : tousFavs.length ? `<div class="empty"><span>${picto("star")}</span><p>Aucun de tes favoris dans ${esc(nomCat?.[2] ?? "cette catégorie")}.</p><button class="primary" data-tous>Voir tous les outils</button></div>`
-        : `<div class="empty"><span>${picto("star")}</span><p>Touche l'étoile ☆ d'un outil pour le retrouver ici et sur l'accueil.</p><button class="primary" data-tous>Voir tous les outils</button></div>`;
-    } else if (filtreOutils.cat === "tout") {
-      html = CATS_OUTILS.map(([c, ico, nom]) => { const l = visibles.filter((o) => catOutil(o) === c); return l.length ? `<h2 class="section-title">${ico} ${nom}</h2>${c === "decouvrir" ? SOUS_DECOUVRIR.map(([t, ll]) => { const x = ll.filter((o) => l.includes(o)); return x.length ? `<h3 class="sub-title">${t}</h3>${grille(x)}` : ""; }).join("") : grille(l)}` : ""; }).join("");
-    } else {
-      const [c, ico, nom] = nomCat ?? CATS_OUTILS[0];
-      const l = visibles.filter((o) => catOutil(o) === c);
-      html = c === "decouvrir" ? contenuCat(c, l) || `<p class="hint">Rien pour ce niveau.</p>` : section(`${ico} ${nom}`, l) || `<p class="hint">Rien pour ce niveau.</p>`;
-    }
-    const seuleMat = (niv() && NIVEAUX_MAT.includes(niv())) || (profil && !niv() && mat.length && !prim.length && !es.length);
-    const note = q || fav ? "" : seuleMat ? "En maternelle : les outils pour gérer la classe, la date, les dés, le cadre de dix, Memory, les flashcards et les jeux d'anglais. Le bouton filtres permet de montrer aussi les outils de l'élémentaire." : niv() && niv() !== "*" ? "Les outils sans niveau précisé (jeux de français, de maths…) restent affichés : on choisit le niveau dans chaque outil."
-      : profil && !niv() ? "Tu vois les outils de tes niveaux. Le bouton filtres permet de voir ceux des autres niveaux ; la recherche cherche partout." : "";
-    $("#outilsListe").innerHTML = html + (note ? `<p class="hint">${note}</p>` : "");
-    // Barre : menu des catégories présentes (plus celle choisie), état de l'étoile et du bouton filtres.
-    const sel = $("#outilsCat");
-    sel.innerHTML = `<option value="tout">Tous</option>${CATS_OUTILS.filter(([c]) => presentes.has(c) || c === filtreOutils.cat).map(([c, , nom]) => `<option value="${c}">${esc(nom)}</option>`).join("")}`;
-    sel.value = filtreOutils.cat;
-    sel.classList.toggle("on", filtreOutils.cat !== "tout");
-    const st = $("#outilsFav"), titre = fav ? "Afficher tous les outils" : "Afficher seulement mes outils favoris";
-    st.classList.toggle("on", fav); st.setAttribute("aria-pressed", String(fav)); st.title = titre; st.setAttribute("aria-label", titre);
-    const fb = $("#outilsFiltresBtn");
-    fb.classList.toggle("actif", !!niv()); fb.classList.toggle("ouvert", filtreOutils.panneau); fb.setAttribute("aria-expanded", String(filtreOutils.panneau));
-    $("#outilsPanneau").hidden = !filtreOutils.panneau;
-    $$("#outilsNiv [data-n]").forEach((b) => b.classList.toggle("on", b.dataset.n === niv()));
-  };
-  const mesNiveaux = [...ecole, ...(es.length ? ["Espagnol"] : [])].join(" · ");
-  const boutonsNiv = profil
-    ? `<button type="button" data-n="">${esc(mesNiveaux)}</button>${ecole.length > 1 ? ecole.map((n) => `<button type="button" data-n="${n}">${n}</button>`).join("") : ""}<button type="button" data-n="*">Tout</button>`
-    : `${[...NIVEAUX_MAT, ...NIVEAUX_CLASSE].map((n) => `<button type="button" data-n="${n}">${n}</button>`).join("")}<button type="button" data-n="">Tous</button>`;
-  app.innerHTML = `
-    <a class="mt-entree" href="#/montableau"><span class="ic">${ico("sec-tableau")}</span><span><b>Mon tableau</b><small>Ton espace de projection : tes outils côte à côte, tes raccourcis sur les bords, plusieurs tableaux.</small></span><span class="go">Ouvrir ${picto("arrow-right")}</span></a>
-    <div class="outils-barre" role="search">
-      <button type="button" class="ob-btn ob-fav" id="outilsFav">${picto("star")}</button>
-      <select id="outilsCat" aria-label="Catégorie"></select>
-      <input type="search" id="outilsQ" placeholder="${innerWidth < 600 ? "Chercher" : "Chercher un outil"}" aria-label="Chercher un outil : minuteur, frise, conjugaison…" value="${esc(filtreOutils.q)}" autocomplete="off">
-      <button type="button" class="ob-btn ob-filtres" id="outilsFiltresBtn" aria-controls="outilsPanneau" aria-label="Filtres : niveau de classe" title="Filtres : niveau de classe">${picto("sliders-horizontal")}</button>
-    </div>
-    <div class="outils-panneau" id="outilsPanneau" hidden>
-      <span class="op-lbl">Niveau</span>
-      <div class="seg" id="outilsNiv" role="group" aria-label="Niveau">${boutonsNiv}</div>
-      <button type="button" class="link" id="outilsProfil">${profil ? "Changer mes niveaux" : "Choisir mes niveaux"}</button>
-    </div>
-    <div id="outilsListe"></div>`;
-  $("#outilsQ").oninput = (e) => { filtreOutils.q = e.target.value; dessiner(); };
-  $("#outilsCat").onchange = (e) => { filtreOutils.cat = e.target.value; dessiner(); };
-  app.onclick = (e) => {
-    const f = e.target.closest("[data-fav]");
-    if (f) {
-      e.preventDefault();
-      const l = favOutils(), i = l.indexOf(f.dataset.fav);
-      if (i >= 0) l.splice(i, 1); else l.push(f.dataset.fav);
-      save("reglages"); dessiner(); return;
-    }
-    if (e.target.closest("#outilsFav")) { filtreOutils.fav = !filtreOutils.fav; dessiner(); return; }
-    if (e.target.closest("#outilsFiltresBtn")) { filtreOutils.panneau = !filtreOutils.panneau; dessiner(); return; }
-    if (e.target.closest("[data-tous]")) { filtreOutils.fav = false; filtreOutils.cat = "tout"; dessiner(); return; }
-    const n = e.target.closest("[data-n]");
-    if (n) { localStorage.setItem(CLE_NIV_OUTILS, n.dataset.n); if (n.dataset.n && n.dataset.n !== "*") choisirNiveau(n.dataset.n); dessiner(); return; }
-    if (e.target.closest("#outilsProfil")) ouvrirProfil();
-  };
-  dessiner();
+  pageFiltree({
+    filtre: filtreOutils, items: OUTILS, catDe: catOutil, favs: favOutils, pourNiveau,
+    tuile: (o) => toolTile(o, true, true),
+    sous: (c) => (c === "decouvrir" ? SOUS_DECOUVRIR : null),
+    note: ({ niv, profil, seuleMat }) => seuleMat() ? "En maternelle : les outils pour gérer la classe, la date, les dés, le cadre de dix, Memory, les flashcards et les jeux d'anglais. Le bouton filtres permet de montrer aussi les outils de l'élémentaire."
+      : niv() && niv() !== "*" ? "Les outils sans niveau précisé (jeux de français, de maths…) restent affichés : on choisit le niveau dans chaque outil."
+      : profil && !niv() ? "Tu vois les outils de tes niveaux. Le bouton filtres permet de voir ceux des autres niveaux ; la recherche cherche partout." : "",
+    avant: `<a class="mt-entree" href="#/montableau"><span class="ic">${ico("sec-tableau")}</span><span><b>Mon tableau</b><small>Ton espace de projection : tes outils côte à côte, tes raccourcis sur les bords, plusieurs tableaux.</small></span><span class="go">Ouvrir ${picto("arrow-right")}</span></a>`,
+    mots: { un: "outil", des: "outils", favTitre: "Mes outils", favDesc: "Tes outils préférés, aussi sur l'accueil. Touche l'étoile d'un outil pour l'ajouter ou le retirer.",
+      favVide: "Touche l'étoile ☆ d'un outil pour le retrouver ici et sur l'accueil.", chercher: "Chercher un outil", chercherAria: "Chercher un outil : minuteur, frise, conjugaison…" },
+  });
 }
 // Barre d'outils du tableau : élèves présents (sans les absents de l'appel de la demi-journée en cours).
 function ctxBarre() {
@@ -2077,20 +2101,33 @@ function viewOutil(id) {
 }
 
 // ---------- À IMPRIMER (générateurs) ----------
-const genTile = (g) => `<a class="tile" href="#/imprimer/${g.id}" style="--tile:${g.couleur}"><span class="tile-ico">${g.icone}</span><span class="tile-name">${esc(g.nom)}</span><span class="tile-desc">${esc(g.desc)}</span></a>`;
-const GEN_MATERNELLE = ["graphisme", "ecriture", "etiquettes", "anglais-cartes"];
+// Même barre que Au tableau > Outils (pageFiltree) : favoris (reglages.favImprimer), catégorie, recherche, niveaux.
+const filtreImprimer = { cat: "tout", q: "", fav: null, panneau: false };
+const favImprimer = () => (state.reglages.favImprimer ??= []);
+// La fiche des ateliers de la semaine (maternelle) se range avec les modèles à imprimer.
+const MODELE_ATELIERS = { id: "ateliers", nom: "Ateliers de la semaine", desc: "Descriptif des ateliers, rotation des groupes", href: "#/fiches/ateliers", icone: ico("groupes"), couleur: "#ece8ff", cat: "gestion", niveaux: NIVEAUX_MAT, motsCles: "maternelle groupes atelier dirigé autonomie" };
+const genTile = (g, etoile = false) => {
+  const a = `<a class="tile" href="${g.href ?? `#/imprimer/${g.id}`}" style="--tile:${g.couleur}"><span class="tile-ico">${g.icone}</span><span class="tile-name">${esc(g.nom)}</span><span class="tile-desc">${esc(g.desc)}</span></a>`;
+  return etoile ? tuileEtoile(a, g.id, favImprimer().includes(g.id), "mes favoris") : a;
+};
 function viewImprimer() {
-  // Maternelle : les modèles utiles en PS-MS-GS d'abord, avec la fiche des ateliers de la semaine.
-  if (aMaternelle()) {
-    const mat = GENERATEURS.filter((g) => GEN_MATERNELLE.includes(g.id)), autres = GENERATEURS.filter((g) => !GEN_MATERNELLE.includes(g.id));
-    const atelier = `<a class="tile" href="#/fiches/ateliers" style="--tile:#ece8ff"><span class="tile-ico">${ico("groupes")}</span><span class="tile-name">Ateliers de la semaine</span><span class="tile-desc">Descriptif des ateliers, rotation des groupes</span></a>`;
-    app.innerHTML = `<p class="intro">Choisis un modèle, règle deux ou trois options, et imprime. L'emploi du temps s'imprime depuis sa page.</p>
-      <h2 class="section-title">Pour la maternelle</h2><div class="tiles">${atelier}${mat.map(genTile).join("")}</div>
-      <h2 class="section-title">${aElementaire() ? "Pour l'élémentaire" : "Pour l'élémentaire (CP et plus)"}</h2><div class="tiles">${autres.map(genTile).join("")}</div>`;
-    return;
-  }
-  app.innerHTML = `<p class="intro">Choisis un modèle, règle deux ou trois options, et imprime. Les exercices sont générés automatiquement.</p>
-    <div class="tiles">${GENERATEURS.map(genTile).join("")}</div>`;
+  retourOutil = null;
+  // Un modèle sans niveaux convient à tous ; « college » : utile aussi à un prof de collège.
+  const pourNiveau = (g, { niv, profil, ecole }) => {
+    const f = niv();
+    if (f === "*" || (!profil && !f) || !g.niveaux) return true;
+    const cibles = f ? [f] : ecole;
+    return cibles.length ? g.niveaux.some((n) => cibles.includes(n)) : !!g.college;
+  };
+  pageFiltree({
+    filtre: filtreImprimer, items: [MODELE_ATELIERS, ...GENERATEURS], catDe: (g) => g.cat ?? "autres", favs: favImprimer, pourNiveau,
+    tuile: (g) => genTile(g, true),
+    note: ({ niv, profil, seuleMat }) => seuleMat() ? "En maternelle : les modèles pour la PS, la MS et la GS. Le bouton filtres permet de montrer aussi ceux de l'élémentaire."
+      : profil && !niv() ? "Tu vois les modèles de tes niveaux. Le bouton filtres permet de voir ceux des autres niveaux ; la recherche cherche partout." : "",
+    avant: `<p class="intro">Choisis un modèle, règle deux ou trois options, et imprime. L'emploi du temps s'imprime depuis sa page.</p>`,
+    mots: { un: "modèle", des: "modèles", favTitre: "Mes modèles", favDesc: "Les modèles que tu imprimes souvent. Touche l'étoile d'un modèle pour l'ajouter ou le retirer.",
+      favVide: "Touche l'étoile ☆ d'un modèle pour le retrouver ici.", chercher: "Chercher un modèle", chercherAria: "Chercher un modèle : prénom, graphisme, calcul…" },
+  });
 }
 let xRatioCache = null;
 async function cursiveRatio() {
@@ -2138,7 +2175,7 @@ async function viewGenerateur(id) {
       <section class="gen-preview" id="preview"></section>
     </div>`;
   const drawFields = () => { $("#fields").innerHTML = g.params.map(field).join(""); };
-  const ratio = g.id === "ecriture" || g.id === "etiquettes" ? await cursiveRatio() : 0.42;
+  const ratio = g.cursive ? await cursiveRatio() : 0.42;
   if (!$("#preview")) return; // la vue a changé pendant le chargement de la police
   const prev = $("#preview");
   const draw = () => {

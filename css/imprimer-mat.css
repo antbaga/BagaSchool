@@ -1,0 +1,80 @@
+/* Fiches « À imprimer » de la maternelle (js/imprimer-mat.js). Dimensions en mm : page A4, zone utile 182 × 273. */
+.mt-ecr{line-height:1.15;color:#2b2b45;white-space:nowrap}
+.mt-ecr.capitales{font-family:"Andika","Nunito",sans-serif;font-weight:700;letter-spacing:.04em}
+.mt-ecr.script{font-family:"Andika","Nunito",sans-serif}
+.mt-ecr.cursive{font-family:"Playwrite FR Trad",cursive;line-height:1.6}
+.mt-ligne{display:block}
+.mt-note{font-size:11pt;font-weight:700;color:#55506b;margin:4mm 0 2mm}
+
+/* Mon prénom */
+.page.prenoms{padding:12mm 14mm}
+.mt-prenoms{display:flex;flex-direction:column;gap:4mm;height:100%}
+.mt-prenom{flex:1;border:.4mm solid #e6e1f0;border-radius:4mm;padding:3mm 4mm;display:flex;flex-direction:column;gap:2mm;overflow:hidden;min-height:0}
+.mt-prenom-tete{display:flex;justify-content:space-between;align-items:baseline;font-size:10pt;color:#8a829c}
+.mt-prenom-tete b{color:#3b3355;font-size:11pt}
+.mt-rows{display:flex;flex-direction:column;gap:1.5mm;flex:1;justify-content:space-evenly}
+.mt-mobiles{display:flex;flex-wrap:wrap;border-top:.3mm dashed #9a94ad;border-left:.3mm dashed #9a94ad;align-self:flex-start;margin-top:auto}
+.mt-mobiles>span{display:grid;place-items:center;min-width:15mm;height:17mm;padding:0 2mm;border-right:.3mm dashed #9a94ad;border-bottom:.3mm dashed #9a94ad}
+
+/* Étiquettes de mots */
+.page.etiquettes{padding:10mm}
+.mt-etiq{display:grid;gap:4mm}.mt-etiq.cols1{grid-template-columns:1fr}.mt-etiq.cols2{grid-template-columns:1fr 1fr}.mt-etiq.cols3{grid-template-columns:1fr 1fr 1fr}
+.mt-etiq-c{border:2mm solid var(--lc);border-radius:5mm;display:flex;align-items:center;justify-content:center;gap:4mm;padding:2mm 4mm;text-align:center;overflow:hidden}
+.mt-etiq-c>div{display:flex;flex-direction:column;align-items:center;gap:.5mm;min-width:0}
+.mt-pastille{flex:none;width:12mm;height:12mm;border-radius:50%;border:.4mm solid #3b3355}
+.mt-recon{border:.4mm solid #e6e1f0;border-radius:4mm;padding:3mm 4mm;margin-bottom:4mm}
+.mt-recon-modele{padding:1mm 0 2mm}
+.mt-recon-colle{height:16mm;border:.3mm solid #c9d3f2;border-radius:2mm;background:#fafbff;margin-bottom:3mm}
+.mt-recon-mots{display:flex;flex-wrap:wrap;border-top:.3mm dashed #9a94ad;border-left:.3mm dashed #9a94ad;align-self:flex-start;width:max-content;max-width:100%}
+.mt-recon-mots>span{padding:2mm 4mm;border-right:.3mm dashed #9a94ad;border-bottom:.3mm dashed #9a94ad}
+
+/* Grilles de cartes (alphabet, imagier, nombres) */
+.page.cartes{padding:10mm}
+.mt-grille{display:grid;grid-template-columns:repeat(var(--c),1fr);grid-template-rows:repeat(var(--r),1fr);width:100%;height:100%}
+.mt-grille.coupe{border-top:.3mm dashed #9a94ad;border-left:.3mm dashed #9a94ad}
+.mt-grille.coupe>.mt-carte{border-right:.3mm dashed #9a94ad;border-bottom:.3mm dashed #9a94ad}
+.mt-carte{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2mm;padding:3mm;min-width:0;min-height:0;overflow:hidden;text-align:center}
+.mt-carte.img{justify-content:space-between}
+.mt-img-box{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}
+.mt-img{width:100%;height:100%;object-fit:contain}
+.mt-mot{flex:none;max-width:100%}
+.mt-mot .mt-ecr{white-space:normal}
+.mt-carte.n{gap:3mm}
+.mt-n-chiffre{font-family:"Andika","Nunito",sans-serif;font-weight:700;line-height:1;color:#2b2b55}
+.mt-n-mot{font-family:"Andika","Nunito",sans-serif;color:#2b2b55}
+/* Alphabet */
+.mt-alpha-t{width:100%;border-collapse:collapse;margin-top:2mm}
+.mt-alpha-t th{font-size:10pt;text-transform:uppercase;color:#7a6cf0;padding:1mm;border-bottom:.5mm solid #3b3355}
+.mt-alpha-t td{text-align:center;height:18mm;overflow:hidden;border-bottom:.2mm solid #e6e1f0}
+.mt-frise{display:grid;grid-template-columns:repeat(9,20mm);border:.4mm solid #3b3355;width:max-content;margin-bottom:8mm}
+.mt-frise>div{height:46mm;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;border-right:.3mm solid #c9c2dd}
+.mt-frise>div:last-child{border-right:0}
+.mt-frise>div:nth-child(odd){background:#f6f4fd}
+/* Loto */
+.page.loto{padding:10mm;display:flex;flex-direction:column;gap:6mm}
+.mt-loto{flex:1;display:flex;flex-direction:column;border:.6mm solid #3b3355;border-radius:4mm;overflow:hidden;min-height:0}
+.mt-loto-tete{background:#ece9ff;font-weight:900;font-size:11pt;padding:1.5mm 4mm;color:#3b3355}
+.mt-loto-g{flex:1;display:grid;grid-template-columns:repeat(var(--c),1fr);grid-template-rows:repeat(var(--r),1fr);min-height:0}
+.mt-loto-g>div{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1mm;padding:2mm;border-right:.3mm solid #d6d2e6;border-bottom:.3mm solid #d6d2e6;min-height:0;overflow:hidden}
+.mt-loto-g>div img{flex:1;min-height:0;width:100%;object-fit:contain}
+/* Bande numérique */
+.mt-bandes{display:flex;flex-direction:column;gap:6mm}
+.mt-bande{display:block}
+/* Puzzle */
+.mt-puz-zone{display:flex;justify-content:center;position:relative;margin-top:4mm}
+.mt-puz-sup{position:relative;border:.6mm solid #3b3355;border-radius:1mm}
+.mt-puz-sup i{position:absolute;border:.25mm dashed #b8b2cc;box-sizing:border-box}
+.mt-puz-mini{position:absolute;right:0;bottom:-36mm;width:32mm;height:32mm;border:.3mm solid #c9c2dd;border-radius:2mm;padding:1mm;background:#fff}
+.mt-puz-mini img{width:100%;height:100%;object-fit:contain}
+.mt-puz-pieces{display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-start}
+.mt-puz-p{position:relative;overflow:hidden;border:.3mm dashed #9a94ad;box-sizing:content-box}
+.mt-puz-p img{position:absolute;max-width:none;object-fit:fill}
+
+/* Étiquettes prénoms : script et cadre photo (maternelle) */
+.ws-label-scr{font-family:"Andika","Nunito",sans-serif;font-size:17pt;color:#3b3355;margin-top:.5mm}
+.ws-labels.cols3 .ws-label-scr{font-size:12pt}
+.ws-label.trois .ws-label-name{font-size:20pt}.ws-label.trois .ws-label-cur{font-size:13pt}
+.ws-labels.cols3 .ws-label.trois .ws-label-name{font-size:14pt}
+.ws-photo{flex:none;width:24mm;height:28mm;border:.4mm dashed #9a94ad;border-radius:2mm;display:grid;place-items:center;font-size:8pt;color:#b0aac2;margin-right:2mm}
+.ws-labels.cols3 .ws-photo{width:17mm;height:21mm}
+.ws-label.photo{justify-content:flex-start}
