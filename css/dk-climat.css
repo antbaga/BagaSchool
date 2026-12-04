@@ -84,11 +84,11 @@
 .cl-ensemble li span{font-size:28px;line-height:1;flex:none}.cl-ensemble p{margin:0;font-size:.92em}
 .cl-espoir{background:#e3f6e8;border-radius:14px;padding:10px 12px;font-weight:800}
 /* Quiz */
-.cl-quiz{max-width:900px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:12px;align-items:stretch}
+.cl-quiz{max-width:900px;width:100%;margin:auto;display:flex;flex-direction:column;gap:12px;align-items:stretch}
 .cl-q-n{margin:0;text-align:center;color:var(--muted);font-weight:800}
-.cl-q{margin:0;text-align:center;font-size:clamp(24px,3cqw,40px);line-height:1.2}
+.cl-q{margin:0;text-align:center;text-wrap:balance;font-size:clamp(24px,3cqw,40px);line-height:1.2}
 .cl-reps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
-.cl-rep{font:inherit;font-size:clamp(18px,2cqw,26px);font-weight:800;padding:18px;border-radius:20px;background:#fff;box-shadow:0 4px 0 #ded8f0;min-height:76px;color:var(--ink)}
+.cl-rep{display:flex;align-items:center;justify-content:center;text-align:center;font:inherit;font-size:clamp(18px,2cqw,26px);font-weight:800;padding:18px;border-radius:20px;background:#fff;box-shadow:0 4px 0 #ded8f0;min-height:76px;color:var(--ink)}
 .cl-rep.good{background:#c9ecd4;box-shadow:0 4px 0 #6fb985}.cl-rep.bad{background:#ffd0d6;box-shadow:0 4px 0 #e0556a}.cl-rep.off{opacity:.5}
 .cl-rep:disabled{cursor:default;opacity:1}.cl-rep.off:disabled{opacity:.45}
 .cl-expl{margin:0;border-radius:16px;padding:12px 16px;font-size:clamp(17px,1.7cqw,22px);font-weight:700}
@@ -131,7 +131,7 @@ body.projection .cl-svg{max-height:calc(100vh - 60px)}
 .cl-bulle-x{position:absolute;right:8px;top:8px;width:34px;height:34px;min-height:0;border-radius:50%;background:#f4f1fb;font-weight:900;padding:0;color:var(--ink)}
 @keyframes clBulle{from{opacity:0;transform:scale(.92)}}
 body.projection #tool .cl-bulle .cl-bulle-x{display:inline-flex!important;align-items:center;justify-content:center}
-.board:fullscreen .cl-bulle,body.projection .cl-bulle{width:min(460px,60%);font-size:clamp(18px,1.6vw,26px)}
+.board:fullscreen .cl-bulle,body.projection .cl-bulle{width:min(460px,60%)}
 /* Étape « +2 °C ? » */
 .cl-vues button{font-weight:800}
 .cl-grand-emo{font-size:84px;text-anchor:middle;dominant-baseline:central}
@@ -157,3 +157,6 @@ body.projection #tool .cl-bulle .cl-bulle-x{display:inline-flex!important;align-
 .cl-c-sous{font:800 13px var(--font);text-anchor:middle;fill:#7a7290}
 .cl-c-base{stroke:#8a829c;stroke-width:2}
 @media (prefers-reduced-motion:reduce){.cl-i circle,.cl-bulle{animation:none!important}}
+
+/* Titres des fiches : pas de « ? » seul sur une ligne (v0.95) */
+.cl-root :is(h3,h4){text-wrap:balance}

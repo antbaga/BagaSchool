@@ -147,3 +147,8 @@ export function fete() {
   };
   requestAnimationFrame(pas);
 }
+
+// Zoom effectif d'un élément (plein écran, zone de Mon tableau, taille de l'outil) : rapport entre sa taille à l'écran
+// (getBoundingClientRect) et sa taille en px CSS (offsetWidth). Les écarts mesurés à l'écran se divisent par ce nombre
+// avant d'être posés en style (left, top, translate) sur cet élément ou ses voisins. 1 si on ne peut pas mesurer.
+export function zoomDe(el) { const w = el?.offsetWidth; return w ? el.getBoundingClientRect().width / w || 1 : 1; }

@@ -72,7 +72,7 @@ function grandeFrise(el) {
       <div class="seg" id="modes"><button data-mode="explorer" class="on">${picto("search")} Explorer</button><button data-mode="periodes">${picto("puzzle")} Placer les périodes</button><button data-mode="dates">${picto("pin")} Placer les dates</button></div>
       <span id="niv"></span>
     </div>
-    <div class="tool-top wrap" id="opts"></div>
+    <div class="tool-top wrap outil-reglages" id="opts"></div>
     <div class="hi-zone rc-board" id="zone"></div>`;
   const zone = el.querySelector("#zone");
 

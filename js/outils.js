@@ -496,7 +496,7 @@ function pendu(el) {
 function ardoise(el) {
   let paper = "blanc";
   el.innerHTML = `
-    <div class="tool-top wrap">
+    <div class="tool-top wrap outil-actions">
       <div id="barreEncre"></div>
       <span class="grow"></span>
       <div class="seg">${[["blanc", "Uni"], ["carreaux", "Carreaux"], ["seyes", "Seyès"]].map(([k, v]) => `<button data-pp="${k}" class="${k === paper ? "on" : ""}">${v}</button>`).join("")}</div>

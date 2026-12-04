@@ -408,7 +408,7 @@ function geometrie(el) {
 
   const render = () => {
     el.innerHTML = `
-      <div class="tool-top wrap">
+      <div class="tool-top wrap outil-actions">
         <div class="seg">${[["main", "" + picto("hand") + " Déplacer"], ["stylo", "" + picto("pencil") + " Crayon"], ["trait", "" + picto("ruler") + " Trait"], ["gomme", "" + picto("eraser") + " Gomme"]].map(([k, v]) => `<button data-outil="${k}" class="${outil === k ? "on" : ""}">${v}</button>`).join("")}</div>
         <div class="seg">${COULEURS_STYLO.map(([c, n]) => `<button data-col="${c}" class="${couleur === c ? "on" : ""}" aria-label="${n}"><span class="dot" style="background:${c}"></span></button>`).join("")}</div>
         <div class="seg">${Object.entries(NOMS).map(([k, v]) => `<button data-inst="${k}" class="${inst[k].on ? "on" : ""}">${v}</button>`).join("")}</div>
