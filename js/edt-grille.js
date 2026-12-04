@@ -1,4 +1,4 @@
-// Emploi du temps manipulable (v0.102) : une grille à l'échelle du temps où chaque créneau est une bulle.
+// Emploi du temps manipulable (v0.103) : une grille à l'échelle du temps où chaque créneau est une bulle.
 // - glisser une bulle : sur un autre cours, elle le remplace (elle prend son horaire) ; entre deux cours ou dans un
 //   vide, elle s'insère avec sa durée et pousse les cours suivants, juste ce qu'il faut ;
 // - Alt ou Ctrl en lâchant (ou « Dupliquer » dans la barre de la bulle) : une copie au lieu d'un déplacement ;

@@ -1,4 +1,4 @@
-/* Emploi du temps manipulable (v0.102, js/edt-grille.js) : grille à l'échelle du temps, créneaux en bulles. */
+/* Emploi du temps manipulable (v0.103, js/edt-grille.js) : grille à l'échelle du temps, créneaux en bulles. */
 .eg{--ppm:1.55;--axe:44px;--ressort:cubic-bezier(.34,1.32,.64,1);margin:4px 0 18px;background:var(--panel);border-radius:var(--r);box-shadow:var(--shadow);padding:8px 8px 10px}
 .eg-defil{overflow-x:auto;overscroll-behavior-x:contain}
 .eg-int{min-width:calc(var(--axe) + var(--n) * 120px)}

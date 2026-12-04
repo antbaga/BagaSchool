@@ -17,7 +17,7 @@ import { ESPAGNOL as ES_CONJUGAISON, NIVEAUX_ES, CLE_NIV_ES } from "./espagnol.j
 import { GRAMATICA } from "./espagnol-gramatica.js";
 const ESPAGNOL = [...ES_CONJUGAISON, ...GRAMATICA];
 import { choisirNiveau, niveauJeux } from "./niveau.js";
-import { projeterDocument, visionneuse, vignettePdf } from "./documents.js";
+import { projeterDocument, visionneuse, vignettePdf, chargerPdfjs } from "./documents.js";
 // Projeter un document de Mes documents (icône img/ico/documents.webp, comme la page Mes documents).
 const DOCUMENTS = [{ id: "documents", nom: "Projeter un document", couleur: "#e8e3ff", desc: "Tes PDF et images, on écrit par-dessus", mount: projeterDocument, encre: true }];
 const OUTILS = [...OUTILS_CLASSE, ...DOCUMENTS, ...OUTILS2, ...FRANCAIS, ...FLUENCE, ...MESURES, ...PROBLEMES, ...NUMERATION, ...GEO, ...ANGLAIS, ...ESPAGNOL, ...DECOUVRIR, ...DECOUVRIR_PLUS, ...JEUX];
@@ -47,6 +47,7 @@ import { remplirSemaine } from "./journal-auto.js";
 import { grilleHTML, brancherGrille, appliquer as appliquerGrille, enMinutes, NOUVEAU as COPIE_GRILLE, PAS as PAS_GRILLE } from "./edt-grille.js";
 import { proposerGroupes, dejaEnApc } from "./besoins.js";
 import { repartir, compterCours } from "./progression-auto.js";
+import { lireHTML, lireDuTexte, lireFichier, isoDe } from "./progression-import.js";
 import { NIVEAUX_MAT, DISCIPLINES_MAT, MOMENTS_MAT, ORGANISATIONS, MODELES_EDT_MAT, FREQUENCES_MAT, AUTRES_REPERES_MAT, SOURCE_MATERNELLE } from "./data/maternelle.js";
 import { initInstallation, estInstallee, contenuInstallation, lancerInstallation, plateforme } from "./installer.js";
 import { picto } from "./pictos.js";
@@ -57,7 +58,7 @@ import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.j
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.102";
+export const VERSION = "0.103";
 
 // ---------- état ----------
 let state = {};
@@ -313,7 +314,7 @@ function reglerEdt(e) {
     });
   });
 }
-// ---------- grille manipulable (v0.102, js/edt-grille.js) ----------
+// ---------- grille manipulable (v0.103, js/edt-grille.js) ----------
 // Horaires de la journée d'un emploi du temps : fixés dans « Nom et niveaux », sinon déduits des créneaux
 // (premier début, dernière fin) et retenus au premier geste, pour que pousser un cours le fasse bien sortir.
 let edtSel = null, edtDefil = 0, finGrille = null, edtAnnulMinuteur = 0;
@@ -1010,10 +1011,11 @@ const PERIODES = ["Période 1", "Période 2", "Période 3", "Période 4", "Péri
 function viewProgList() {
   app.innerHTML = `
     <p class="intro">Une programmation par discipline et par niveau : les séquences de chaque période sur l'année. Elle se transforme ensuite en progression, semaine par semaine, selon les vacances de ta zone.</p>
-    <div class="toolbar"><button class="primary" id="add">+ Nouvelle programmation</button></div>
+    <div class="toolbar"><span class="colle"><button class="primary" id="add">+ Nouvelle programmation</button><button id="imp">${picto("upload")} Importer<span class="pc-seul"> une progression</span></button></span></div>
     ${state.programmations.length ? `<div class="cards">${state.programmations.map((p) => `
       <a class="card" href="#/programmations/${p.id}"><strong>${esc(p.discipline)}</strong><span>${esc(p.niveau)} · ${esc(p.annee)}</span>
       <span class="hint">${p.periodes.flat().length} séquence(s)</span></a>`).join("")}</div>` : vide(ico("programmations"), "Pas encore de programmation. Commence par une discipline : tu y ranges les séquences de chaque période.")}`;
+  $("#imp").onclick = () => importerProgression();
   $("#add").onclick = () => openModal(`
     <h2>Nouvelle programmation</h2>
     <form id="f">
@@ -1028,6 +1030,165 @@ function viewProgList() {
       state.programmations.push(p); save("programmations"); closeModal(); location.hash = `#/programmations/${p.id}`;
     };
   });
+}
+// ---------- Importer une progression déjà faite (v0.102) ----------
+// Un tableau collé (Word, Google Docs, tableur), un fichier ou une numérisation : js/progression-import.js en tire
+// des séances { domaine, rubrique, texte, temps }. On vérifie ici, puis chaque séance va dans la programmation de son
+// domaine (créée au besoin), dans la séquence nommée par sa rubrique, à sa semaine. Tout reste sur l'appareil.
+// Les séances importées sont « placées à la main » (pas se.auto) : Répartir automatiquement ne les déplace pas.
+let impAnnul = null; // { avant: JSON des programmations, n } : pour « Annuler l'import »
+async function importerProgression() {
+  const disc = disciplinesPour();
+  const nums = (await numLister().catch(() => [])).slice(0, 6);
+  openModal(`<h2>Importer une progression</h2>
+    <p class="hint">Ta progression déjà faite devient des séances rangées par domaine et par semaine. Tout est lu sur cet appareil, rien n'est envoyé.</p>
+    <div class="pi-colle" contenteditable="true" id="piZone" data-vide="Colle ici ton tableau (copié depuis Word, Google Docs ou un tableur) ou ton texte"></div>
+    <div class="pi-sources colle">
+      <label class="btn ghost small">${picto("file-text")} Ouvrir un fichier<input type="file" id="piFich" accept=".docx,.odt,.pdf,.txt,.html,.htm,.csv,.tsv" hidden></label>
+      <a class="btn ghost small" href="#/numeriser" data-close>${picto("camera")} Photo<span class="pc-seul"> d'une feuille</span> : la numériser d'abord</a>
+    </div>
+    ${nums.length ? `<p class="hint pi-t">Ou reprendre une numérisation :</p><div class="pi-nums">${nums.map((d) => `<button class="ghost small" data-num="${esc(d.id)}">${picto("scan-text")} ${esc(d.titre || "Sans titre")} <span class="hint">${new Date(d.modifie || d.cree).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</span></button>`).join("")}</div>` : ""}
+    <p class="err" id="piErr" hidden></p>
+    <div class="actions"><button type="button" data-close class="ghost">Annuler</button><button class="primary" id="piLire">${picto("sparkles")} Lire ma progression</button></div>`, (m) => {
+    const err = (t) => { const e = $("#piErr", m); e.textContent = t; e.hidden = !t; };
+    const suite = (items) => { if (!items.length) return err("Je n'ai trouvé aucune séance. Essaie de coller le tableau lui-même, avec ses titres de colonnes (semaines ou dates) et de lignes (domaines)."); verifierImport(items); };
+    $("#piLire", m).onclick = () => {
+      const z = $("#piZone", m);
+      if (!z.textContent.trim()) return err("Colle d'abord ta progression dans le cadre, ou ouvre un fichier.");
+      suite(z.querySelector("table") ? lireHTML(z.innerHTML, disc) : lireDuTexte(z.innerText, disc));
+    };
+    $("#piFich", m).onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      if (f.type.startsWith("image/")) return err("Pour une photo, passe d'abord par Numériser : l'app lit la feuille, puis tu la reprends ici.");
+      try { const r = await lireFichier(f, { chargerPdfjs }); suite(r.html != null ? lireHTML(r.html, disc) : lireDuTexte(r.texte, disc)); }
+      catch (x) { err(`Impossible de lire ce fichier (${x?.message || x}).`); }
+    };
+    m.addEventListener("click", async (e) => {
+      const b = e.target.closest("[data-num]"); if (!b) return;
+      const d = await numLire(b.dataset.num).catch(() => null);
+      if (d?.html) suite(lireHTML(d.html, disc)); else err("Cette numérisation est vide.");
+    });
+  });
+}
+// Toutes les semaines de l'année scolaire : [{ pi, wi, lundi?, label }]
+function semainesAnnee(annee) {
+  const out = [];
+  for (let pi = 0; pi < PERIODES.length; pi++) {
+    const { dates, liste } = semainesPeriode(annee, pi);
+    liste.forEach((w, wi) => out.push({ pi, wi, lundi: dates ? w.lundi : null, du: w.du, au: w.au, label: `P${pi + 1} · sem. ${wi + 1}${dates ? ` · ${fmtCourt(w.du)} → ${fmtCourt(w.au)}` : ""}` }));
+  }
+  return out;
+}
+function verifierImport(items) {
+  const annee = anneeScolaire(), W = semainesAnnee(annee);
+  const today = isoLocal(new Date());
+  // semaine de départ des moments sans date (« Semaine 1 », « Lundi ») : celle en cours, ou la prochaine le week-end
+  let k0 = W.findIndex((w) => w.au && w.au >= today); if (k0 < 0) k0 = 0;
+  if (W[k0]?.du && W[k0].du <= today && [0, 5, 6].includes(new Date(today + "T12:00").getDay())) k0 = Math.min(k0 + 1, W.length - 1); // vendredi et week-end : on prépare la suivante
+  const groupes = [];
+  for (const it of items) {
+    const cle = it.temps?.label ?? "";
+    let g = groupes.find((x) => x.cle === cle);
+    if (!g) groupes.push((g = { cle, temps: it.temps, items: [] }));
+    g.items.push({ ...it, ok: true });
+  }
+  // semaine de chaque groupe : date lue, sinon « Semaine n » à partir de la semaine de départ, sinon les groupes à la suite
+  const kDate = (t) => { const iso = t?.date ? isoDe(t.date, annee) : null; if (!iso) return -1;
+    const k = W.findIndex((w) => w.lundi && lundiDe(iso) === w.lundi); return k >= 0 ? k : W.findIndex((w) => w.du && w.du >= iso); };
+  // « Semaine n » : calée sur un en-tête qui a à la fois un numéro et une date, sinon sur la semaine de départ
+  const rels = groupes.filter((g) => g.temps?.rel != null).map((g) => g.temps.rel), relMin = rels.length ? Math.min(...rels) : 1;
+  const ancre = groupes.find((g) => g.temps?.rel != null && kDate(g.temps) >= 0);
+  const base = ancre ? kDate(ancre.temps) - ancre.temps.rel : groupes.some((g) => kDate(g.temps) >= 0) ? null : k0 - relMin;
+  let suivant = k0, dernier = null;
+  for (const g of groupes) {
+    const t = g.temps;
+    let k = kDate(t);
+    if (k < 0 && t?.periode != null && t.rel == null) { g.sem = `${t.periode}:`; continue; }
+    if (k < 0 && t?.rel != null && base != null) k = Math.max(0, Math.min(base + t.rel, W.length - 1));
+    if (k < 0 && t?.jour != null) k = dernier ?? suivant; // colonnes « lundi, mardi… » sans date : la même semaine
+    if (k < 0) k = Math.min(suivant, W.length - 1);
+    suivant = Math.max(suivant, k + 1); dernier = k;
+    g.sem = W[k] ? `${W[k].pi}:${W[k].wi}` : "";
+  }
+  const nivDef = niveauxClasse().join("-") || "";
+  const optsSem = (v) => W.map((w) => `<option value="${w.pi}:${w.wi}" ${v === `${w.pi}:${w.wi}` ? "selected" : ""}>${esc(w.label)}</option>`).join("")
+    + PERIODES.map((n, pi) => `<option value="${pi}:" ${v === `${pi}:` ? "selected" : ""}>${esc(n)} · à répartir</option>`).join("");
+  const draw = (m) => {
+    const n = groupes.reduce((s, g) => s + g.items.filter((x) => x.ok && x.texte.trim()).length, 0);
+    const sansDom = groupes.some((g) => g.items.some((x) => x.ok && !x.domaine));
+    m.innerHTML = `<h2>Vérifier avant d'ajouter</h2>
+      <p class="hint">Chaque ligne devient une séance. Corrige le domaine, la séquence ou le texte si besoin, décoche ce qui n'est pas une séance.</p>
+      <label>Niveau(x) <span class="hint">· année ${esc(annee)}</span><input id="piNiv" value="${esc(verifierImport.niv ?? nivDef)}" placeholder="ex. MS"></label>
+      ${groupes.map((g, gi) => `<section class="pi-g">
+        <div class="pi-gh"><b>${esc(g.cle || "Sans date")}</b><select data-gsem="${gi}" aria-label="Semaine">${optsSem(g.sem)}</select></div>
+        ${g.items.map((x, i) => `<div class="pi-l${x.ok ? "" : " off"}">
+          <input type="checkbox" data-ok="${gi}:${i}" ${x.ok ? "checked" : ""} aria-label="Garder">
+          <select data-dom="${gi}:${i}" aria-label="Domaine" class="${x.domaine ? "" : "pi-manque"}">${optsDisc(x.domaine ?? "", "Domaine ?")}</select>
+          <input data-rub="${gi}:${i}" value="${esc(x.rubrique)}" placeholder="Séquence" aria-label="Séquence">
+          <input data-txt="${gi}:${i}" value="${esc(x.texte)}" aria-label="Séance" class="pi-txt">
+        </div>`).join("")}
+      </section>`).join("")}
+      ${sansDom ? `<p class="hint pi-warn">${picto("triangle-alert")} Choisis le domaine des lignes marquées « Domaine ? ».</p>` : ""}
+      <div class="actions"><button class="ghost" id="piRetour">${picto("arrow-left")} Autre source</button><button class="primary" id="piOk" ${n && !sansDom ? "" : "disabled"}>${picto("check")} Ajouter ${n} séance${n > 1 ? "s" : ""}</button></div>`;
+  };
+  openModal("", (m) => {
+    m.classList.add("modal-large");
+    draw(m);
+    const at = (v) => { const [gi, i] = v.split(":").map(Number); return groupes[gi].items[i]; };
+    m.onchange = (e) => {
+      const d = e.target.dataset;
+      if (d.gsem != null) groupes[+d.gsem].sem = e.target.value;
+      else if (d.ok) { at(d.ok).ok = e.target.checked; draw(m); }
+      else if (d.dom) { at(d.dom).domaine = e.target.value || null; draw(m); }
+    };
+    m.oninput = (e) => {
+      const d = e.target.dataset;
+      if (d.rub) at(d.rub).rubrique = e.target.value; else if (d.txt) at(d.txt).texte = e.target.value;
+      else if (e.target.id === "piNiv") verifierImport.niv = e.target.value;
+    };
+    m.onclick = (e) => {
+      if (e.target.closest("#piRetour")) return importerProgression();
+      if (!e.target.closest("#piOk")) return;
+      const niveau = $("#piNiv", m).value.trim() || nivDef || "?";
+      const avant = JSON.stringify(state.programmations);
+      const touchees = new Map();
+      let n = 0;
+      for (const g of groupes) {
+        const [pi, wiTxt] = (g.sem || "0:").split(":"), wi = wiTxt === "" ? null : +wiTxt;
+        for (const x of g.items) {
+          if (!x.ok || !x.domaine || !x.texte.trim()) continue;
+          const p = programmationPour(x.domaine, niveau, annee);
+          const titreSeq = x.rubrique.trim() || "Séquence importée";
+          let s = p.periodes[+pi].find((q) => sansAccents(q.titre) === sansAccents(titreSeq));
+          if (!s) p.periodes[+pi].push((s = { id: uid(), titre: titreSeq, competences: [], seances: [] }));
+          const t = x.texte.trim(), court = t.length > 90 ? t.slice(0, 90).replace(/\s+\S*$/, "") + "…" : t;
+          s.seances.push({ id: uid(), titre: court, objectif: court === t ? "" : t, ...(wi != null ? { semaine: wi } : {}) });
+          touchees.set(p.id, { p, pi: +pi }); n++;
+        }
+      }
+      save("programmations");
+      impAnnul = { avant, n };
+      const L = [...touchees.values()];
+      m.innerHTML = `<h2>${picto("circle-check")} ${n} séance${n > 1 ? "s ajoutées" : " ajoutée"}</h2>
+        <p>Elles sont rangées dans ${L.length} programmation${L.length > 1 ? "s" : ""}, chacune à sa semaine :</p>
+        <div class="pi-nums">${L.map(({ p, pi }) => `<a class="btn ghost small" href="#/programmations/${p.id}/progression" data-progper="${p.id}:${pi}" data-close>${picto("calendar-days")} ${esc(p.discipline)} <span class="hint">${esc(p.niveau)}</span></a>`).join("")}</div>
+        <div class="actions"><button class="ghost" id="piAnnul">${picto("undo-2")} Annuler l'import</button><button class="primary" data-close>Fermer</button></div>`;
+      m.onclick = (ev) => {
+        const a = ev.target.closest("[data-progper]"); if (a) { const [pid, ppi] = a.dataset.progper.split(":"); progPer[pid] = +ppi; }
+        if (ev.target.closest("#piAnnul") && impAnnul) { state.programmations = JSON.parse(impAnnul.avant); impAnnul = null; save("programmations"); closeModal(); toast("Import annulé."); }
+      };
+      m.onchange = m.oninput = null;
+    };
+  }, () => { if ((location.hash || "#/").startsWith("#/programmations")) route(); });
+}
+// La programmation de ce domaine pour ce niveau et cette année ; créée vide si elle n'existe pas.
+function programmationPour(discipline, niveau, annee) {
+  const nv = niveauxDe(niveau);
+  const meme = (q) => q.discipline === discipline && q.annee === annee
+    && (sansAccents(q.niveau) === sansAccents(niveau) || (nv.length && niveauxDe(q.niveau).some((x) => nv.includes(x))));
+  let p = state.programmations.find(meme);
+  if (!p) state.programmations.push((p = { id: uid(), discipline, niveau, annee, periodes: PERIODES.map(() => []) }));
+  return p;
 }
 function anneeScolaire() { const d = new Date(); const y = d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1; return `${y}-${y + 1}`; }
 
@@ -1161,7 +1322,7 @@ function viewProgression(p) {
       : !dates ? `<p class="hint">Le calendrier ${esc(p.annee)} n'est pas dans l'application : 7 semaines par période, sans dates.</p>` : ""}
     <div class="seg prog-pers no-print">${PERIODES.map((n, i) => `<button data-p="${i}" class="${i === pi ? "on" : ""}">${n.replace("Période ", "P")}<span class="hint"> ${semainesPeriode(p.annee, i).liste.length} sem.</span></button>`).join("")}</div>
     <h2 class="prog-titre">${PERIODES[pi]}${per ? ` <span class="hint">${fmtCourt(per.debut)} → ${fmtCourt(per.fin)} · ${W} semaines · zone ${esc(state.reglages.zone)}</span>` : ""}</h2>
-    ${!seqs.length ? `<div class="empty"><span>${ico("programmations")}</span><p>Aucune séquence prévue en ${PERIODES[pi].toLowerCase()} dans la programmation.</p><a class="primary btn" href="#/programmations/${p.id}">Compléter la programmation</a></div>` : `
+    ${!seqs.length ? `<div class="empty"><span>${ico("programmations")}</span><p>Aucune séquence prévue en ${PERIODES[pi].toLowerCase()} dans la programmation.</p><span class="colle"><a class="primary btn" href="#/programmations/${p.id}">Compléter la programmation</a><button id="impProg">${picto("upload")} Importer ma progression</button></span></div>` : `
     <div class="prog-grid">
       <aside class="prog-tray no-print" data-drop="tray">
         <h3>À répartir <span class="hint">${aRepartir.length} séance(s)</span></h3>
@@ -1202,6 +1363,7 @@ function viewProgression(p) {
     const ps = t.closest("[data-pickseq]"); if (ps) { progSel = progSel?.seq === ps.dataset.pickseq ? null : { seq: ps.dataset.pickseq }; return redraw(); }
     const op = t.closest("[data-open]"); if (op) { const x = trouve(op.dataset.open); progSel = null; return editSeq(p, pi, x.s, redraw); }
     if (t.closest("#auto")) { progSel = null; return repartirAuto(p, pi); }
+    if (t.closest("#impProg")) { verifierImport.niv = p.niveau; return importerProgression(); }
     if (t.closest("#paAnnul") && progAnnul) {
       for (const [id, sem, auto] of progAnnul.avant) { const x = trouve(id); if (!x) continue; if (sem == null) delete x.se.semaine; else x.se.semaine = sem; if (auto) x.se.auto = true; else delete x.se.auto; }
       progAnnul = null; persist(); return redraw();
