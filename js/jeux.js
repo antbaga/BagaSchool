@@ -3,6 +3,7 @@
 // ctx : { eleves, esc, decks, saveDecks } (decks = paquets de cartes créés par l'enseignante).
 import { grilleMotsMeles } from "./motsmeles.js";
 import { picto } from "./pictos.js";
+import { ecritureCases } from "./ecriture.js";
 
 const hasard = (n) => Math.floor(Math.random() * n);
 const melange = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = hasard(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -344,8 +345,13 @@ function tables(el) {
     if (t.id === "back") setup();
     if (t.dataset.n) touche(t.dataset.n);
   };
+  // Écriture au stylo : on écrit la réponse sur la ligne du calcul, elle est vérifiée tout de suite
+  const finEcriture = ecritureCases(el, {
+    cible: ".tab-q", mode: "nombre",
+    ecrire: (c, v) => { if (!q || flash) return; rep = v.slice(0, 3); if (rep) valider(); else jouer(); },
+  });
   setup();
-  return () => { clearInterval(tick); clearTimeout(attente); document.removeEventListener("keydown", onKey); };
+  return () => { clearInterval(tick); clearTimeout(attente); document.removeEventListener("keydown", onKey); finEcriture(); };
 }
 
 export const JEUX = [
