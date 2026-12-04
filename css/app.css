@@ -532,12 +532,15 @@ p.comp{margin:6px 0 6px 8px}
 .ws-en-img .en-fr{font-size:calc(var(--m) * 1.1)}
 .ws-en-mot{font-size:var(--m);font-weight:800;line-height:1.1;text-align:center;color:#2b2b45}
 .ws-en-c.seul .ws-en-mot{font-size:calc(var(--m) * 1.25)}
+.gen-preview .page-wrap.paysage{width:calc(297mm * var(--s));height:calc(210mm * var(--s))}
 @page ws{size:A4;margin:0}
+@page wsp{size:A4 landscape;margin:0}
 @media print{
   body[data-view=imprimer] .gen-form,body[data-view=imprimer] .gen-preview>p{display:none!important}
   body[data-view=imprimer] .gen{display:block}
   body[data-view=imprimer] .page-wrap{width:auto;height:auto}
   body[data-view=imprimer] .page-wrap>.page{transform:none;box-shadow:none;border-radius:0;page:ws;break-after:page}
+  body[data-view=imprimer] .page-wrap>.page.paysage{page:wsp}
   body[data-view=imprimer] .gen-preview{display:block;padding:0}
   .page{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
