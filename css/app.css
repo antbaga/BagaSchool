@@ -942,7 +942,11 @@ body.projection .cp-x{display:none}
 
 /* Fractions en images */
 .fr-zone{display:flex;flex-wrap:wrap;gap:18px;justify-content:center}
-.fr-part{cursor:pointer;transition:fill .15s}
+.fr-part{cursor:pointer}
+/* Dessins des fractions (v0.85) : ombre douce, survol léger ; les décors ne captent pas le toucher */
+.fr-svg{overflow:visible;filter:drop-shadow(0 5px 8px #3b33552e);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.fr-part:hover .fr-fond{filter:brightness(1.06)}
+.fr-tablette .fr-part:not(.on):hover .fr-fond{stroke:#6d7787}
 .fr-big{font-size:42px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:10px}
 .fr-big.cache{visibility:hidden}
 .frac{display:inline-flex;flex-direction:column;align-items:center;line-height:1.05;vertical-align:middle}

@@ -4,6 +4,7 @@
 import { rituels } from "./rituels.js";
 import { cahier } from "./cahier.js";
 import { picto } from "./pictos.js";
+import { FX } from "./anim.js";
 
 const hasard = (n) => Math.floor(Math.random() * n);
 const entre = (a, b) => a + hasard(b - a + 1);
@@ -173,32 +174,94 @@ function calculPose(el) {
 // Fractions en images : pizzas, tablettes de chocolat, bandes.
 // =====================================================================
 const FORMES = { pizza: "" + picto("pizza") + " Pizza", tablette: "" + picto("square-split-horizontal") + " Tablette", bande: "" + picto("ruler") + " Bande" };
+// Dessins soignés (v0.85) : chaque part est un groupe [data-part] (fond + décor), toutes les parts d'une forme
+// reçoivent le même décor (garnitures placées dans le repère de la part), pour que l'égalité des parts se voie.
+// Colorié = pizza garnie / carré de chocolat / bande violette ; pas colorié = pâte nue / papier alu vide / bande blanche.
+let frUid = 0;
+const r1 = (x) => Math.round(x * 10) / 10;
+function pizzaSVG(n, on, idx, taille) {
+  const u = `fr${++frUid}`, R = 92, RC = 106, d = (2 * Math.PI) / n;
+  const pol = (r, a) => `${r1(r * Math.cos(a))} ${r1(r * Math.sin(a))}`;
+  const part = (a0, a1, r) => n === 1 ? `M${r} 0A${r} ${r} 0 1 1 ${-r} 0A${r} ${r} 0 1 1 ${r} 0Z` : `M0 0L${pol(r, a0)}A${r} ${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${pol(r, a1)}Z`;
+  // garnitures d'une part, en anneaux, dans le repère de la part (angle relatif au bord de départ)
+  const garn = [];
+  [0.34, 0.58, 0.82].forEach((t, ia) => {
+    const r = t * R, c = Math.max(1, Math.min(9, Math.floor((r * d) / 34))), ecart = d / c;
+    const s = Math.min(10.5, 0.82 * r * Math.sin(Math.min(ecart / 2, Math.PI / 2)) - 1.5);
+    if (s < 4.5) return;
+    for (let j = 0; j < c; j++) garn.push({ r, a: (j + 0.5) * ecart, s, type: ia === 0 ? "bas" : ia === 2 || j % 2 === 0 ? "pep" : "moz" });
+  });
+  const dessin = (g, a0) => {
+    const a = a0 + g.a, x = r1(g.r * Math.cos(a)), y = r1(g.r * Math.sin(a)), s = g.s, deg = r1((a * 180) / Math.PI);
+    if (g.type === "pep") return `<circle cx="${x}" cy="${y}" r="${r1(s)}" fill="url(#${u}p)" stroke="#8e1d22" stroke-width="1"/><circle cx="${r1(x - s * .3)}" cy="${r1(y - s * .3)}" r="${r1(s * .28)}" fill="#fff" opacity=".22"/>`
+      + `<circle cx="${r1(x + s * .35)}" cy="${r1(y + s * .1)}" r="${r1(s * .12)}" fill="#7d1519" opacity=".7"/><circle cx="${r1(x - s * .15)}" cy="${r1(y + s * .4)}" r="${r1(s * .1)}" fill="#7d1519" opacity=".7"/>`;
+    if (g.type === "moz") return `<ellipse cx="${x}" cy="${y}" rx="${r1(s * .95)}" ry="${r1(s * .7)}" transform="rotate(${deg} ${x} ${y})" fill="#fff6dc"/><ellipse cx="${r1(x - s * .2)}" cy="${r1(y - s * .15)}" rx="${r1(s * .4)}" ry="${r1(s * .25)}" transform="rotate(${deg} ${x} ${y})" fill="#fff" opacity=".7"/>`;
+    return `<path d="M${x - s * .9} ${y}Q${x} ${y - s * .75} ${x + s * .9} ${y}Q${x} ${y + s * .75} ${x - s * .9} ${y}Z" transform="rotate(${deg + 40} ${x} ${y})" fill="#3f9a3a" stroke="#2c7a2a" stroke-width=".8"/>`
+      + `<path d="M${x - s * .7} ${y}L${x + s * .7} ${y}" transform="rotate(${deg + 40} ${x} ${y})" stroke="#9bd88f" stroke-width=".9" stroke-linecap="round"/>`;
+  };
+  let s = `<svg viewBox="-112 -112 224 224" width="${taille}" height="${taille}" class="fr-svg fr-pizza"><defs>`
+    + `<radialGradient id="${u}c" r=".5"><stop offset=".8" stop-color="#f7cf86"/><stop offset=".9" stop-color="#e9a95a"/><stop offset="1" stop-color="#b8702c"/></radialGradient>`
+    + `<radialGradient id="${u}s" r=".5"><stop offset="0" stop-color="#f0603f"/><stop offset=".85" stop-color="#dc4128"/><stop offset="1" stop-color="#c2331f"/></radialGradient>`
+    + `<radialGradient id="${u}d" r=".5"><stop offset="0" stop-color="#fff4da"/><stop offset="1" stop-color="#f6dfae"/></radialGradient>`
+    + `<radialGradient id="${u}p" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#d9413c"/><stop offset="1" stop-color="#a8262b"/></radialGradient>`
+    + `</defs><circle r="${RC}" fill="url(#${u}c)" stroke="#a5652a" stroke-width="2"/>`;
+  // grains dorés sur la croûte
+  for (let i = 0; i < 28; i++) { const a = (i / 28) * 2 * Math.PI + 0.11; s += `<ellipse cx="${r1(99 * Math.cos(a))}" cy="${r1(99 * Math.sin(a))}" rx="2.6" ry="1.4" transform="rotate(${r1((a * 180) / Math.PI + 90)} ${r1(99 * Math.cos(a))} ${r1(99 * Math.sin(a))})" fill="#c98236" opacity=".45" pointer-events="none"/>`; }
+  for (let k = 0; k < n; k++) {
+    const a0 = k * d - Math.PI / 2, a1 = a0 + d, act = on(k);
+    s += `<g class="fr-part ${act ? "on" : ""}" data-part="${idx}:${k}"><path class="fr-fond" d="${part(a0, a1, RC)}" fill="transparent"/>`
+      + `<path class="fr-fond" d="${part(a0, a1, R)}" fill="url(#${u}${act ? "s" : "d"})"/>`;
+    if (act) {
+      s += `<clipPath id="${u}k${k}"><path d="${part(a0, a1, R)}"/></clipPath><g clip-path="url(#${u}k${k})" pointer-events="none" class="fr-garn">`;
+      s += garn.map((g) => dessin(g, a0)).join("") + `</g>`;
+    }
+    s += `</g>`;
+  }
+  // traits de coupe, du centre jusqu'au bord de la croûte
+  if (n > 1) for (let k = 0; k < n; k++) { const a = k * d - Math.PI / 2;
+    s += `<path d="M0 0L${pol(RC - 2, a)}" stroke="#6e3712" stroke-width="${n > 8 ? 2.6 : 3.2}" stroke-linecap="round" pointer-events="none"/>`; }
+  return s + `<circle r="${R}" fill="none" stroke="#b8702c" stroke-width="1.5" opacity=".6" pointer-events="none"/></svg>`;
+}
+function tabletteSVG(n, on, idx, taille) {
+  // Le tout a toujours la même taille (sinon Comparer et Égales ? compareraient des touts différents) ;
+  // on choisit rangées × colonnes pour que les carrés soient le moins allongés possible.
+  const W = 200, H = 130;
+  let rows = 1; for (let r = 1; r <= n; r++) if (n % r === 0 && Math.abs(Math.log((W * r) / (H * (n / r)))) < Math.abs(Math.log((W * rows) / (H * (n / rows))))) rows = r;
+  const u = `fr${++frUid}`, cols = n / rows, cw = W / cols, ch = H / rows, g = 3;
+  const b = Math.max(3, Math.min(9, Math.min(cw, ch) * 0.14)); // biseau
+  let s = `<svg viewBox="-14 -14 ${W + 28} ${H + 28}" width="${taille}" height="${r1((taille * (H + 28)) / (W + 28))}" class="fr-svg fr-tablette"><defs>`
+    + `<linearGradient id="${u}a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f6f9"/><stop offset=".35" stop-color="#d9dee6"/><stop offset=".55" stop-color="#f7f9fb"/><stop offset="1" stop-color="#c9d0da"/></linearGradient>`
+    + `<linearGradient id="${u}f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7f4826"/><stop offset="1" stop-color="#5f3218"/></linearGradient>`
+    + `<linearGradient id="${u}v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3e8ee"/><stop offset="1" stop-color="#cfd6df"/></linearGradient>`
+    + `</defs><rect x="-12" y="-12" width="${W + 24}" height="${H + 24}" rx="10" fill="url(#${u}a)" stroke="#aab3bf" stroke-width="1.5"/>`
+    + `<path d="M-6 ${r1(H * .3)}L${r1(W * .25)} -8M${r1(W * .6)} ${H + 8}L${W + 8} ${r1(H * .5)}" stroke="#fff" stroke-width="2" opacity=".7" pointer-events="none"/>`;
+  for (let k = 0; k < n; k++) {
+    const x = (k % cols) * cw + g / 2, y = Math.floor(k / cols) * ch + g / 2, w = cw - g, h = ch - g, act = on(k);
+    s += `<g class="fr-part ${act ? "on" : ""}" data-part="${idx}:${k}">`;
+    if (act) s += `<rect class="fr-fond" x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${r1(h)}" rx="3" fill="#4a2510"/>`
+      + `<path d="M${r1(x)} ${r1(y)}H${r1(x + w)}L${r1(x + w - b)} ${r1(y + b)}H${r1(x + b)}V${r1(y + h - b)}L${r1(x)} ${r1(y + h)}Z" fill="#9a5c33" pointer-events="none"/>`
+      + `<rect x="${r1(x + b)}" y="${r1(y + b)}" width="${r1(w - 2 * b)}" height="${r1(h - 2 * b)}" rx="2" fill="url(#${u}f)" pointer-events="none"/>`
+      + `<rect x="${r1(x + b + 3)}" y="${r1(y + b + 2)}" width="${r1(Math.max(0, w - 2 * b - 6))}" height="2" rx="1" fill="#fff" opacity=".18" pointer-events="none"/>`;
+    else s += `<rect class="fr-fond" x="${r1(x + 1)}" y="${r1(y + 1)}" width="${r1(w - 2)}" height="${r1(h - 2)}" rx="3" fill="url(#${u}v)" stroke="#9aa4b2" stroke-width="1.5" stroke-dasharray="5 3"/>`;
+    s += `</g>`;
+  }
+  return s + `</svg>`;
+}
+function bandeSVG(n, on, idx, taille) {
+  const u = `fr${++frUid}`, W = 300, H = 60, cw = W / n;
+  let s = `<svg viewBox="-6 -6 ${W + 12} ${H + 12}" width="${r1(taille * 1.4)}" height="${r1((taille * 1.4 * (H + 12)) / (W + 12))}" class="fr-svg fr-bande"><defs>`
+    + `<linearGradient id="${u}o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9488ff"/><stop offset=".5" stop-color="#7a6cf0"/><stop offset="1" stop-color="#6656e0"/></linearGradient>`
+    + `<linearGradient id="${u}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#f1eefb"/></linearGradient>`
+    + `<clipPath id="${u}k"><rect width="${W}" height="${H}" rx="10"/></clipPath></defs><g clip-path="url(#${u}k)">`;
+  for (let k = 0; k < n; k++) { const act = on(k), x = r1(k * cw);
+    s += `<g class="fr-part ${act ? "on" : ""}" data-part="${idx}:${k}"><rect class="fr-fond" x="${x}" y="0" width="${r1(cw)}" height="${H}" fill="url(#${u}${act ? "o" : "b"})"/>`
+      + `</g>`; }
+  for (let k = 1; k < n; k++) s += `<path d="M${r1(k * cw)} 0V${H}" stroke="#3b3355" stroke-width="2.5" pointer-events="none"/>`;
+  return s + `</g><rect width="${W}" height="${H}" rx="10" fill="none" stroke="#3b3355" stroke-width="3" pointer-events="none"/></svg>`;
+}
 function formeSVG(forme, n, actives, idx = 0, taille = 220) {
   const on = (k) => actives.has(`${idx}:${k}`);
-  if (forme === "pizza") {
-    const R = 100;
-    let s = `<svg viewBox="-110 -110 220 220" width="${taille}" height="${taille}" class="fr-svg"><circle r="106" fill="#e9b872"/>`;
-    for (let k = 0; k < n; k++) {
-      const a0 = (k / n) * 2 * Math.PI - Math.PI / 2, a1 = ((k + 1) / n) * 2 * Math.PI - Math.PI / 2;
-      const p = n === 1 ? `<circle r="${R}"` : `<path d="M0 0 L${R * Math.cos(a0)} ${R * Math.sin(a0)} A${R} ${R} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${R * Math.cos(a1)} ${R * Math.sin(a1)} Z"`;
-      s += `${p} class="fr-part ${on(k) ? "on" : ""}" data-part="${idx}:${k}" fill="${on(k) ? "#e5533d" : "#fbe3b0"}" stroke="#b9772e" stroke-width="2"/>`;
-      if (on(k)) { const am = (a0 + a1) / 2; for (const rr of [0.45, 0.72]) s += `<circle cx="${rr * R * Math.cos(am)}" cy="${rr * R * Math.sin(am)}" r="${Math.min(9, 50 / n + 3)}" fill="#a3242a" pointer-events="none"/>`; }
-    }
-    return s + `</svg>`;
-  }
-  if (forme === "tablette") {
-    // disposition en rangées et colonnes la plus « carrée » possible
-    let rows = 1; for (let r = 1; r * r <= n; r++) if (n % r === 0) rows = r;
-    const cols = n / rows, W = 200, H = Math.max(80, 200 * rows / cols), cw = W / cols, ch = H / rows;
-    let s = `<svg viewBox="-6 -6 ${W + 12} ${H + 12}" width="${taille}" height="${taille * (H + 12) / (W + 12)}" class="fr-svg"><rect x="-4" y="-4" width="${W + 8}" height="${H + 8}" rx="6" fill="#5a3418"/>`;
-    for (let k = 0; k < n; k++) { const x = (k % cols) * cw, y = Math.floor(k / cols) * ch;
-      s += `<rect x="${x + 2}" y="${y + 2}" width="${cw - 4}" height="${ch - 4}" rx="4" class="fr-part ${on(k) ? "on" : ""}" data-part="${idx}:${k}" fill="${on(k) ? "#8b4a22" : "#f3e6d8"}" stroke="#5a3418" stroke-width="1.5"/>`; }
-    return s + `</svg>`;
-  }
-  const W = 300, H = 60, cw = W / n;
-  let s = `<svg viewBox="-4 -4 ${W + 8} ${H + 8}" width="${taille * 1.4}" height="${taille * 1.4 * (H + 8) / (W + 8)}" class="fr-svg">`;
-  for (let k = 0; k < n; k++) s += `<rect x="${k * cw}" y="0" width="${cw}" height="${H}" class="fr-part ${on(k) ? "on" : ""}" data-part="${idx}:${k}" fill="${on(k) ? "#7a6cf0" : "#fff"}" stroke="#3b3355" stroke-width="2"/>`;
-  return s + `</svg>`;
+  return (forme === "pizza" ? pizzaSVG : forme === "tablette" ? tabletteSVG : bandeSVG)(n, on, idx, taille);
 }
 const fracHTML = (k, n) => `<span class="frac"><span>${k}</span><span>${n}</span></span>`;
 function fractionsImages(el) {
@@ -240,7 +303,9 @@ function fractionsImages(el) {
   };
   el.onclick = (e) => {
     const part = e.target.closest("[data-part]");
-    if (part && mode === "representer") { const k = part.dataset.part; actives.has(k) ? actives.delete(k) : actives.add(k); return render(); }
+    if (part && mode === "representer") { const k = part.dataset.part; actives.has(k) ? actives.delete(k) : actives.add(k); render();
+      // la part qui vient d'être coloriée apparaît en fondu (couche d'animation partagée, respecte « Réduire les animations »)
+      if (actives.has(k)) { const g = el.querySelector(`[data-part="${k}"]`); if (g) FX.clignote(g); } return; }
     const t = e.target.closest("button"); if (!t) return;
     if (t.dataset.mode) mode = t.dataset.mode;
     if (t.dataset.forme) forme = t.dataset.forme;
