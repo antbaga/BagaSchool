@@ -171,7 +171,8 @@ export async function versDocx(racine, { titre = "Document", police = "classique
     const lignes = [...el.querySelectorAll(":scope > tbody > tr, :scope > thead > tr, :scope > tr")];
     const nc = Math.max(1, ...lignes.map((tr) => [...tr.children].reduce((s, c) => s + (parseInt(c.getAttribute("colspan") || "1", 10) || 1), 0)));
     const lw = Math.floor(LARGEUR_TEXTE / nc);
-    let out = `<w:tbl><w:tblPr><w:tblStyle w:val="Grille"/><w:tblW w:w="0" w:type="auto"/><w:tblBorders>${["top", "left", "bottom", "right", "insideH", "insideV"].map((b) => `<w:${b} w:val="single" w:sz="6" w:space="0" w:color="333333"/>`).join("")}</w:tblBorders><w:tblCellMar><w:left w:w="100" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${Array.from({ length: nc }, () => `<w:gridCol w:w="${lw}"/>`).join("")}</w:tblGrid>`;
+    const sansBord = el.classList.contains("sc-grille"); // ligne de formulaire : tableau sans bordure
+    let out = `<w:tbl><w:tblPr><w:tblStyle w:val="Grille"/><w:tblW w:w="0" w:type="auto"/><w:tblBorders>${["top", "left", "bottom", "right", "insideH", "insideV"].map((b) => sansBord ? `<w:${b} w:val="nil"/>` : `<w:${b} w:val="single" w:sz="6" w:space="0" w:color="333333"/>`).join("")}</w:tblBorders><w:tblCellMar><w:left w:w="100" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${Array.from({ length: nc }, () => `<w:gridCol w:w="${lw}"/>`).join("")}</w:tblGrid>`;
     for (const tr of lignes) {
       out += "<w:tr>";
       for (const c of tr.children) {

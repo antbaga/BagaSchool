@@ -1,4 +1,4 @@
-// Numériser un document (v0.95) : reconnaissance du texte sur l'appareil, avec Tesseract 5 compilé en WebAssembly.
+// Numériser un document (v0.98) : reconnaissance du texte sur l'appareil, avec Tesseract 5 compilé en WebAssembly.
 // Le moteur, les langues et la liste de mots sont servis par l'app (js/vendor) : aucune image ni aucun texte n'est envoyé ailleurs.
 // Premier usage : ~4 Mo de moteur + ~1 à 3 Mo par langue + 0,8 Mo de mots français, gardés ensuite par le navigateur (hors ligne).
 // La qualité passe avant la vitesse : la page est d'abord analysée (scan-page.js), puis chaque bloc est lu à part,
@@ -116,6 +116,20 @@ function contraste(c) {
   g.putImageData(im, 0, 0);
 }
 
+// Noir et blanc net (seuil d'Otsu) sur un morceau déjà agrandi : aide le moteur sur les lettres minuscules et floues.
+function binariser(c) {
+  const o = document.createElement("canvas"); o.width = c.width; o.height = c.height;
+  const g = o.getContext("2d"); g.drawImage(c, 0, 0);
+  const im = g.getImageData(0, 0, o.width, o.height), d = im.data, hist = new Uint32Array(256);
+  for (let i = 0; i < d.length; i += 4) hist[d[i]]++;
+  const n = d.length / 4; let sum = 0; for (let t = 0; t < 256; t++) sum += t * hist[t];
+  let sB = 0, wB = 0, best = 0, seuil = 128;
+  for (let t = 0; t < 256; t++) { wB += hist[t]; if (!wB) continue; const wF = n - wB; if (!wF) break; sB += t * hist[t]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) ** 2; if (v > best) { best = v; seuil = t; } }
+  for (let i = 0; i < d.length; i += 4) { const v = d[i] <= seuil ? 0 : 255; d[i] = d[i + 1] = d[i + 2] = v; }
+  g.putImageData(im, 0, 0);
+  return o;
+}
+
 // ---------- analyse complète d'une page ----------
 const med = (a) => { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 const CIBLE = 30; // hauteur de lettre visée (pixels) pour la lecture
@@ -172,8 +186,13 @@ export async function analyserPage(propre, { langs = "fra", progres = null } = {
     const thb = lettres(b);
     if (b.genre === "bandeau") {
       // Texte clair sur fond de couleur : image inversée.
-      b.src = versCanvas(negatif(propre, b));
-      const { c, x0, y0 } = decoupe(b.src, b, 4), s = Math.min(4, Math.max(1, CIBLE / Math.max(8, (b.y1 - b.y0) * 0.45)));
+      const N = negatif(propre, b);
+      b.src = versCanvas(N);
+      // Lecture resserrée sur le texte du bandeau (un large bandeau presque vide gêne le moteur).
+      let tx0 = Infinity, tx1 = -1, ty0 = Infinity, ty1 = -1;
+      for (let y = Math.max(0, b.y0 | 0); y < Math.min(h, b.y1); y++) for (let x = Math.max(0, b.x0 | 0); x < Math.min(w, b.x1); x++) if (N.g[y * w + x] < 128) { if (x < tx0) tx0 = x; if (x > tx1) tx1 = x; if (y < ty0) ty0 = y; if (y > ty1) ty1 = y; }
+      const zt = tx1 > tx0 ? { x0: tx0, y0: ty0, x1: tx1 + 1, y1: ty1 + 1 } : b;
+      const { c, x0, y0 } = decoupe(b.src, zt, Math.max(6, (zt.y1 - zt.y0) * 0.4)), s = Math.min(4, Math.max(1, CIBLE / Math.max(8, (zt.y1 - zt.y0) * 0.75)));
       let best = null;
       for (const [psm, sc] of [[6, s], [7, s], [6, Math.min(5, s * 1.5)]]) {
         const r = await lireCanvas(agrandir(c, sc), { langs, psm, s: sc, dx: x0, dy: y0 }), q = note(r, dico);
@@ -186,12 +205,14 @@ export async function analyserPage(propre, { langs = "fra", progres = null } = {
     const { c, x0, y0 } = decoupe(GTc, b, Math.max(6, thb * 0.6));
     const s = Math.min(4, Math.max(1, CIBLE / thb)), uneLigne = b.y1 - b.y0 < thb * 2.3;
     // Note d'une lecture = qualité des mots lus × part de l'encre du bloc couverte par des mots (un mot sauté se voit).
-    const essai = async (psm, sc) => { const r = await lireCanvas(agrandir(c, sc), { langs, psm, s: sc, dx: x0, dy: y0 }); const cv = couverture(r, b); return { r, cv, n: note(r, dico) * (0.4 + 0.6 * cv), q: note(r, dico) }; };
+    const essai = async (psm, sc, bin = false) => { const r = await lireCanvas(bin ? binariser(agrandir(c, sc)) : agrandir(c, sc), { langs, psm, s: sc, dx: x0, dy: y0 }); const cv = couverture(r, b); return { r, cv, n: note(r, dico) * (0.4 + 0.6 * cv), q: note(r, dico) }; };
     let best = await essai(uneLigne ? 7 : 6, s);
     const autres = uneLigne ? [[6, s], [7, Math.min(5, s * 1.4)], [8, s]] : [[4, Math.min(5, s * 1.4)], [11, s], [6, Math.min(5, s * 1.8)]];
-    for (const [psm, sc] of autres) {
+    // Très petit texte : passes de plus, plus grandes et en noir et blanc net (le temps n'est pas compté).
+    if (thb < 11) autres.push(...(uneLigne ? [[7, Math.min(6, s * 1.5), true], [6, Math.min(6, s * 1.5)]] : [[6, Math.min(6, s * 1.5), true], [4, Math.min(6, s * 1.5)], [6, s, true]]));
+    for (const [psm, sc, bin] of autres) {
       if (best.q >= 85 && best.cv >= 0.93) break;
-      const alt = await essai(psm, sc);
+      const alt = await essai(psm, sc, bin);
       if (alt.n > best.n + 1) best = alt;
     }
     b.lignes = best.r; b.note = best.q; b.couv = best.cv; b.th = thb;
@@ -214,11 +235,11 @@ export async function analyserPage(propre, { langs = "fra", progres = null } = {
   if (dico) for (const b of feuilles) for (const l of b.lignes || []) for (const m of l.mots) m.connu = connu(dico, m.t);
 
   etape("Mise en page", 0.96);
-  return { w, h, th: L.th, arbre: L.arbre, traits: L.traits, cadres: L.cadres, deco: L.deco, texte: L.texte, dico: !!dico, gris: GT };
+  return { w, h, th: L.th, arbre: L.arbre, traits: L.traits, cases: L.cases, cadres: L.cadres, deco: L.deco, texte: L.texte, dico: !!dico, gris: GT };
 }
 
 // Bandeau : gris inversé (le texte clair devient sombre).
-function negatif(propre, r) {
+export function negatif(propre, r) {
   const { w, h } = propre.norm, d = propre.img.d, encre = propre.encre, g = new Uint8Array(w * h).fill(255);
   const X0 = Math.max(0, r.x0 | 0), X1 = Math.min(w, Math.ceil(r.x1)), Y0 = Math.max(0, r.y0 | 0), Y1 = Math.min(h, Math.ceil(r.y1));
   // Couleur du fond du bandeau : médiane des pixels d'encre (le texte clair n'est pas de l'encre).
@@ -231,6 +252,9 @@ function negatif(propre, r) {
   tri.sort((u, v) => u - v);
   const lo = tri[Math.floor(tri.length * 0.5)] || 0, hi = Math.max(lo + 20, tri[Math.floor(tri.length * 0.97)] || 255);
   for (let y = Y0, k = 0; y < Y1; y++) for (let x = X0; x < X1; x++, k++) g[y * w + x] = 255 - Math.max(0, Math.min(255, ((dist[k] - lo) / (hi - lo)) * 255));
+  // Filet ou bord du bandeau (rangée ou colonne foncée presque d'un bout à l'autre) : effacé, ce n'est pas du texte.
+  for (let y = Y0; y < Y1; y++) { let n = 0; for (let x = X0; x < X1; x++) if (g[y * w + x] < 200) n++; if (n > (X1 - X0) * 0.6) g.fill(255, y * w + X0, y * w + X1); }
+  for (let x = X0; x < X1; x++) { let n = 0; for (let y = Y0; y < Y1; y++) if (g[y * w + x] < 200) n++; if (n > (Y1 - Y0) * 0.8) for (let y = Y0; y < Y1; y++) g[y * w + x] = 255; }
   return { w, h, g };
 }
 

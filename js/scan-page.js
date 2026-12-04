@@ -1,4 +1,4 @@
-// Numériser un document (v0.95) : analyse de la page AVANT la lecture.
+// Numériser un document (v0.98) : analyse de la page AVANT la lecture.
 // On trie l'encre de la page redressée et nettoyée :
 // - lettres (servent à mesurer la taille du texte) ;
 // - décorations : grosses formes pleines (ronds, bandes de couleur au bord), retirées avant la lecture ;
@@ -76,7 +76,15 @@ export function analyserMiseEnPage(propre) {
     for (let x = c.x0; x <= c.x1; x++) { const i = c.y0 * w + x; if (lab[i] === c.id) return idsK.has(D.lab[i]); }
     return false;
   };
-  const enLigne = lettresEnLigne(comps, th);
+  // Cases à cocher : petit carré creux de la taille d'une lettre, quatre côtés et quatre coins encrés.
+  const cases = [];
+  for (const c of comps) {
+    if (c.bw < th * 0.8 || c.bh < th * 0.8 || c.bw > th * 3.2 || c.bh > th * 3.2) continue;
+    const ar = c.bw / c.bh; if (ar < 0.75 || ar > 1.33) continue;
+    const r = caseACocher(lab, w, c);
+    if (r) { cases.push({ x0: c.x0, y0: c.y0, x1: c.x1 + 1, y1: c.y1 + 1, cochee: r.cochee, id: c.id }); c.estCase = true; }
+  }
+  const enLigne = lettresEnLigne(comps.filter((c) => !c.estCase), th);
   // Étendue du texte (lettres en ligne) : ce qui est entièrement au-delà, dans la marge, est du décor.
   const xs0 = comps.filter((c) => enLigne.has(c.id)).map((c) => c.x0).sort((a, b) => a - b), xs1 = comps.filter((c) => enLigne.has(c.id)).map((c) => c.x1).sort((a, b) => a - b);
   const X0 = xs0.length ? xs0[Math.floor(xs0.length * 0.01)] : 0, X1 = xs1.length ? xs1[Math.ceil(xs1.length * 0.99) - 1] : w;
@@ -85,7 +93,7 @@ export function analyserMiseEnPage(propre) {
   for (const c of comps) {
     if (c.bw < th * 0.9 || c.bh < th * 0.9) continue;
     const r0 = { x0: c.x0, y0: c.y0, x1: c.x1 + 1, y1: c.y1 + 1 };
-    if (surCadre(c)) continue; // le contour d'un cadre
+    if (surCadre(c) || c.estCase) continue; // le contour d'un cadre, une case à cocher
     if (tb.tableaux.some((t) => dedans(c, t, 6))) continue;
     if (T.h.concat(T.v).some((s) => dedans(c, s, 4))) continue; // un trait
     // Rond plein (pastille) : contour de disque, intérieur sans trou (contrairement à « o » ou « a »).
@@ -95,8 +103,10 @@ export function analyserMiseEnPage(propre) {
     // Marge extérieure (pastilles, numéro de page dans un rond, frise) : décor.
     const marge = c.x1 < Math.max(w * 0.09, X0) || c.x0 > Math.min(w * 0.91, X1) || c.y1 < h * 0.04 || c.y0 > h * 0.95;
     // … sauf une lettre collée à une ligne de texte (initiale d'une ligne qui commence près du bord).
-    const colle = () => lignesT.some((o) => o !== c && Math.min(c.y1, o.y1) - Math.max(c.y0, o.y0) > Math.min(c.bh, o.bh) * 0.4 && Math.max(o.x0 - c.x1, c.x0 - o.x1) < Math.max(c.bh, th) * 0.6 && o.bh > c.bh * 0.35 && o.bh < c.bh * 2.5);
-    if (marge && c.bw < w * 0.2 && c.bh < h * 0.2 && !colle()) { deco.push({ ...r0, id: c.id }); continue; }
+    const colle = () => lignesT.some((o) => o !== c && Math.min(c.y1, o.y1) - Math.max(c.y0, o.y0) > Math.min(c.bh, o.bh) * 0.4 && Math.max(o.x0 - c.x1, c.x0 - o.x1) < Math.max(c.bh, th) * 1.0 && o.bh > c.bh * 0.35 && o.bh < c.bh * 2.5);
+    // … ou un mot à la taille du texte, peu rempli (« non » en bout de ligne de formulaire).
+    const motTexte = c.bh >= th * 0.8 && c.bh <= th * 1.6 && c.bw >= c.bh * 1.5 && c.fill < 0.6;
+    if (marge && c.bw < w * 0.2 && c.bh < h * 0.2 && !motTexte && !colle()) { deco.push({ ...r0, id: c.id }); continue; }
     if (c.aire < th * th * 0.6) continue;
     const grand = c.bw >= th * 2.2 && c.bh >= th * 2.2;
     if (!grand) continue;
@@ -145,6 +155,8 @@ export function analyserMiseEnPage(propre) {
   const idsCadres = new Set(cadresF.filter((k) => k.id !== undefined).map((k) => k.id));
   for (let i = 0; i < texte.length; i++) if (texte[i] && idsCadres.has(D.lab[i])) texte[i] = 0;
   const bordsCadres = cadresF.filter((k) => k.id === undefined);
+  const idsCases = new Set(cases.map((k) => k.id));
+  for (let i = 0; i < texte.length; i++) if (texte[i] && idsCases.has(lab[i])) texte[i] = 0; // les cases sont rendues à part
   for (const b of bandeaux) effacerRect(texte, w, h, b, 2); // le texte d'un bandeau est lu à part, en négatif
   for (const s of [...T.h, ...T.v]) if (tb.tableaux.some((t) => dedans(s, t, 6)) || bordsCadres.some((k) => dedans(s, k, 6))) effacerRect(texte, w, h, s, 2);
 
@@ -160,7 +172,7 @@ export function analyserMiseEnPage(propre) {
     ...bandeaux.map((b) => ({ genre: "bandeau", ...rect(b), coul: b.coul })),
   ].filter((a, i, all) => !(a.genre === "figure" && all.some((b, j) => j !== i && b.genre !== "cadre" && dedans(a, b, 4) && aire(b) > aire(a))));
   const arbre = decouper({ x0: 0, y0: 0, x1: w, y1: h }, { texte, w, h, th, atomes, lignes, cadres: cadresF, lettres: lettres.filter((c) => !ids.has(c.id)) });
-  return { w, h, th, arbre, deco, cadres: cadresF, tableaux: tb.tableaux, traits: lignes, bruts: T, texte, figures, bandeaux, lettres: lettres.filter((c) => !ids.has(c.id)) };
+  return { w, h, th, arbre, deco, cases, cadres: cadresF, tableaux: tb.tableaux, traits: lignes, bruts: T, texte, figures, bandeaux, lettres: lettres.filter((c) => !ids.has(c.id)) };
 }
 
 const rect = (r) => ({ x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1 });
@@ -210,6 +222,28 @@ function rond(lab, w, c) {
     ecart += Math.abs(k - attendu); n += 2 * rx;
   }
   return n > 0 && ecart / n < 0.12;
+}
+// Petit carré creux : côtés presque entièrement encrés, coins encrés, intérieur clair (ou une croix : case cochée).
+function caseACocher(lab, w, c) {
+  const id = c.id, at = (x, y) => lab[y * w + x] === id;
+  const e = Math.max(1, Math.round(Math.min(c.bw, c.bh) * 0.1)); // côtés droits : presque tout sur le bord même
+  const cote = (pts) => pts.filter(([x, y]) => { for (let d = 0; d <= e; d++) if (at(x, y) || at(x + (pts.dx || 0) * d, y + (pts.dy || 0) * d)) return true; return false; }).length / pts.length;
+  const H = [], B = [], G = [], D = [];
+  for (let x = c.x0 + 1; x < c.x1; x++) { H.push([x, c.y0]); B.push([x, c.y1]); }
+  for (let y = c.y0 + 1; y < c.y1; y++) { G.push([c.x0, y]); D.push([c.x1, y]); }
+  H.dy = 1; B.dy = -1; G.dx = 1; D.dx = -1;
+  const cmin = Math.min(cote(H), cote(B), cote(G), cote(D));
+  if (cmin < 0.75) return null;
+  const coin = (x, y, sx, sy) => { for (let i = 0; i <= e; i++) for (let j = 0; j <= e; j++) if (at(x + sx * i, y + sy * j)) return true; return false; };
+  if (!coin(c.x0, c.y0, 1, 1) || !coin(c.x1, c.y0, -1, 1) || !coin(c.x0, c.y1, 1, -1) || !coin(c.x1, c.y1, -1, -1)) return null;
+  let n = 0, t = 0;
+  for (let y = c.y0 + e + 1; y < c.y1 - e; y++) for (let x = c.x0 + e + 1; x < c.x1 - e; x++) { t++; if (at(x, y)) n++; }
+  if (!t) return null;
+  const r = n / t;
+  if (r < 0.06) return { cochee: false };
+  // Case cochée : une croix, de l'encre sur les deux diagonales (pas une lettre ronde empâtée).
+  const diag = (sens) => { let k = 0; for (let i = 2; i <= 8; i++) { const f = i / 10, x = Math.round(c.x0 + c.bw * f), y = Math.round(sens ? c.y0 + c.bh * f : c.y1 - c.bh * f); if (at(x, y) || at(x + 1, y) || at(x - 1, y)) k++; } return k >= 6; };
+  return r < 0.45 && cmin >= 0.92 && diag(true) && diag(false) ? { cochee: true } : null; // côtés bien fermés (pas un « N »)
 }
 function plein(encre, w, c) {
   let n = 0, t = 0;
@@ -285,7 +319,14 @@ function coupe(rc, Z, prof) {
   const gx = blancsColonnes(P, cols, uneLigne ? thL * 2 : thL, k).map(([a, b]) => rc.x0 + ((a + b) / 2) * k);
   if (gx.length) return assembler("rangee", r, [r.x0, ...gx, r.x1].slice(0, -1).map((x, i, a) => ({ ...r, x0: Math.round(x), x1: Math.round(i < a.length - 1 ? a[i + 1] : r.x1) })), Z, prof);
   // Blancs horizontaux : entre deux lignes de texte écartées d'au moins ~une hauteur de lettre.
-  const gy = blancs(rows, Math.max(1, Math.round((th * 0.85) / k))).out.map(([a, b]) => rc.y0 + ((a + b) / 2) * k);
+  // Sauf entre deux lignes d'un même grand titre : des lettres hautes juste au-dessus et juste en dessous, l'une sous l'autre, avec un blanc petit pour leur taille.
+  const memeTitre = ([a, b]) => {
+    const ya = rc.y0 + a * k, yb = rc.y0 + b * k, gap = yb - ya;
+    const haut = Z.lettres.filter((c) => c.y1 <= ya + k && c.y1 >= ya - c.bh * 0.5 && c.x0 >= r.x0 && c.x1 <= r.x1 && c.bh > gap / 0.55 && c.bh > th * 1.5);
+    if (!haut.length) return false;
+    return Z.lettres.some((c) => c.y0 >= yb - k && c.y0 <= yb + c.bh * 0.5 && c.bh > th * 1.5 && haut.some((d) => c.y0 - d.y1 < Math.min(c.bh, d.bh) * 0.6 && Math.min(c.x1, d.x1) - Math.max(c.x0, d.x0) > -c.bh * 3 && Math.abs(c.bh - d.bh) < Math.max(c.bh, d.bh) * 0.35));
+  };
+  const gy = blancs(rows, Math.max(1, Math.round((th * 0.85) / k))).out.filter((g) => !memeTitre(g)).map(([a, b]) => rc.y0 + ((a + b) / 2) * k);
   if (!gy.length) return { genre: "bloc", ...r };
   const bandes = [r.y0, ...gy].map((y, i, a) => ({ ...r, y0: Math.round(y), y1: Math.round(i < a.length - 1 ? a[i + 1] : r.y1) }));
   // Bandes voisines qui ont les mêmes gouttières (deux colonnes dont les lignes tombent au même niveau) : regroupées.
