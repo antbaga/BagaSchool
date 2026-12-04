@@ -38,7 +38,7 @@ const PER = Object.fromEntries(PERIODES.map((p) => [p.id, p]));
 const OE = Object.fromEntries(OEUVRES.map((o) => [o.id, o]));
 const minus = (t) => t.charAt(0).toLowerCase() + t.slice(1);
 const chrono = (l) => [...l].sort((a, b) => a.an - b.an);
-// Photos (Wikimedia Commons, auteur et licence de chacune) et repères : page Crédits et sources (js/credits.js), plus dans l'outil (v0.88).
+// Photos (Wikimedia Commons, auteur et licence de chacune) et repères : page Crédits et sources (js/credits.js), plus dans l'outil (v0.87).
 const OUVRIR = "bagaschool-arts-ouvrir";
 
 // ---------- Images (Wikipédia → Commons), avec cache localStorage ----------
@@ -123,7 +123,7 @@ function remplirImages(root, petit = true) {
   });
 }
 // Sous l'image : seulement l'auteur de l'œuvre (ou le repli hors ligne). Photographe, licence et lien Commons de chaque photo :
-// page Crédits et sources (js/credits.js), pas au tableau (v0.88).
+// page Crédits et sources (js/credits.js), pas au tableau (v0.87).
 function creditHTML(o, info) {
   if (!info) return `<span class="ak-cred-off">Image non disponible (hors ligne ?) : la carte illustrée la remplace.</span>`;
   return o.qui ? `<span>${esc(o.qui)}</span>` : "";

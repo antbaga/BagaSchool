@@ -2150,7 +2150,7 @@ body.projection .board.plein{height:calc(100vh - 24px);max-height:calc(100vh - 2
 /* Aide d'utilisation (geste, mode d'emploi) : utile à la prof sur son écran, masquée en plein écran et en projection. */
 p.aide-outil{font-size:13px;color:var(--muted);text-align:center;margin:6px 0 0}
 .board.plein #tool .aide-outil{display:none}
-/* Page Crédits et sources (js/credits.js, v0.88) */
+/* Page Crédits et sources (js/credits.js, v0.87) */
 .credits-page h3{display:flex;align-items:center;gap:8px;margin:22px 0 8px}
 .cr-liste{display:grid;grid-template-columns:minmax(180px,30%) 1fr;gap:8px 18px;margin:0}
 .cr-liste dt{font-weight:800}
