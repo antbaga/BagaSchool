@@ -48,8 +48,9 @@ import { panneauLiaison, scanner, viewLier, autreAppareil } from "./liaison.js";
 import { lancerVisite } from "./visite.js";
 import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.js";
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
+import { viewNumeriser, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.78";
+export const VERSION = "0.79";
 
 // ---------- état ----------
 let state = {};
@@ -2297,7 +2298,7 @@ async function viewReglages() {
   $("#wipe").onclick = async () => {
     if (!confirm("Effacer toutes les données de cet appareil, y compris « Mes documents » ? Elles ne sont gardées nulle part ailleurs : exporte tes données avant si besoin.")) return;
     const connecte = syncActif();
-    await oublier(); await db.clear(); await res.toutSupprimer().catch(() => {}); state = await db.loadAll(); rebuildComp(); backup.handle = null; backup.etat = "off";
+    await oublier(); await db.clear(); await res.toutSupprimer().catch(() => {}); await numerisationsToutSupprimer().catch(() => {}); state = await db.loadAll(); rebuildComp(); backup.handle = null; backup.etat = "off";
     if (connecte) lancerSync();
     route();
   };
@@ -5177,6 +5178,7 @@ async function viewRessources() {
       <p>Range ici les fichiers que tu utilises en classe (PDF, images, vidéos, sons…). Ceux rangés dans « À projeter » ou « Cours » s'ouvrent au tableau avec l'outil <a href="#/outils/documents">Projeter un document</a>, où tu peux écrire par-dessus. Le « Privé » n'y apparaît jamais.</p>
       <div class="row wrap rs-import">
         <label class="btn primary rs-ajout">${picto("upload")} Ajouter des fichiers<input type="file" id="rsFile" multiple hidden accept=".pdf,image/*,video/*,audio/*,.ppt,.pptx,.odp,.key,.doc,.docx,.odt,.xls,.xlsx,.ods"></label>
+        <a class="btn ghost" href="#/numeriser" title="Photographier une fiche et la refaire en document modifiable">${picto("scan-text")} Numériser une feuille</a>
         <span>rangés dans</span>
         <div class="seg" id="rsRangImp">${res.RANGEMENTS.map(([k, nom, ic]) => `<button type="button" data-rimp="${k}" class="${rangImport === k ? "on" : ""}">${ic} ${nom}</button>`).join("")}</div>
         <label class="inline">dossier <input id="rsDos" list="rsDosL" value="${esc(filtreDossier)}" placeholder="ex. Maths, Lecture"><datalist id="rsDosL">${tousDossiers.map((d) => `<option value="${esc(d)}">`).join("")}</datalist></label>
@@ -5373,7 +5375,7 @@ function visiteApp() {
 const SECTIONS = [
   { id: "aujourdhui", ico: ico("sec-aujourdhui"), nom: "Aujourd'hui", accueil: "accueil", pages: [["accueil", "Ma journée"], ["journal", "Cahier journal"], ["appel", "Appel"], ["devoirs", "Devoirs"]], aussi: ["partager"] },
   { id: "tableau", ico: ico("sec-tableau"), nom: "Au tableau", accueil: "outils", pages: [["montableau", "Mon tableau"], ["outils", "Outils"], ["ressources", "Mes documents"], ["telecommande", "Télécommande"]] },
-  { id: "preparer", ico: ico("sec-preparer"), nom: "Préparer", accueil: "preparer", pages: [["programmations", "Programmations"], ["edt", "Emploi du temps"], ["fiches", "Fiches de prép"], ["imprimer", "À imprimer"]] },
+  { id: "preparer", ico: ico("sec-preparer"), nom: "Préparer", accueil: "preparer", pages: [["programmations", "Programmations"], ["edt", "Emploi du temps"], ["fiches", "Fiches de prép"], ["imprimer", "À imprimer"], ["numeriser", "Numériser"]] },
   { id: "eleves", ico: ico("sec-eleves"), nom: "Mes élèves", accueil: "classe", pages: [["classe", "Élèves"], ["evaluations", "Évaluations"], ["suivi", "Résultats"], ["comportement", "Comportement"], ["apc", "APC"]] },
   { id: "moi", ico: ico("sec-moi"), nom: "Moi", accueil: "moi", pages: [["remplacements", "Mes remplacements"], ["calendrier", "Calendrier"], ["competences", "Compétences"], ["reglages", "Réglages et compte"], ["lier", "Lier un appareil"], ["aide", "Installer et projeter"]], aussi: ["connexion", "admin"] },
 ];
@@ -5397,7 +5399,7 @@ function majNavigation(page, id) {
   } else { sn.hidden = true; sn.innerHTML = ""; }
 }
 // Choix de la classe dans la barre du haut, seulement quand il y en a plusieurs et sur les pages qui en dépendent.
-const PAGES_SANS_CLASSE = new Set(["classe", "bienvenue", "connexion", "inscription", "lier", "admin", "voir", "montableau", "preparer", "programmations", "edt", "fiches", "moi", "remplacements", "calendrier", "competences", "reglages", "aide", "ressources", "telecommande"]);
+const PAGES_SANS_CLASSE = new Set(["classe", "bienvenue", "connexion", "inscription", "lier", "admin", "voir", "montableau", "preparer", "programmations", "edt", "fiches", "moi", "remplacements", "calendrier", "competences", "reglages", "aide", "ressources", "telecommande", "numeriser"]);
 function majClasseSel(page) {
   const box = $("#classeSel"), l = classes();
   box.hidden = l.length < 2 || PAGES_SANS_CLASSE.has(page);
@@ -5416,6 +5418,7 @@ function viewPreparer() {
       ${bigCard("#/fiches", ico("fiches"), "Fiches de prép", "Séances, objectifs, compétences", "#ffe3ec", state.fiches.filter((f) => f.genre !== "ateliers").length)}
       ${aMaternelle() ? bigCard("#/fiches/ateliers", ico("groupes"), "Ateliers de la semaine", ateliersDe(lundiAPreparer()) ? `Semaine ${texteSemaine(lundiAPreparer())} : prête` : "Ateliers tournants, groupes, rotation", "#ece8ff") : ""}
       ${bigCard("#/imprimer", ico("imprimer"), "À imprimer", "Des exercices prêts en un clic", "#e6f7e3")}
+      ${bigCard("#/numeriser", ico("documents"), "Numériser un document", "Une photo de fiche devient un document modifiable", "#e3f4ff")}
     </div>`;
 }
 function viewMoi() {
@@ -5434,7 +5437,7 @@ function viewMoi() {
 }
 
 // ---------- routeur ----------
-const TITLES = { accueil: "Aujourd'hui", outils: "Au tableau", montableau: "Mon tableau", imprimer: "À imprimer", edt: "Emploi du temps", programmations: "Programmations", fiches: "Fiches de préparation", evaluations: "Évaluations", classe: "Mes élèves", competences: "Compétences", reglages: "Réglages", journal: "Cahier journal", appel: "Appel et cantine", calendrier: "Calendrier", telecommande: "Télécommande", lier: "Lier un appareil", devoirs: "Devoirs", suivi: "Résultats de la classe", comportement: "Comportement", preparer: "Préparer", moi: "Moi", apc: "APC", aide: "Installer et projeter", remplacements: "Mes remplacements", ressources: "Mes documents", partager: "Partager ma journée", voir: "Journée de classe", connexion: "Se connecter", inscription: "Créer mon compte", bienvenue: "Bienvenue", admin: "Administration" };
+const TITLES = { accueil: "Aujourd'hui", outils: "Au tableau", montableau: "Mon tableau", imprimer: "À imprimer", edt: "Emploi du temps", programmations: "Programmations", fiches: "Fiches de préparation", evaluations: "Évaluations", classe: "Mes élèves", competences: "Compétences", reglages: "Réglages", journal: "Cahier journal", appel: "Appel et cantine", calendrier: "Calendrier", telecommande: "Télécommande", lier: "Lier un appareil", devoirs: "Devoirs", suivi: "Résultats de la classe", comportement: "Comportement", preparer: "Préparer", moi: "Moi", apc: "APC", aide: "Installer et projeter", remplacements: "Mes remplacements", ressources: "Mes documents", numeriser: "Numériser un document", partager: "Partager ma journée", voir: "Journée de classe", connexion: "Se connecter", inscription: "Créer mon compte", bienvenue: "Bienvenue", admin: "Administration" };
 function setTitle(t) { $("#viewTitle").textContent = t; document.title = `${t} · BagaSchool`; }
 function notFound() { app.innerHTML = `<p>Élément introuvable. <a href="#/accueil">Retour</a></p>`; }
 function route(doux = false) {
@@ -5477,6 +5480,7 @@ function route(doux = false) {
     connexion: () => viewConnexion(id), inscription: () => viewInscription(id), bienvenue: () => viewBienvenue(id), admin: viewAdmin,
     devoirs: () => viewDevoirs(id), suivi: () => viewSuivi(id), apc: () => (id ? viewApc(id) : viewApcList()), comportement: () => viewComportement(id), aide: viewAide,
     journal: () => viewJournal(id), appel: () => (id === "bilan" ? viewAppelBilan() : viewAppel(id)), calendrier: viewCalendrier, remplacements: viewRemplacements, partager: () => viewPartager(ctxPartage(), id), voir: () => viewVoir(ctxPartage(), location.hash.slice("#/voir/".length)), ressources: () => (id ? viewRessource(id) : viewRessources()),
+    numeriser: () => { toolCleanup = viewNumeriser(app, id, { openModal, closeModal }); },
   };
   document.body.dataset.view = name;
   if (name !== "outils" && ecran.actif) surveiller();
