@@ -99,3 +99,5 @@ svg .gf-cible.dk-survol{outline:none!important}
 body.projection .gf-map{max-height:calc(100vh - 120px)}
 .gf-main .dk-zoom{top:10px;bottom:auto}
 @container outil (max-width:600px){.gf-choix{top:6px;left:6px;transform:none;max-width:calc(100% - 136px);white-space:normal;font-size:12px;line-height:1.25;border-radius:12px;padding:5px 9px}}
+
+.gf-cadre{--cadre-bg:#c4e4f7}.gf-cadre:has(.gf-dep){--cadre-bg:#eaf5fc}

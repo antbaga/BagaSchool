@@ -8,7 +8,9 @@
 .dk-pris{opacity:.3}
 .dk-ghost{position:fixed;z-index:200;pointer-events:none;transform:translate(-50%,-50%) rotate(-3deg);box-shadow:0 10px 24px #0003!important;margin:0}
 .dk-survol{outline:4px solid var(--primary)!important;outline-offset:2px}
-svg .dk-survol{stroke:var(--primary)!important;stroke-width:4px!important}
+svg .dk-survol{stroke:var(--primary)!important;stroke-width:3px!important;outline:none!important}
+/* survol d'un pays ou d'une zone pendant un glisser : la forme seule, jamais son rectangle (outline) */
+svg :is(.mo-pays,.mo-cont).dk-survol{fill:#7a6cf0!important;fill-opacity:.5;stroke-linejoin:round}
 .dk-zoom{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:6px;z-index:5}
 .dk-zoom button{width:44px;height:44px;border-radius:14px;background:#fff;box-shadow:var(--shadow);font-size:22px;font-weight:900;border:0;color:var(--ink)}
 /* Zoom : boutons collés (même fonction), un seul bloc arrondi. */
@@ -18,3 +20,65 @@ svg .dk-survol{stroke:var(--primary)!important;stroke-width:4px!important}
 @media (prefers-reduced-motion:reduce){.dk-bravo{animation:none}}
 .dk-source{font-size:13px;color:var(--muted);text-align:center;margin:6px 0 0}
 .dk-tag{display:inline-block;font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--primary-soft);color:var(--primary);margin-right:4px}
+
+/* ===== v0.86 Plein cadre : la carte ou la scène remplit tout l'outil, le reste flotte dessus (Kiara, 2026-12-04) =====
+   HTML et comportement : js/decouvrir/kit.js (cadreFiche, libre, zoomSVG).
+   .explore et .explore-main disparaissent (display:contents) : leurs enfants se rangent dans la grille du cadre.
+   Large : barre en haut à gauche, fiche à droite sur toute la hauteur, zoom et légende en bas.
+   Étroit (téléphone, petite zone) : barre en haut, fiche en tiroir en bas. Pas de crédit à l'écran. */
+#tool:has(>.cadre){padding:0;gap:0}
+.mt .mt-corps:has(>.cadre){padding:0;justify-content:stretch}
+.cadre{--cg:12px;position:relative;flex:1 1 0;min-height:min(460px,72svh);display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"haut fiche" ". fiche" "bas fiche";gap:10px var(--cg);padding:var(--cg);overflow:hidden;background:var(--cadre-bg,#e3f1fc);isolation:isolate;user-select:none;-webkit-user-select:none}
+.mt .mt-corps>.cadre{min-height:0}
+.cadre.sombre{--cadre-bg:#0b0d26}
+.cadre .explore,.cadre .explore-main{display:contents}
+.cadre .cadre-fond{position:absolute!important;inset:0;width:100%!important;height:100%!important;max-height:none!important;min-height:0!important;aspect-ratio:auto!important;padding:0!important;margin:0!important;z-index:0;border-radius:0;background:transparent}
+.cadre>.tool-top,.cadre .explore-card,.cadre .explore-main>:not(.cadre-fond),.cadre>.cadre-plier{position:relative;z-index:2}
+/* barre d'outils : chaque groupe est une pastille blanche lisible sur la carte */
+.cadre>.tool-top{grid-area:haut;justify-self:start;align-self:start;justify-content:flex-start;margin:0;gap:8px;max-width:100%;pointer-events:none}
+.cadre>.tool-top>*{pointer-events:auto;box-shadow:0 4px 16px #2a24452e}
+.cadre>.tool-top>:is(.seg,.pills){background:#fffffff2}
+.cadre>.tool-top>.pill{background:#fffffff2}
+.cadre>.tool-top>:is(label.check,label.inline){background:#fffffff2;border-radius:16px;padding:0 14px;min-height:46px;display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:700;margin:0}
+.cadre>.tool-top>label.check input{margin-top:0}
+.cadre>.tool-top>label.gf-sel{background:#fffffff2;border-radius:16px;padding:0 6px 0 14px;min-height:46px;display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:700;margin:0}
+.cadre>.tool-top>:is(label.inline,label.gf-sel) select{min-height:36px;padding:4px 30px 4px 10px}
+.cadre>.tool-top>.pl-bar{background:transparent;border-radius:22px}
+.cadre>.tool-top>.pl-bar button{min-height:40px!important;padding:0 10px;font-size:15px!important;background:#fffffff2}
+.cadre>.tool-top>.pl-bar button.on{background:var(--primary)}
+/* fiche : à droite, toute la hauteur au plus, défile si elle est longue */
+.cadre .explore-card{grid-area:fiche;align-self:start;width:clamp(230px,26cqw,400px);max-height:100%;overflow:auto;margin:0;background:#fffffff5;box-shadow:0 8px 28px #2a24453d;border-radius:20px;user-select:text;-webkit-user-select:text}
+.cadre.replie .explore-card{display:none}
+.cadre-plier{grid-area:fiche;justify-self:start;align-self:start;margin:10px 0 0 -46px;width:40px;height:40px;min-height:0;padding:0;border-radius:12px 0 0 12px;background:#fffffff5;color:var(--ink);box-shadow:-4px 4px 14px #2a24452e;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:800}
+.cadre-plier .pi{width:22px;height:22px}
+.cadre.replie .cadre-plier{margin:0;width:auto;height:46px;padding:0 14px;border-radius:16px;box-shadow:0 4px 16px #2a24452e}
+/* zoom et légende en bas de la carte, à gauche de la fiche */
+.cadre .explore-main>.dk-zoom{grid-area:bas;justify-self:end;align-self:end;position:relative;inset:auto}
+.cadre .dk-zoom button{display:grid;place-items:center;padding:0}
+.cadre .dk-zoom .pi{width:22px;height:22px}
+.cadre .explore-main>:is(.gf-legende,.mo-legende){grid-area:bas;justify-self:start;align-self:end;position:relative;inset:auto;margin:0}
+.cadre .explore-main>.gf-choix{grid-area:bas;justify-self:center;align-self:end;position:relative;inset:auto;transform:none}
+/* grand écran, TBI, plein écran : barre et zoom plus grands */
+@container outil (min-width:1100px){
+  .cadre{--cg:16px}
+  .cadre .dk-zoom button{width:52px;height:52px}
+  .cadre>.tool-top>:is(label.check,label.inline){min-height:54px;font-size:17px}
+}
+.board:fullscreen .cadre .explore-card,body.projection .cadre .explore-card{width:clamp(280px,25vw,520px)}
+body.projection .cadre.replie .explore-card{display:block}
+/* étroit : la fiche devient un tiroir en bas, le bouton se pose dans son coin */
+@container outil (max-width:700px){
+  .cadre{--cg:6px;gap:6px;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"haut" "." "bas" "fiche"}
+  .cadre>.tool-top{gap:5px}
+  .cadre>.tool-top>:is(label.check,label.inline){min-height:40px;padding:0 10px;font-size:14px}
+  .cadre .explore-card{width:auto;max-height:44cqh;padding:12px 14px;border-radius:16px}
+  .cadre .explore-card>:first-child{padding-right:40px}
+  .cadre-plier{justify-self:end;margin:6px 6px 0 0;border-radius:12px;box-shadow:none;background:#f4f1fb}
+  .cadre-plier .pi{transform:rotate(90deg)}
+  .cadre.replie .cadre-plier{justify-self:end}
+  .cadre.replie .cadre-plier .pi{transform:none}
+}
+@media (max-width:700px){.cadre .explore-card{max-height:42svh}}
+/* téléphone / tablette : l'outil tient entre l'en-tête et la barre d'onglets, sans faire défiler la page */
+@media (max-width:820px){.board:not(:fullscreen):has(>#tool>.cadre){min-height:0;height:calc(100svh - var(--top) - 104px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}}
+.cadre>.tool-top>.pl-bar{flex-wrap:nowrap;max-width:100%;overflow-x:auto;scrollbar-width:none}
