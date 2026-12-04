@@ -1899,14 +1899,14 @@ body.projection .ec-space{max-height:calc(100vh - 120px)}
 .ae-vue{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
 .ae-jour{display:flex;flex-direction:column;gap:4px;text-align:center;font-size:.85rem;min-width:0}
 .ae-col{position:relative;height:min(470px,58vh);border-radius:10px;background:#f6f6f6}
-.ae-cours{position:absolute;left:2px;right:2px;margin:0;padding:2px 4px;border:0;border-radius:6px;background:var(--c);box-shadow:inset 0 -1px 0 rgba(0,0,0,.08);
+.ae-cours{position:absolute;left:2px;right:2px;margin:0;min-height:0;gap:0;box-sizing:border-box;padding:2px 4px;border:0;border-radius:6px;background:var(--c);box-shadow:inset 0 -1px 0 rgba(0,0,0,.08);
   font:inherit;font-size:.75rem;line-height:1.15;color:#333;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;overflow:hidden;
   transition:box-shadow .25s,transform .15s}
 button.ae-cours{cursor:pointer}
 button.ae-cours:hover{transform:scale(1.02);z-index:2}
 .ae-cours small{font-size:.65rem;opacity:.7}
-.ae-cours.mini{font-size:.62rem;padding:0 3px}
-.ae-cours.pause{color:#777;font-size:.62rem;border-radius:0;left:0;right:0}
+.ae-cours.ae-mini{font-size:.62rem;padding:0 3px}
+.ae-cours.pause{color:#777;font-size:.55rem;line-height:1;padding:0;border-radius:0;left:0;right:0}
 .ae-cours.libre{background:repeating-linear-gradient(45deg,#fff 0 5px,#eee 5px 10px);color:#888}
 .ae-cad{position:absolute;top:3px;right:3px;display:none;width:16px;height:16px;border-radius:50%;background:#2f9e55;color:#fff;place-items:center}
 .ae-cad .pi{width:10px;height:10px}

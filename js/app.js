@@ -49,7 +49,7 @@ import { lancerVisite } from "./visite.js";
 import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.js";
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 
-export const VERSION = "0.77";
+export const VERSION = "0.77.1";
 
 // ---------- état ----------
 let state = {};
@@ -501,7 +501,7 @@ function propositionsEdt(p, variante = 0, o = {}) {
       const midiP = s.pause && /m[ée]ridienne/i.test(s.discipline), clic = !s.pause && !s.libre, v = clic && estVerrou(s);
       const nom = midiP ? "" : esc(d < 40 ? COURT[s.discipline] ?? s.discipline : s.discipline);
       const tag = clic ? "button" : "span";
-      return `<${tag} ${clic ? `type="button" data-i="${i}" aria-pressed="${v}"` : ""} class="ae-cours${s.pause ? " pause" : ""}${s.libre ? " libre" : ""}${v ? " verrou" : ""}${d < 25 ? " mini" : ""}" style="top:${top}%;height:${h}%;--c:${couleur(s)}" title="${esc(`${s.debut}–${s.fin} ${s.discipline}${clic ? (v ? " · verrouillé, touche pour déverrouiller" : " · touche pour verrouiller") : ""}`)}">${clic ? `<i class="ae-cad">${picto("lock")}</i>` : ""}<span>${nom}</span>${d >= 40 && !s.pause ? `<small>${esc(s.debut)}–${esc(s.fin)}</small>` : ""}</${tag}>`;
+      return `<${tag} ${clic ? `type="button" data-i="${i}" aria-pressed="${v}"` : ""} class="ae-cours${s.pause ? " pause" : ""}${s.libre ? " libre" : ""}${v ? " verrou" : ""}${d < 25 ? " ae-mini" : ""}" style="top:${top}%;height:${h}%;--c:${couleur(s)}" title="${esc(`${s.debut}–${s.fin} ${s.discipline}${clic ? (v ? " · verrouillé, touche pour déverrouiller" : " · touche pour verrouiller") : ""}`)}">${clic ? `<i class="ae-cad">${picto("lock")}</i>` : ""}<span>${nom}</span>${d >= 40 && !s.pause ? `<small>${esc(s.debut)}–${esc(s.fin)}</small>` : ""}</${tag}>`;
     }).join("")}</div></div>`).join("")}</div>`;
   };
   const cote = () => {
