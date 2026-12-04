@@ -26,6 +26,12 @@ function entete(p, esc, extra = "") {
 const page = (inner, cls = "") => `<div class="page ${cls}">${inner}</div>`;
 
 // Lignes Seyès en SVG. inter = interligne en mm. Une « rangée » = 4 interlignes (ligne foncée en haut).
+// Largeur d'un texte en cursive, en em (police chargée avant le rendu par cursiveRatio).
+let ctxCursive = null;
+function largeurCursive(t) {
+  try { ctxCursive ??= document.createElement("canvas").getContext("2d"); ctxCursive.font = '100px "Playwrite FR Trad"'; return ctxCursive.measureText(t).width / 100; }
+  catch { return t.length * 0.7; }
+}
 function seyesLines(W, H, inter, marge = 18) {
   let s = "";
   for (let y = 0, i = 0; y <= H + 0.01; y += inter, i++) {
@@ -333,8 +339,10 @@ export const GENERATEURS = [
         chunk.forEach((m, j) => {
           const y0 = j * rowsPer * row;
           const base = (r) => y0 + r * row + row; // ligne foncée du bas de la rangée
-          svg += `<text x="20" y="${base(0)}" font-family="'Playwrite FR Trad', cursive" font-size="${fs.toFixed(2)}" fill="#2b2b55">${esc(m)}</text>`;
-          if (p.repasser) svg += `<text x="20" y="${base(1)}" font-family="'Playwrite FR Trad', cursive" font-size="${fs.toFixed(2)}" fill="#c3c9e6">${esc(m)}</text>`;
+          // Phrase trop longue pour la ligne (de la marge à 4 mm du bord) : on réduit sa taille plutôt que de la couper.
+          const f = Math.min(fs, (W - 24) / largeurCursive(m)).toFixed(2);
+          svg += `<text x="20" y="${base(0)}" font-family="'Playwrite FR Trad', cursive" font-size="${f}" fill="#2b2b55">${esc(m)}</text>`;
+          if (p.repasser) svg += `<text x="20" y="${base(1)}" font-family="'Playwrite FR Trad', cursive" font-size="${f}" fill="#c3c9e6">${esc(m)}</text>`;
         });
         pages.push(page((i === 0 ? entete(p, esc) : "") + svg + "</svg>"));
       }
