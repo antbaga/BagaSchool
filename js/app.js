@@ -37,6 +37,7 @@ import * as res from "./ressources.js";
 import { viewPartager, viewVoir } from "./partage.js";
 import { grilleHoraire, fusionQLM, SOURCE_HORAIRES, LIEN_HORAIRES, TOTAL_HEBDO } from "./data/horaires.js";
 import { proposerEmploiDuTemps, matieresDepuisGrille, tempsDisponible, blocs, cout } from "./edt-auto.js";
+import { proposerGroupes, dejaEnApc } from "./besoins.js";
 import { repartir, compterCours } from "./progression-auto.js";
 import { NIVEAUX_MAT, DISCIPLINES_MAT, MOMENTS_MAT, ORGANISATIONS, MODELES_EDT_MAT, FREQUENCES_MAT, AUTRES_REPERES_MAT, SOURCE_MATERNELLE } from "./data/maternelle.js";
 import { initInstallation, estInstallee, contenuInstallation, lancerInstallation, plateforme } from "./installer.js";
@@ -47,7 +48,7 @@ import { lancerVisite } from "./visite.js";
 import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.js";
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 
-export const VERSION = "0.75";
+export const VERSION = "0.76";
 
 // ---------- état ----------
 let state = {};
@@ -2033,6 +2034,7 @@ function viewEval(id, tab = "prep") {
       </form>` : `
       <div class="sheet">
         <h2>${esc(ev.titre)} <span class="hint">${esc(ev.discipline)}${ev.date ? " · " + fmtDate(ev.date) : ""}</span></h2>
+        ${eleves.length && ev.items.length && nbEnBesoin(ev) ? `<div class="banner-soft gb-banniere no-print">${picto("users")}<span>${nbEnBesoin(ev)} élève${nbEnBesoin(ev) > 1 ? "s n'ont" : " n'a"} pas atteint au moins une compétence.</span><button type="button" class="primary small" id="gbOuvrir">${picto("sparkles")} Proposer des groupes de besoin</button></div>` : ""}
         ${!eleves.length ? `<p class="hint">Ajoute d'abord tes élèves dans <a href="#/classe">Mes élèves</a>.</p>` :
         !ev.items.length ? `<p class="hint">Ajoute des compétences dans l'onglet 1.</p>` : `
         <div class="pinceau no-print"><span>À chaque touche :</span><div class="seg">
@@ -2079,6 +2081,7 @@ function viewEval(id, tab = "prep") {
     const t = e.target.closest("button"); if (!t) return;
     const code = pinceau === "x" ? "" : pinceau;
     if (t.dataset.tab) { tab = t.dataset.tab; draw(); }
+    else if (t.id === "gbOuvrir") groupesBesoin(ev);
     else if (t.dataset.p != null) { pinceau = t.dataset.p; draw(); }
     else if (t.id === "addc") choisir();
     else if (t.id === "addl") { ev.items.push({ compId: null, texte: "" }); save("evaluations"); draw(); }
@@ -4464,12 +4467,13 @@ function viewApcList() {
   const nom = (id) => state.eleves.find((e) => e.id === id)?.prenom;
   app.innerHTML = `
     <p class="intro no-print">Note chaque séance d'APC : le jour, les élèves présents, l'objectif, la compétence travaillée et les supports utilisés.</p>
-    <div class="toolbar no-print"><button class="primary" id="add">+ Nouvelle séance</button><span class="grow"></span><span class="hint">${liste.length} séance(s) · ${minutesTxt(total)} au total</span>${liste.length ? boutonImprimer("apcListe") : ""}</div>
+    <div class="toolbar no-print"><span class="colle"><button class="primary" id="add">+ Nouvelle séance</button>${state.evaluations.some((e) => e.items.length) ? `<button class="primary" id="gbOuvrir">${picto("sparkles")} Proposer des groupes de besoin</button>` : ""}</span><span class="grow"></span><span class="hint">${liste.length} séance(s) · ${minutesTxt(total)} au total</span>${liste.length ? boutonImprimer("apcListe") : ""}</div>
     <div class="list">${liste.map((a) => `
       <a class="item" href="#/apc/${a.id}"><strong>${a.date ? capit(fmtLong(a.date)) : "Date à préciser"} <span class="hint">· ${minutesTxt(+a.duree || 0)}</span></strong>
       <span>${esc(a.objectif || "Objectif à préciser")}</span>
       <span class="hint">${a.eleves.map(nom).filter(Boolean).map(esc).join(", ") || "Aucun élève"}${a.supports.length ? ` · ${picto("paperclip")} ${a.supports.length} support(s)` : ""}</span></a>`).join("") || `<div class="empty"><span>${ico("apc")}</span><p>Aucune séance d'APC pour l'instant.</p></div>`}</div>`;
   $("#add").onclick = () => { location.hash = `#/apc/${newApc().id}`; };
+  $("#gbOuvrir")?.addEventListener("click", () => groupesBesoin());
 }
 function viewApc(id) {
   const a = state.apc.find((x) => x.id === id);
@@ -4492,6 +4496,7 @@ function viewApc(id) {
       <div class="toolbar no-print"><a href="#/apc" class="ghost btn">← Séances d'APC</a><span class="grow"></span>${boutonImprimer("apc", a.id)}<button class="danger" id="del">Supprimer</button></div>
       <div class="sheet apc" id="apcDrop">
         <h2>APC <span class="hint">${a.date ? capit(fmtLong(a.date)) : ""}</span></h2>
+        ${a.source ? (() => { const ev = state.evaluations.find((x) => x.id === a.source); return ev ? `<p class="hint no-print">${picto("users")} Groupe proposé d'après l'évaluation <a href="#/evaluations/${ev.id}">« ${esc(ev.titre)} »</a>.</p>` : ""; })() : ""}
         <div class="grid2"><label>Date<input type="date" name="date" value="${esc(a.date)}"></label>
           <label>Durée (minutes)<input type="number" name="duree" min="5" step="5" value="${esc(a.duree)}"></label></div>
         <div class="label-row"><span>Élèves présents (${a.eleves.length})</span></div>
@@ -4547,6 +4552,108 @@ function apcEleve(id) {
   if (!l.length) return "";
   return `<h3>APC <span class="hint">${l.length} séance(s) · ${minutesTxt(l.reduce((t, a) => t + (+a.duree || 0), 0))}</span></h3>
     <ul class="apc-el">${l.map((a) => `<li><a href="#/apc/${a.id}">${a.date ? fmtDate(a.date) : "—"}</a> ${esc(a.objectif || "")}${a.compIds.length || a.competence ? ` <span class="hint">· ${[...a.compIds.map((c) => compById[c]?.texte ?? ""), a.competence].filter(Boolean).map(esc).join(" ; ")}</span>` : ""}</li>`).join("")}</ul>`;
+}
+
+// ---------- GROUPES DE BESOIN (APC) ----------
+// js/besoins.js calcule, localement, les groupes d'élèves « non atteint » (et « partiellement atteint ») par
+// compétence. La prof ajuste chaque groupe, puis un clic crée la séance d'APC préremplie.
+// Source : une évaluation ({ ev }) ou le dernier résultat de chaque compétence de la classe ({}).
+const optsBesoins = { tailleMax: 6, avecPA: true, disc: "" };
+function compsBesoins(ev, disc) {
+  const els = elevesClasse();
+  if (ev) return ev.items.map((it, k) => ({
+    key: (it.compId || "t:" + (it.texte || "").trim().toLowerCase()) + "@" + k, compId: it.compId || null, texte: itemText(it),
+    discipline: ev.discipline || "Autre", date: ev.date || "",
+    res: Object.fromEntries(els.map((el) => [el.id, ev.resultats[el.id]?.[k]]).filter((x) => x[1])),
+  }));
+  return resultatsParCompetence(disc || null).map((c) => ({
+    key: c.key, compId: c.key.startsWith("t:") ? null : c.key, texte: c.texte, discipline: c.discipline,
+    date: Object.values(c.res).reduce((m, r) => ((r.ev.date || "") > m ? r.ev.date : m), ""),
+    res: Object.fromEntries(Object.entries(c.res).map(([id, r]) => [id, r.code])),
+  }));
+}
+// Nombre d'élèves de la classe qui ont au moins un NA ou PA dans l'évaluation (pour le bandeau).
+const nbEnBesoin = (ev) => elevesClasse().filter((el) => Object.values(ev.resultats[el.id] ?? {}).some((v) => v === "NA" || v === "PA")).length;
+function groupesBesoin(ev = null) {
+  const o = optsBesoins;
+  const prenom = (id) => state.eleves.find((e) => e.id === id)?.prenom ?? "";
+  const choix = new Map(), crees = new Map(); // id du groupe -> Set d'élèves ajusté ; -> id de la séance créée
+  let groupes = [], comps = [];
+  const discs = ev ? [] : disciplinesSuivi();
+  if (o.disc && !discs.includes(o.disc)) o.disc = "";
+  const calculer = () => { comps = compsBesoins(ev, o.disc); groupes = proposerGroupes(comps, elevesClasse(), o); choix.clear(); };
+  const membres = (g) => choix.get(g.id) ?? new Set(g.eleves.map((e) => e.id));
+  const carte = (g) => {
+    const m = membres(g), codes = Object.fromEntries(g.eleves.map((e) => [e.id, e.code]));
+    const extra = [...m].filter((id) => !(id in codes));
+    const deja = dejaEnApc(state.apc.filter((a) => a.id !== crees.get(g.id)), g.comps, comps.find((c) => c.key === g.comps[0].key)?.date || "");
+    const autres = elevesClasse().filter((e) => !m.has(e.id) && !(e.id in codes));
+    const chip = (id, code) => `<button type="button" class="gb-el ${m.has(id) ? "on" : ""}" data-gel="${id}" aria-pressed="${m.has(id)}"${deja[id] !== undefined ? ` title="Déjà en APC sur cette compétence${deja[id] ? " le " + esc(fmtDate(deja[id])) : ""}"` : ""}>
+      ${code ? `<span class="res r-${code}">${code}</span>` : `<span class="gb-ajout">${picto("plus")}</span>`}${esc(prenom(id))}${deja[id] !== undefined ? `<span class="gb-deja">déjà en APC</span>` : ""}</button>`;
+    const fait = crees.get(g.id);
+    return `<article class="gb-carte${fait ? " fait" : ""}" data-g="${esc(g.id)}">
+      <div class="gb-tete"><span class="gb-disc">${esc(g.discipline)}</span>${g.parts > 1 ? `<span class="gb-part">Groupe ${g.part} sur ${g.parts}</span>` : ""}<span class="grow"></span><b class="gb-n">${m.size} élève${m.size > 1 ? "s" : ""}</b></div>
+      <ul class="gb-comps">${g.comps.map((c) => `<li>${esc(c.texte)}</li>`).join("")}</ul>
+      ${g.classeEntiere ? `<p class="gb-note">${picto("info")} Plus de la moitié de la classe : à reprendre plutôt en classe entière.</p>` : ""}
+      <div class="gb-els">${g.eleves.map((e) => chip(e.id, e.code)).join("")}${extra.map((id) => chip(id, "")).join("")}</div>
+      <div class="gb-pied">${autres.length && !fait ? `<select data-gadd aria-label="Ajouter un élève"><option value="">+ Ajouter un élève</option>${autres.map((e) => `<option value="${e.id}">${esc(e.prenom)}</option>`).join("")}</select>` : ""}<span class="grow"></span>
+        ${fait ? `<span class="gb-ok">${picto("circle-check")} Séance créée</span><a class="btn ghost small" href="#/apc/${fait}" data-close>Ouvrir</a>`
+        : `<button type="button" class="primary small" data-gcree ${m.size ? "" : "disabled"}>${picto("plus")} Créer la séance d'APC</button>`}</div>
+    </article>`;
+  };
+  const corps = () => {
+    const els = elevesClasse();
+    if (!els.length) return `<p class="hint">Ajoute d'abord tes élèves dans <a href="#/classe" data-close>Mes élèves</a>.</p>`;
+    if (!groupes.length) return `<p class="ae-etat ok">${picto("circle-check")} Aucun élève ${o.avecPA ? "en « non atteint » ou « partiellement atteint »" : "en « non atteint »"}${ev ? " dans cette évaluation" : ""}. Pas de groupe à proposer.</p>`;
+    const restants = groupes.filter((g) => !crees.has(g.id) && membres(g).size).length;
+    return `<div class="gb-liste">${groupes.map(carte).join("")}</div>
+      <div class="actions"><button type="button" class="ghost" data-close>Fermer</button>${restants > 1 ? `<button type="button" class="primary" id="gbTout">${picto("sparkles")} Créer les ${restants} séances</button>` : ""}</div>`;
+  };
+  const dureeHab = () => +[...state.apc].sort((a, b) => (b.date || "").localeCompare(a.date || "")).find((a) => +a.duree)?.duree || 30;
+  const creer = (g) => {
+    const m = membres(g); if (!m.size) return null;
+    const ids = g.comps.map((c) => c.compId).filter(Boolean), libres = g.comps.filter((c) => !c.compId).map((c) => c.texte);
+    const a = { id: uid(), date: isoLocal(new Date()), duree: dureeHab(), eleves: elevesClasse().map((e) => e.id).filter((id) => m.has(id)),
+      objectif: ev ? `Reprendre ce qui n'est pas atteint à l'évaluation « ${ev.titre} »` : `Reprendre ce qui n'est pas atteint en ${g.discipline}`,
+      compIds: [...new Set(ids)], competence: libres.join(" ; "), supports: [], bilan: "", ...(ev ? { source: ev.id } : {}) };
+    state.apc.unshift(a); crees.set(g.id, a.id); return a;
+  };
+  openModal(`<h2>${picto("sparkles")} Groupes de besoin</h2>
+    <p class="hint">${ev ? `D'après « ${esc(ev.titre)} »` : "D'après le dernier résultat de chaque élève pour chaque compétence"}${classes().length > 1 ? `, ${esc(classeActive().nom)}` : ""}. Touche un prénom pour le retirer ou le remettre, puis crée la séance d'APC.</p>
+    <div class="gb-opts">
+      ${discs.length > 1 ? `<div class="seg wrap" id="gbDisc"><button type="button" data-disc="" class="${!o.disc ? "on" : ""}">Toutes les matières</button>${discs.map((d) => `<button type="button" data-disc="${esc(d)}" class="${o.disc === d ? "on" : ""}">${esc(d)}</button>`).join("")}</div>` : ""}
+      <div class="gb-opt"><span class="hint">Élèves</span><div class="seg" id="gbPA"><button type="button" data-pa="0" class="${!o.avecPA ? "on" : ""}">NA seulement</button><button type="button" data-pa="1" class="${o.avecPA ? "on" : ""}">NA et PA</button></div></div>
+      <div class="gb-opt"><span class="hint">Au plus</span><div class="seg" id="gbTaille">${[4, 5, 6, 8].map((n) => `<button type="button" data-t="${n}" class="${o.tailleMax === n ? "on" : ""}">${n}</button>`).join("")}</div><span class="hint">par groupe</span></div>
+    </div>
+    <div id="gbCorps"></div>`, (box) => {
+    box.classList.add("modal-large");
+    const dessiner = (effet) => { $("#gbCorps", box).innerHTML = corps(); if (effet) vague($$(".gb-carte", box), "entre"); };
+    calculer(); dessiner(true);
+    box.onclick = (e) => {
+      const t = e.target.closest("button"); if (!t) return;
+      const carteEl = t.closest("[data-g]"), g = carteEl && groupes.find((x) => x.id === carteEl.dataset.g);
+      if (t.dataset.disc != null) { o.disc = t.dataset.disc; $$("#gbDisc button", box).forEach((b) => b.classList.toggle("on", b === t)); calculer(); dessiner(true); }
+      else if (t.dataset.pa != null) { o.avecPA = t.dataset.pa === "1"; $$("#gbPA button", box).forEach((b) => b.classList.toggle("on", b === t)); calculer(); dessiner(true); }
+      else if (t.dataset.t) { o.tailleMax = +t.dataset.t; $$("#gbTaille button", box).forEach((b) => b.classList.toggle("on", b === t)); calculer(); dessiner(true); }
+      else if (t.dataset.gel && g && !crees.has(g.id)) {
+        const m = new Set(membres(g)); m.has(t.dataset.gel) ? m.delete(t.dataset.gel) : m.add(t.dataset.gel);
+        choix.set(g.id, m); dessiner(); FX.bosse($(`[data-g="${CSS.escape(g.id)}"] [data-gel="${t.dataset.gel}"]`, box) || t);
+      }
+      else if (t.hasAttribute("data-gcree") && g) {
+        if (!creer(g)) return; save("apc"); dessiner();
+        const c = $(`[data-g="${CSS.escape(g.id)}"]`, box); if (c) FX.juste(c);
+      }
+      else if (t.id === "gbTout") {
+        const faits = groupes.filter((x) => !crees.has(x.id)).map(creer).filter(Boolean);
+        if (!faits.length) return; save("apc"); dessiner(); fete();
+      }
+    };
+    box.onchange = (e) => {
+      const s = e.target.closest("[data-gadd]"); if (!s || !s.value) return;
+      const g = groupes.find((x) => x.id === s.closest("[data-g]").dataset.g); if (!g) return;
+      const m = new Set(membres(g)); m.add(s.value); choix.set(g.id, m); dessiner();
+    };
+  }, () => { if (location.hash.startsWith("#/apc") && !location.hash.startsWith("#/apc/")) viewApcList(); });
 }
 
 // Carte de la classe : une ligne par élève, une colonne par domaine, % d'atteint ou dépassé.
