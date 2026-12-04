@@ -48,7 +48,7 @@ import { grilleHTML, brancherGrille, appliquer as appliquerGrille, enMinutes, NO
 import { proposerGroupes, dejaEnApc } from "./besoins.js";
 import { repartir, compterCours } from "./progression-auto.js";
 import { lireHTML, lireDuTexte, lireFichier, isoDe } from "./progression-import.js";
-import { NIVEAUX_MAT, DISCIPLINES_MAT, MOMENTS_MAT, ORGANISATIONS, MODELES_EDT_MAT, FREQUENCES_MAT, AUTRES_REPERES_MAT, SOURCE_MATERNELLE } from "./data/maternelle.js";
+import { NIVEAUX_MAT, DISCIPLINES_MAT, domaineMat, MOMENTS_MAT, ORGANISATIONS, MODELES_EDT_MAT, FREQUENCES_MAT, AUTRES_REPERES_MAT, SOURCE_MATERNELLE } from "./data/maternelle.js";
 import { initInstallation, estInstallee, contenuInstallation, lancerInstallation, plateforme } from "./installer.js";
 import { picto } from "./pictos.js";
 import { viewMonTableau } from "./montableau.js";
@@ -58,7 +58,7 @@ import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.j
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.104";
+export const VERSION = "0.105";
 
 // ---------- état ----------
 let state = {};
@@ -1031,6 +1031,49 @@ function viewProgList() {
     };
   });
 }
+// ---------- Progressions : accès direct, semaine par semaine, toutes programmations confondues (v0.105) ----------
+let progsLundi = null; // semaine affichée (lundi ISO)
+function viewProgressions() {
+  const today = isoLocal(new Date());
+  if (!progsLundi) { const j = new Date(today + "T12:00").getDay(); progsLundi = lundiDe(j === 0 || j === 6 ? addDays(today, 2) : today); }
+  const lundi = progsLundi, annee = anneeDeDate(lundi);
+  const progs = state.programmations.filter((p) => p.annee === annee);
+  const L = progressionSemaine(lundi);
+  // position de la semaine dans l'année : période et numéro
+  let rep = null;
+  for (let pi = 0; pi < PERIODES.length && !rep; pi++) { const { dates, liste } = semainesPeriode(annee, pi); const wi = dates ? liste.findIndex((w) => w.lundi === lundi) : -1; if (wi >= 0) rep = { pi, wi, w: liste[wi] }; }
+  const cal = calendrierPour(annee);
+  const vac = !rep && cal ? cal.vacances?.find((v) => lundi >= lundiDe(v.debut) && lundi < v.reprise) : null;
+  const titre = `${fmtCourt(lundi)} → ${fmtCourt(addDays(lundi, 4))}`;
+  const piDe = (p) => rep?.pi ?? (cal ? Math.max(0, cal.periodes.findIndex((x) => lundi <= x.fin)) : 0);
+  const carte = (p) => {
+    const ici = L.filter((x) => x.p === p);
+    const seances = ici.filter((x) => !x.note), note = ici.find((x) => x.note);
+    return `<section class="pgs-carte" style="--c:${domaineMat(p.discipline)?.couleur ?? discCoul(p.discipline)}">
+      <div class="pgs-h"><b>${esc(p.discipline)}</b> <span class="hint">${esc(p.niveau)}</span><span class="grow"></span><a class="link small" href="#/programmations/${p.id}/progression" data-progper="${p.id}:${piDe(p)}">${picto("calendar-days")} Ouvrir</a></div>
+      ${seances.length ? `<ul>${seances.map((x) => `<li><span class="hint">${esc(x.s.titre)}</span> ${esc(x.titre)}</li>`).join("")}</ul>` : ""}
+      ${note ? `<p class="pgs-note">${esc(note.note)}</p>` : ""}
+    </section>`;
+  };
+  const avec = progs.filter((p) => L.some((x) => x.p === p)), sans = progs.filter((p) => !avec.includes(p));
+  app.innerHTML = `<p class="intro">Ce qui est prévu chaque semaine dans tes progressions, toutes disciplines ensemble.</p>
+    <h2 class="pgs-titre">${titre} <span class="hint">${rep ? `${PERIODES[rep.pi]} · semaine ${rep.wi + 1}` : vac ? esc(vac.nom) : ""}</span></h2>
+    <div class="toolbar"><span class="colle"><button class="ghost" id="pgsAv" aria-label="Semaine précédente">${picto("chevron-left")}</button><button class="ghost${lundi === lundiDe(today) ? " on" : ""}" id="pgsAuj">Cette semaine</button><button class="ghost" id="pgsAp" aria-label="Semaine suivante">${picto("chevron-right")}</button></span>
+      <span class="grow"></span>
+      <span class="colle"><button class="ghost" id="pgsImp">${picto("upload")} Importer<span class="pc-seul"> une progression</span></button>${rep ? `<a class="btn ghost" href="#/journal/${rep.w.du}">${picto("notebook-pen")}<span class="pc-seul"> Cahier journal</span></a>` : ""}</span></div>
+    ${!progs.length ? vide(ico("calendrier"), `Pas encore de progression pour ${esc(annee)}. Crée une programmation, ou importe la progression que tu as déjà faite.`, `<span class="colle"><a class="primary btn" href="#/programmations">${picto("clipboard-list")} Mes programmations</a><button id="pgsImp2">${picto("upload")} Importer</button></span>`)
+      : `${avec.length ? `<div class="pgs-grille">${avec.map(carte).join("")}</div>` : `<p class="hint">${vac ? "Vacances : rien de prévu." : "Rien n'est placé cette semaine dans tes progressions."}</p>`}
+      ${sans.length ? `<p class="hint pgs-t">${avec.length ? "Rien de placé cette semaine :" : "Ouvrir une progression :"}</p><div class="pgs-liens">${sans.map((p) => `<a class="btn ghost small" href="#/programmations/${p.id}/progression" data-progper="${p.id}:${piDe(p)}">${esc(p.discipline)} <span class="hint">${esc(p.niveau)}</span></a>`).join("")}</div>` : ""}`}`;
+  app.onclick = (e) => {
+    const t = e.target;
+    if (t.closest("#pgsAv")) { progsLundi = addDays(lundi, -7); return viewProgressions(); }
+    if (t.closest("#pgsAp")) { progsLundi = addDays(lundi, 7); return viewProgressions(); }
+    if (t.closest("#pgsAuj")) { progsLundi = null; return viewProgressions(); }
+    if (t.closest("#pgsImp, #pgsImp2")) return importerProgression();
+    const a = t.closest("[data-progper]"); if (a) { const [pid, ppi] = a.dataset.progper.split(":"); progPer[pid] = +ppi; }
+  };
+}
+
 // ---------- Importer une progression déjà faite (v0.102) ----------
 // Un tableau collé (Word, Google Docs, tableur), un fichier ou une numérisation : js/progression-import.js en tire
 // des séances { domaine, rubrique, texte, temps }. On vérifie ici, puis chaque séance va dans la programmation de son
@@ -5906,7 +5949,7 @@ const SECTIONS = [
   { id: "aujourdhui", ico: ico("sec-aujourdhui"), nom: "Aujourd'hui", accueil: "accueil", pages: [["accueil", "Ma journée"], ["journal", "Cahier journal"], ["appel", "Appel"], ["devoirs", "Devoirs"]], aussi: ["partager"] },
   { id: "tableau", ico: ico("sec-tableau"), nom: "Au tableau", accueil: "outils", pages: [["montableau", "Mon tableau"], ["outils", "Outils"], ["telecommande", "Télécommande"]] },
   { id: "documents", ico: ico("documents"), nom: "Mes documents", court: "Documents", accueil: "ressources", pages: [["ressources", "Mes documents"], ["numeriser", "Numériser"]] },
-  { id: "preparer", ico: ico("sec-preparer"), nom: "Préparer", accueil: "preparer", pages: [["programmations", "Programmations"], ["edt", "Emploi du temps"], ["fiches", "Fiches de prép"], ["imprimer", "À imprimer"]] },
+  { id: "preparer", ico: ico("sec-preparer"), nom: "Préparer", accueil: "preparer", pages: [["programmations", "Programmations"], ["progressions", "Progressions"], ["edt", "Emploi du temps"], ["fiches", "Fiches de prép"], ["imprimer", "À imprimer"]] },
   { id: "eleves", ico: ico("sec-eleves"), nom: "Mes élèves", accueil: "classe", pages: [["classe", "Élèves"], ["evaluations", "Évaluations"], ["suivi", "Résultats"], ["comportement", "Comportement"], ["apc", "APC"]] },
   { id: "moi", ico: ico("sec-moi"), nom: "Moi", accueil: "moi", pages: [["remplacements", "Mes remplacements"], ["calendrier", "Calendrier"], ["competences", "Compétences"], ["reglages", "Réglages et compte"], ["lier", "Lier un appareil"], ["aide", "Installer et projeter"]], aussi: ["connexion", "admin", "credits"] },
 ];
@@ -5930,7 +5973,7 @@ function majNavigation(page, id) {
   } else { sn.hidden = true; sn.innerHTML = ""; }
 }
 // Choix de la classe dans la barre du haut, seulement quand il y en a plusieurs et sur les pages qui en dépendent.
-const PAGES_SANS_CLASSE = new Set(["classe", "bienvenue", "connexion", "inscription", "lier", "admin", "voir", "montableau", "preparer", "programmations", "edt", "fiches", "moi", "remplacements", "calendrier", "competences", "reglages", "aide", "credits", "ressources", "telecommande", "numeriser"]);
+const PAGES_SANS_CLASSE = new Set(["classe", "bienvenue", "connexion", "inscription", "lier", "admin", "voir", "montableau", "preparer", "programmations", "progressions", "edt", "fiches", "moi", "remplacements", "calendrier", "competences", "reglages", "aide", "credits", "ressources", "telecommande", "numeriser"]);
 function majClasseSel(page) {
   const box = $("#classeSel"), l = classes();
   box.hidden = l.length < 2 || PAGES_SANS_CLASSE.has(page);
@@ -5945,6 +5988,7 @@ function viewPreparer() {
   app.innerHTML = `<p class="intro">De l'année à la séance : ta programmation devient une progression semaine par semaine, puis des fiches de préparation.</p>
     <div class="big-cards">
       ${bigCard("#/programmations", ico("programmations"), "Programmations", "L'année, période par période", "#fff0c2", state.programmations.length)}
+      ${bigCard("#/progressions", ico("calendrier"), "Progressions", "Semaine par semaine, toutes disciplines", "#e6f4dc")}
       ${bigCard("#/edt", ico("edt"), "Emploi du temps", "Ta semaine type", "#dff1ff")}
       ${bigCard("#/fiches", ico("fiches"), "Fiches de prép", "Séances, objectifs, compétences", "#ffe3ec", state.fiches.filter((f) => f.genre !== "ateliers").length)}
       ${aMaternelle() ? bigCard("#/fiches/ateliers", ico("groupes"), "Ateliers de la semaine", ateliersDe(lundiAPreparer()) ? `Semaine ${texteSemaine(lundiAPreparer())} : prête` : "Ateliers tournants, groupes, rotation", "#ece8ff") : ""}
@@ -5968,7 +6012,7 @@ function viewMoi() {
 }
 
 // ---------- routeur ----------
-const TITLES = { accueil: "Aujourd'hui", outils: "Au tableau", montableau: "Mon tableau", imprimer: "À imprimer", edt: "Emploi du temps", programmations: "Programmations", fiches: "Fiches de préparation", evaluations: "Évaluations", classe: "Mes élèves", competences: "Compétences", reglages: "Réglages", journal: "Cahier journal", appel: "Appel et cantine", calendrier: "Calendrier", telecommande: "Télécommande", lier: "Lier un appareil", devoirs: "Devoirs", suivi: "Résultats de la classe", comportement: "Comportement", preparer: "Préparer", moi: "Moi", apc: "APC", aide: "Installer et projeter", credits: "Crédits et sources", remplacements: "Mes remplacements", ressources: "Mes documents", numeriser: "Numériser un document", partager: "Partager ma journée", voir: "Journée de classe", connexion: "Se connecter", inscription: "Créer mon compte", bienvenue: "Bienvenue", admin: "Administration" };
+const TITLES = { accueil: "Aujourd'hui", outils: "Au tableau", montableau: "Mon tableau", imprimer: "À imprimer", edt: "Emploi du temps", programmations: "Programmations", progressions: "Progressions", fiches: "Fiches de préparation", evaluations: "Évaluations", classe: "Mes élèves", competences: "Compétences", reglages: "Réglages", journal: "Cahier journal", appel: "Appel et cantine", calendrier: "Calendrier", telecommande: "Télécommande", lier: "Lier un appareil", devoirs: "Devoirs", suivi: "Résultats de la classe", comportement: "Comportement", preparer: "Préparer", moi: "Moi", apc: "APC", aide: "Installer et projeter", credits: "Crédits et sources", remplacements: "Mes remplacements", ressources: "Mes documents", numeriser: "Numériser un document", partager: "Partager ma journée", voir: "Journée de classe", connexion: "Se connecter", inscription: "Créer mon compte", bienvenue: "Bienvenue", admin: "Administration" };
 function setTitle(t) { $("#viewTitle").textContent = t; document.title = `${t} · BagaSchool`; }
 function notFound() { app.innerHTML = `<p>Élément introuvable. <a href="#/accueil">Retour</a></p>`; }
 function route(doux = false) {
@@ -6003,6 +6047,7 @@ function route(doux = false) {
     imprimer: () => (id ? viewGenerateur(id) : viewImprimer()),
     edt: viewEdt,
     programmations: () => (id ? viewProg(id, sub) : viewProgList()),
+    progressions: () => viewProgressions(),
     fiches: () => (id ? viewFiche(id) : viewFiches()),
     evaluations: () => (id ? viewEval(id) : viewEvals()),
     classe: () => (id ? viewEleve(id, sub) : viewClasse()), competences: viewCompetences, reglages: viewReglages,
