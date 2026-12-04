@@ -255,7 +255,7 @@ function homographie(q, W, H) {
   return B.map((b, i) => b / A[i][i]);
 }
 // Taille de sortie : celle mesurée sur la photo, ramenée au format A4 si on en est proche, plus grand côté entre min et max.
-export function tailleSortie(q, { min = 1700, max = 2600 } = {}) {
+export function tailleSortie(q, { min = 1700, max = 3200 } = {}) {
   const L = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   let w = Math.max(L(q[0], q[1]), L(q[3], q[2])), h = Math.max(L(q[0], q[3]), L(q[1], q[2]));
   const r = h / w, A4 = Math.SQRT2;
@@ -347,8 +347,16 @@ const fondEn = (F, x, y) => {
 };
 // mode : "couleur" (fond blanc, couleurs gardées), "gris", "nb" (noir et blanc net, comme un scanner).
 // Renvoie { img (RGBA, affichage), norm (gris normalisé pour la reconnaissance), encre (masque 0/1) }.
+// Gris d'encre : la luminance seule rend pâle une encre de couleur (orange, rose, vert) ;
+// le canal le plus sombre la fait ressortir autant qu'un texte noir.
+function grisEncre(img) {
+  const g = new Uint8Array(img.w * img.h), d = img.d;
+  for (let i = 0, o = 0; i < g.length; i++, o += 4) g[i] = (luma(d[o], d[o + 1], d[o + 2]) + 2 * Math.min(d[o], d[o + 1], d[o + 2])) / 3;
+  return { w: img.w, h: img.h, g };
+}
+
 export function nettoyer(img, mode = "couleur") {
-  const G = gris(img), F = fond(G), { w, h } = img, n = w * h;
+  const G = grisEncre(img), F = fond(G), { w, h } = img, n = w * h;
   const out = new Uint8ClampedArray(n * 4), norm = new Uint8Array(n), hist = new Uint32Array(256), s = img.d;
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
     const bg = Math.max(40, fondEn(F, x, y)), k = 255 / bg, o = i * 4;
@@ -418,6 +426,13 @@ export function traits(encre, w, h) {
       const cote = H_ ? Math.max(rangee(encre, w, h, c.y0 - e, c.x0, c.x1), rangee(encre, w, h, c.y1 + e, c.x0, c.x1))
         : Math.max(colonne(encre, w, h, c.x0 - e, c.y0, c.y1), colonne(encre, w, h, c.x1 + e, c.y0, c.y1));
       if (cote > 0.4) continue;
+      // Trait trop épais pour un filet imprimé : pli ou ombre qui noircit une ligne de texte.
+      if (c.aire / lon > Math.max(5, Math.max(w, h) * 0.0035)) continue;
+      // Bas d'un mot gras ou d'une ligne de texte empâtée : d'autres rangées presque pleines juste à côté.
+      const R = Math.round(c.aire / lon) * 2 + 6, pleine = (k) => (H_ ? rangee(encre, w, h, k, c.x0, c.x1) : colonne(encre, w, h, k, c.y0, c.y1)) > 0.6;
+      let voisines = 0;
+      for (let k = 1; k <= R; k++) voisines += pleine((H_ ? c.y0 : c.x0) - k) + pleine((H_ ? c.y1 : c.x1) + k);
+      if (voisines >= Math.max(4, Math.round(c.aire / lon))) continue;
       res[sens].push(H_ ? { x0: c.x0, x1: c.x1, y0: c.y0, y1: c.y1, y: c.sy / c.aire, ep: c.aire / lon } : { y0: c.y0, y1: c.y1, x0: c.x0, x1: c.x1, x: c.sx / c.aire, ep: c.aire / lon });
     }
   }
@@ -448,7 +463,9 @@ export function pointilles(encre, w, h, pleins = []) {
     const lon = c.x1 - c.x0 + 1, ep = c.y1 - c.y0 + 1;
     if (lon < minL || ep > epMax + 2) continue;
     const e = ep + 2, x0 = c.x0 + 1, x1 = c.x1 - 1;
-    if (Math.max(rangee(encre, w, h, c.y0 - e, x0, x1), rangee(encre, w, h, c.y0 - e - 3, x0, x1), rangee(encre, w, h, c.y1 + e, x0, x1), rangee(encre, w, h, c.y1 + e + 3, x0, x1)) > 0.06) continue;
+    // Isolé au-dessus et au-dessous, assez loin pour sortir des jambages d'une ligne de texte (p, q, g, virgules).
+    const d1 = Math.max(3, Math.round(w * 0.006)), d2 = d1 * 2;
+    if (Math.max(...[e, e + 3, e + d1, e + d2].flatMap((d) => [rangee(encre, w, h, c.y0 - d, x0, x1), rangee(encre, w, h, c.y1 + d, x0, x1)])) > 0.06) continue;
     if (pleins.some((s) => s.x0 <= c.x0 + 4 && s.x1 >= c.x1 - 4 && Math.abs(s.y - (c.y0 + c.y1) / 2) < epMax)) continue;
     out.push({ x0: c.x0 + 1, x1: c.x1 - 1, y0: c.y0 + 1, y1: c.y1 - 1, y: (c.y0 + c.y1) / 2, ep: ep - 2, pointille: true });
   }

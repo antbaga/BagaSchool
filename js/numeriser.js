@@ -382,7 +382,7 @@ function vueRecadrer(el, ctx) {
         const cvp = canvasDe(propre.img);
         const A = await analyserPage(propre, { langs: langsChoisies, progres: ({ etape: t, p: v }) => { etape.textContent = pref + t + "…"; barre.style.width = `${Math.round((avant + part * v) * 100)}%`; } });
         if (fini) return;
-        if (localStorage.getItem("bagaschool-numeriser-debug")) (window.__scan ??= []).push({ A, coins: p.coins, w: propre.norm.w, h: propre.norm.h });
+        if (localStorage.getItem("bagaschool-numeriser-debug")) (window.__scan ??= []).push({ A, coins: p.coins, w: propre.norm.w, h: propre.norm.h, encre: propre.encre });
         const r = construire(A, {
           encre: propre.encre, couleur: propre.img, page: i,
           decouper: (f) => { const c = nouveauCanvas(Math.round(f.x1 - f.x0), Math.round(f.y1 - f.y0)); c.getContext("2d").drawImage(cvp, f.x0, f.y0, c.width, c.height, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", 0.88); },
