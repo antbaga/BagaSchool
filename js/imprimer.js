@@ -7,7 +7,7 @@ import { grilleMotsMeles } from "./motsmeles.js";
 import { THEMES, imageHTML } from "./anglais.js";
 import { picto } from "./pictos.js";
 import { illu } from "./illus.js";
-import { GEN_MAT } from "./imprimer-mat.js";
+import { GEN_MAT, typoCursive } from "./imprimer-mat.js";
 import { GEN_PLUS } from "./imprimer-plus.js";
 import { GEN_PB } from "./imprimer-pb.js";
 
@@ -278,7 +278,7 @@ export const GENERATEURS = [
     render(p, { esc, xRatio }) {
       const inter = +p.taille, row = inter * 4, W = 182;
       const fs = inter / (xRatio || 0.42);
-      const mots = String(p.mots).split("\n").map((s) => s.trim()).filter(Boolean);
+      const mots = String(p.mots).split("\n").map((s) => typoCursive(s.trim())).filter(Boolean); // typographie du modèle Dumont
       const rowsPer = 1 + (p.repasser ? 1 : 0) + +p.lignes;
       const usable = 297 - 16 - 48; // hauteur dispo sous l'en-tête (mm)
       const perPage = Math.max(1, Math.floor(usable / (rowsPer * row)));
