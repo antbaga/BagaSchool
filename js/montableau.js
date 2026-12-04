@@ -17,6 +17,7 @@ import { picto } from "./pictos.js";
 import { ico } from "./icones.js";
 import { lancerVisite } from "./visite.js";
 import { ajusterZone } from "./ajuster.js";
+import { echelleHTML, brancherEchelle } from "./echelle.js";
 
 const uid = () => Math.random().toString(36).slice(2, 9);
 const F = (o = null) => ({ id: uid(), o });
@@ -159,6 +160,8 @@ export function viewMonTableau(app, ctx) {
     catch (e) { console.warn(e); z.corps.innerHTML = `<p class="hint">Cet outil ne s'ouvre pas dans une zone pour l'instant (${esc(e.message)}).</p>`; }
     z.finAjuste = ajusterZone(z.el, z.corps);
   };
+  // Taille de l'outil de cette zone (v0.82) : f.e, de 0,1 à 2 ; absent = 100 %.
+  const poserEchelle = (z, e) => { if (e && e !== 1) z.corps.style.setProperty("--mt-echelle", e); else z.corps.style.removeProperty("--mt-echelle"); };
   const choixVide = () => `<div class="mt-choix"><button type="button" class="mt-plus-zone" data-a="autre" aria-label="Choisir un outil">${picto("plus")}</button>
     <p>Glisse un outil ici, ou touche +</p></div>`;
   const zone = (f) => {
@@ -172,6 +175,7 @@ export function viewMonTableau(app, ctx) {
       brancherCoin(z, f.id);
     }
     if (z.o !== f.o) { z.o = f.o; monter(z); }
+    poserEchelle(z, f.e);
     return z.el;
   };
   const construire = (n) => {
@@ -298,6 +302,7 @@ export function viewMonTableau(app, ctx) {
     if (!zid && deja && !plein) { if (deja.id !== actif) { actif = deja.id; majActif(); } coucou(deja.id); return; }
     zid ??= actif;
     const f = trouver(t.racine, zid)?.n; if (!f || f.d) return;
+    if (f.o !== id) delete f.e;
     f.o = id; actif = f.id; sauver(); rendre();
   };
   const coucou = (zid) => { const el = zones.get(zid)?.el; if (!el) return; el.classList.remove("coucou"); void el.offsetWidth; el.classList.add("coucou"); };
@@ -526,7 +531,8 @@ export function viewMonTableau(app, ctx) {
       ${seule ? "" : `<button data-z="plein">${plein ? `${picto("minimize-2")} Revenir aux zones` : `${picto("maximize-2")} Agrandir cette zone`}</button>`}
       ${o ? `<button data-z="vider">${picto("x")} Retirer l'outil</button>` : ""}
       ${seule ? "" : `<button data-z="fermer">${picto("trash-2")} Supprimer la zone</button>`}
-      ${v || seule ? "" : `<p class="mt-pop-h">Aucune zone ne partage un bord entier avec celle-ci.</p>`}`,
+      ${v || seule ? "" : `<p class="mt-pop-h">Aucune zone ne partage un bord entier avec celle-ci.</p>`}
+      ${o ? `<span class="mt-pop-sep"></span>${echelleHTML(f.e ?? 1)}` : ""}`,
     depuis, (e) => {
       const a = e.target.closest("button")?.dataset.z; if (!a) return;
       fermerPop();
@@ -534,8 +540,13 @@ export function viewMonTableau(app, ctx) {
       if (a === "row" || a === "col") diviser(zid, a);
       if (a === "fusion") fusionner(zid);
       if (a === "plein") { plein = plein ? null : zid; rendre(); }
-      if (a === "vider") { f.o = null; sauver(); rendre(); }
+      if (a === "vider") { f.o = null; delete f.e; sauver(); rendre(); }
       if (a === "fermer") { const w = voisines(zid)[0]; const { parent } = trouver(tab().racine, zid); const autre = parent.a.id === zid ? parent.b : parent.a; if (!(w && fusionner(w.id, zid))) supprimerSousArbre(parent, autre); }
+    });
+    const ech = pop.querySelector(".echelle");
+    if (ech) brancherEchelle(ech, {
+      apercu: (e) => { const z = zones.get(zid); if (z) poserEchelle(z, e); },
+      fixer: (e) => { if (e === 1) delete f.e; else f.e = e; sauver(); },
     });
   };
   // supprimer une zone dont la voisine est elle-même divisée : la voisine (sous-arbre) prend toute la place

@@ -2089,3 +2089,21 @@ p.ae-dest{text-align:right}
 .pa-boutons{display:flex}.pa-boutons>button{width:100%;justify-content:center}
 .ae-astuce .link{min-height:0;vertical-align:baseline}
 .prog-tray .pa-boutons{margin-bottom:4px}
+
+/* Taille de l'outil (v0.82) : curseur 10 % à 200 % (js/echelle.js), menu d'une zone de Mon tableau et page d'un outil */
+.echelle{display:flex;flex-direction:column;gap:6px;min-width:0}
+.echelle-t{display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px;color:var(--muted);padding:0 4px}
+.echelle-l{display:flex;align-items:center;background:#f4f1fb;border-radius:12px;padding:3px;gap:0!important}
+.echelle-l>button{background:none;border:0;box-shadow:none!important;min-height:40px;min-width:40px;padding:6px;border-radius:9px!important;display:inline-flex;align-items:center;justify-content:center;color:var(--ink)}
+.echelle-l>button:hover{background:#fff}
+.echelle-l>input[type=range]{flex:1 1 auto;min-width:80px;width:auto;margin:0 4px;padding:0;border:0;background:none;accent-color:var(--primary);min-height:40px;touch-action:none}
+.echelle-l>.echelle-v{min-width:64px;font-weight:800;font-variant-numeric:tabular-nums;font-size:14px}
+.echelle-l>.echelle-v.on{color:var(--primary);background:#fff}
+/* page d'un outil : le bouton dans l'en-tête ouvre une petite fenêtre sous lui */
+#tool{zoom:var(--echelle,1)}
+.echelle-pop{position:absolute;z-index:40;right:12px;top:calc(100% + 6px);width:min(340px,calc(100vw - 24px));background:#fff;border-radius:16px;box-shadow:0 16px 50px #3b335545;padding:10px}
+.echelle-pop[hidden]{display:none}
+.board-head{position:relative}
+#ech.on{color:var(--primary)}
+/* téléphone : avec le bouton de taille, l'en-tête d'un outil a quatre boutons ; le titre se raccourcit au lieu de passer dessous */
+@media (max-width:600px){.board-head{gap:6px;padding:10px}.board-head .round-btn{width:40px;height:40px;flex:none}.board-head h2{display:block;min-width:0;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.board-head h2>span{display:inline-block;vertical-align:-3px;margin-right:4px}}

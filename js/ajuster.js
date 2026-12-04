@@ -48,8 +48,16 @@ export function ajusterZone(zoneEl, corps) {
     corps.classList.toggle("mt-couche", r.height < r.width * 0.75);
   };
 
+  // La taille choisie à la main (--mt-echelle, menu de la zone) s'ajoute au zoom trouvé ici : on mesure sans elle,
+  // sinon l'ajustement la défait (200 % déborde → on réduirait ; 10 % laisse de la place → on grossirait).
+  const sansEchelle = (fn) => () => {
+    const e = corps.style.getPropertyValue("--mt-echelle");
+    if (e) corps.style.removeProperty("--mt-echelle");
+    try { fn(); } finally { if (e) corps.style.setProperty("--mt-echelle", e); }
+  };
+
   // Recherche complète : à l'ouverture et quand la zone change de taille.
-  const calculer = () => {
+  const calculer = sansEchelle(() => {
     if (fini || !corps.isConnected || !corps.clientHeight) return;
     orienter();
     const avant = fit;
@@ -68,7 +76,7 @@ export function ajusterZone(zoneEl, corps) {
     }
     poser(Math.abs(bon - avant) / avant < PAS && !(avant > bon && deborde(corps)) ? avant : bon);
     if (deborde(corps) && fit > bon) poser(bon);
-  };
+  });
 
   // Le contenu change (réponse affichée, étiquette rangée…) : on ne fait que réduire si ça déborde,
   // pour que l'outil ne grossisse pas et ne rapetisse pas à chaque geste. Un changement d'écran
@@ -76,10 +84,12 @@ export function ajusterZone(zoneEl, corps) {
   const surContenu = (gros) => {
     if (fini || appui) return;
     if (gros) return calculer();
-    if (!deborde(corps)) return;
-    let lo = MIN, hi = fit;
-    for (let i = 0; i < 6; i++) { const m = (lo + hi) / 2; poser(m); if (deborde(corps)) hi = m; else lo = m; }
-    poser(lo);
+    sansEchelle(() => {
+      if (!deborde(corps)) return;
+      let lo = MIN, hi = fit;
+      for (let i = 0; i < 6; i++) { const m = (lo + hi) / 2; poser(m); if (deborde(corps)) hi = m; else lo = m; }
+      poser(lo);
+    })();
   };
 
   let gros = false;

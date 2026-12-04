@@ -32,6 +32,7 @@ import { chercherAdresse, chercherEcole, distanceRoute, lienGeoportail } from ".
 import { installerAnnotation, tapFiable } from "./annoter.js";
 import { glisser } from "./glisser.js";
 import { installerBarre } from "./barre.js";
+import { echelleHTML, brancherEchelle } from "./echelle.js";
 import { initAnimations, animReduites, setAnimReduites, entree, FX, vague, fete, moinsAnim } from "./anim.js";
 import * as res from "./ressources.js";
 import { viewPartager, viewVoir } from "./partage.js";
@@ -50,7 +51,7 @@ import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.j
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewNumeriser, numeriserFichiers, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.81";
+export const VERSION = "0.82";
 
 // ---------- état ----------
 let state = {};
@@ -2549,7 +2550,9 @@ function viewOutil(id) {
       <header class="board-head">
         ${(() => { const r = retourDepuis(`#/outils/${id}`, "#/outils"); return `<a href="${r}" class="round-btn" aria-label="${r === "#/outils" ? "Retour aux outils" : "Retour à la fiche"}">←</a>`; })()}
         <h2><span>${o.icone}</span> ${esc(o.nom)}</h2>
+        <button class="round-btn" id="ech" aria-label="Taille de l'outil" title="Taille de l'outil" aria-expanded="false">${picto("scaling")}</button>
         <button class="round-btn" id="fs" aria-label="Plein écran" title="Plein écran">${picto("maximize")}</button>
+        <div class="echelle-pop" id="echPop" hidden>${echelleHTML(state.reglages.echelles?.[id] ?? 1)}</div>
       </header>
       <div class="board-body" id="tool"></div>
     </section>`;
@@ -2565,6 +2568,25 @@ function viewOutil(id) {
   const finAnnot = o.encre ? null : installerAnnotation($("#board")), finTap = tapFiable($("#board")), finBarre = installerBarre($("#board"), ctxBarre);
   toolCleanup = () => { finBarre(); finAnnot?.(); finTap(); finOutil?.(); };
   surveiller();
+  // Taille de l'outil (v0.82) : reglages.echelles[id], de 0,1 à 2 ; absent = 100 %.
+  const poserEchelle = (e) => { if (e !== 1) $("#tool").style.setProperty("--echelle", e); else $("#tool").style.removeProperty("--echelle"); };
+  poserEchelle(state.reglages.echelles?.[id] ?? 1);
+  const echBtn = $("#ech"), echPop = $("#echPop");
+  echBtn.parentNode.insertBefore(echBtn, $("#fs")); // après le crayon d'annotation, juste avant le plein écran
+  echBtn.classList.toggle("on", (state.reglages.echelles?.[id] ?? 1) !== 1);
+  brancherEchelle(echPop.querySelector(".echelle"), {
+    apercu: poserEchelle,
+    fixer: (e) => {
+      state.reglages.echelles ??= {};
+      if (e === 1) delete state.reglages.echelles[id]; else state.reglages.echelles[id] = e;
+      echBtn.classList.toggle("on", e !== 1); save("reglages");
+    },
+  });
+  const fermerEch = (e) => { if (!echPop.hidden && !echPop.contains(e.target) && !echBtn.contains(e.target)) { echPop.hidden = true; echBtn.setAttribute("aria-expanded", "false"); } };
+  echBtn.onclick = () => { echPop.hidden = !echPop.hidden; echBtn.setAttribute("aria-expanded", String(!echPop.hidden)); };
+  document.addEventListener("pointerdown", fermerEch);
+  const finOutilAvant = toolCleanup;
+  toolCleanup = () => { document.removeEventListener("pointerdown", fermerEch); finOutilAvant?.(); };
   $("#fs").onclick = () => {
     const b = $("#board");
     if (document.fullscreenElement) document.exitFullscreen?.();

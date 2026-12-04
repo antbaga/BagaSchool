@@ -130,6 +130,10 @@ body.mt-on .topbar,body.mt-on .sidebar,body.mt-on .tabbar,body.mt-on .subnav,bod
 .mt-pop-t .ico{font-size:22px}
 .mt-pop-h{font-size:13px;color:var(--muted);margin:4px 10px}
 .mt-pop-sep{height:1px;background:var(--line);margin:4px 6px}
+/* Taille de l'outil (v0.82) dans le menu d'une zone */
+.mt-pop .echelle{padding:4px 6px 6px}
+.mt-pop .echelle button{justify-content:center;padding:6px}
+.mt-pop .echelle-v{min-width:68px}
 .mt-msg{position:absolute;left:50%;bottom:72px;transform:translateX(-50%);z-index:47;background:var(--ink);color:#fff;border-radius:12px;padding:10px 14px;font-size:15px;max-width:min(560px,90vw);text-align:center}
 
 /* Sélecteur d'outil et formulaires */
@@ -167,7 +171,7 @@ body.mt-on .topbar,body.mt-on .sidebar,body.mt-on .tabbar,body.mt-on .subnav,bod
 .mt .mt-grip{width:calc(30 * var(--u));height:calc(30 * var(--u))}
 .mt .mt-coin{width:calc(38 * var(--u));height:calc(38 * var(--u))}
 .mt .mt-pop button{min-height:calc(46 * var(--u));font-size:calc(15 * var(--u))}
-.mt .mt-corps{zoom:calc(var(--mt-texte,1) * var(--mt-fit,1))}
+.mt .mt-corps{zoom:calc(var(--mt-texte,1) * var(--mt-fit,1) * var(--mt-echelle,1))}
 /* Zone couchée (js/ajuster.js) : pas de mise en page « téléphone » empilée, qui ne tiendrait pas en hauteur */
 .mt .mt-corps.mt-couche{container-name:mt-couche}
 .mt.mt-police .mt-corps{--font:var(--mt-police);font-family:var(--mt-police)}
