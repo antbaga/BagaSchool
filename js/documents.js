@@ -199,8 +199,20 @@ export function projeterDocument(el) {
   let fin = null, onglet = "projeter", urls = [], fini = false;
   const liberer = () => { fin?.(); fin = null; urls.forEach((u) => URL.revokeObjectURL(u)); urls = []; };
 
+  // v0.84 : une numérisation (document refait) s'affiche en lecture, comme une feuille.
+  const ouvrirNum = async (id) => {
+    const num = await import("./numeriser.js");
+    const d = await num.lire(id).catch(() => null);
+    if (fini) return;
+    if (!d || !res.projetable(d)) return liste();
+    liberer();
+    el.innerHTML = `<div class="dc-num"><div class="dc-num-tete"><button type="button" class="ghost" data-retour aria-label="Retour à la liste">${picto("arrow-left")}</button><b>${escD(d.titre || "Sans titre")}</b></div>
+      <div class="dc-num-corps"><div class="sc-feuille"><div class="sc-doc" style="${num.styleDoc(d)}">${d.html || ""}</div></div></div></div>`;
+    el.querySelector("[data-retour]").onclick = () => liste();
+  };
   const ouvrir = async (id, page = 1) => {
     const f = await res.lire(id).catch(() => null);
+    if (!f && !fini) return ouvrirNum(id);
     if (fini) return;
     if (!f || !res.projetable(f)) { localStorage.removeItem(CLE_DERNIER); return liste(); }
     liberer();
@@ -211,7 +223,11 @@ export function projeterDocument(el) {
   const liste = async () => {
     liberer();
     let tous = [];
-    try { tous = (await res.lister()).filter((f) => res.projetable(f) && AFFICHABLES.has(res.genre(f))); }
+    try {
+      tous = (await res.lister()).filter((f) => res.projetable(f) && AFFICHABLES.has(res.genre(f)));
+      const nums = await (await import("./numeriser.js")).lister().catch(() => []);
+      tous = [...tous, ...nums.filter(res.projetable).map((n) => ({ ...n, _num: true, nom: n.titre || "Sans titre" }))];
+    }
     catch (e) { el.innerHTML = `<p class="err">Impossible d'ouvrir le stockage des fichiers sur ce navigateur (${escD(e?.message || e)}).</p>`; return; }
     if (fini) return;
     const par = (k) => tous.filter((f) => res.dans(f, k));
@@ -223,6 +239,7 @@ export function projeterDocument(el) {
     const vignette = (f) => {
       const g = res.genre(f);
       if (g === "image") { const u = URL.createObjectURL(f.blob); urls.push(u); return `<img src="${u}" alt="" loading="lazy" draggable="false">`; }
+      if (f._num) return f.vignette ? `<img src="${f.vignette}" alt="" draggable="false">` : `<span class="rs-ico">${picto("scan-text")}</span>`;
       if (g === "pdf" && vignettesPdf.has(f.id)) return `<img src="${vignettesPdf.get(f.id)}" alt="" draggable="false">`;
       return `<span class="rs-ico">${res.ICONES[g]}</span>`;
     };

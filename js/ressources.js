@@ -55,6 +55,8 @@ export const basculer = (f, k) => {
   f.cats = c.includes(k) ? c.filter((x) => x !== k) : k === "prive" ? ["prive"] : [...c.filter((x) => x !== "prive"), k];
   return f;
 };
+// Met une catégorie à un état donné (sélection multiple : tous prennent l'état du document cliqué).
+export const fixer = (f, k, on) => (dans(f, k) === on ? f : basculer(f, k));
 
 // ---------- dossiers ----------
 export const listerDossiers = async () => ((await tx("readonly", (s) => s.getAll(), DO)) || []).sort((a, b) => a.nom.localeCompare(b.nom, "fr", { numeric: true }));
