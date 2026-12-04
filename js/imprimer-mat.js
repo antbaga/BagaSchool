@@ -4,11 +4,14 @@
 // Dimensions en millimètres (page A4, zone utile 182 × 273 mm).
 
 import { IMAGIER, sansDeterminant } from "./data/imagier.js";
+import { paginer } from "./imprimer-plus.js";
 
 const MAT = ["PS", "MS", "GS"];
 const MAT_CP = ["PS", "MS", "GS", "CP"];
 const ri = (rnd, a, b) => a + Math.floor(rnd() * (b - a + 1));
 const melange = (a, rnd) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+// Mélange qui évite de redonner l'ordre de départ (sinon il n'y a rien à reconstituer).
+const melangeVrai = (a, rnd) => { let r = a; for (let k = 0; k < 8; k++) { r = melange(a, rnd); if (r.some((x, i) => x !== a[i])) break; } return r; };
 const page = (inner, cls = "") => `<div class="page mat ${cls}">${inner}</div>`;
 const lignes = (t) => String(t ?? "").split("\n").map((s) => s.trim()).filter(Boolean);
 // En-tête maternelle : prénom, titre, consigne (lue par l'adulte).
@@ -158,6 +161,7 @@ export const GEN_MAT = [
   {
     id: "prenom", nom: "Mon prénom", couleur: "#ffd0dc", cat: "francais", niveaux: MAT_CP, cursive: true, aleatoire: false,
     desc: "Le prénom de chaque élève : modèle, à repasser, à écrire", motsCles: "maternelle écrire prénom capitales cursive lettres mobiles",
+    change: (p, k) => k === "mobiles", // affiche ou masque le choix ordre / mélange
     params: [
       { key: "source", label: "Prénoms", type: "seg", options: [["classe", "Mes élèves"], ["liste", "Liste ci-dessous"]], def: "classe" },
       { key: "liste", label: "Liste (un prénom par ligne)", type: "textarea", def: "" },
@@ -166,6 +170,7 @@ export const GEN_MAT = [
       { key: "ecrire", label: "Lignes pour écrire seul", type: "seg", options: [["0", "0"], ["1", "1"], ["2", "2"], ["3", "3"]], def: "2" },
       { key: "cases", label: "Capitales : une case par lettre", type: "toggle", def: true },
       { key: "mobiles", label: "Lettres à découper pour reconstituer le prénom", type: "toggle", def: false },
+      { key: "mobOrdre", label: "Lettres à découper", type: "seg", options: [["melange", "Mélangées"], ["ordre", "Dans l'ordre"]], def: "melange", si: (p) => p.mobiles },
       { key: "parPage", label: "Élèves par page", type: "seg", options: [["1", "1 (très grand)"], ["2", "2"], ["3", "3"]], def: "2" },
     ],
     render(p, { esc, eleves, xRatio }) {
@@ -188,7 +193,7 @@ export const GEN_MAT = [
         const corps = cases ? corpsMax : Math.min(corpsMax, corpsPourLargeur(nom, e, W, xRatio));
         const L = (ton) => (cases ? casesSVG(nom, { corps, ton, esc, W }) : ligneSVG(nom, e, { corps, xr: xRatio, ton, esc, W }));
         const rows = [L("modele"), ...Array.from({ length: +p.repasser }, () => L("repasser")), ...Array.from({ length: +p.ecrire }, () => L("vide"))];
-        const mob = p.mobiles ? `<div class="mt-mobiles${e === "cursive" ? " cursive" : ""}">${melange([...enGraphie(nom, e)].filter((c) => c.trim()), seedRnd(nom)).map((l) => `<span>${txt(l, e, e === "cursive" ? 16 : 26, esc)}</span>`).join("")}</div>` : "";
+        const mob = p.mobiles ? `<div class="mt-mobiles${e === "cursive" ? " cursive" : ""}">${(p.mobOrdre === "ordre" ? (a) => a : (a) => melangeVrai(a, seedRnd(nom)))([...enGraphie(nom, e)].filter((c) => c.trim())).map((l) => `<span>${txt(l, e, e === "cursive" ? 16 : 26, esc)}</span>`).join("")}</div>` : "";
         return `<div class="mt-prenom n${n}"><div class="mt-prenom-tete"><b>${esc(nom)}</b><span>Écriture ${NOM_ECR[e]}</span></div><div class="mt-rows">${rows.join("")}</div>${mob}</div>`;
       };
       const pages = [];
@@ -204,8 +209,10 @@ export const GEN_MAT = [
       { key: "liste", label: "Mots", type: "seg", options: [["jours", "Jours"], ["mois", "Mois"], ["saisons", "Saisons"], ["couleurs", "Couleurs"], ["libre", "Mes mots"]], def: "jours" },
       { key: "texte", label: "Mes mots : un mot, un titre ou une phrase par ligne", type: "textarea", def: "Roule galette\nLa moufle\nPetit ours brun" },
       { key: "ecritures", label: "Écritures sur chaque étiquette", type: "multi", options: ECRITURES, def: ["capitales", "script", "cursive"] },
-      { key: "mode", label: "Présentation", type: "seg", options: [["etiquettes", "Étiquettes"], ["reconstituer", "Modèle et mots à découper"]], def: "etiquettes" },
-      { key: "taille", label: "Taille", type: "seg", options: [["1", "Bandes (1 par ligne)"], ["2", "Grandes (2 par ligne)"], ["3", "Petites (3 par ligne)"]], def: "2" },
+      { key: "mode", label: "Présentation", type: "seg", options: [["etiquettes", "Étiquettes"], ["reconstituer", "Modèle et cases à découper"]], def: "etiquettes" },
+      { key: "decoupe", label: "Une case par", type: "seg", options: [["mots", "Mot entier"], ["lettres", "Lettre"]], def: "mots", si: (p) => p.mode === "reconstituer" },
+      { key: "ordre", label: "Cases à découper", type: "seg", options: [["melange", "Mélangées"], ["ordre", "Dans l'ordre"]], def: "melange", si: (p) => p.mode === "reconstituer" },
+      { key: "taille", label: "Taille", type: "seg", options: [["1", "Bandes (1 par ligne)"], ["2", "Grandes (2 par ligne)"], ["3", "Petites (3 par ligne)"]], def: "2", si: (p) => p.mode !== "reconstituer" },
     ],
     render(p, { esc, rnd }) {
       const PRESETS = { jours: "lundi\nmardi\nmercredi\njeudi\nvendredi\nsamedi\ndimanche", mois: "janvier\nfévrier\nmars\navril\nmai\njuin\njuillet\naoût\nseptembre\noctobre\nnovembre\ndécembre", saisons: "le printemps\nl'été\nl'automne\nl'hiver", couleurs: "rouge\nbleu\njaune\nvert\norange\nviolet\nrose\nmarron\nnoir\nblanc\ngris" };
@@ -215,18 +222,36 @@ export const GEN_MAT = [
       const pal = ["#ffb3c1", "#ffd6a5", "#fdffb6", "#caffbf", "#9bf6ff", "#bdb2ff", "#ffc6ff"];
       const pages = [];
       if (p.mode === "reconstituer") {
-        // Pour chaque titre ou phrase : le modèle, puis les mots dans le désordre à découper (première écriture choisie).
-        const e = ecr[0], parPage = 4;
-        for (let i = 0; i < mots.length; i += parPage) {
-          pages.push(page(entete({ titre: "Je reconstitue", consigne: "Découpe les mots et colle-les dans l'ordre, sous le modèle." }, esc)
-            + mots.slice(i, i + parPage).map((m) => {
-              const ws = m.split(/\s+/);
-              const pt = Math.max(16, Math.min(34, 520 / Math.max(10, m.length)));
-              return `<div class="mt-recon"><div class="mt-recon-modele">${txt(m, e, pt, esc)}</div><div class="mt-recon-colle"></div>
-                <div class="mt-recon-mots">${melange(ws, rnd).map((w) => `<span>${txt(w, e, pt, esc)}</span>`).join("")}</div></div>`;
-            }).join("")));
-        }
-        return pages;
+        // Pour chaque titre ou phrase : le modèle, une bande pour coller, puis les cases à découper (première écriture choisie).
+        // Une case par mot entier (reformer une phrase) ou une case par lettre (reformer un mot) ; dans l'ordre ou mélangées.
+        // Largeur utile d'un bloc : 182 mm de page moins padding et bordure du bloc (≈ 9 mm). Rien ne doit dépasser.
+        const e = ecr[0], W = 172, lettres = p.decoupe === "lettres", ordre = p.ordre === "ordre", mm = 25.4 / 72;
+        const largeur = (t, pt) => (largeurEm(enGraphie(t, e), e) + (e === "capitales" ? 0.04 * [...t].length : 0)) * pt * mm; // + interlettrage des capitales (CSS)
+        // Lettres : l'apostrophe reste collée à la lettre qui la précède (l', j'), les espaces séparent les mots.
+        const decoupeLettres = (w) => w.match(/[^\s'’]['’]?|['’]/gu) ?? [];
+        const ptL = e === "cursive" ? 18 : 26, caseL = 15.3, hautL = e === "cursive" ? 17 : 15;
+        const blocs = mots.map((m) => {
+          const ws = m.split(/\s+/).filter(Boolean);
+          // Corps : la phrase sur une ligne si possible ; une longue phrase garde au moins 18 pt et passe à la ligne.
+          const pt = Math.max(18, Math.min(34, (W - 2) / Math.max(0.1, largeur(m, 1))));
+          let cases, colle;
+          if (lettres) {
+            const groupes = ordre ? ws.map(decoupeLettres) : [melangeVrai(ws.flatMap(decoupeLettres), rnd)];
+            cases = groupes.map((g) => `<div class="mt-recon-mots lettres${e === "cursive" ? " cursive" : ""}">${g.map((l) => `<span>${txt(l, e, ptL, esc)}</span>`).join("")}</div>`).join("");
+            const n = ws.reduce((a, w) => a + decoupeLettres(w).length, 0) + ws.length - 1;
+            colle = Math.ceil((n * caseL) / W) * (hautL + 1);
+          } else {
+            // Un mot entier par case ; un mot trop long pour la largeur réduit son corps.
+            const ptW = (w) => Math.min(pt, (W - 10) / Math.max(0.1, largeur(w, 1)));
+            const ordreMots = ordre ? ws : melangeVrai(ws, rnd);
+            cases = `<div class="mt-recon-mots">${ordreMots.map((w) => `<span>${txt(w, e, ptW(w), esc)}</span>`).join("")}</div>`;
+            const total = ws.reduce((a, w) => a + largeur(w, ptW(w)) + 8.6, 0);
+            colle = Math.ceil(total / W) * (pt * mm * (e === "cursive" ? 1.6 : 1.15) + 5);
+          }
+          return `<div class="mt-recon"><div class="mt-recon-modele">${txt(m, e, pt, esc)}</div><div class="mt-recon-colle" style="height:${Math.max(16, colle).toFixed(1)}mm"></div><div class="mt-recon-cases">${cases}</div></div>`;
+        });
+        const consigne = lettres ? "Découpe les lettres et colle-les dans l'ordre, sous le modèle." : "Découpe les mots et colle-les dans l'ordre, sous le modèle.";
+        return paginer(blocs, { cls: "mat", debut: entete({ titre: "Je reconstitue", consigne }, esc), suite: "" });
       }
       const cols = +p.taille, haut = { 1: 34, 2: 40, 3: 32 }[cols] * (0.55 + 0.25 * ecr.length) / 1.3;
       const per = cols * Math.max(1, Math.floor(273 / (haut + 4)));

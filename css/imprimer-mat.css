@@ -22,11 +22,15 @@
 .mt-etiq-c{border:2mm solid var(--lc);border-radius:5mm;display:flex;align-items:center;justify-content:center;gap:4mm;padding:2mm 4mm;text-align:center;overflow:hidden}
 .mt-etiq-c>div{display:flex;flex-direction:column;align-items:center;gap:.5mm;min-width:0}
 .mt-pastille{flex:none;width:12mm;height:12mm;border-radius:50%;border:.4mm solid #3b3355}
-.mt-recon{border:.4mm solid #e6e1f0;border-radius:4mm;padding:3mm 4mm;margin-bottom:4mm}
+.mt-recon{border:.4mm solid #e6e1f0;border-radius:4mm;padding:3mm 4mm;margin-bottom:4mm;break-inside:avoid}
+.mt-recon-modele .mt-ecr{white-space:normal}
+.mt-recon-cases{display:flex;flex-wrap:wrap;gap:3mm 5mm;max-width:100%}
 .mt-recon-modele{padding:1mm 0 2mm}
 .mt-recon-colle{height:16mm;border:.3mm solid #c9d3f2;border-radius:2mm;background:#fafbff;margin-bottom:3mm}
 .mt-recon-mots{display:flex;flex-wrap:wrap;border-top:.3mm dashed #9a94ad;border-left:.3mm dashed #9a94ad;align-self:flex-start;width:max-content;max-width:100%}
-.mt-recon-mots>span{padding:2mm 4mm;border-right:.3mm dashed #9a94ad;border-bottom:.3mm dashed #9a94ad}
+.mt-recon-mots>span{padding:2mm 4mm;border-right:.3mm dashed #9a94ad;border-bottom:.3mm dashed #9a94ad;max-width:100%;overflow:hidden}
+.mt-recon-mots.lettres>span{display:grid;place-items:center;min-width:15mm;height:15mm;padding:0 1.5mm}
+.mt-recon-mots.lettres.cursive>span{height:17mm}
 
 /* Grilles de cartes (alphabet, imagier, nombres) */
 .page.cartes{padding:10mm}
