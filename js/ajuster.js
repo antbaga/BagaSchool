@@ -39,7 +39,7 @@ function etendue(c) {
 }
 
 // zoneEl : la zone (pas zoomée, observée pour sa taille) ; corps : .mt-corps où l'outil est monté.
-// Sert aussi au plein écran d'un outil ouvert seul (v0.90) : zoneEl = #board, corps = #tool, echelle = "--echelle".
+// Sert aussi au plein écran d'un outil ouvert seul (v0.91) : zoneEl = #board, corps = #tool, echelle = "--echelle".
 export function ajusterZone(zoneEl, corps, { echelle: varEchelle = "--mt-echelle", max: MAX = MAX_ZONE } = {}) {
   let fit = 1, minuterie = 0, appui = false, fini = false;
   const poser = (z) => { fit = z; corps.style.setProperty("--mt-fit", z.toFixed(3)); };
