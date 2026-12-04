@@ -190,10 +190,31 @@ function appui(q, G, w, h) {
   return tot / 4;
 }
 
+// Part de la bande extérieure de l'image (3 px) claire ou de la couleur médiane du papier dans q, pour chaque côté (triée), ou null.
+function pourtourPapier(d, w, h, q) {
+  const med = (arr) => (arr.sort((a, b) => a - b), arr[arr.length >> 1]);
+  const xs = q.map((p) => p.x), ys = q.map((p) => p.y), R = [], G = [], B = [];
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  for (let k = 0; k < 3000; k++) {
+    const x = Math.floor(x0 + ((k * 0.618034) % 1) * (x1 - x0)), y = Math.floor(y0 + ((k * 0.7548777) % 1) * (y1 - y0)), o = (y * w + x) * 4;
+    R.push(d[o]); G.push(d[o + 1]); B.push(d[o + 2]);
+  }
+  const pr = med(R), pg = med(G), pb = med(B);
+  if (luma(pr, pg, pb) < 150) return null;
+  const proche = (x, y) => { const o = (y * w + x) * 4; return luma(d[o], d[o + 1], d[o + 2]) > 180 || Math.abs(d[o] - pr) + Math.abs(d[o + 1] - pg) + Math.abs(d[o + 2] - pb) < 45; }; // clair (marge d'un scan), ou couleur du papier
+  const cote = (pts) => pts.filter(([x, y]) => proche(x, y)).length / pts.length;
+  const H = [], Bs = [], L = [], Rt = [];
+  for (let e = 0; e < 3; e++) {
+    for (let x = 0; x < w; x++) { H.push([x, e]); Bs.push([x, h - 1 - e]); }
+    for (let y = 0; y < h; y++) { L.push([e, y]); Rt.push([w - 1 - e, y]); }
+  }
+  return [H, Bs, L, Rt].map(cote).sort((a, b) => a - b); // du côté le plus chargé au plus vide
+}
+
 // Coins de la feuille (haut-gauche, haut-droit, bas-droit, bas-gauche) en pixels de img, ou null si rien de convaincant.
 // La feuille est la grande zone claire et peu colorée. Plusieurs seuils sont essayés (avec et sans correction de
 // l'éclairage, pour les ombres) ; on garde le quadrilatère dont les côtés tombent le mieux sur des contours.
-export function detecterPage(img, { maxCote = 420 } = {}) {
+export function detecterPage(img, { maxCote = 420, plat = true } = {}) {
   const { img: p, f } = reduire(img, maxCote), w = p.w, h = p.h, d = p.d, n = w * h;
   const sc = new Uint8Array(n), gr = new Float32Array(n);
   for (let i = 0, o = 0; i < n; i++, o += 4) {
@@ -226,6 +247,12 @@ export function detecterPage(img, { maxCote = 420 } = {}) {
       if (note > bestNote) { bestNote = note; best = q; }
     }
   }
+  // Image déjà à plat (scan, capture, PDF) : le pourtour a la couleur du papier détecté, sur les quatre côtés.
+  // Le « quadrilatère » trouvé n'est alors qu'un cadre intérieur du document : on garde toute l'image.
+  // Le contenu (bandeaux, texte) peut toucher le bord par endroits ; une petite image (capture, document numérique)
+  // peut même avoir un ou deux côtés décorés (frise, motif).
+  const v = plat && pourtourPapier(d, w, h, best || [{ x: 0, y: 0 }, { x: w - 1, y: 0 }, { x: w - 1, y: h - 1 }, { x: 0, y: h - 1 }]);
+  if (v && (v[0] > 0.6 && v[1] > 0.85 && v[0] + v[1] + v[2] + v[3] > 3.2 || Math.max(img.w, img.h) < 1400 && v[1] > 0.5 && v[2] > 0.85)) return [{ x: 0, y: 0 }, { x: img.w, y: 0 }, { x: img.w, y: img.h }, { x: 0, y: img.h }];
   if (!best || bestNote < 0.3) return null;
   return ordonner(best.map((pt) => ({ x: Math.max(0, Math.min(img.w, (pt.x + 0.5) * f)), y: Math.max(0, Math.min(img.h, (pt.y + 0.5) * f)) })));
 }
@@ -263,12 +290,29 @@ export function tailleSortie(q, { min = 1700, max = 3200 } = {}) {
   const k = Math.min(max, Math.max(min, Math.max(w, h))) / Math.max(w, h);
   return { w: Math.round(w * k), h: Math.round(h * k) };
 }
+// Poids de Catmull-Rom pour un décalage t dans [0, 1[ (taps -1, 0, 1, 2).
+function poidsCubique(t, w) {
+  const t2 = t * t, t3 = t2 * t;
+  w[0] = (-t3 + 2 * t2 - t) / 2; w[1] = (3 * t3 - 5 * t2 + 2) / 2; w[2] = (-3 * t3 + 4 * t2 + t) / 2; w[3] = (t3 - t2) / 2;
+}
 export function redresser(img, q, W, H) {
   const [a, b, c, d2, e, f, g, h] = homographie(q, W, H), out = new Uint8ClampedArray(W * H * 4), s = img.d, sw = img.w, sh = img.h;
+  // Fort agrandissement (petite image, capture) : interpolation bicubique, plus nette que la bilinéaire pour l'OCR.
+  const L = (p, r) => Math.hypot(p.x - r.x, p.y - r.y), agr = Math.min(W / Math.max(L(q[0], q[1]), L(q[3], q[2])), H / Math.max(L(q[0], q[3]), L(q[1], q[2])));
+  const cub = agr > 1.4, wx = new Float64Array(4), wy = new Float64Array(4);
   for (let v = 0; v < H; v++) for (let u = 0; u < W; u++) {
     const den = g * u + h * v + 1, x = (a * u + b * v + c) / den - 0.5, y = (d2 * u + e * v + f) / den - 0.5;
     const o = (v * W + u) * 4;
     const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
+    if (cub && x0 >= 1 && y0 >= 1 && x0 < sw - 2 && y0 < sh - 2) {
+      poidsCubique(fx, wx); poidsCubique(fy, wy);
+      for (let k = 0; k < 3; k++) {
+        let acc = 0;
+        for (let j = 0; j < 4; j++) { const r = ((y0 - 1 + j) * sw + x0 - 1) * 4 + k; acc += wy[j] * (wx[0] * s[r] + wx[1] * s[r + 4] + wx[2] * s[r + 8] + wx[3] * s[r + 12]); }
+        out[o + k] = acc;
+      }
+      out[o + 3] = 255; continue;
+    }
     if (x0 < 0 || y0 < 0 || x0 >= sw - 1 || y0 >= sh - 1) { out[o] = out[o + 1] = out[o + 2] = 255; out[o + 3] = 255; continue; }
     const i00 = (y0 * sw + x0) * 4, i10 = i00 + 4, i01 = i00 + sw * 4, i11 = i01 + 4;
     for (let k = 0; k < 3; k++) out[o + k] = (s[i00 + k] * (1 - fx) + s[i10 + k] * fx) * (1 - fy) + (s[i01 + k] * (1 - fx) + s[i11 + k] * fx) * fy;
@@ -384,7 +428,13 @@ export function nettoyer(img, mode = "couleur") {
   }
   // Gris pour la reconnaissance : contraste étiré, fond à 255.
   for (let i = 0; i < n; i++) norm[i] = norm[i] > 235 ? 255 : Math.round(Math.pow(norm[i] / 235, 1.2) * 255);
-  return { img: { w, h, d: out }, norm: { w, h, g: norm }, encre, seuil: t };
+  // Papier teinté (formulaire CERFA crème, rose…) : zones plus claires que le papier, comme les cases blanches sans bord.
+  const hp = new Uint32Array(256); for (let i = 0; i < n; i += 3) if (!encre[i]) hp[G.g[i]]++;
+  let tot = 0, acc = 0, Pm = 255; for (let v = 0; v < 256; v++) tot += hp[v];
+  for (let v = 0; v < 256; v++) { acc += hp[v]; if (acc >= tot / 2) { Pm = v; break; } }
+  let clair = null;
+  if (255 - Pm >= 12) { const sc = Pm + Math.max(8, (255 - Pm) * 0.4); clair = new Uint8Array(n); for (let i = 0; i < n; i++) clair[i] = G.g[i] > sc ? 1 : 0; }
+  return { img: { w, h, d: out }, norm: { w, h, g: norm }, encre, seuil: t, clair };
 }
 
 // Part d'encre sur une rangée (horizontale) de x0 à x1.
@@ -402,9 +452,9 @@ function colonne(encre, w, h, x, y0, y1) {
 // ---------- traits (tableaux, lignes d'écriture, soulignements) ----------
 // Segments horizontaux puis verticaux : composantes formées de longues suites de pixels d'encre, fines et allongées.
 export function traits(encre, w, h) {
-  const res = { h: [], v: [] };
+  const res = { h: [], v: [], vCourts: [] };
   for (const sens of ["h", "v"]) {
-    const H_ = sens === "h", L = H_ ? w : h, N = H_ ? h : w, minRun = Math.max(24, Math.round(L * 0.03)), m = new Uint8Array(w * h);
+    const H_ = sens === "h", L = H_ ? w : h, N = H_ ? h : w, minRun = H_ ? Math.max(24, Math.round(L * 0.03)) : Math.max(20, Math.round(L * 0.015)), m = new Uint8Array(w * h); // vertical : assez court pour un tableau d'une rangée
     for (let a = 0; a < N; a++) {
       let deb = -1, trou = 0;
       for (let b = 0; b <= L; b++) {
@@ -419,7 +469,10 @@ export function traits(encre, w, h) {
     const epMax = Math.max(6, Math.round(Math.max(w, h) * 0.006)), minLong = H_ ? Math.max(40, w * 0.045) : Math.max(36, h * 0.022);
     for (const c of comps) {
       const lon = H_ ? c.x1 - c.x0 + 1 : c.y1 - c.y0 + 1, ep = H_ ? c.y1 - c.y0 + 1 : c.x1 - c.x0 + 1;
-      if (lon < minLong) continue;
+      // Vertical court (séparateur d'un tableau d'une seule rangée) : gardé à part, retenu s'il relie deux traits horizontaux.
+      const court = !H_ && lon < minLong && lon >= 20;
+      if (lon < minLong && !court) continue;
+      if (H_ ? c.y0 <= 2 || c.y1 >= h - 3 : c.x0 <= 2 || c.x1 >= w - 3) continue; // bord de l'image (rogné de travers), pas un trait
       if (ep > epMax + lon * 0.02 || c.aire / lon > epMax) continue; // trop épais : une zone remplie, pas un trait
       // Un vrai trait a du blanc juste au-dessus et au-dessous (ou à gauche et à droite) ; des lettres grasses collées, non.
       const e = Math.round(c.aire / lon) + 3;
@@ -433,7 +486,7 @@ export function traits(encre, w, h) {
       let voisines = 0;
       for (let k = 1; k <= R; k++) voisines += pleine((H_ ? c.y0 : c.x0) - k) + pleine((H_ ? c.y1 : c.x1) + k);
       if (voisines >= Math.max(4, Math.round(c.aire / lon))) continue;
-      res[sens].push(H_ ? { x0: c.x0, x1: c.x1, y0: c.y0, y1: c.y1, y: c.sy / c.aire, ep: c.aire / lon } : { y0: c.y0, y1: c.y1, x0: c.x0, x1: c.x1, x: c.sx / c.aire, ep: c.aire / lon });
+      (court ? res.vCourts : res[sens]).push(H_ ? { x0: c.x0, x1: c.x1, y0: c.y0, y1: c.y1, y: c.sy / c.aire, ep: c.aire / lon } : { y0: c.y0, y1: c.y1, x0: c.x0, x1: c.x1, x: c.sx / c.aire, ep: c.aire / lon });
     }
   }
   res.p = pointilles(encre, w, h, res.h);
@@ -483,6 +536,9 @@ export function pointilles(encre, w, h, pleins = []) {
 // Regroupe les traits qui se croisent en tableaux ; renvoie { tableaux, cadres, restes, verticaux } (restes = traits horizontaux isolés).
 export function tableaux(T, w, h) {
   const tol = Math.max(6, Math.round(Math.max(w, h) * 0.004));
+  // Séparateurs courts qui vont exactement d'un trait horizontal à un autre (tableau d'une seule rangée).
+  const relie = (v) => { const sur = (s, y) => Math.abs(s.y - y) <= tol && s.x0 - tol <= v.x && s.x1 + tol >= v.x; return T.h.some((s) => sur(s, v.y0)) && T.h.some((s) => sur(s, v.y1)); };
+  T = { ...T, v: [...T.v, ...(T.vCourts || []).filter(relie)] };
   const all = [...T.h.map((s) => ({ ...s, sens: "h" })), ...T.v.map((s) => ({ ...s, sens: "v" }))];
   const parent = all.map((_, i) => i), find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
   const touche = (a, b) => a.x0 - tol <= b.x1 && b.x0 - tol <= a.x1 && a.y0 - tol <= b.y1 && b.y0 - tol <= a.y1;
@@ -494,7 +550,7 @@ export function tableaux(T, w, h) {
     const hs = g.filter((s) => s.sens === "h"), vs = g.filter((s) => s.sens === "v");
     if (hs.length < 2 || vs.length < 2) continue;
     const x0 = Math.min(...g.map((s) => s.x0)), x1 = Math.max(...g.map((s) => s.x1)), y0 = Math.min(...g.map((s) => s.y0)), y1 = Math.max(...g.map((s) => s.y1));
-    if (x1 - x0 < w * 0.08 || y1 - y0 < h * 0.02) continue;
+    if (x1 - x0 < w * 0.08 || y1 - y0 < Math.max(tol * 3, h * 0.012)) continue;
     let ys = grouper(hs.map((s) => s.y)), xs = grouper(vs.map((s) => s.x));
     // Bords manquants (tableau sans cadre) : on prend la boîte englobante.
     if (ys[0] - y0 > tol * 2) ys.unshift(y0); if (y1 - ys[ys.length - 1] > tol * 2) ys.push(y1);

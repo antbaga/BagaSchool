@@ -235,7 +235,7 @@ function cameraEnDirect(ctx, fini) {
       const k = 480 / Math.max(video.videoWidth, video.videoHeight);
       petit.width = Math.round(video.videoWidth * k); petit.height = Math.round(video.videoHeight * k);
       petit.getContext("2d", { willReadFrequently: true }).drawImage(video, 0, 0, petit.width, petit.height);
-      const q = I.detecterPage(imgDe(petit), { maxCote: 240 });
+      const q = I.detecterPage(imgDe(petit), { maxCote: 240, plat: false });
       const vb = `0 0 ${video.videoWidth} ${video.videoHeight}`;
       if (svg.getAttribute("viewBox") !== vb) svg.setAttribute("viewBox", vb);
       if (q) {

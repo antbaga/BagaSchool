@@ -1,4 +1,4 @@
-// Numériser un document (v0.98) : reconnaissance du texte sur l'appareil, avec Tesseract 5 compilé en WebAssembly.
+// Numériser un document (v0.101) : reconnaissance du texte sur l'appareil, avec Tesseract 5 compilé en WebAssembly.
 // Le moteur, les langues et la liste de mots sont servis par l'app (js/vendor) : aucune image ni aucun texte n'est envoyé ailleurs.
 // Premier usage : ~4 Mo de moteur + ~1 à 3 Mo par langue + 0,8 Mo de mots français, gardés ensuite par le navigateur (hors ligne).
 // La qualité passe avant la vitesse : la page est d'abord analysée (scan-page.js), puis chaque bloc est lu à part,
@@ -49,7 +49,9 @@ export function connu(dico, t) {
   if (/^(n°|n[o°]\.?|#)\d*$/.test(m) || /^#\d+$/.test(m)) return true; // « N° 51070 #02 »
   if (/^([a-z]\)|\d+\))?[\d\s.,:/%€$°+\-=×x÷()]+$/.test(m.replace(/=[^\d=]{1,3}$/, "="))) return true; // « c)58+27+14= » : calcul numéroté
   const sans = m.replace(/^(l|d|j|m|n|s|t|c|qu|jusqu|lorsqu|puisqu)'/, "");
-  return dico.has(m) || dico.has(sans) || (/^[A-ZÉÈ]{2,}$/.test(t) && t.length <= 6);
+  // Écriture inclusive des formulaires : « assuré(e) », « pensionné(e) », « intéressé(e)s ».
+  const incl = sans.replace(/\((e|s|es|e\)s|ne|le)\)?$/, "").replace(/[()]/g, "");
+  return dico.has(m) || dico.has(sans) || (incl !== sans && dico.has(incl)) || (/^[A-ZÉÈ]{2,}$/.test(t) && t.length <= 6);
 }
 
 // ---------- lecture d'une image ----------
@@ -182,7 +184,7 @@ export async function analyserPage(propre, { langs = "fra", progres = null } = {
   let fait = 0;
   for (const b of feuilles) {
     etape("Lecture du texte", 0.08 + (fait++ / Math.max(1, feuilles.length)) * 0.72);
-    if (b.genre === "tableau") { b.cellules = await lireTableau(b, L, propre, langs); continue; }
+    if (b.genre === "tableau") { b.cellules = await lireTableau(b, L, propre, langs, dico); continue; }
     const thb = lettres(b);
     if (b.genre === "bandeau") {
       // Texte clair sur fond de couleur : image inversée.
@@ -242,26 +244,62 @@ export async function analyserPage(propre, { langs = "fra", progres = null } = {
 export function negatif(propre, r) {
   const { w, h } = propre.norm, d = propre.img.d, encre = propre.encre, g = new Uint8Array(w * h).fill(255);
   const X0 = Math.max(0, r.x0 | 0), X1 = Math.min(w, Math.ceil(r.x1)), Y0 = Math.max(0, r.y0 | 0), Y1 = Math.min(h, Math.ceil(r.y1));
-  // Couleur du fond du bandeau : médiane des pixels d'encre (le texte clair n'est pas de l'encre).
-  const R = [], G = [], B = [];
-  for (let y = Y0; y < Y1; y += 2) for (let x = X0; x < X1; x += 2) { const i = y * w + x; if (!encre[i]) continue; R.push(d[i * 4]); G.push(d[i * 4 + 1]); B.push(d[i * 4 + 2]); }
-  const md = (a) => { a.sort((u, v) => u - v); return a[a.length >> 1] || 0; }, fr = md(R), fg = md(G), fb = md(B);
+  // Couleur du fond du bandeau : médiane des pixels d'encre (le texte clair n'est pas de l'encre), prise par tranches
+  // de colonnes larges de quelques hauteurs de bandeau : un bandeau en dégradé change de couleur d'un bout à l'autre.
+  const md = (a) => { a.sort((u, v) => u - v); return a[a.length >> 1] || 0; };
+  const hb = Y1 - Y0, pas = Math.max(8, hb), demi = Math.max(hb * 2, 24), fonds = [];
+  for (let cx = X0; cx < X1 + pas; cx += pas) {
+    const R = [], G = [], B = [], a = Math.max(X0, cx - demi), b = Math.min(X1, cx + demi);
+    for (let y = Y0; y < Y1; y += 2) for (let x = a; x < b; x += 2) { const i = y * w + x; if (!encre[i]) continue; R.push(d[i * 4]); G.push(d[i * 4 + 1]); B.push(d[i * 4 + 2]); }
+    fonds.push(R.length >= 20 ? [md(R), md(G), md(B)] : null);
+  }
+  for (let k = 0; k < fonds.length; k++) if (!fonds[k]) fonds[k] = fonds.slice(0, k).reverse().find(Boolean) || fonds.slice(k).find(Boolean) || [0, 0, 0];
   // Texte = ce qui s'éloigne de la couleur du fond ; étiré pour que le texte devienne noir sur blanc.
   const dist = new Float32Array((X1 - X0) * (Y1 - Y0)), tri = [];
-  for (let y = Y0, k = 0; y < Y1; y++) for (let x = X0; x < X1; x++, k++) { const i = (y * w + x) * 4; dist[k] = Math.hypot(d[i] - fr, d[i + 1] - fg, d[i + 2] - fb); if ((x + y) % 5 === 0) tri.push(dist[k]); }
+  for (let y = Y0, k = 0; y < Y1; y++) for (let x = X0; x < X1; x++, k++) {
+    const t = (x - X0) / pas, j = Math.min(fonds.length - 2, Math.floor(t)), f = Math.min(1, t - j), A = fonds[j], Bf = fonds[j + 1] || A;
+    const i = (y * w + x) * 4; dist[k] = Math.hypot(d[i] - (A[0] + (Bf[0] - A[0]) * f), d[i + 1] - (A[1] + (Bf[1] - A[1]) * f), d[i + 2] - (A[2] + (Bf[2] - A[2]) * f));
+    if ((x + y) % 5 === 0) tri.push(dist[k]);
+  }
   tri.sort((u, v) => u - v);
   const lo = tri[Math.floor(tri.length * 0.5)] || 0, hi = Math.max(lo + 20, tri[Math.floor(tri.length * 0.97)] || 255);
   for (let y = Y0, k = 0; y < Y1; y++) for (let x = X0; x < X1; x++, k++) g[y * w + x] = 255 - Math.max(0, Math.min(255, ((dist[k] - lo) / (hi - lo)) * 255));
   // Filet ou bord du bandeau (rangée ou colonne foncée presque d'un bout à l'autre) : effacé, ce n'est pas du texte.
   for (let y = Y0; y < Y1; y++) { let n = 0; for (let x = X0; x < X1; x++) if (g[y * w + x] < 200) n++; if (n > (X1 - X0) * 0.6) g.fill(255, y * w + X0, y * w + X1); }
-  for (let x = X0; x < X1; x++) { let n = 0; for (let y = Y0; y < Y1; y++) if (g[y * w + x] < 200) n++; if (n > (Y1 - Y0) * 0.8) for (let y = Y0; y < Y1; y++) g[y * w + x] = 255; }
+  for (let x = X0; x < X1; x++) {
+    if (x - X0 > (Y1 - Y0) * 1.5 && X1 - x > (Y1 - Y0) * 1.5) continue; // aux bouts seulement : un « l » est aussi haut que le bandeau étroit
+    let n = 0; for (let y = Y0; y < Y1; y++) if (g[y * w + x] < 200) n++; if (n > (Y1 - Y0) * 0.8) for (let y = Y0; y < Y1; y++) g[y * w + x] = 255;
+  }
+  // Taches collées aux bouts du bandeau (dégradé, ombre, coin arrondi) ou poussière : effacées, une lettre n'y touche pas.
+  const bw = X1 - X0, bh = Y1 - Y0, m = new Uint8Array(bw * bh);
+  // (rangées du haut et du bas laissées hors masque : un reste de ligne voisine y relierait toutes les lettres au bord)
+  for (let y = 2; y < bh - 2; y++) for (let x = 0; x < bw; x++) m[y * bw + x] = g[(Y0 + y) * w + X0 + x] < 140 ? 1 : 0;
+  const { lab, comps } = I.composantes(m, bw, bh), jeter = new Set();
+  for (const c of comps) if (c.x0 <= 1 || c.x1 >= bw - 2 || c.aire < 4 || (c.y0 <= 1 && c.y1 >= bh - 2 && c.x1 - c.x0 > bh * 2)) jeter.add(c.id);
+  // Petits points loin de toute lettre (reste d'une ligne de texte voisine, grain) : pas des accents ni des points.
+  const hauts = comps.filter((c) => !jeter.has(c.id) && c.y1 - c.y0 + 1 >= bh * 0.3);
+  for (const c of comps) if (!jeter.has(c.id) && c.y1 - c.y0 + 1 < bh * 0.3 && !hauts.some((o) => c.x1 >= o.x0 - bh * 0.4 && c.x0 <= o.x1 + bh * 0.4)) jeter.add(c.id);
+  if (jeter.size) for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) if (jeter.has(lab[y * bw + x])) {
+    const i = (Y0 + y) * w + X0 + x; g[i] = 255;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < bw && yy < bh && !m[yy * bw + xx]) g[(Y0 + yy) * w + X0 + xx] = 255; } // halo gris
+  }
+  // Hors de l'étendue des lettres gardées (à une hauteur de bandeau près) : blanc ; voile gris léger : blanc.
+  const lettresB = comps.filter((c) => !jeter.has(c.id) && c.y1 - c.y0 + 1 >= bh * 0.3);
+  if (lettresB.length) {
+    const a = Math.max(0, Math.min(...lettresB.map((c) => c.x0)) - bh), b = Math.min(bw, Math.max(...lettresB.map((c) => c.x1)) + bh);
+    for (let y = Y0; y < Y1; y++) { g.fill(255, y * w + X0, y * w + X0 + a); g.fill(255, y * w + X0 + b, y * w + X1); }
+  }
+  // Tout ce qui n'est pas une lettre gardée (ni son liseré d'un pixel) : blanc.
+  const garde = new Uint8Array(bw * bh);
+  for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) { const id = lab[y * bw + x], e = y === 2 || y === bh - 3 ? 2 : 1; if (id && !jeter.has(id)) for (let dy = -e; dy <= e; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < bw && yy < bh) garde[yy * bw + xx] = 1; } }
+  for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) if (!garde[y * bw + x]) g[(Y0 + y) * w + X0 + x] = 255;
   return { w, h, g };
 }
 
 // Tableau : traits effacés, chaque mot va dans la case qui contient son centre ; case encrée restée vide relue seule.
-async function lireTableau(t, L, propre, langs) {
+async function lireTableau(t, L, propre, langs, dico = null) {
   const { w } = propre.norm, encre = propre.encre, T = L.bruts;
-  const traitsTab = [...T.h, ...T.v].filter((s) => s.x0 >= t.x0 - 4 && s.x1 <= t.x1 + 4 && s.y0 >= t.y0 - 4 && s.y1 <= t.y1 + 4);
+  const traitsTab = [...T.h, ...T.v, ...(T.vCourts || [])].filter((s) => s.x0 >= t.x0 - 4 && s.x1 <= t.x1 + 4 && s.y0 >= t.y0 - 4 && s.y1 <= t.y1 + 4);
   const sans = I.effacer(propre.norm, traitsTab, 3), zone = I.decouperGris(sans, t, 2);
   const hs = L.lettres.filter((c) => c.x0 >= t.x0 && c.x1 <= t.x1 && c.y0 >= t.y0 && c.y1 <= t.y1).map((c) => c.bh);
   const s = Math.min(4, Math.max(1, CIBLE / (hs.length >= 3 ? med(hs) : L.th)));
@@ -270,7 +308,18 @@ async function lireTableau(t, L, propre, langs) {
   for (const l of lt) for (const m of l.mots) {
     const cx = (m.x0 + m.x1) / 2, cy = (m.y0 + m.y1) / 2;
     const c = cellules.flat().find((c) => cx >= c.x0 && cx <= c.x1 && cy >= c.y0 && cy <= c.y1);
-    if (c) c.mots.push({ ...m, hl: l.hl });
+    if (c) c.mots.push({ ...m, hl: l.hl, ln: lt.indexOf(l) });
+  }
+  // Case de plusieurs lignes (liste numérotée, paragraphe) : relue seule en mode bloc, qui garde les numéros et l'ordre
+  // des lignes mieux que la lecture éparse du tableau entier ; la meilleure des deux lectures est gardée.
+  for (const c of cellules.flat()) {
+    const lignesC = new Set(c.mots.map((m) => Math.round(m.y0 / Math.max(8, (m.hl || L.th) * 0.8)))).size;
+    if (c.mots.length < 6 || lignesC < 2) continue;
+    const zc = I.decouperGris(sans, { x0: c.x0 + 3, y0: c.y0 + 3, x1: c.x1 - 3, y1: c.y1 - 3 }, 0);
+    const lc = await lireCanvas(agrandir(versCanvas(zc), s), { langs, psm: 6, s, dx: zc.x0, dy: zc.y0 });
+    const mc = lc.flatMap((l, i) => l.mots.map((m) => ({ ...m, hl: l.hl, ln: 1e6 + i })));
+    const nv = note(lc, dico), av = note([{ mots: c.mots }], dico), lettresN = (ms) => ms.reduce((a, m) => a + m.t.replace(/[^\p{L}\p{N}]/gu, "").length, 0);
+    if (nv >= av - 2 && lettresN(mc) >= lettresN(c.mots) * 0.95) c.mots = mc;
   }
   for (const c of cellules.flat()) {
     if (c.mots.length) continue;

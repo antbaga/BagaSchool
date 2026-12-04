@@ -1,4 +1,4 @@
-// Numériser un document (v0.98) : analyse de la page AVANT la lecture.
+// Numériser un document (v0.101) : analyse de la page AVANT la lecture.
 // On trie l'encre de la page redressée et nettoyée :
 // - lettres (servent à mesurer la taille du texte) ;
 // - décorations : grosses formes pleines (ronds, bandes de couleur au bord), retirées avant la lecture ;
@@ -7,7 +7,7 @@
 // - dessins : le reste de l'encre qui n'a pas la forme d'un texte, gardé en image à sa place ;
 // puis on découpe la page en blocs (coupes horizontales et verticales dans les blancs, colonnes regroupées)
 // dans l'ordre de lecture. Chaque bloc est ensuite lu à part (scan-ocr.js).
-import { composantes, dilater, traits, tableaux } from "./scan-image.js";
+import { composantes, dilater, eroder, traits, tableaux } from "./scan-image.js";
 
 const med = (a) => { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 const inter = (a, b) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
@@ -43,7 +43,11 @@ export function analyserMiseEnPage(propre) {
   const T = traits(encre, w, h), tb = tableaux(T, w, h);
 
   // 3. Cadres : contours fermés (dilatés pour relier les pointillés et les petits trous).
-  const r = Math.max(2, Math.round(th * 0.22)), dil = dilater(encre, w, h, r), D = composantes(dil, w, h);
+  // Les aplats (frise de bord de page, pastilles, bandeaux pleins) sont retirés d'abord : un cadre qui les touche
+  // ne doit pas se fondre avec eux. Aplat = tout ce qui est à moins de q d'un carré plein de côté 2q + 1.
+  const q = Math.max(3, Math.round(th * 0.4)), aplats = dilater(eroder(encre, w, h, q), w, h, q + 2), sansAplat = new Uint8Array(encre.length);
+  for (let i = 0; i < encre.length; i++) sansAplat[i] = encre[i] && !aplats[i] ? 1 : 0;
+  const r = Math.max(2, Math.round(th * 0.22)), dil = dilater(sansAplat, w, h, r), D = composantes(dil, w, h);
   const cadres = [];
   for (const c of D.comps) {
     const bw = c.x1 - c.x0 + 1, bh = c.y1 - c.y0 + 1;
@@ -61,6 +65,20 @@ export function analyserMiseEnPage(propre) {
     let morceaux = new Set(), bord = 0;
     for (let x = c.x0 + Math.round(bw * 0.2); x < c.x1 - bw * 0.2; x++) for (let y = c.y0; y < c.y0 + bande; y++) { const id = lab[y * w + x]; if (id) { morceaux.add(id); bord++; } }
     cadres.push({ x0: c.x0, y0: c.y0, x1: c.x1, y1: c.y1, pointille: morceaux.size > (bw * 0.6) / (th * 1.2), ep: bande, id: c.id });
+  }
+  // Encadré dont un côté se perd dans un aplat (rectangle blanc posé sur la frise de bord de page) : on le trouve par
+  // son intérieur, un blanc rectangulaire entièrement entouré d'encre.
+  const dilP = dilater(encre, w, h, r), vide = new Uint8Array(encre.length);
+  for (let i = 0; i < vide.length; i++) vide[i] = dilP[i] ? 0 : 1;
+  const V = composantes(vide, w, h);
+  for (const c of V.comps) {
+    const bw = c.x1 - c.x0 + 1, bh = c.y1 - c.y0 + 1;
+    if (c.x0 === 0 || c.y0 === 0 || c.x1 === w - 1 || c.y1 === h - 1 || bw < th * 5 || bh < th * 2.6 || c.aire < bw * bh * 0.7) continue;
+    const rr = { x0: c.x0, y0: c.y0, x1: c.x1, y1: c.y1 };
+    if (Math.min(...["haut", "bas", "gauche", "droite"].map((sd) => cote(V.lab, w, c.id, rr, sd, 3))) < 0.8) continue; // côtés droits
+    const m = r + Math.max(4, Math.round(th * 0.3)), k = { x0: Math.max(0, c.x0 - m), y0: Math.max(0, c.y0 - m), x1: Math.min(w - 1, c.x1 + m), y1: Math.min(h - 1, c.y1 + m) };
+    if (cadres.some((o) => inter(o, k) > aire(k) * 0.6)) continue;
+    cadres.push({ ...k, pointille: false, ep: Math.max(4, Math.round(r * 2 + th * 0.35)), interieur: rr });
   }
   // Un tableau d'une seule case est un cadre ; un « cadre » qui est en fait la grille d'un tableau est retiré.
   const cadresT = cadres.filter((c) => !tb.tableaux.some((t) => inter(t, c) > aire(c) * 0.6));
@@ -84,11 +102,39 @@ export function analyserMiseEnPage(propre) {
     const r = caseACocher(lab, w, c);
     if (r) { cases.push({ x0: c.x0, y0: c.y0, x1: c.x1 + 1, y1: c.y1 + 1, cochee: r.cochee, id: c.id }); c.estCase = true; }
   }
+  // Cases blanches sans bord sur papier teinté : petit carré plus clair que le papier, vide d'encre.
+  if (propre.clair) {
+    const C = composantes(propre.clair, w, h);
+    for (const c of C.comps) {
+      const bw = c.x1 - c.x0 + 1, bh = c.y1 - c.y0 + 1;
+      if (bw < th * 0.7 || bh < th * 0.7 || bw > th * 3.2 || bh > th * 2.6 || bw / bh < 0.7 || bw / bh > 1.8 || c.aire < bw * bh * 0.72) continue;
+      let k = 0; for (let y = c.y0; y <= c.y1; y++) for (let x = c.x0; x <= c.x1; x++) k += encre[y * w + x];
+      if (k > bw * bh * 0.08 || cases.some((o) => o.x0 < c.x1 && o.x1 > c.x0 && o.y0 < c.y1 && o.y1 > c.y0)) continue;
+      cases.push({ x0: c.x0, y0: c.y0, x1: c.x1 + 1, y1: c.y1 + 1, cochee: false, blanche: true });
+    }
+  }
   const enLigne = lettresEnLigne(comps.filter((c) => !c.estCase), th);
   // Étendue du texte (lettres en ligne) : ce qui est entièrement au-delà, dans la marge, est du décor.
   const xs0 = comps.filter((c) => enLigne.has(c.id)).map((c) => c.x0).sort((a, b) => a - b), xs1 = comps.filter((c) => enLigne.has(c.id)).map((c) => c.x1).sort((a, b) => a - b);
   const X0 = xs0.length ? xs0[Math.floor(xs0.length * 0.01)] : 0, X1 = xs1.length ? xs1[Math.ceil(xs1.length * 0.99) - 1] : w;
   const deco = [], bandeaux = [], dessins = [];
+  // Rectangle d'un bandeau dans sa composante : la plus longue suite de rangées presque pleines, réduite aux colonnes
+  // pleines (une ombre peut déborder sur les côtés), puis étendue aux rangées de texte (les deux bords encrés).
+  const serrer = (c) => {
+    const pleines = [];
+    for (let y = c.y0; y <= c.y1; y++) { let k = 0; for (let x = c.x0; x <= c.x1; x += 2) k += encre[y * w + x]; pleines.push(k / Math.ceil((c.bw + 1) / 2) > 0.8); }
+    let best = null;
+    for (let i = 0; i < pleines.length; ) { if (!pleines[i]) { i++; continue; } let j = i; while (j < pleines.length && pleines[j]) j++; if (!best || j - i > best[1] - best[0]) best = [i, j]; i = j; }
+    if (!best) return null;
+    const r1 = { x0: c.x0, x1: c.x1 + 1, y0: c.y0 + best[0], y1: c.y0 + best[1] }, hb = r1.y1 - r1.y0;
+    const col = (x) => { let k = 0; for (let y = r1.y0; y < r1.y1; y++) k += encre[y * w + x]; return k / Math.max(1, hb); };
+    while (r1.x0 < r1.x1 && col(r1.x0) < 0.6) r1.x0++;
+    while (r1.x1 - 1 > r1.x0 && col(r1.x1 - 1) < 0.6) r1.x1--;
+    const bords = (y) => y >= 0 && y < h && encre[y * w + r1.x0 + 3] && encre[y * w + r1.x1 - 4];
+    while (r1.y0 > c.y0 && bords(r1.y0 - 1)) r1.y0--;
+    while (r1.y1 <= c.y1 && bords(r1.y1)) r1.y1++;
+    return r1.x1 - r1.x0 > th * 4 ? r1 : null;
+  };
   const lignesT = comps.filter((c) => c.bh >= th * 0.5 && c.bh <= th * 7 && c.bw <= c.bh * 6 && c.bw >= 2);
   for (const c of comps) {
     if (c.bw < th * 0.9 || c.bh < th * 0.9) continue;
@@ -108,33 +154,26 @@ export function analyserMiseEnPage(propre) {
     const motTexte = c.bh >= th * 0.8 && c.bh <= th * 1.6 && c.bw >= c.bh * 1.5 && c.fill < 0.6;
     if (marge && c.bw < w * 0.2 && c.bh < h * 0.2 && !motTexte && !colle()) { deco.push({ ...r0, id: c.id }); continue; }
     if (c.aire < th * th * 0.6) continue;
-    const grand = c.bw >= th * 2.2 && c.bh >= th * 2.2;
-    if (!grand) continue;
-    const auBord = c.x0 < w * 0.04 || c.x1 > w * 0.96 || c.y0 < h * 0.03 || c.y1 > h * 0.97;
-    // Trous clairs dans une forme pleine : du texte en négatif (bandeau de titre).
+    // Trous clairs dans une forme pleine : du texte en négatif (bandeau de titre, parfois à peine plus haut que le texte).
     if (c.fill > 0.5 && c.bw >= th * 6 && c.bh <= th * 6 && c.bh >= th * 1.3) {
       let trous = 0;
       for (let y = c.y0 + 2; y < c.y1 - 1; y += 2) for (let x = c.x0 + 2; x < c.x1 - 1; x += 2) if (!encre[y * w + x]) trous++;
-      if (trous > 30) { bandeaux.push({ ...r0, coul: couleurMoyenne(rgba, encre, w, r0) }); continue; }
+      if (trous > 30) {
+        // Une ligne de texte collée au-dessus ou au-dessous fait partie de la composante : on garde les rangées du bandeau.
+        const r1 = serrer(c), rb = { ...r0 };
+        if (r1 && r1.y1 - r1.y0 >= th * 1.2) { if (r1.y0 - r0.y0 > th * 0.6) rb.y0 = r1.y0; if (r0.y1 - r1.y1 > th * 0.6) rb.y1 = r1.y1; }
+        bandeaux.push({ ...rb, coul: couleurMoyenne(rgba, encre, w, rb) });
+        continue;
+      }
     }
+    const grand = c.bw >= th * 2.2 && c.bh >= th * 2.2;
+    if (!grand) continue;
+    const auBord = c.x0 < w * 0.04 || c.x1 > w * 0.96 || c.y0 < h * 0.03 || c.y1 > h * 0.97;
     // Bandeau collé à une ombre de bord de page (détection trop large) : on cherche la bande de rangées pleines.
     if (auBord && c.fill > 0.45 && c.bw >= th * 6) {
-      const pleines = [];
-      for (let y = c.y0; y <= c.y1; y++) { let k = 0; for (let x = c.x0; x <= c.x1; x += 2) k += encre[y * w + x]; pleines.push(k / Math.ceil((c.bw + 1) / 2) > 0.8); }
-      let best = null;
-      for (let i = 0; i < pleines.length; ) { if (!pleines[i]) { i++; continue; } let j = i; while (j < pleines.length && pleines[j]) j++; if (!best || j - i > best[1] - best[0]) best = [i, j]; i = j; }
-      if (best) {
-        const r1 = { x0: c.x0, x1: c.x1 + 1, y0: c.y0 + best[0], y1: c.y0 + best[1] };
-        let hb = r1.y1 - r1.y0;
-        // Colonnes du bandeau seulement (l'ombre peut déborder sur les côtés).
-        const col = (x) => { let k = 0; for (let y = r1.y0; y < r1.y1; y++) k += encre[y * w + x]; return k / Math.max(1, hb); };
-        while (r1.x0 < r1.x1 && col(r1.x0) < 0.6) r1.x0++;
-        while (r1.x1 - 1 > r1.x0 && col(r1.x1 - 1) < 0.6) r1.x1--;
-        // Rangées de texte (trous clairs) : on étend tant que les deux bords du bandeau sont encrés.
-        const bords = (y) => y >= 0 && y < h && encre[y * w + r1.x0 + 3] && encre[y * w + r1.x1 - 4];
-        while (r1.y0 > c.y0 && bords(r1.y0 - 1)) r1.y0--;
-        while (r1.y1 <= c.y1 && bords(r1.y1)) r1.y1++;
-        hb = r1.y1 - r1.y0;
+      const r1 = serrer(c);
+      if (r1) {
+        const hb = r1.y1 - r1.y0;
         let trous = 0;
         for (let y = r1.y0 + 2; y < r1.y1 - 1; y += 2) for (let x = r1.x0 + 2; x < r1.x1 - 1; x += 2) if (!encre[y * w + x]) trous++;
         if (hb >= th * 1.3 && hb <= th * 6 && trous > 30) { deco.push({ ...r0, id: c.id }); bandeaux.push({ ...r1, coul: couleurMoyenne(rgba, encre, w, r1) }); continue; }
@@ -143,6 +182,14 @@ export function analyserMiseEnPage(propre) {
     if ((c.fill > 0.45 && auBord && (c.bh > h * 0.15 || c.bw > w * 0.15)) || (c.fill > 0.88 && !auBord)) { deco.push({ ...r0, id: c.id }); continue; }
     if (auBord && (c.bh > h * 0.25 || c.bw > w * 0.25)) { deco.push({ ...r0, id: c.id }); continue; }
     dessins.push({ ...r0, id: c.id });
+  }
+  // Bandeau coupé en deux par une pastille claire (« l'assuré(e) » avec le « e » dans un rond) : morceaux réunis.
+  bandeaux.sort((a, b) => a.x0 - b.x0);
+  for (let i = 0; i < bandeaux.length; i++) for (let j = i + 1; j < bandeaux.length; j++) {
+    const a = bandeaux[i], b = bandeaux[j], ha = Math.min(a.y1 - a.y0, b.y1 - b.y0);
+    if (Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) < ha * 0.6 || b.x0 - a.x1 > ha * 2.5 || b.x0 < a.x0) continue;
+    Object.assign(a, { x0: Math.min(a.x0, b.x0), x1: Math.max(a.x1, b.x1), y0: Math.min(a.y0, b.y0), y1: Math.max(a.y1, b.y1) });
+    bandeaux.splice(j, 1); j = i;
   }
   // Dessins proches regroupés (un dessin au trait est souvent fait de plusieurs morceaux).
   const figures = regrouper(dessins, th * 1.2).filter((f) => f.x1 - f.x0 >= th * 2.5 && f.y1 - f.y0 >= th * 2.5);
@@ -155,10 +202,14 @@ export function analyserMiseEnPage(propre) {
   const idsCadres = new Set(cadresF.filter((k) => k.id !== undefined).map((k) => k.id));
   for (let i = 0; i < texte.length; i++) if (texte[i] && idsCadres.has(D.lab[i])) texte[i] = 0;
   const bordsCadres = cadresF.filter((k) => k.id === undefined);
+  // Cadre trouvé par son intérieur : son contour est l'encre entre l'intérieur et le rectangle extérieur.
+  for (const k of cadresF) if (k.interieur) for (let y = k.y0; y <= k.y1; y++) for (let x = k.x0; x <= k.x1; x++) {
+    const I = k.interieur; if (x >= I.x0 && x <= I.x1 && y >= I.y0 && y <= I.y1) continue; texte[y * w + x] = 0;
+  }
   const idsCases = new Set(cases.map((k) => k.id));
   for (let i = 0; i < texte.length; i++) if (texte[i] && idsCases.has(lab[i])) texte[i] = 0; // les cases sont rendues à part
   for (const b of bandeaux) effacerRect(texte, w, h, b, 2); // le texte d'un bandeau est lu à part, en négatif
-  for (const s of [...T.h, ...T.v]) if (tb.tableaux.some((t) => dedans(s, t, 6)) || bordsCadres.some((k) => dedans(s, k, 6))) effacerRect(texte, w, h, s, 2);
+  for (const s of [...T.h, ...T.v, ...T.vCourts]) if (tb.tableaux.some((t) => dedans(s, t, 6)) || bordsCadres.some((k) => dedans(s, k, 6))) effacerRect(texte, w, h, s, 2);
 
   // 6. Traits isolés (lignes à compléter, soulignements) : hors tableaux et hors bords de cadres.
   const presCadre = (s) => cadresF.some((k) => (Math.abs(s.y - k.y0) < k.ep * 2 || Math.abs(s.y - k.y1) < k.ep * 2) && s.x0 >= k.x0 - 8 && s.x1 <= k.x1 + 8);
@@ -307,7 +358,9 @@ function coupe(rc, Z, prof) {
   // Rectangle resserré sur l'encre.
   const r = { x0: rc.x0 + bx.deb * k, x1: Math.min(rc.x1, rc.x0 + (bx.fin + 1) * k), y0: rc.y0 + by.deb * k, y1: Math.min(rc.y1, rc.y0 + (by.fin + 1) * k) };
   // Un atome qui occupe tout le rectangle : on s'arrête (un cadre est découpé à l'intérieur).
-  const at = Z.atomes.find((a) => inter(a, r) > aire(r) * 0.85 && aire(a) <= aire(r) * 1.25);
+  // (sans texte notable qui dépasse : une ligne « Réponse : … » juste sous un encadré n'est pas avalée)
+  const dehors = (a) => { let n = 0; for (let y = r.y0; y < r.y1; y += 2) for (let x = r.x0; x < r.x1; x += 2) if (Z.texte[y * Z.w + x] && (x < a.x0 || x > a.x1 || y < a.y0 || y > a.y1)) n += 4; return n; };
+  const at = Z.atomes.find((a) => inter(a, r) > aire(r) * 0.85 && aire(a) <= aire(r) * 1.25 && dehors(a) < th * th * 1.5);
   if (at) return atomeNoeud(at, Z, prof);
   if (prof > 14) return { genre: "bloc", ...r };
   // Taille des lettres ici (un grand titre a de grands blancs entre ses mots).
@@ -326,7 +379,10 @@ function coupe(rc, Z, prof) {
     if (!haut.length) return false;
     return Z.lettres.some((c) => c.y0 >= yb - k && c.y0 <= yb + c.bh * 0.5 && c.bh > th * 1.5 && haut.some((d) => c.y0 - d.y1 < Math.min(c.bh, d.bh) * 0.6 && Math.min(c.x1, d.x1) - Math.max(c.x0, d.x0) > -c.bh * 3 && Math.abs(c.bh - d.bh) < Math.max(c.bh, d.bh) * 0.35));
   };
-  const gy = blancs(rows, Math.max(1, Math.round((th * 0.85) / k))).out.filter((g) => !memeTitre(g)).map(([a, b]) => rc.y0 + ((a + b) / 2) * k);
+  // … et tout blanc, même mince, qui longe un bandeau ou un encadré large (collé à la ligne d'avant ou d'après).
+  const bandeaux = Z.atomes.filter((a) => (a.genre === "bandeau" || a.genre === "cadre") && inter(a, r) > aire(a) * 0.8 && a.x1 - a.x0 > (r.x1 - r.x0) * 0.5);
+  const longe = ([a, b]) => bandeaux.some((t) => Math.abs(rc.y0 + b * k - t.y0) <= k * 2 || Math.abs(rc.y0 + a * k - t.y1) <= k * 2);
+  const gy = blancs(rows, 1).out.filter((g) => (g[1] - g[0] >= Math.max(1, Math.round((th * 0.85) / k)) && !memeTitre(g)) || longe(g)).map(([a, b]) => rc.y0 + ((a + b) / 2) * k);
   if (!gy.length) return { genre: "bloc", ...r };
   const bandes = [r.y0, ...gy].map((y, i, a) => ({ ...r, y0: Math.round(y), y1: Math.round(i < a.length - 1 ? a[i + 1] : r.y1) }));
   // Bandes voisines qui ont les mêmes gouttières (deux colonnes dont les lignes tombent au même niveau) : regroupées.
@@ -356,12 +412,14 @@ function blancsColonnes(P, cols, th, k) {
   return out.filter(([a, b]) => {
     if ((b - a) * k >= th * 2) return true;
     const couvert = (x) => { let n = 0, t = 0; for (let y = 0; y < P.H; y++) { if (!P.g[y * P.W + x]) continue; t++; n += P.obs[y * P.W + x]; } return t ? n / t : 0; };
-    return a > 0 && b < P.W && couvert(a - 1) > 0.6 && couvert(b) > 0.6;
+    if (a <= 0 || b >= P.W) return false;
+    const ca = couvert(a - 1) > 0.6, cb = couvert(b) > 0.6;
+    return (ca && cb) || ((ca || cb) && (b - a) * k >= th * 0.8); // un encadré d'un côté (texte vertical dans la marge à côté)
   });
 }
 
 // Bloc minuscule (reste de bordure, point isolé) : ignoré, sauf s'il porte une ligne à compléter.
-const bruit = (n, Z) => n.genre === "bloc" && (n.x1 - n.x0 < Z.th * 0.7 || n.y1 - n.y0 < Z.th * 0.45 || ((n.x0 > Z.w * 0.97 || n.x1 < Z.w * 0.03) && n.x1 - n.x0 < Z.th * 2)) && !Z.lignes.some((s) => s.x1 - s.x0 > Z.th * 2 && inter({ x0: s.x0, x1: s.x1, y0: s.y - 2, y1: s.y + 2 }, n) > 0);
+const bruit = (n, Z) => n.genre === "bloc" && (n.x1 - n.x0 < Z.th * 0.7 || ((n.x0 > Z.w * 0.92 || n.x1 < Z.w * 0.08) && n.y1 - n.y0 > (n.x1 - n.x0) * 3) /* texte vertical en marge (crédit, site) */ || n.y1 - n.y0 < Z.th * 0.45 || ((n.x0 > Z.w * 0.97 || n.x1 < Z.w * 0.03) && n.x1 - n.x0 < Z.th * 2)) && !Z.lignes.some((s) => s.x1 - s.x0 > Z.th * 2 && inter({ x0: s.x0, x1: s.x1, y0: s.y - 2, y1: s.y + 2 }, n) > 0);
 function assembler(genre, r, parts, Z, prof) {
   const enfants = parts.map((p) => coupe(p, Z, prof + 1)).filter((n) => n && !bruit(n, Z));
   if (!enfants.length) return null;
