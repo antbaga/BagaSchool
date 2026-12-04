@@ -1,4 +1,4 @@
-// Numériser un document (v0.98) : de la page analysée et lue (scan-ocr.js) à un document modifiable.
+// Numériser un document (v0.101) : de la page analysée et lue (scan-ocr.js) à un document modifiable.
 // L'arbre de la page (scan-page.js) donne déjà l'ordre de lecture, les colonnes, les cadres, les tableaux et les images ;
 // ici, chaque bloc devient des paragraphes, titres, listes, blancs à compléter et lignes d'écriture.
 // Règles prudentes : gras seulement quand il est net et cohérent, mots parasites retirés,
@@ -367,8 +367,10 @@ export function construire(A, { encre, couleur = null, decouper, page = 0 }) {
   const titres = blocs.filter((b) => !b.fusionne).flatMap((b) => b.paras || []).filter((p) => p.titre);
   for (const t of titres) for (const u of titres) if (u.titre < t.titre && t.titre > 1 && Math.abs(u.hl - t.hl) <= Math.max(u.hl, t.hl) * 0.15) t.titre = Math.max(2, u.titre);
   // Plusieurs h1 : on garde le plus grand (le premier à taille égale), les autres passent en h2.
-  const h1 = titres.filter((t) => t.titre === 1);
-  if (h1.length > 1) { const garde = h1.reduce((a, b) => (b.hl > a.hl * 1.1 ? b : a)); h1.forEach((t) => { if (t !== garde) t.titre = 2; }); }
+  // Un « titre » fait de mots inconnus (lecture ratée d'une zone dense) ne prend pas la place du vrai.
+  const lisible = (t) => { const ms = t.lignes.flatMap((l) => l.mots).filter((m) => !m.blanc && /\p{L}{2,}/u.test(m.t)); return !ms.length || ms.filter((m) => m.connu !== false && m.conf >= 60).length / ms.length >= 0.5; };
+  const h1 = titres.filter((t) => t.titre === 1), h1L = h1.filter(lisible);
+  if (h1.length > 1) { const garde = (h1L.length ? h1L : h1).reduce((a, b) => (b.hl > a.hl * 1.1 ? b : a)); h1.forEach((t) => { if (t !== garde) t.titre = 2; }); }
   if (!titres.some((t) => t.titre === 1) && titres.length) { const big = titres.reduce((a, b) => (b.hl > a.hl ? b : a)); if (big.hl >= corps * 1.3 && (titres.filter((t) => t.hl >= big.hl * 0.9).length === 1 || big === titres[0])) big.titre = 1; }
 
   // Bloc illisible (note basse, ou lignes presque toutes douteuses) : gardé en image à sa place.
@@ -493,9 +495,21 @@ export function construire(A, { encre, couleur = null, decouper, page = 0 }) {
     const gras = (m) => ref > 0 && ep(m) > ref * 1.3;
     const entete = pleines.length >= 2 && pleines.filter((c) => c.mots.every(gras)).length >= pleines.length * 0.7;
     return `<table class="sc-table"><tbody>${cellules.map((ligne, r) => `<tr>${ligne.map((c) => {
-      const ms = c.mots.sort((a, b) => (Math.abs(a.y0 - b.y0) > (a.hl || corps) * 0.5 ? a.y0 - b.y0 : a.x0 - b.x0));
+      const ms = c.mots.sort((a, b) => (a.ln !== undefined && b.ln !== undefined ? (a.ln === b.ln ? a.x0 - b.x0 : (a.y0 + a.y1) / 2 - (b.y0 + b.y1) / 2) : Math.abs(a.y0 - b.y0) > (a.hl || corps) * 0.5 ? a.y0 - b.y0 : a.x0 - b.x0));
       const tag = r === 0 && entete ? "th" : "td";
-      return `<${tag}${c.span > 1 ? ` colspan="${c.span}"` : ""}>${motsHTML(ms, false, true) || "<br>"}</${tag}>`;
+      // Lignes de la case ; retour à la ligne avant un élément de liste (« - », « 1. ») ou après une phrase finie.
+      const lgs = [];
+      // (même ligne lue par le moteur quand il le dit : un « _ » en début de ligne est plus bas que les lettres)
+      for (const m of ms) { const d = lgs[lgs.length - 1]; if (d && (m.ln !== undefined && d[0].ln !== undefined ? m.ln === d[0].ln : Math.abs(m.y0 - d[0].y0) <= (m.hl || corps) * 0.5)) d.push(m); else lgs.push([m]); }
+      const groupes = [];
+      for (const l of lgs) {
+        const prec = groupes[groupes.length - 1], fin = prec?.[prec.length - 1]?.t || "", debut = l[0].t;
+        const ecart = prec ? Math.min(...l.map((m) => m.y0)) - Math.max(...prec.map((m) => m.y1)) : 0;
+        const neuf = !prec || /^([-_•–—]|\d{1,2}[.)°]|[a-h]\))/.test(debut) || (/[.?!:]$/.test(fin) && /^\p{Lu}/u.test(debut)) || ecart > (l[0].hl || corps) * 1.2;
+        if (neuf) groupes.push([...l]); else prec.push(...l);
+      }
+      const contenu = groupes.map((g) => motsHTML(g, false, true)).filter(Boolean).join("<br>");
+      return `<${tag}${c.span > 1 ? ` colspan="${c.span}"` : ""}>${contenu || "<br>"}</${tag}>`;
     }).join("")}</tr>`).join("")}</tbody></table>`;
   };
 
