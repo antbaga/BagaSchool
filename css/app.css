@@ -740,7 +740,9 @@ a.pill{text-decoration:none;color:inherit}
 .ws-pb{border:.4mm solid #e4def5;border-radius:4mm;padding:4mm 5mm;break-inside:avoid}
 .ws-pb-text{margin:0 0 3mm;font-size:13pt;line-height:1.45}
 .ws-pb-n{display:inline-grid;place-items:center;width:7mm;height:7mm;border-radius:50%;background:#ffd7bf;font-size:10pt;margin-right:2mm}
+.page.pbs>.ws-pb+.ws-pb{margin-top:5mm}
 .ws-pb-zone{min-height:30mm;border:.3mm dashed #cfc8e3;border-radius:3mm;padding:2mm 3mm;position:relative}
+.ws-pb-zone.z-petite{min-height:18mm}.ws-pb-zone.z-grande{min-height:48mm}
 .ws-pb-lab{font-size:9pt;color:#9a93b3}
 .ws-pb-key{color:#e0475c;font-weight:700}
 .ws-pb-rep{display:flex;gap:3mm;align-items:flex-end;margin-top:3mm}

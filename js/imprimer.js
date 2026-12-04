@@ -9,6 +9,7 @@ import { picto } from "./pictos.js";
 import { illu } from "./illus.js";
 import { GEN_MAT } from "./imprimer-mat.js";
 import { GEN_PLUS } from "./imprimer-plus.js";
+import { GEN_PB } from "./imprimer-pb.js";
 
 const ELEM = ["CP", "CE1", "CE2", "CM1", "CM2"];
 
@@ -140,56 +141,6 @@ function motifPath(motif, x0, x1, base, h) {
 }
 
 // ---------- générateurs ----------
-// ---------- Problèmes ----------
-const PRENOMS = [["Léo", "il"], ["Inès", "elle"], ["Noah", "il"], ["Jade", "elle"], ["Hugo", "il"], ["Lina", "elle"], ["Sacha", "il"], ["Zoé", "elle"], ["Adam", "il"], ["Rose", "elle"]];
-const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-const nf = (x) => x.toLocaleString("fr-FR");
-// Chaque modèle : niv = niveaux concernés, gen(rnd, niv, prénom, pronom) -> { texte, calculs: [...], reponse }
-const PROBLEMES = [
-  { niv: ["cp", "ce"], gen(rnd, niv, P, il) {
-    const M = niv === "cp" ? 30 : 100, a = ri(rnd, 3, M - 5), b = ri(rnd, 2, M - a);
-    return { texte: `${P} a ${a} billes. À la récréation, ${il} en gagne ${b}. Combien de billes ${P} a-t-${il} maintenant ?`, calculs: [`${a} + ${b} = ${a + b}`], reponse: `${P} a maintenant ${a + b} billes.` }; } },
-  { niv: ["cp", "ce"], gen(rnd, niv) {
-    const M = niv === "cp" ? 30 : 100, a = ri(rnd, 8, M), b = ri(rnd, 2, a - 2);
-    return { texte: `Dans un bus, il y a ${a} passagers. À l'arrêt, ${b} passagers descendent. Combien reste-t-il de passagers dans le bus ?`, calculs: [`${a} − ${b} = ${a - b}`], reponse: `Il reste ${a - b} passagers dans le bus.` }; } },
-  { niv: ["cp", "ce"], gen(rnd, niv, P, il) {
-    const M = niv === "cp" ? 30 : 100, t = ri(rnd, 15, Math.min(M, 30)), f = ri(rnd, 5, t - 5);
-    return { texte: `Dans la classe de ${P}, il y a ${t} élèves. ${f} sont des filles. Combien y a-t-il de garçons ?`, calculs: [`${t} − ${f} = ${t - f}`], reponse: `Il y a ${t - f} garçons.` }; } },
-  { niv: ["cp", "ce"], gen(rnd, niv, P, il) {
-    const M = niv === "cp" ? 30 : 100, a = ri(rnd, 3, M / 2), b = ri(rnd, 2, M / 2 - 1);
-    return { texte: `${P} a ${a} images. Son amie Maya en a ${b} de plus. Combien d'images Maya a-t-elle ?`, calculs: [`${a} + ${b} = ${a + b}`], reponse: `Maya a ${a + b} images.` }; } },
-  { niv: ["cp", "ce"], gen(rnd, niv) {
-    const a = niv === "cp" ? ri(rnd, 2, 5) : ri(rnd, 4, 10), b = niv === "cp" ? ri(rnd, 2, 5) : ri(rnd, 3, 9);
-    return { texte: `Une boîte contient ${a} œufs. Combien d'œufs y a-t-il dans ${b} boîtes ?`, calculs: [`${b} × ${a} = ${a * b}`], reponse: `Il y a ${a * b} œufs.` }; } },
-  { niv: ["ce", "cm"], gen(rnd, niv, P, il) {
-    const n = ri(rnd, 2, niv === "cm" ? 9 : 5), q = ri(rnd, 3, niv === "cm" ? 25 : 9);
-    return { texte: `${P} partage ${n * q} bonbons entre ${n} amis. Chacun reçoit le même nombre de bonbons. Combien de bonbons chaque ami reçoit-il ?`, calculs: [`${n * q} : ${n} = ${q}`], reponse: `Chaque ami reçoit ${q} bonbons.` }; } },
-  { niv: ["ce", "cm"], gen(rnd, niv, P, il) {
-    const M = niv === "cm" ? 500 : 60, a = ri(rnd, 10, M), b = ri(rnd, 5, M / 2), c = ri(rnd, 3, a + b - 2);
-    return { texte: `${P} a ${a} cartes. Le matin, ${il} en gagne ${b}. L'après-midi, ${il} en perd ${c}. Combien de cartes ${P} a-t-${il} le soir ?`, calculs: [`${a} + ${b} = ${a + b}`, `${a + b} − ${c} = ${a + b - c}`], reponse: `Le soir, ${P} a ${a + b - c} cartes.` }; } },
-  { niv: ["ce", "cm"], gen(rnd, niv, P, il) {
-    const n = ri(rnd, 2, niv === "cm" ? 6 : 4), pr = ri(rnd, 2, niv === "cm" ? 9 : 4), B = [10, 20, 50, 100].find((b) => b > n * pr);
-    return { texte: `Au marché, ${P} achète ${n} kilos de pommes à ${pr} € le kilo. ${cap(il)} paie avec un billet de ${B} €. Combien d'argent lui rend-on ?`, calculs: [`${n} × ${pr} = ${n * pr}`, `${B} − ${n * pr} = ${B - n * pr}`], reponse: `On lui rend ${B - n * pr} €.` }; } },
-  { niv: ["ce", "cm"], gen(rnd, niv) {
-    const c = ri(rnd, 3, niv === "cm" ? 12 : 5), e = ri(rnd, 18, 28), a = ri(rnd, 2, 12);
-    return { texte: `Une école a ${c} classes de ${e} élèves. Aujourd'hui, ${a} élèves sont absents. Combien d'élèves sont présents ?`, calculs: [`${c} × ${e} = ${nf(c * e)}`, `${nf(c * e)} − ${a} = ${nf(c * e - a)}`], reponse: `${nf(c * e - a)} élèves sont présents.` }; } },
-  { niv: ["ce", "cm"], gen(rnd, niv) {
-    const r = ri(rnd, 8, niv === "cm" ? 30 : 10), s = ri(rnd, 10, niv === "cm" ? 25 : 10), o = ri(rnd, 5, r * s - 5);
-    return { texte: `Un cinéma a ${r} rangées de ${s} sièges. ${nf(o)} places sont occupées. Combien de places sont libres ?`, calculs: [`${r} × ${s} = ${nf(r * s)}`, `${nf(r * s)} − ${nf(o)} = ${nf(r * s - o)}`], reponse: `${nf(r * s - o)} places sont libres.` }; } },
-  { niv: ["cm"], gen(rnd, niv, P, il) {
-    const a = ri(rnd, 15, 40), b = ri(rnd, 15, 40), c = ri(rnd, 15, 40), t = a + b + c + ri(rnd, 20, 150);
-    return { texte: `Le livre de ${P} a ${t} pages. ${cap(il)} lit ${a} pages lundi, ${b} pages mardi et ${c} pages mercredi. Combien de pages lui reste-t-il à lire ?`, calculs: [`${a} + ${b} + ${c} = ${a + b + c}`, `${t} − ${a + b + c} = ${t - a - b - c}`], reponse: `Il lui reste ${t - a - b - c} pages à lire.` }; } },
-  { niv: ["cm"], gen(rnd) {
-    const n = ri(rnd, 4, 12), k = [6, 8, 10, 12, 20, 25][ri(rnd, 0, 5)], u = ri(rnd, 10, n * k - 5);
-    return { texte: `Pour la kermesse, l'école achète ${n} paquets de ${k} gobelets. On en utilise ${u}. Combien de gobelets reste-t-il ?`, calculs: [`${n} × ${k} = ${n * k}`, `${n * k} − ${u} = ${n * k - u}`], reponse: `Il reste ${n * k - u} gobelets.` }; } },
-  { niv: ["cm"], gen(rnd, niv, P, il) {
-    const e = ri(rnd, 20, 28), pr = ri(rnd, 4, 9), d = ri(rnd, 2, 4), bus = ri(rnd, 150, 400);
-    return { texte: `Une classe de ${e} élèves part en sortie. L'entrée du musée coûte ${pr} € par élève et le bus coûte ${bus} €. La coopérative donne ${d * 50} €. Combien reste-t-il à payer ?`, calculs: [`${e} × ${pr} = ${e * pr}`, `${e * pr} + ${bus} = ${e * pr + bus}`, `${e * pr + bus} − ${d * 50} = ${e * pr + bus - d * 50}`], reponse: `Il reste ${e * pr + bus - d * 50} € à payer.` }; } },
-  { niv: ["cm"], gen(rnd, niv, P, il) {
-    const q = ri(rnd, 12, 60), n = ri(rnd, 3, 8), r = ri(rnd, 1, n - 1);
-    return { texte: `Le maître range ${q * n + r} livres sur des étagères. Il met ${n} livres par étagère. Combien d'étagères peut-il remplir ? Combien de livres restera-t-il ?`, calculs: [`${q * n + r} = (${n} × ${q}) + ${r}`], reponse: `Il remplit ${q} étagères et il reste ${r} livre${r > 1 ? "s" : ""}.` }; } },
-];
-
 // ---------- Nombres en lettres ----------
 // rect = orthographe rectifiée de 1990 (traits d'union entre tous les mots).
 const UNITES = ["zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize", "quatorze", "quinze", "seize"];
@@ -445,36 +396,7 @@ export const GENERATEURS = [
       return pages;
     },
   },
-  {
-    id: "problemes", cat: "maths", niveaux: ELEM, nom: "Problèmes", icone: picto("puzzle"), couleur: "#ffd7bf", desc: "Problèmes à une, deux ou trois étapes", aleatoire: true,
-    params: [
-      { key: "titre", label: "Titre", type: "text", def: "Résoudre des problèmes" },
-      { key: "consigne", label: "Consigne", type: "text", def: "Lis chaque problème, écris ton calcul puis une phrase réponse." },
-      { key: "niveau", label: "Niveau", type: "seg", options: [["cp", "CP-CE1 (une étape, jusqu'à 30)"], ["ce", "CE (1 ou 2 étapes, jusqu'à 100)"], ["cm", "CM (2 ou 3 étapes)"]], def: "ce" },
-      { key: "n", label: "Nombre de problèmes", type: "seg", options: [["4", "4"], ["6", "6"], ["8", "8"]], def: "4" },
-      { key: "corrige", label: "Afficher le corrigé", type: "toggle", def: false },
-    ],
-    render(p, { rnd, esc }) {
-      const pool = PROBLEMES.filter((t) => t.niv.includes(p.niveau));
-      const vus = new Set(), items = [];
-      for (let essai = 0; items.length < +p.n && essai < 200; essai++) {
-        const k = ri(rnd, 0, pool.length - 1);
-        if (vus.has(k) && vus.size < pool.length) continue;
-        vus.add(k);
-        const [nom, pron] = PRENOMS[ri(rnd, 0, PRENOMS.length - 1)];
-        const r = pool[k].gen(rnd, p.niveau, nom, pron);
-        if (r) items.push(r);
-      }
-      const pages = [];
-      for (let i = 0; i < items.length; i += 4) {
-        pages.push(page((i ? "" : entete(p, esc)) + `<div class="ws-pbs">${items.slice(i, i + 4).map((it, k) => `
-          <div class="ws-pb"><p class="ws-pb-text"><b class="ws-pb-n">${i + k + 1}</b> ${esc(it.texte)}</p>
-            <div class="ws-pb-zone"><span class="ws-pb-lab">Mes calculs</span>${p.corrige ? `<div class="ws-pb-key">${it.calculs.map(esc).join("<br>")}</div>` : ""}</div>
-            <div class="ws-pb-rep"><span>Réponse :</span><i class="ws-dots">${p.corrige ? `<span class="ws-pb-key">${esc(it.reponse)}</span>` : ""}</i></div></div>`).join("")}</div>`));
-      }
-      return pages;
-    },
-  },
+  GEN_PB,
   {
     id: "dictee-nombres", cat: "maths", niveaux: ELEM, nom: "Dictée de nombres", icone: picto("hash"), couleur: "#cfe6ff", desc: "Fiche élève et liste en lettres pour l'enseignant", aleatoire: true,
     params: [

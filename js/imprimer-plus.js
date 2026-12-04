@@ -30,7 +30,7 @@ const section = (num, consigne, corps, cls = "") => `<section class="wx-sec ${cl
 const vide = (msg) => [`<div class="page"><div class="ws-empty">${msg}</div></div>`];
 
 // Range des blocs (chacun un seul élément racine, non sécable) sur des feuilles A4 : mesure réelle dans le document.
-function paginer(blocs, { cls = "", debut = "", suite = "" } = {}) {
+export function paginer(blocs, { cls = "", debut = "", suite = "" } = {}) {
   const box = document.createElement("div");
   box.style.cssText = "position:fixed;left:-10000px;top:0;visibility:hidden;pointer-events:none";
   document.body.append(box);
