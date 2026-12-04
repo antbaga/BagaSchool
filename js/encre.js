@@ -13,7 +13,7 @@ export const COULEURS = [["#1f2a44", "Noir"], ["#2448b8", "Bleu"], ["#d0342c", "
 export const SURLIGNEURS = [["#ffe14d", "Jaune"], ["#7ee08a", "Vert"], ["#ff9ec7", "Rose"], ["#7cc8ff", "Bleu"], ["#ffb35c", "Orange"]];
 const EPAISSEURS = [["Fin", 2.5], ["Moyen", 4.5], ["Épais", 8], ["Très épais", 14]];
 export const POLICES = [
-  ["cursive", "Cursive", '"Playwrite FR Trad", cursive'],
+  ["cursive", "Cursive", '"Marelle", cursive'],
   ["script", "Script", '"Andika", "Nunito", sans-serif'],
   ["capitales", "CAPITALES", '"Andika", "Nunito", sans-serif'],
   ["arrondie", "Arrondie", '"Nunito", sans-serif'],
@@ -28,7 +28,7 @@ const escE = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", 
 // HTML tapé : on ne garde que la mise en forme utile (gras, souligné, barré, couleur, surligné).
 const BALISES = new Set(["B", "STRONG", "I", "EM", "U", "S", "STRIKE", "SPAN", "FONT", "BR", "DIV", "P"]);
 const STYLES = ["color", "background-color", "font-weight", "font-style", "text-decoration-line", "text-decoration"];
-const FAMILLES = ["Playwrite FR Trad", "Andika", "Nunito"];
+const FAMILLES = ["Marelle", "Playwrite FR Trad", "Andika", "Nunito"]; // Playwrite : textes écrits avant la v0.108
 export function nettoyerHTML(html) {
   const tpl = document.createElement("template"); tpl.innerHTML = String(html ?? "");
   const propre = (n) => {

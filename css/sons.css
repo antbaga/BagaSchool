@@ -23,7 +23,7 @@
 .sl-carte{display:flex;align-items:center;justify-content:center;gap:clamp(16px,4cqmin,48px);flex-wrap:wrap;background:#fff;border-radius:26px;box-shadow:var(--shadow);padding:clamp(6px,1.4cqmin,14px) clamp(14px,2.4cqmin,28px)}
 .sl-graph{display:flex;flex-direction:column;align-items:center;line-height:1}
 .sl-script{font-family:"Andika","Nunito",sans-serif;font-weight:700;font-size:clamp(56px,10cqmin,110px);color:#c2410c}
-.sl-cursive{font-family:"Playwrite FR Trad",cursive;font-size:clamp(26px,4.4cqmin,48px);color:#55506b;margin-top:.2em}
+.sl-cursive{font-family:"Marelle",cursive;font-size:clamp(26px,4.4cqmin,48px);color:#55506b;margin-top:.2em}
 .sl-rep{display:flex;flex-direction:column;align-items:center;gap:6px}
 .sl-rep small{font-weight:800;color:var(--muted)}
 .sl-rep .sl-mot{font-size:clamp(30px,5cqmin,54px)}

@@ -20,18 +20,16 @@ const entete = (p, esc, titre = p.titre, consigne = p.consigne) => `
   <h1 class="ws-title">${esc(titre)}</h1>${consigne ? `<p class="ws-consigne"><b class="ws-num">1</b> ${esc(consigne)}</p>` : ""}`;
 
 // ---------- Écritures ----------
-// capitales et script : Andika (police dessinée pour l'apprentissage de la lecture) ; cursive : Playwrite FR Trad.
-// Référence cursive (Kiara, 2026-12-04) : modèle « Cursive Dumont maternelle » (legestedecriture.fr). Cette police est sous
-// licence payante qui interdit de l'héberger sur un serveur : on garde Playwrite FR Trad (OFL) et on applique ses règles :
-// en maternelle, les majuscules restent des capitales d'imprimerie (pas de majuscules cursives), apostrophe typographique,
-// guillemets français, aucun interlettrage (il casserait les liaisons).
+// capitales et script : Andika (police dessinée pour l'apprentissage de la lecture) ; cursive : Marelle Bâton.
+// Référence cursive (Kiara, 2026-12-04) : modèle « Cursive Dumont maternelle » (legestedecriture.fr), police payante qu'on ne
+// peut pas héberger. On utilise Marelle (DNE, SIL OFL 1.1, fonts/LICENSE-Marelle.txt), même modèle scolaire, liaisons par
+// variantes contextuelles, proportions Seyès (hampes à 3 interlignes, t et d à 2, jambages à 2). En maternelle, comme Dumont
+// maternelle : majuscules bâton (Marelle Bâton). Apostrophe typographique, guillemets français, aucun interlettrage.
 // corps = hauteur des majuscules (capitales) ou des minuscules sans hampe (script, cursive), en mm.
-const POLICE = { capitales: "'Andika','Nunito',sans-serif", script: "'Andika','Nunito',sans-serif", cursive: "'Playwrite FR Trad',cursive" };
+const POLICE = { capitales: "'Andika','Nunito',sans-serif", script: "'Andika','Nunito',sans-serif", cursive: "'Marelle Baton',cursive" };
 // Métriques mesurées des polices, en em (Chromium, canvas measureText) : x = hauteur de référence (capitale ou minuscule sans hampe),
-// haut = plus haut tracé (capitale accentuée), bas = plus bas jambage. La cursive prend le x mesuré au chargement (xr).
-const METRIQUE = { capitales: { x: 0.72, haut: 1.0, bas: 0.1 }, script: { x: 0.5, haut: 1.0, bas: 0.24 }, cursive: { x: 0.52, haut: 1.69, bas: 0.93 } };
-// Capitale d'imprimerie dans un texte cursif : Andika, à la hauteur des hampes de la cursive (1,43 em / 0,72 em de capitale Andika).
-const MAJ_CUR = 1.43 / 0.72, MAJ = /\p{Lu}/u;
+// haut = plus haut tracé (hampes 1,45 ; capitale bâton accentuée 1,30), bas = plus bas jambage. La cursive prend le x mesuré au chargement (xr).
+const METRIQUE = { capitales: { x: 0.72, haut: 1.0, bas: 0.1 }, script: { x: 0.5, haut: 1.0, bas: 0.24 }, cursive: { x: 0.49, haut: 1.46, bas: 0.97 } };
 const LETTRE_ACCENT = /[ÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŸ]/;
 const xDe = (e, xr) => (e === "cursive" ? xr || METRIQUE.cursive.x : METRIQUE[e].x);
 // Typographie du modèle Dumont : apostrophe typographique, guillemets français.
@@ -39,20 +37,12 @@ const xDe = (e, xr) => (e === "cursive" ? xr || METRIQUE.cursive.x : METRIQUE[e]
 export const typoCursive = (t) => String(t).replace(/'/g, "’").replace(/"([^"]*)"/g, "« $1 »")
   .replace(/([\d)]\s*)([-*])(?=\s*[\d(])/g, (m, a, op) => a + (op === "-" ? "−" : "×"));
 const enGraphie = (t, e) => (e === "capitales" ? String(t).toLocaleUpperCase("fr-FR") : e === "cursive" ? typoCursive(t) : String(t));
-// Découpe un texte cursif en morceaux [texte, majuscule ?] : chaque majuscule est une capitale d'imprimerie.
-const morceaux = (t) => (String(t).match(/\p{Lu}|[^\p{Lu}]+/gu) ?? []).map((m) => [m, MAJ.test(m)]);
 const taillePolice = (e, corps, xr) => corps / xDe(e, xr);
 // Zone d'une ligne, en multiples du corps : au-dessus et au-dessous de la ligne de base (marge de 0,12 corps).
-// Cursive : une capitale d'imprimerie accentuée (É) monte plus haut que les hampes (1,0 em Andika × MAJ_CUR) ; textes = ceux qui seront écrits.
-const zoneLigne = (e, xr, textes = []) => {
-  const m = METRIQUE[e], x = xDe(e, xr);
-  const haut = e === "cursive" && textes.some((t) => LETTRE_ACCENT.test(t)) ? Math.max(m.haut, 1.0 * MAJ_CUR) : m.haut;
-  return { haut: haut / x + 0.12, bas: m.bas / x + 0.12 };
-};
+const zoneLigne = (e, xr) => { const m = METRIQUE[e], x = xDe(e, xr); return { haut: m.haut / x + 0.12, bas: m.bas / x + 0.12 }; };
 // Largeur d'un texte en em, mesurée sur la vraie police (les polices sont chargées avant le rendu).
 let ctxMesure = null;
 function largeurEm(texte, e) {
-  if (e === "cursive" && MAJ.test(texte)) return morceaux(texte).reduce((a, [m, maj]) => a + (maj ? largeurEm(m, "script") * MAJ_CUR : largeurEm(m, e)), 0);
   try {
     ctxMesure ??= document.createElement("canvas").getContext("2d");
     ctxMesure.font = `${e === "capitales" ? 700 : 400} 100px ${POLICE[e]}`;
@@ -62,16 +52,12 @@ function largeurEm(texte, e) {
 const ECRITURES = [["capitales", "Capitales"], ["script", "Script"], ["cursive", "Cursive"]];
 const NOM_ECR = { capitales: "capitales", script: "script", cursive: "cursive" };
 // Texte HTML dans une écriture (étiquettes, cartes) : taille en pt.
-// Texte cursif : majuscules en capitales d'imprimerie (HTML : span .mt-maj, SVG : tspan).
-const cursiveHTML = (t, esc) => morceaux(t).map(([m, maj]) => (maj ? `<span class="mt-maj">${esc(m)}</span>` : esc(m))).join("");
-const cursiveSVG = (t, esc, fs) => morceaux(t).map(([m, maj]) => (maj ? `<tspan font-family="${POLICE.script}" font-size="${(fs * MAJ_CUR).toFixed(2)}">${esc(m)}</tspan>` : `<tspan>${esc(m)}</tspan>`)).join("");
-// Une capitale seule en cursive (lettres à découper) : la capitale d'imprimerie en script, au plus 26 pt comme les cases en capitales.
-const txt = (t, e, pt, esc, cls = "") => (e === "cursive" && /^\p{Lu}$/u.test(t) ? txt(t, "script", Math.min(26, pt * MAJ_CUR), esc, cls) : `<span class="mt-ecr ${e} ${cls}${e === "cursive" && LETTRE_ACCENT.test(t) ? " acc" : ""}" style="font-size:${pt}pt">${e === "cursive" ? cursiveHTML(enGraphie(t, e), esc) : esc(enGraphie(t, e))}</span>`);
+const txt = (t, e, pt, esc, cls = "") => `<span class="mt-ecr ${e} ${cls}" style="font-size:${pt}pt">${esc(enGraphie(t, e))}</span>`;
 
 // Une ligne d'écriture en SVG, avec ses lignes guides. ton : "modele" (foncé), "repasser" (gris clair), "vide" (lignes seules).
 // La zone contient les hampes, les accents des capitales et les jambages ; guides cursive à 1, 2 et 3 corps (comme le Seyès).
 function ligneSVG(texte, e, { corps, xr, ton = "modele", W = 182, esc }) {
-  const caps = e === "capitales", z = zoneLigne(e, xr, [texte ?? ""]);
+  const caps = e === "capitales", z = zoneLigne(e, xr);
   const haut = corps * z.haut, bas = corps * z.bas, H = haut + bas;
   let s = `<svg class="mt-ligne" viewBox="0 0 ${W} ${H.toFixed(2)}" width="${W}mm" height="${H.toFixed(2)}mm">`;
   const y0 = haut, ligne = (y, c, w, d = "") => `<line x1="0" x2="${W}" y1="${y.toFixed(2)}" y2="${y.toFixed(2)}" stroke="${c}" stroke-width="${w}"${d}/>`;
@@ -81,7 +67,7 @@ function ligneSVG(texte, e, { corps, xr, ton = "modele", W = 182, esc }) {
   if (ton !== "vide" && texte) {
     const fill = ton === "modele" ? "#2b2b55" : "#c3c7de";
     const fs = taillePolice(e, corps, xr), t = enGraphie(texte, e);
-    s += `<text x="4" y="${y0.toFixed(2)}" font-family="${POLICE[e]}" font-size="${fs.toFixed(2)}" fill="${fill}"${caps ? ' letter-spacing="1.5"' : ""}>${e === "cursive" ? cursiveSVG(t, esc, fs) : esc(t)}</text>`;
+    s += `<text x="4" y="${y0.toFixed(2)}" font-family="${POLICE[e]}" font-size="${fs.toFixed(2)}" fill="${fill}"${caps ? ' letter-spacing="1.5"' : ""}>${esc(t)}</text>`;
   }
   return s + "</svg>";
 }
@@ -208,7 +194,7 @@ export const GEN_MAT = [
       const mobMax = p.mobiles ? Math.max(...noms.map(rangeesMobiles)) : 0;
       // Hauteur d'un cadre : page utile 273 mm, écart 4 mm, en-tête, bordure et padding 15,5 mm, rangées de lettres 17,3 mm + 2 mm.
       const hauteurBloc = (273 - 4 * (n - 1)) / n - (mobMax ? mobMax * 17.3 + 2 : 0) - 15.5;
-      const z = zoneLigne(e, xRatio, noms), facteur = cases ? 1.5 : z.haut + z.bas;
+      const z = zoneLigne(e, xRatio), facteur = cases ? 1.5 : z.haut + z.bas;
       const place = hauteurBloc - 1.5 * (nbL - 1) - (cases ? nbL + 1.5 : 0);
       const corpsMax = Math.max(1.5, Math.min(e === "capitales" ? 26 : 13, place / (nbL * facteur)));
       const bloc = (nom) => {

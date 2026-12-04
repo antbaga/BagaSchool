@@ -57,7 +57,7 @@ const POLICES = [
   ["Fredoka", "Fredoka (ronde)"],
   ["Quicksand", "Quicksand (fine et ronde)"],
   ["Lato", "Lato (sobre)"],
-  ["Playwrite FR Trad", "Cursive (Playwrite FR)"],
+  ["Marelle", "Cursive (Marelle)"],
   ["Arial", "Arial (système)"],
   ["Verdana", "Verdana (système, large)"],
 ];
