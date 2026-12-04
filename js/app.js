@@ -58,7 +58,7 @@ import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.j
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.104";
+export const VERSION = "0.105";
 
 // ---------- état ----------
 let state = {};
@@ -1031,7 +1031,7 @@ function viewProgList() {
     };
   });
 }
-// ---------- Progressions : accès direct, semaine par semaine, toutes programmations confondues (v0.104) ----------
+// ---------- Progressions : accès direct, semaine par semaine, toutes programmations confondues (v0.105) ----------
 let progsLundi = null; // semaine affichée (lundi ISO)
 function viewProgressions() {
   const today = isoLocal(new Date());

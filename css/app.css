@@ -2185,7 +2185,7 @@ p.aide-outil{font-size:13px;color:var(--muted);text-align:center;margin:6px 0 0}
 .pi-manque{border-color:#e0a03c!important;background:#fff6e6}
 .pi-warn{color:#a36a10}
 @media (max-width:700px){.pi-l{grid-template-columns:auto 1fr 1fr}.pi-l .pi-txt{grid-column:2/-1}}
-/* Progressions : accès direct (v0.104) */
+/* Progressions : accès direct (v0.105) */
 .pgs-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;margin:8px 0 14px}
 .pgs-carte{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--c);border-radius:14px;padding:10px 12px}
 .pgs-h{display:flex;align-items:center;gap:6px}
