@@ -49,7 +49,7 @@ import { lancerVisite } from "./visite.js";
 import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.js";
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 
-export const VERSION = "0.77.1";
+export const VERSION = "0.78";
 
 // ---------- état ----------
 let state = {};
@@ -321,15 +321,14 @@ function viewEdt() {
   app.innerHTML = `
     <div class="edt-choix">
       <div class="seg wrap" role="tablist" aria-label="Mes emplois du temps">${liste.map((e) => `<button type="button" data-edtvu="${e.id}" class="${e.id === vu.id ? "on" : ""}">${esc(e.nom)}${liste.length > 1 && e.id === actif.id ? ` <span class="edt-encours" title="C'est lui qui remplit ta journée et ton cahier journal">utilisé</span>` : ""}</button>`).join("")}</div>
-      <span class="colle"><button type="button" class="ghost small" id="edtReg">${picto("settings")} ${nivTxt ? `${esc(nivTxt)} · ` : ""}Nom et niveaux</button>
-      <button type="button" class="ghost small" id="edtNew">+ Autre emploi du temps</button></span>
+      <span class="colle"><button type="button" class="ghost small" id="edtReg" title="Nom et niveaux" aria-label="Nom et niveaux">${picto("settings")} ${nivTxt ? `${esc(nivTxt)}<span class="pc-seul"> · </span>` : ""}<span class="pc-seul">Nom et niveaux</span></button>
+      <button type="button" class="ghost small" id="edtNew" title="Autre emploi du temps">${picto("plus")} Autre<span class="pc-seul"> emploi du temps</span></button></span>
     </div>
     ${liste.length > 1 && vu.id !== actif.id ? `<div class="banner-soft edt-autre">${picto("info")} Ta journée et ton cahier journal suivent « ${esc(actif.nom)} ». <button type="button" class="primary small" id="edtUse">Utiliser celui-ci</button></div>` : ""}
     <p class="intro">Ton emploi du temps type, valable toute l'année : place chaque moment une seule fois${mat ? " (un créneau peut être créé pour plusieurs jours d'un coup)" : ""}. Il remplit chaque jour du <a href="#/journal">cahier journal</a>. Pour un jour particulier (sortie, piscine…), modifie les horaires directement dans le cahier journal.${multi ? " Classe à plusieurs niveaux : indique le niveau d'un créneau pour faire deux activités en parallèle." : ""}</p>
-    <div class="toolbar">
-      <div class="days-pick">${JOURS.map((d) => `<label><input type="checkbox" value="${d}" ${days.includes(d) ? "checked" : ""}> ${d.slice(0, 3)}</label>`).join("")}</div>
-      <button class="primary" id="edtAuto">${picto("sparkles")} Générer un emploi du temps</button>
-      <button class="ghost" id="edtImp">${picto("printer")} Imprimer ou PDF</button>
+    <div class="toolbar edt-barre">
+      <div class="days-pick colle" role="group" aria-label="Jours de classe">${JOURS.map((d) => `<label title="${d}"><input type="checkbox" value="${d}" ${days.includes(d) ? "checked" : ""}> ${d.slice(0, 3)}</label>`).join("")}</div>
+      <span class="colle plein-tel"><button class="primary" id="edtAuto">${picto("sparkles")} Générer<span class="pc-seul"> un emploi du temps</span></button><button class="ghost" id="edtImp">${picto("printer")} Imprimer<span class="pc-seul"> ou PDF</span></button></span>
     </div>
     ${!mesSlots.length && !mat ? `<div class="banner-soft edt-modeles">${picto("sparkles")} Pas encore de créneau. Donne tes matières et leur temps par semaine : l'app te propose des emplois du temps. <button type="button" class="primary small" id="edtAuto2">Générer un emploi du temps</button></div>` : ""}
     ${!mesSlots.length && mat ? `<div class="banner-soft edt-modeles">${picto("sparkles")} Pars d'une journée type de maternelle, puis adapte-la : ${NIVEAUX_MAT.map((n) => `<button type="button" class="pill" data-modele="${n}">Modèle ${n}</button>`).join("")}</div>` : ""}
@@ -974,7 +973,7 @@ function semainesPeriode(annee, pi) {
 const progTabs = (p, vue) => `<div class="seg prog-tabs"><a href="#/programmations/${p.id}" class="btn ${vue === "annee" ? "on" : ""}">${picto("clipboard-list")} Programmation <span class="hint">l'année</span></a><a href="#/programmations/${p.id}/progression" class="btn ${vue === "semaines" ? "on" : ""}">${picto("calendar-days")} Progression <span class="hint">semaine par semaine</span></a></div>`;
 const progHead = (p) => `<div class="toolbar no-print"><a href="#/programmations" class="ghost btn">← Programmations</a>
       <span class="grow"><strong>${esc(p.discipline)}</strong> · ${esc(p.niveau)} · ${esc(p.annee)}</span>
-      <span class="colle"><button class="ghost" id="dupp">Dupliquer</button><button class="ghost" id="printp">${picto("printer")} Imprimer ou PDF</button></span><button class="danger" id="delp">Supprimer</button></div>
+      <span class="colle"><button class="ghost" id="dupp">Dupliquer</button><button class="ghost" id="printp">${picto("printer")} Imprimer<span class="pc-seul"> ou PDF</span></button></span><button class="danger" id="delp" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}<span class="pc-seul"> Supprimer</span></button></div>
     <h2 class="print-only prog-print-t">${esc(p.discipline)} · ${esc(p.niveau)} · ${esc(p.annee)}</h2>`;
 function progActionsCommunes(p, e) {
   if (e.target.id === "dupp") { dupliquerProgrammation(p); return true; }
@@ -1549,8 +1548,8 @@ function viewFiches() {
   };
   const draw = () => {
     if (V.vue === "modeles") return drawModeles();
-    $("#fz").innerHTML = `<div class="toolbar ffiltres"><input type="search" id="q" placeholder="Rechercher une fiche…" class="grow" value="${esc(V.q)}">
-      <label class="inline">Ranger par <select id="tri">${[["periode", "période"], ["matiere", "matière et domaine"], ["sequence", "séquence"]].map(([v, l]) => `<option value="${v}" ${tri() === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    $("#fz").innerHTML = `<div class="barre ffiltres" role="search"><input type="search" id="q" placeholder="Rechercher une fiche…" aria-label="Rechercher une fiche" value="${esc(V.q)}">
+      <select id="tri" aria-label="Ranger par" title="Ranger par">${[["periode", "Par période"], ["matiere", "Par matière"], ["sequence", "Par séquence"]].map(([v, l]) => `<option value="${v}" ${tri() === v ? "selected" : ""}>${l}</option>`).join("")}</select>
       ${annees.length > 1 ? `<select id="an" aria-label="Année scolaire"><option value="">Toutes les années</option>${annees.map((a) => `<option ${a === V.annee ? "selected" : ""}>${a}</option>`).join("")}</select>` : ""}</div>
       <div id="l"></div>`;
     $("#q").oninput = (e) => { V.q = e.target.value; drawFiches(); };
@@ -1628,7 +1627,7 @@ function viewFiche(id) {
     const ancien = ["criteresReussite", "criteresRealisation", "differenciation"].filter((c) => f[c]?.trim());
     app.innerHTML = `
       <div class="toolbar no-print"><a href="#/fiches" class="ghost btn">← ${modele ? "Modèles" : "Fiches"}</a><span class="grow hint">${modele ? "" + picto("star") + " Modèle · " : ""}Enregistrement automatique</span>
-        ${modele ? `<button class="primary" id="use">Utiliser ce modèle</button>` : ""}<span class="colle">${modele ? "" : `<button class="ghost" id="dup">Dupliquer</button><button class="ghost" id="mod">${picto("star")} Enregistrer comme modèle</button>`}<button class="ghost" id="imp">${picto("printer")} Imprimer ou PDF</button></span><button class="danger" id="del">Supprimer</button></div>
+        ${modele ? `<button class="primary" id="use">Utiliser ce modèle</button>` : ""}<span class="colle">${modele ? "" : `<button class="ghost" id="dup">Dupliquer</button><button class="ghost" id="mod" title="Enregistrer comme modèle">${picto("star")} <span class="pc-seul">Enregistrer comme modèle</span><span class="tel-seul">Modèle</span></button>`}<button class="ghost" id="imp">${picto("printer")} Imprimer<span class="pc-seul"> ou PDF</span></button></span><button class="danger" id="del" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}<span class="pc-seul"> Supprimer</span></button></div>
       ${!modele && an !== anneeScolaire() ? `<p class="notice no-print">Fiche de l'année ${esc(an)}. <button class="ghost small" id="reuse">${picto("recycle")} La réutiliser cette année</button> <span class="hint">(copie sans la date ni le bilan)</span></p>` : ""}
       <form class="sheet fiche no-print" id="f" autocomplete="off" style="--dc:${discCoul(f.discipline)}">
         <input class="title-input" name="titre" value="${esc(f.titre)}" aria-label="Titre de la séance" placeholder="Titre de la séance">
@@ -1894,7 +1893,7 @@ function imprimerDocument(cfg) {
   });
 }
 // Bouton commun : <button data-imprimer="suivi" data-arg="…">, la fonction est dans IMPRESSIONS (plus bas).
-const boutonImprimer = (quoi, arg = "", label = "Imprimer ou PDF") => `<button type="button" class="ghost no-print" data-imprimer="${quoi}" data-arg="${esc(arg)}">${picto("printer")} ${label}</button>`;
+const boutonImprimer = (quoi, arg = "", label = `Imprimer<span class="pc-seul"> ou PDF</span>`) => `<button type="button" class="ghost no-print" data-imprimer="${quoi}" data-arg="${esc(arg)}">${picto("printer")} ${label}</button>`;
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-imprimer]"); if (b) IMPRESSIONS[b.dataset.imprimer]?.(b.dataset.arg); });
 const IMPRESSIONS = {
   suivi: (d) => imprimerSuivi(d),
@@ -2008,7 +2007,7 @@ function viewEval(id, tab = "prep") {
     app.innerHTML = `
       <div class="toolbar no-print"><a href="#/evaluations" class="ghost btn">← Évaluations</a>
         <div class="tabs grow"><button class="${tab === "prep" ? "on" : ""}" data-tab="prep">1. Compétences</button><button class="${tab === "res" ? "on" : ""}" data-tab="res">2. Saisir les résultats</button></div>
-        ${boutonImprimer("eval", `${ev.id}:${tab}`)}<button class="danger" id="del">Supprimer</button></div>
+        ${boutonImprimer("eval", `${ev.id}:${tab}`)}<button class="danger" id="del" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}<span class="pc-seul"> Supprimer</span></button></div>
       ${tab === "prep" ? `
       <form class="sheet" id="f">
         <input class="title-input" name="titre" value="${esc(ev.titre)}" aria-label="Titre">
@@ -2118,21 +2117,26 @@ function viewClasse() {
       <button type="button" class="ghost small" id="clAdd" title="Ajouter une classe" aria-label="Ajouter une classe">${picto("plus")}<span class="lbl">Ajouter une classe</span></button></span>
     </div>
     <p class="intro">Prénoms seulement, évite les noms de famille. La liste reste sur cet appareil.</p>
-    <form id="f" class="row pupils-add"><textarea name="noms" rows="2" placeholder="Un ou plusieurs prénoms (un par ligne)" class="grow"></textarea><button class="primary">Ajouter${plusieurs ? ` à ${esc(cl.nom)}` : ""}</button></form>
-    ${els.length > 1 ? `<label class="pupils-search">${picto("search")}<input type="search" id="clCherche" placeholder="Rechercher un élève" aria-label="Rechercher un élève" autocomplete="off"></label>` : ""}
+    <div class="barre" role="search">${els.length ? `<input type="search" id="clCherche" placeholder="Rechercher un élève" aria-label="Rechercher un élève" autocomplete="off">` : ""}<button type="button" class="primary" id="clAjout">${picto("plus")} Ajouter</button></div>
     <ul class="pupils">${els.map((e) => `<li data-nom="${esc(e.prenom.toLowerCase())}"><input data-el="${e.id}" value="${esc(e.prenom)}" aria-label="Prénom">
       ${plusieurs ? `<select data-dep="${e.id}" aria-label="Changer de classe" title="Changer de classe"><option value="">Déplacer</option>${liste.filter((c) => c.id !== cl.id).map((c) => `<option value="${c.id}">Vers ${esc(c.nom)}</option>`).join("")}</select>` : ""}
       <a class="btn ghost small" href="#/classe/${e.id}">${picto("chart-column")} Suivi</a>
       <button type="button" class="ghost small pupil-rm" data-rm="${e.id}" aria-label="Retirer ${esc(e.prenom)}" title="Retirer">${picto("x")}</button></li>`).join("")}</ul>
     <p class="hint" id="clVide" hidden>Aucun élève ne correspond.</p>
-    ${els.length ? `<p class="hint">${els.length} élève${els.length > 1 ? "s" : ""}</p>` : vide(ico("sec-eleves"), "Tape les prénoms de tes élèves ci-dessus. Ils servent à l'appel, au tirage au sort et aux évaluations.")}`;
-  $("#f").onsubmit = (e) => {
-    e.preventDefault();
-    const noms = e.target.noms.value.split(/\n|,/).map((s) => s.trim()).filter(Boolean);
-    // La classe implicite n'est notée sur l'élève que si une liste de classes existe.
-    const classe = state.reglages.classes?.length ? cl.id : undefined;
-    state.eleves.push(...noms.map((prenom) => ({ id: uid(), prenom, ...(classe ? { classe } : {}) }))); save("eleves"); viewClasse();
-  };
+    ${els.length ? `<p class="hint">${els.length} élève${els.length > 1 ? "s" : ""}</p>` : vide(ico("sec-eleves"), "Ajoute les prénoms de tes élèves avec le bouton Ajouter. Ils servent à l'appel, au tirage au sort et aux évaluations.")}`;
+  const ajouter = () => openModal(`<form id="fe"><h2>Ajouter des élèves${plusieurs ? ` à ${esc(cl.nom)}` : ""}</h2>
+    <label>Prénoms, un par ligne<textarea name="noms" rows="6" required placeholder="Léa&#10;Noah&#10;Inès"></textarea></label>
+    <p class="hint">Prénoms seulement. Tu peux coller une liste entière.</p>
+    <div class="actions"><span class="grow"></span><button type="button" class="ghost" data-close>Annuler</button><button class="primary">Ajouter</button></div></form>`, (m) => {
+    $("#fe", m).onsubmit = (e) => {
+      e.preventDefault();
+      const noms = e.target.noms.value.split(/\n|,/).map((s) => s.trim()).filter(Boolean);
+      if (!noms.length) return;
+      // La classe implicite n'est notée sur l'élève que si une liste de classes existe.
+      const classe = state.reglages.classes?.length ? cl.id : undefined;
+      state.eleves.push(...noms.map((prenom) => ({ id: uid(), prenom, ...(classe ? { classe } : {}) }))); save("eleves"); closeModal(true); viewClasse();
+    };
+  });
   const filtrer = () => {
     const q = $("#clCherche")?.value.trim().toLowerCase() ?? "";
     let n = 0;
@@ -2151,6 +2155,7 @@ function viewClasse() {
   app.onclick = (e) => {
     const t = e.target.closest("button"); if (!t) return;
     if (t.dataset.classe) return choisirClasse(t.dataset.classe);
+    if (t.id === "clAjout") return ajouter();
     if (t.dataset.rm) { const el = state.eleves.find((x) => x.id === t.dataset.rm); if (el && confirm(`Retirer ${el.prenom} ?`)) { state.eleves = state.eleves.filter((x) => x !== el); save("eleves"); viewClasse(); } return; }
     if (t.id === "clAdd") return nommerClasse(null);
     if (t.id === "clRen") return nommerClasse(cl);
@@ -2190,12 +2195,11 @@ function viewCompetences() {
       Le référentiel est <b>incomplet</b> : les objectifs que l'application n'a pas pu lire en entier ont été laissés de côté plutôt que réécrits.
       <ul class="src-list">${parSource.map((s) => `<li><a href="${s.url}" target="_blank" rel="noopener">${esc(s.label)}</a> · ${s.n} objectifs${s.couverture ? `<br><span class="hint">${esc(s.couverture)}</span>` : ""}</li>`).join("")}</ul>
       <span class="hint">Textes non encore vérifiés contre le Bulletin officiel. Pour le cycle 1, seuls les titres officiels des domaines et de leurs parties sont là. Rien encore pour les autres disciplines : ajoute-les avec le bouton ci-dessous.</span></div>
-    <div class="toolbar"><button class="primary" id="addc">+ Ajouter des compétences</button><span class="grow"></span>${perso.length ? `<span class="hint">${perso.length} ajoutée(s) par toi</span>` : ""}</div>
-    <div class="row">
-      <input type="search" id="q" placeholder="Rechercher…">
-      <select id="fn"><option value="">Tous niveaux</option>${opts(NIVEAUX.filter((n) => ALL_COMP.some((c) => c.niveau === n)), "", null)}</select>
-      <select id="fd"><option value="">Toutes disciplines</option>${opts(disciplinesPour().filter((d) => ALL_COMP.some((c) => c.discipline === d)), "", null)}</select>
+    <div class="barres">
+      <div class="barre" role="search"><input type="search" id="q" placeholder="Rechercher…" aria-label="Rechercher une compétence"><button class="primary" id="addc">${picto("plus")} Ajouter<span class="pc-seul"> des compétences</span></button></div>
+      <div class="barre"><select id="fn" aria-label="Niveau"><option value="">Tous niveaux</option>${opts(NIVEAUX.filter((n) => ALL_COMP.some((c) => c.niveau === n)), "", null)}</select><select id="fd" aria-label="Discipline"><option value="">Toutes disciplines</option>${opts(disciplinesPour().filter((d) => ALL_COMP.some((c) => c.discipline === d)), "", null)}</select></div>
     </div>
+    ${perso.length ? `<p class="hint">${perso.length} ajoutée(s) par toi</p>` : ""}
     <div id="l"></div>`;
   const draw = () => {
     const q = $("#q").value.toLowerCase(), n = $("#fn").value, d = $("#fd").value;
@@ -2237,14 +2241,14 @@ async function viewReglages() {
       <h2>Sauvegarde et transfert</h2>
       <p>Tes données (élèves, préparations, réglages) restent <strong>sur cet appareil</strong>, dans ce navigateur. Elles ne sont pas envoyées sur internet, même avec un compte. Pour ne rien perdre, exporte régulièrement un fichier.</p>
       <p class="hint">Stockage protégé par le navigateur : ${persisted ? "oui" : "non (le navigateur peut effacer les données s'il manque de place)"}.</p>
-      <div class="colle"><button class="primary" id="exp">${picto("download")} Exporter mes données</button>${navigator.canShare ? `<button class="ghost" id="bshare">${picto("share")} Envoyer</button>` : ""}<label class="btn ghost">${picto("upload")} Importer un fichier<input type="file" id="imp" accept="application/json,.json" hidden></label></div>
+      <div class="colle plein-tel"><button class="primary" id="exp">${picto("download")} Exporter<span class="pc-seul"> mes données</span></button>${navigator.canShare ? `<button class="ghost" id="bshare">${picto("share")} Envoyer</button>` : ""}<label class="btn ghost">${picto("upload")} Importer<span class="pc-seul"> un fichier</span><input type="file" id="imp" accept="application/json,.json" hidden></label></div>
       <p class="hint">Dernier export : ${state.reglages._lastBackup ? dateLongue(state.reglages._lastBackup) : "jamais"}. Le fichier contient aussi tes élèves et leurs fiches (difficultés, bilans) : garde-le en lieu sûr et ne le partage pas. Les fichiers de « Mes documents » n'y sont pas.</p>
       ${avantImport?.date ? `<p class="hint">Import du ${dateLongue(avantImport.date)}. <button class="link" id="impAnnul">${picto("rotate-ccw")} Revenir aux données d'avant cet import</button></p>` : ""}
       <h3>Passer d'un appareil à l'autre</h3>
       <ol class="etapes-transfert">
-        <li>Sur l'appareil qui a tes données à jour : <b>Exporter mes données</b>${navigator.canShare ? " (ou <b>Envoyer</b>, pour l'envoyer par mail, Drive, AirDrop…)" : ""}.</li>
+        <li>Sur l'appareil qui a tes données à jour : <b>Exporter</b>${navigator.canShare ? " (ou <b>Envoyer</b>, pour l'envoyer par mail, Drive, AirDrop…)" : ""}.</li>
         <li>Fais passer le fichier sur l'autre appareil : mail, Drive, clé USB…</li>
-        <li>Sur l'autre appareil : Moi › Réglages › <b>Importer un fichier</b>, puis choisis de remplacer ou d'ajouter.</li>
+        <li>Sur l'autre appareil : Moi › Réglages › <b>Importer</b>, puis choisis de remplacer ou d'ajouter.</li>
       </ol>
       <p class="hint">Solution provisoire pendant le développement : les changements ne passent pas tout seuls d'un appareil à l'autre. Refais un export à chaque fois que tu changes d'appareil.</p>
       <h3>Sauvegarde automatique</h3>
@@ -4518,8 +4522,7 @@ function viewDevoirs(dateISO) {
         <a class="round-btn ghost" href="#/devoirs/${addDays(lundi, -7)}" aria-label="Semaine précédente">‹</a>
         <b>Semaine du ${fmtCourt(lundi)}</b>
         <a class="round-btn ghost" href="#/devoirs/${addDays(lundi, 7)}" aria-label="Semaine suivante">›</a>
-        <span class="grow"></span>${boutonImprimer("devoirs", lundi)}
-        <button class="primary" id="proj">${picto("tv")} Afficher au tableau</button>
+        <span class="grow"></span><span class="colle">${boutonImprimer("devoirs", lundi)}<button class="primary" id="proj">${picto("tv")} Afficher au tableau</button></span>
       </div>
       <p class="hint no-print">Les devoirs sont rangés par jour où ils sont à faire. Tu peux aussi les saisir depuis le cahier journal.</p>
       <div class="dv-week">${dates.map((x) => `<section class="sheet dv-day ${x === today ? "now" : ""}"><h3>Pour le ${capit(fmtLong(x))}</h3>${statutJour(x) ? `<p class="hint">${esc(statutJour(x).nom)}</p>` : devoirsEditeur(x)}</section>`).join("")}</div>`;
@@ -4636,7 +4639,7 @@ function viewApcList() {
   const nom = (id) => state.eleves.find((e) => e.id === id)?.prenom;
   app.innerHTML = `
     <p class="intro no-print">Note chaque séance d'APC : le jour, les élèves présents, l'objectif, la compétence travaillée et les supports utilisés.</p>
-    <div class="toolbar no-print"><span class="colle"><button class="primary" id="add">+ Nouvelle séance</button>${state.evaluations.some((e) => e.items.length) ? `<button class="primary" id="gbOuvrir">${picto("sparkles")} Proposer des groupes de besoin</button>` : ""}</span><span class="grow"></span><span class="hint">${liste.length} séance(s) · ${minutesTxt(total)} au total</span>${liste.length ? boutonImprimer("apcListe") : ""}</div>
+    <div class="toolbar no-print"><span class="colle plein-tel"><button class="primary" id="add">+ Nouvelle séance</button>${state.evaluations.some((e) => e.items.length) ? `<button class="primary" id="gbOuvrir">${picto("sparkles")} <span class="pc-seul">Proposer des groupes</span><span class="tel-seul">Groupes</span> de besoin</button>` : ""}</span><span class="grow"></span><span class="hint">${liste.length} séance(s) · ${minutesTxt(total)} au total</span>${liste.length ? boutonImprimer("apcListe") : ""}</div>
     <div class="list">${liste.map((a) => `
       <a class="item" href="#/apc/${a.id}"><strong>${a.date ? capit(fmtLong(a.date)) : "Date à préciser"} <span class="hint">· ${minutesTxt(+a.duree || 0)}</span></strong>
       <span>${esc(a.objectif || "Objectif à préciser")}</span>
@@ -4662,7 +4665,7 @@ function viewApc(id) {
       return `<li class="apc-sup"><a class="apc-vig" href="#/ressources/${f.id}">${vig}</a><a href="#/ressources/${f.id}">${esc(f.nom)}</a><button class="ghost small no-print" data-rms="${i}" aria-label="Retirer">×</button></li>`;
     };
     app.innerHTML = `
-      <div class="toolbar no-print"><a href="#/apc" class="ghost btn">← Séances d'APC</a><span class="grow"></span>${boutonImprimer("apc", a.id)}<button class="danger" id="del">Supprimer</button></div>
+      <div class="toolbar no-print"><a href="#/apc" class="ghost btn">← Séances d'APC</a><span class="grow"></span>${boutonImprimer("apc", a.id)}<button class="danger" id="del" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}<span class="pc-seul"> Supprimer</span></button></div>
       <div class="sheet apc" id="apcDrop">
         <h2>APC <span class="hint">${a.date ? capit(fmtLong(a.date)) : ""}</span></h2>
         ${a.source ? (() => { const ev = state.evaluations.find((x) => x.id === a.source); return ev ? `<p class="hint no-print">${picto("users")} Groupe proposé d'après l'évaluation <a href="#/evaluations/${ev.id}">« ${esc(ev.titre)} »</a>.</p>` : ""; })() : ""}
