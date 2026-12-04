@@ -1,6 +1,6 @@
 // Géographie de la France : relief (« la carte verte »), départements, fleuves.
 // Toutes les cartes partagent la projection de js/data/geo.js : X = (lon + 5,5) × cos(46,5°) × 100, Y = (51,5 − lat) × 100.
-import { NIVEAUX, esc, shuffle, niveauxHTML, niveauMemo, bravo, dragEtiquettes, clicApresDrag, zoomSVG } from "./kit.js";
+import { NIVEAUX, esc, shuffle, niveauxHTML, niveauMemo, bravo, dragEtiquettes, clicApresDrag, zoomSVG, cadreFiche, libre } from "./kit.js";
 import { DEPTS, REGIONS18, CADRES_DOM, TRAITS_REGIONS } from "../data/decouvrir/geo-departements.js";
 import { ZONES, FRANCE, LACS, GRILLE } from "../data/decouvrir/geo-relief.js";
 import { TRACES_FLEUVES, VILLES, CADRE_GUYANE, GUYANE } from "../data/decouvrir/geo-fleuves.js";
@@ -11,6 +11,9 @@ const K = Math.cos((46.5 * Math.PI) / 180);
 const P = ([lon, lat]) => [(lon + 5.5) * K * 100, (51.5 - lat) * 100];
 const VB_FR = [0, 0, 1067.4, 1030];
 const IMG_RELIEF = "img/decouvrir/relief-france.webp";
+// bords de l'image de relief fondus dans la mer : en plein cadre, la carte continue au-delà de l'image (pas de rectangle)
+const FONDU = `<defs><filter id="gfFlou" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="16"/></filter>
+  <mask id="gfFondu" maskUnits="userSpaceOnUse" x="0" y="0" width="1067.4" height="1030"><rect x="28" y="28" width="1011.4" height="974" fill="#fff" filter="url(#gfFlou)"/></mask></defs>`;
 const nivOK = (niv, cur) => NIVEAUX.indexOf(niv) <= NIVEAUX.indexOf(cur);
 const f1 = (n) => n.toFixed(1);
 const Maj = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -89,20 +92,32 @@ const placerCarteHTML = (titre, aide) => `<h3>${titre}</h3><p class="gf-aide">${
   <div class="gf-msg" id="msg" aria-live="polite"></div>
   <div class="dk-banque gf-banque" id="banque"></div>`;
 
-// Squelette commun : barre d'outils, carte + fiche, source.
-function squelette(el, { modes, niv, dispo, options = "", vb, svg, sous = "", source }) {
-  el.innerHTML = `
+// Squelette commun : barre d'outils, carte + fiche.
+// Plein cadre (v0.86) : la carte remplit l'outil, barre, fiche, zoom et légende flottent dessus. Pas de source à l'écran.
+function squelette(el, { id, modes, niv, dispo, options = "", vb, svg, sous = "" }) {
+  el.innerHTML = `<div class="cadre gf-cadre">
     <div class="tool-top wrap gf-top">
       <div class="seg" role="group" aria-label="Mode">${modes.map(([id, l], i) => `<button data-mode="${id}" class="${i ? "" : "on"}">${l}</button>`).join("")}</div>
       ${niveauxHTML(dispo, niv)}
       ${options}
     </div>
     <div class="explore gf rc-board">
-      <div class="explore-main gf-main"><svg viewBox="${vb.join(" ")}" class="gf-map" id="mp" role="img">${svg}</svg>${sous}</div>
+      <div class="explore-main gf-main"><svg viewBox="${vb.join(" ")}" class="gf-map cadre-fond" id="mp" role="img">${svg}</svg>${sous}</div>
       <aside class="explore-card gf-card" id="card"></aside>
-    </div>
-    <p class="dk-source">${source}</p>`;
-  return el.querySelector("#mp");
+    </div></div>`;
+  const mp = el.querySelector("#mp");
+  const fin = cadreFiche(el, id, () => mp._zm?.maj());
+  const ro = new ResizeObserver(() => mp._zm?.maj()); ro.observe(el.querySelector(".gf-card")); ro.observe(el.querySelector(".gf-top"));
+  mp._finCadre = () => { fin(); ro.disconnect(); };
+  return mp;
+}
+// zoom de la carte, cadré dans la partie que la barre et la fiche ne couvrent pas
+function zoomCarte(el, mp, max) {
+  const zm = zoomSVG(mp, { max, libre: () => libre(mp) }); mp._zm = zm;
+  const main = el.querySelector(".gf-main"); main.insertAdjacentHTML("beforeend", zm.boutonsHTML); zm.lier(main);
+  const cleanup = zm.cleanup;
+  zm.cleanup = () => { cleanup(); mp._finCadre?.(); };
+  return zm;
 }
 const setOn = (el, attr, val) => el.querySelectorAll(`[data-${attr}]`).forEach((b) => b.classList.toggle("on", b.dataset[attr] === val));
 
@@ -134,16 +149,15 @@ function relief(el) {
   const q = { cible: null, ok: 0, n: 0, faux: null, juste: null, essais: 0 }, tire = tirage();
   const liste = () => RELIEF.filter((r) => nivOK(r.niv, niv.get()));
   const legende = `<details class="gf-legende" ${innerWidth < 700 ? "" : "open"}><summary>Altitude</summary>${[...LEGENDE].reverse().map(([, c], i) => `<span><i style="background:${c}"></i>${legCourte(7 - i)}</span>`).join("")}</details>`;
-  const mp = squelette(el, {
+  const mp = squelette(el, { id: "geo-relief",
     modes: [["explorer", "" + picto("search") + " Explorer"], ["placer", "" + picto("tag") + " Placer les noms"], ["quiz", "" + picto("circle-help") + " Quiz"]], niv: niv.get(), dispo: DISPO,
     options: `<label class="check"><input type="checkbox" id="gfFl"> Fleuves</label><label class="check"><input type="checkbox" id="gfNm"> Tous les noms</label>`,
     vb: VB_FR,
-    svg: `<image href="${IMG_RELIEF}" x="0" y="0" width="1067.4" height="1030" preserveAspectRatio="none"/>
+    svg: `${FONDU}<image href="${IMG_RELIEF}" x="0" y="0" width="1067.4" height="1030" preserveAspectRatio="none" mask="url(#gfFondu)"/>
       <path d="${FRANCE}" class="gf-france"/><g id="gZ"></g><g id="gFl"></g><g id="gS"></g><g id="gT"></g><g id="gC"></g>`,
     sous: legende,
-    source: "Relief : Mapzen Terrain Tiles / AWS (SRTM, ETOPO1…), mis en couleurs pour BagaSchool · Contour : IGN Admin Express (Licence Ouverte) · Fleuves et lacs : Natural Earth (domaine public). Zones des plaines et bassins : approximatives.",
   });
-  const zm = zoomSVG(mp, { max: 6 }); el.querySelector(".gf-main").insertAdjacentHTML("beforeend", zm.boutonsHTML); zm.lier(el.querySelector(".gf-main"));
+  const zm = zoomCarte(el, mp, 6);
   const stopEch = echelle(mp);
   const $ = (s) => el.querySelector(s);
 
@@ -268,21 +282,20 @@ function departements(el) {
   let zm = null, tm = null;
   const regOptions = Object.entries(REGIONS18).sort((a, b) => a[1][0].localeCompare(b[1][0], "fr")).map(([c, [n]]) => `<option value="${c}">${esc(n)}</option>`).join("");
   const VB = [-262, 0, 1330, 1030];
-  const mp = squelette(el, {
+  const mp = squelette(el, { id: "geo-departements",
     modes: [["explorer", "" + picto("search") + " Explorer"], ["quiz", "" + picto("circle-help") + " Quiz"], ["moi", "" + picto("star") + " Mon département"]], niv: niv.get(), dispo: DISPO,
     options: `<label class="gf-sel">Région <select id="gfReg"><option value="">Toute la France</option>${regOptions}</select></label><label class="check"><input type="checkbox" id="gfNum"> Numéros</label>`,
     vb: VB,
     svg: `${CADRES_DOM.map(([c, x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" class="gf-cadre"/><text x="${x + w / 2}" y="${y + 21}" class="gf-cadre-t">${esc(D[c].nom)}</text>`).join("")}
       <text x="-147" y="1027" class="gf-cadre-n">Outre-mer : pas à la même échelle</text>
       <g id="gD"></g><path d="${TRAITS_REGIONS}" class="gf-regtraits"/><g id="gN"></g>`,
-    source: "Tracés : IGN Admin Express (Licence Ouverte Etalab), via france-geojson, simplifiés. 96 départements métropolitains et 5 d'outre-mer.",
   });
   const $ = (s) => el.querySelector(s);
   const stopEch = echelle(mp);
   const dans = (c) => !filtre || D[c].reg === filtre;
   const pool = () => ORDRE_DEP.filter(dans);
   const majZoom = () => {
-    zm?.cleanup(); el.querySelector(".gf-main .dk-zoom")?.remove();
+    zm?.cleanupZoom(); el.querySelector(".gf-main .dk-zoom")?.remove();
     let v = VB;
     if (filtre) {
       let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
@@ -290,7 +303,8 @@ function departements(el) {
       const m = Math.max(x1 - x0, y1 - y0) * 0.08 + 12; v = [x0 - m, y0 - m, x1 - x0 + 2 * m, y1 - y0 + 2 * m];
     }
     mp.setAttribute("viewBox", v.map(f1).join(" "));
-    zm = zoomSVG(mp, { max: filtre ? 4 : 8 });
+    zm = zoomSVG(mp, { max: filtre ? 4 : 8, libre: () => libre(mp) }); mp._zm = zm; zm.cleanupZoom = zm.cleanup;
+    zm.cleanup = () => { zm.cleanupZoom(); mp._finCadre?.(); };
     $(".gf-main").insertAdjacentHTML("beforeend", zm.boutonsHTML); zm.lier($(".gf-main"));
   };
   const draw = () => {
@@ -434,19 +448,18 @@ function fleuves(el) {
   const liste = () => FLEUVES.filter((f) => nivOK(f.niv, niv.get()));
   const lacs = () => niv.get() === "CM2" ? RELIEF.filter((r) => r.type === "l") : [];
   const [gx, gy, gw, gh] = CADRE_GUYANE;
-  const mp = squelette(el, {
+  const mp = squelette(el, { id: "geo-fleuves",
     modes: [["explorer", "" + picto("search") + " Explorer"], ["placer", "" + picto("tag") + " Placer les noms"], ["quiz", "" + picto("circle-help") + " Quiz"]], niv: niv.get(), dispo: DISPO,
     options: `<label class="check"><input type="checkbox" id="gfRel" checked> Relief</label><label class="check"><input type="checkbox" id="gfVil"> Grandes villes</label>`,
     vb: VB_FR,
     svg: `<rect x="0" y="0" width="1067.4" height="1030" class="gf-mer" id="gfMer"/>
-      <image href="${IMG_RELIEF}" x="0" y="0" width="1067.4" height="1030" preserveAspectRatio="none" class="gf-pale" id="gfImg"/>
+      ${FONDU}<image href="${IMG_RELIEF}" x="0" y="0" width="1067.4" height="1030" preserveAspectRatio="none" class="gf-pale" id="gfImg" mask="url(#gfFondu)"/>
       <path d="${FRANCE}" class="gf-france gf-terre" id="gfTerre"/>
       <rect x="${gx}" y="${gy}" width="${gw}" height="${gh}" rx="14" class="gf-cadre"/><text x="${gx + gw / 2}" y="${gy + 21}" class="gf-cadre-t">Guyane</text>
       <path d="${GUYANE}" class="gf-guyane"/>
       <g id="gL"></g><g id="gR"></g><g id="gV"></g><g id="gT"></g><g id="gC"></g>`,
-    source: "Fleuves, lacs et villes : Natural Earth 1:10m (domaine public) · Contours : IGN Admin Express (Licence Ouverte) · Relief : Mapzen Terrain Tiles / AWS (SRTM, ETOPO1…). Encart de la Guyane : pas à la même échelle.",
   });
-  const zm = zoomSVG(mp, { max: 6 }); el.querySelector(".gf-main").insertAdjacentHTML("beforeend", zm.boutonsHTML); zm.lier(el.querySelector(".gf-main"));
+  const zm = zoomCarte(el, mp, 6);
   const stopEch = echelle(mp);
   const $ = (s) => el.querySelector(s);
   const draw = () => {

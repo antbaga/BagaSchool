@@ -54,7 +54,7 @@ import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.j
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.89";
+export const VERSION = "0.90";
 
 // ---------- état ----------
 let state = {};
@@ -2599,9 +2599,9 @@ function viewOutil(id) {
   const finAvantPlein = toolCleanup;
   toolCleanup = () => { finPlein(); finAvantPlein?.(); };
 }
-// Plein écran et projection d'un outil ouvert seul (v0.89) : l'outil prend toute la hauteur de l'écran, centré,
+// Plein écran et projection d'un outil ouvert seul (v0.90) : l'outil prend toute la hauteur de l'écran, centré,
 // et grandit pour se lire du fond de la classe (même ajustement que dans une zone de Mon tableau, js/ajuster.js).
-// La taille choisie à la main (--echelle, v0.82) s'ajoute par-dessus. Classe .plein sur #board (css/app.css « v0.89 »).
+// La taille choisie à la main (--echelle, v0.82) s'ajoute par-dessus. Classe .plein sur #board (css/app.css « v0.90 »).
 function modePlein(board, tool) {
   let fin = null;
   const maj = () => {
