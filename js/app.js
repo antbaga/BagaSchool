@@ -50,7 +50,7 @@ import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.j
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewNumeriser, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.79";
+export const VERSION = "0.80";
 
 // ---------- état ----------
 let state = {};
@@ -3409,7 +3409,7 @@ function journalJourBlocs(x, c, avecDate) {
     <table class="ep-tab ep-jt"><thead><tr><th>Horaire</th><th>Discipline</th><th>Contenu</th>${c.colBilan ? "<th class=\"ep-jt-bilan\">Bilan</th>" : ""}</tr></thead>
     <tbody>${slots.map((s) => `<tr style="--c:${s.couleur || "#eee"}"><td class="ep-jt-h">${esc(s.debut)}–${esc(s.fin)}</td><td class="ep-jt-d"><b>${esc(s.discipline)}</b>${s.niveau ? ` <span class="ep-niv">${esc(s.niveau)}</span>` : ""}${s.libelle ? `<div>${esc(s.libelle)}</div>` : ""}</td><td>${contenu(s)}</td>${c.colBilan ? "<td></td>" : ""}</tr>`).join("")}</tbody></table></section>`);
   if (c.devoirs) { const p = prochainJourClasse(x), L = (state.devoirs[p] ?? []).filter((d) => d.texte?.trim());
-    if (L.length && !avecDate) out.push(epSection(`Devoirs pour le ${fmtCourt(p)}`, `<ul class="ep-devoirs">${L.map((d) => `<li>${d.discipline ? `<span class="ep-tag">${esc(d.discipline)}</span>` : ""}${esc(d.texte)}</li>`).join("")}</ul>`)); }
+    if (L.length && !avecDate) out.push(epSection(`Devoirs pour le ${fmtCourt(p)}`, `<ul class="ep-devoirs">${L.map((d) => `<li>${dvLigneEp(d)}</li>`).join("")}</ul>`)); }
   if (c.remarques && J.notes?.trim()) out.push(epSection(avecDate ? `Remarques du ${fmtCourt(x)}` : "Remarques du jour", `<p class="ep-texte">${esc(J.notes.trim())}</p>`));
   return out;
 }
@@ -4433,31 +4433,90 @@ function prochainJourClasse(date) {
   for (let i = 1; i <= 21; i++) { const d = addDays(date, i); if (jours.includes(JOURS_JS[new Date(d + "T12:00").getDay()]) && !statutJour(d)) return d; }
   return addDays(date, 1);
 }
+// Un devoir : { id, discipline, texte, type?, niveau? }. Rangé par jour où il est à faire (state.devoirs[date]).
+const DV_TYPES = [["faire", "À faire", "notebook-pen"], ["apprendre", "À apprendre", "brain"], ["lire", "À lire", "book-open"], ["apporter", "À apporter", "backpack"], ["signer", "À faire signer", "pen-line"]];
+const dvType = (k) => DV_TYPES.find((t) => t[0] === k);
+const DV_IDEES = [["apprendre", "Apprendre la leçon "], ["lire", "Relire le texte "], ["apprendre", "Revoir les mots de la dictée"], ["apprendre", "Réciter la poésie"], ["apprendre", "Apprendre la table de "], ["apporter", "Apporter "], ["signer", "Faire signer le cahier de liaison"]];
+const fmtJourDv = (s) => capit(new Date(s + "T12:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }));
+const nbDevoirs = (n) => (n ? `${n} devoir${n > 1 ? "s" : ""}` : "");
+// Étiquettes d'un devoir : type, matière, niveau (écran) ; même chose en petites étiquettes pour l'impression.
+const dvMeta = (d) => { const t = dvType(d.type); return [t && `<span class="dv-type t-${t[0]}">${picto(t[2])}${t[1]}</span>`, d.discipline && `<span class="dv-disc">${esc(d.discipline)}</span>`, d.niveau && `<span class="dv-niv">${esc(d.niveau)}</span>`].filter(Boolean).join(""); };
+const dvLigneEp = (d) => `${dvType(d.type) ? `<span class="ep-tag">${dvType(d.type)[1]}</span>` : ""}${d.discipline ? `<span class="ep-tag">${esc(d.discipline)}</span>` : ""}${d.niveau ? `<span class="ep-tag">${esc(d.niveau)}</span>` : ""}${esc(d.texte)}`;
 function devoirsEditeur(date) {
-  const L = state.devoirs[date] ?? [];
-  return `<ul class="dv-list">${L.map((d) => `<li><span class="dv-disc">${esc(d.discipline || "")}</span><input data-dv="${date}" data-dvid="${d.id}" value="${esc(d.texte)}" aria-label="Devoir"><button type="button" class="ghost small no-print" data-dvrm="${date}" data-dvid="${d.id}" aria-label="Supprimer">×</button></li>`).join("")}</ul>
-    <div class="row colle no-print dv-add"><select data-dvdisc="${date}"><option value="">Matière</option>${opts(disciplinesPour(), "", null)}</select><input data-dvnew="${date}" placeholder="ex. Apprendre la table de 7, lire p. 12"><button type="button" class="ghost small" data-dvadd="${date}">Ajouter</button></div>`;
+  const L = (state.devoirs[date] ?? []).filter((d) => d.texte?.trim());
+  return `<ul class="dv-list">${L.map((d) => `<li class="dv-item" data-dvedit="${date}" data-dvid="${d.id}" tabindex="0" role="button" title="Modifier"><span class="dv-meta">${dvMeta(d)}</span><span class="dv-txt">${esc(d.texte)}</span></li>`).join("")}</ul>
+    ${L.length ? "" : `<p class="dv-rien">Pas de devoirs pour l'instant.</p>`}
+    <button type="button" class="ghost dv-ajout no-print" data-dvadd="${date}">${picto("plus")} Ajouter un devoir</button>`;
+}
+// Jours de classe proposés dans « Pour le » : 4 semaines à partir de la semaine affichée (ou de cette semaine).
+function joursClasseDv(date) {
+  const jours = state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"], auj = lundiDe(isoLocal(new Date()));
+  const debut = lundiDe(date) < auj ? lundiDe(date) : auj, out = [];
+  for (let i = 0; i < 35; i++) { const x = addDays(debut, i); if (jours.includes(JOURS_JS[new Date(x + "T12:00").getDay()]) && !statutJour(x)) out.push(x); }
+  if (!out.includes(date)) out.push(date);
+  return out.sort();
+}
+// Fenêtre d'ajout ou de modification d'un devoir. Changer « Pour le » déplace le devoir.
+function ouvrirDevoir(date, id, redraw) {
+  const d = id ? (state.devoirs[date] ?? []).find((x) => x.id === id) : null;
+  if (id && !d) return;
+  let type = d ? d.type ?? "" : "";
+  const nivs = niveauxClasse(), jours = joursClasseDv(date);
+  const segType = () => DV_TYPES.map(([k, l, ic]) => `<button type="button" data-dvt="${k}" class="${type === k ? "on" : ""}" aria-pressed="${type === k}">${picto(ic)}${l}</button>`).join("");
+  openModal(`<form id="fdv" class="dv-form"><h2>${picto("library")} ${d ? "Modifier le devoir" : "Nouveau devoir"}</h2>
+    <label>Consigne<textarea name="texte" rows="4" required placeholder="Ce que les élèves notent dans leur cahier de textes">${esc(d?.texte ?? "")}</textarea></label>
+    ${d ? "" : `<div class="dv-idees"><span class="hint">Idées</span>${DV_IDEES.map(([t, x], i) => `<button type="button" class="pill" data-idee="${i}">${esc(x.trim())}</button>`).join("")}</div>`}
+    <div class="field"><span class="field-label">Type <span class="hint">(facultatif)</span></span><div class="seg wrap dv-types" id="dvTypes">${segType()}</div></div>
+    <div class="dv-champs">
+      <label>Pour le<select name="pour">${jours.map((x) => `<option value="${x}" ${x === date ? "selected" : ""}>${capit(new Date(x + "T12:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "short" }))}</option>`).join("")}</select></label>
+      <label>Matière<select name="disc">${optsDisc(d ? d.discipline : ouvrirDevoir.disc ?? "", "Sans matière")}</select></label>
+      ${nivs.length > 1 || d?.niveau ? `<label>Niveau<select name="niv"><option value="">Toute la classe</option>${opts([...new Set([...nivs, ...(d?.niveau ? [d.niveau] : [])])], d?.niveau ?? "", null)}</select></label>` : ""}
+    </div>
+    ${d ? "" : `<label class="check dv-rep"><input type="checkbox" name="rep"> Le donner aussi pour les jours suivants de la semaine</label>`}
+    <div class="actions">${d ? `<button type="button" class="danger" id="dvSup" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}<span class="pc-seul"> Supprimer</span></button>` : ""}<button type="button" class="ghost" data-close>Annuler</button><button class="primary">${d ? "Enregistrer" : "Ajouter"}</button></div></form>`, (m) => {
+    const f = $("#fdv", m), ta = f.texte;
+    $("#dvTypes", m).onclick = (e) => { const b = e.target.closest("[data-dvt]"); if (!b) return; type = type === b.dataset.dvt ? "" : b.dataset.dvt; $("#dvTypes", m).innerHTML = segType(); };
+    $(".dv-idees", m)?.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-idee]"); if (!b) return;
+      const [t, x] = DV_IDEES[+b.dataset.idee];
+      ta.value = ta.value.trim() ? `${ta.value.trimEnd()}\n${x}` : x;
+      if (!type) { type = t; $("#dvTypes", m).innerHTML = segType(); }
+      ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+    });
+    $("#dvSup", m)?.addEventListener("click", () => {
+      state.devoirs[date] = (state.devoirs[date] ?? []).filter((x) => x !== d); if (!state.devoirs[date].length) delete state.devoirs[date];
+      save("devoirs"); closeModal(true); redraw();
+    });
+    ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); f.requestSubmit(); } });
+    f.onsubmit = (e) => {
+      e.preventDefault();
+      const texte = ta.value.trim(); if (!texte) return ta.focus();
+      const champs = { texte, discipline: f.disc.value, type: type || undefined, niveau: f.niv?.value || undefined }, pour = f.pour.value;
+      ouvrirDevoir.disc = f.disc.value;
+      if (d) {
+        Object.assign(d, champs); if (!d.type) delete d.type; if (!d.niveau) delete d.niveau;
+        if (pour !== date) { state.devoirs[date] = state.devoirs[date].filter((x) => x !== d); if (!state.devoirs[date].length) delete state.devoirs[date]; (state.devoirs[pour] ??= []).push(d); }
+      } else {
+        const propre = () => Object.fromEntries(Object.entries({ id: uid(), ...champs }).filter(([, v]) => v !== undefined));
+        const dates = f.rep.checked ? jours.filter((x) => x >= pour && lundiDe(x) === lundiDe(pour)) : [pour];
+        for (const x of dates) (state.devoirs[x] ??= []).push(propre());
+      }
+      save("devoirs"); closeModal(true); redraw();
+    };
+  });
 }
 function brancherDevoirs(root, redraw) {
   root._dvRedraw = redraw;
   if (root._dvInstalled) return;
   root._dvInstalled = true;
   redraw = () => root._dvRedraw?.();
-  root.addEventListener("input", (e) => {
-    const t = e.target; if (t.dataset.dv === undefined) return;
-    const d = (state.devoirs[t.dataset.dv] ?? []).find((x) => x.id === t.dataset.dvid); if (d) { d.texte = t.value; save("devoirs"); }
-  });
-  const ajouter = (date) => {
-    const inp = root.querySelector(`[data-dvnew="${date}"]`), sel = root.querySelector(`[data-dvdisc="${date}"]`);
-    if (!inp.value.trim()) return inp.focus();
-    (state.devoirs[date] ??= []).push({ id: uid(), discipline: sel.value, texte: inp.value.trim() }); save("devoirs"); redraw();
-  };
   root.addEventListener("click", (e) => {
-    const t = e.target.closest("button"); if (!t) return;
-    if (t.dataset.dvadd) ajouter(t.dataset.dvadd);
-    if (t.dataset.dvrm) { state.devoirs[t.dataset.dvrm] = (state.devoirs[t.dataset.dvrm] ?? []).filter((x) => x.id !== t.dataset.dvid); if (!state.devoirs[t.dataset.dvrm].length) delete state.devoirs[t.dataset.dvrm]; save("devoirs"); redraw(); }
+    const t = e.target.closest("[data-dvadd], [data-dvedit], [data-dvproj]"); if (!t) return;
+    if (t.dataset.dvadd) ouvrirDevoir(t.dataset.dvadd, null, redraw);
+    else if (t.dataset.dvedit) ouvrirDevoir(t.dataset.dvedit, t.dataset.dvid, redraw);
+    else projeterDevoirs(t.dataset.dvproj);
   });
-  root.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset.dvnew) { e.preventDefault(); ajouter(e.target.dataset.dvnew); } });
+  root.addEventListener("keydown", (e) => { const t = e.target; if ((e.key === "Enter" || e.key === " ") && t.dataset?.dvedit) { e.preventDefault(); ouvrirDevoir(t.dataset.dvedit, t.dataset.dvid, redraw); } });
 }
 // Évaluation : la fiche à distribuer (une par élève si on veut) ou la grille des résultats de la classe.
 function imprimerEval(arg) {
@@ -4492,20 +4551,31 @@ function imprimerEval(arg) {
     },
   });
 }
-// Devoirs de la semaine
+// Devoirs de la semaine : la liste par jour, ou des étiquettes à découper et coller dans les cahiers.
 function imprimerDevoirs(lundi) {
   const jours = state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"];
   const dates = [0, 1, 2, 3, 4, 5].map((i) => addDays(lundi, i)).filter((x) => jours.includes(JOURS_JS[new Date(x + "T12:00").getDay()]));
+  const etiq = (c) => c.vue === "etiquettes";
   imprimerDocument({
     kind: "devoirs", titre: "Imprimer les devoirs", doc: "Devoirs", sous: `Semaine du ${fmtCourt(lundi)}`,
-    defauts: { o: "portrait", vides: false, cases: true },
-    champs: [{ t: "bascules", label: "Afficher", items: [["vides", "Les jours sans devoirs"], ["cases", "Une case à cocher par devoir"]] }],
+    defauts: { o: "portrait", vides: false, cases: true, vue: "liste", n: "8" },
+    champs: [
+      { t: "seg", k: "vue", label: "Quoi ?", options: [["liste", picto("list") + " Liste de la semaine"], ["etiquettes", picto("tag") + " Étiquettes à coller"]] },
+      { t: "seg", k: "n", label: "Étiquettes par feuille (une feuille par jour)", si: etiq, options: [["4", "4"], ["6", "6"], ["8", "8"], ["10", "10"]] },
+      { t: "bascules", label: "Afficher", items: [["vides", "Les jours sans devoirs", (c) => !etiq(c)], ["cases", "Une case à cocher par devoir"]] },
+    ],
     blocs: (c) => {
-      const out = dates.map((x) => {
-        const L = (state.devoirs[x] ?? []).filter((d) => d.texte?.trim()), st = statutJour(x);
+      const liste = (L) => `<ul class="ep-devoirs${c.cases ? " cases" : ""}">${L.map((d) => `<li>${dvLigneEp(d)}</li>`).join("")}</ul>`;
+      const avec = dates.map((x) => [x, (state.devoirs[x] ?? []).filter((d) => d.texte?.trim())]);
+      if (etiq(c)) {
+        const n = +c.n || 8, pleins = avec.filter(([, L]) => L.length);
+        return pleins.length ? pleins.map(([x, L], i) => `<section class="ep-sec ep-entier ep-etiqs${i ? " ep-saut" : ""}" style="--rangs:${n / 2}">${Array.from({ length: n }, () => `<div class="ep-etiq"><b>Pour le ${fmtJourDv(x).toLowerCase()}</b>${liste(L)}</div>`).join("")}</section>`)
+          : [`<p class="ep-vide">Aucun devoir cette semaine.</p>`];
+      }
+      const out = avec.map(([x, L]) => {
+        const st = statutJour(x);
         if (!L.length && !c.vides) return "";
-        return epSection(`Pour le ${capit(fmtLong(x))}`, st && !L.length ? `<p class="ep-vide">${esc(st.nom)}</p>` : L.length
-          ? `<ul class="ep-devoirs${c.cases ? " cases" : ""}">${L.map((d) => `<li>${d.discipline ? `<span class="ep-tag">${esc(d.discipline)}</span>` : ""}${esc(d.texte)}</li>`).join("")}</ul>` : `<p class="ep-vide">Pas de devoirs.</p>`);
+        return epSection(`Pour le ${capit(fmtLong(x))}`, st && !L.length ? `<p class="ep-vide">${esc(st.nom)}</p>` : L.length ? liste(L) : `<p class="ep-vide">Pas de devoirs.</p>`);
       }).filter(Boolean);
       return out.length ? out : [`<p class="ep-vide">Aucun devoir cette semaine.</p>`];
     },
@@ -4517,7 +4587,9 @@ function viewDevoirs(dateISO) {
   const d = new Date(ref + "T12:00"), lundi = addDays(ref, -((d.getDay() + 6) % 7));
   const jours = state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"];
   const dates = [0, 1, 2, 3, 4, 5].map((i) => addDays(lundi, i)).filter((x) => jours.includes(JOURS_JS[new Date(x + "T12:00").getDay()]));
+  const prochain = prochainJourClasse(today);
   const draw = () => {
+    const nb = (x) => (state.devoirs[x] ?? []).filter((d) => d.texte?.trim()).length;
     app.innerHTML = `
       <div class="toolbar no-print">
         <a class="round-btn ghost" href="#/devoirs/${addDays(lundi, -7)}" aria-label="Semaine précédente">‹</a>
@@ -4525,18 +4597,21 @@ function viewDevoirs(dateISO) {
         <a class="round-btn ghost" href="#/devoirs/${addDays(lundi, 7)}" aria-label="Semaine suivante">›</a>
         <span class="grow"></span><span class="colle">${boutonImprimer("devoirs", lundi)}<button class="primary" id="proj">${picto("tv")} Afficher au tableau</button></span>
       </div>
-      <p class="hint no-print">Les devoirs sont rangés par jour où ils sont à faire. Tu peux aussi les saisir depuis le cahier journal.</p>
-      <div class="dv-week">${dates.map((x) => `<section class="sheet dv-day ${x === today ? "now" : ""}"><h3>Pour le ${capit(fmtLong(x))}</h3>${statutJour(x) ? `<p class="hint">${esc(statutJour(x).nom)}</p>` : devoirsEditeur(x)}</section>`).join("")}</div>`;
-    $("#proj").onclick = () => projeterDevoirs(prochainJourClasse(addDays(today, 0) < lundi ? addDays(lundi, -1) : today));
+      <p class="hint no-print">Rangés par jour où ils sont à faire. Touche un devoir pour le modifier ou le déplacer. Tu peux aussi les saisir depuis le cahier journal.</p>
+      <div class="dv-week">${dates.map((x) => { const st = statutJour(x), n = nb(x); return `<section class="sheet dv-day${x === prochain ? " prochain" : ""}">
+        <div class="dv-tete"><h3><span class="pc-seul">Pour le ${fmtJourDv(x).toLowerCase()}</span><span class="tel-seul">${fmtJourDv(x)}</span></h3>${x === prochain ? `<span class="dv-badge">Prochain<span class="pc-seul"> jour de classe</span></span>` : ""}<span class="grow"></span>
+          ${n ? `<span class="hint pc-seul">${nbDevoirs(n)}</span><button type="button" class="ghost small no-print" data-dvproj="${x}" title="Afficher au tableau" aria-label="Afficher au tableau les devoirs pour le ${fmtJourDv(x).toLowerCase()}">${picto("tv")}</button>` : ""}</div>
+        ${st && !n ? `<p class="hint">${esc(st.nom)}</p>` : devoirsEditeur(x)}</section>`; }).join("")}</div>`;
+    $("#proj").onclick = () => projeterDevoirs(prochain >= lundi && prochain <= addDays(lundi, 6) ? prochain : dates.find((x) => nb(x)) ?? prochain);
   };
   brancherDevoirs(app, draw);
   draw();
 }
 function projeterDevoirs(date) {
-  const L = state.devoirs[date] ?? [];
+  const L = (state.devoirs[date] ?? []).filter((d) => d.texte?.trim());
   const ov = document.createElement("div");
   ov.className = "projo";
-  ov.innerHTML = `<div class="projo-in"><h1>${picto("library")} Devoirs pour ${fmtLong(date)}</h1>${L.length ? `<ul>${L.map((d) => `<li>${d.discipline ? `<b>${esc(d.discipline)}</b> : ` : ""}${esc(d.texte)}</li>`).join("")}</ul>` : `<p>Pas de devoirs ! ${picto("party-popper")}</p>`}<button class="round-btn" aria-label="Fermer">✕</button></div>`;
+  ov.innerHTML = `<div class="projo-in"><h1>${picto("library")} Devoirs pour ${fmtJourDv(date).toLowerCase()}</h1>${L.length ? `<ul class="projo-dv">${L.map((d) => `<li>${d.type || d.discipline || d.niveau ? `<span class="dv-meta">${dvMeta(d)}</span>` : ""}<span>${esc(d.texte)}</span></li>`).join("")}</ul>` : `<p>Pas de devoirs ! ${picto("party-popper")}</p>`}<button class="round-btn" aria-label="Fermer">${picto("x")}</button></div>`;
   document.body.append(ov);
   ov.querySelector("button").onclick = () => { ov.remove(); document.exitFullscreen?.().catch(() => {}); };
   ov.requestFullscreen?.().catch(() => {});
