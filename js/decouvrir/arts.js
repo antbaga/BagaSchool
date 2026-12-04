@@ -38,7 +38,7 @@ const PER = Object.fromEntries(PERIODES.map((p) => [p.id, p]));
 const OE = Object.fromEntries(OEUVRES.map((o) => [o.id, o]));
 const minus = (t) => t.charAt(0).toLowerCase() + t.slice(1);
 const chrono = (l) => [...l].sort((a, b) => a.an - b.an);
-const SOURCE = `Photos : Wikimedia Commons (auteur et licence sous chaque image). Textes et schémas : BagaSchool. Repères : programmes 2026.`;
+// Photos (Wikimedia Commons, auteur et licence de chacune) et repères : page Crédits et sources (js/credits.js), plus dans l'outil (v0.88).
 const OUVRIR = "bagaschool-arts-ouvrir";
 
 // ---------- Images (Wikipédia → Commons), avec cache localStorage ----------
@@ -122,14 +122,11 @@ function remplirImages(root, petit = true) {
     });
   });
 }
+// Sous l'image : seulement l'auteur de l'œuvre (ou le repli hors ligne). Photographe, licence et lien Commons de chaque photo :
+// page Crédits et sources (js/credits.js), pas au tableau (v0.91).
 function creditHTML(o, info) {
-  const auteur = o.qui;
   if (!info) return `<span class="ak-cred-off">Image non disponible (hors ligne ?) : la carte illustrée la remplace.</span>`;
-  const cr = info.credit;
-  const pd = cr && /domaine public|public domain|^pd|cc0/i.test(cr.licence);
-  const photo = !cr ? "Photo : Wikimedia Commons" : pd ? `Photo : ${esc(cr.licence)}` : `Photo : ${esc(cr.photo || "voir Commons")}${cr.licence ? ` — ${esc(cr.licence)}` : ""}`;
-  const lien = sur(cr?.page, "commons.wikimedia.org") || `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(info.fichier)}`;
-  return `${auteur ? `<span>Œuvre : ${esc(auteur)}</span> · ` : ""}<span>${photo}</span> · <a href="${esc(lien)}" target="_blank" rel="noopener">Wikimedia Commons ↗</a>`;
+  return o.qui ? `<span>${esc(o.qui)}</span>` : "";
 }
 // Grande image zoomable (SVG + zoomSVG du kit). Retourne une fonction de nettoyage.
 function grandeImage(box, o, onCredit) {
@@ -218,7 +215,7 @@ function musee(el) {
       <div class="seg rc-keep" data-grp="mode"><button data-mode="galerie" class="on">${picto("image")} Galerie</button><button data-mode="mystere">${picto("search")} Œuvre mystère</button></div>
     </div>
     <div class="ak-vue" id="akv"></div>
-    <p class="dk-source">${SOURCE} ${Object.keys(IMAGES_OEUVRES).length ? `<button class="pill rc-keep" id="akhl">${picto("download")} Garder toutes les images hors ligne</button>` : ""}</p>`;
+    ${Object.keys(IMAGES_OEUVRES).length ? `<p class="aide-outil"><button class="pill rc-keep" id="akhl">${picto("download")} Garder toutes les images hors ligne</button></p>` : ""}`;
   el.addEventListener("click", async (e) => {
     const b = e.target.closest?.("#akhl"); if (!b) return;
     const srcs = [...new Set([...Object.values(IMAGES_OEUVRES), ...Object.values(IMAGES_MOTS)].map((x) => x.src))];
@@ -242,7 +239,7 @@ function musee(el) {
       <div class="ak-galerie rc-board">
         ${parPer.filter(([p]) => filtre === "tout" || filtre === p.id).map(([p, os]) => `<section class="ak-sect" style="--c:${p.c};--f:${p.fonce}"><h3 class="ak-sect-t">${p.nom} <small>${p.dates}</small></h3><div class="ak-grille">${os.map(carte).join("")}</div></section>`).join("")}
       </div>
-      <p class="muted center">Touche une œuvre pour ouvrir sa fiche, à projeter en grand.</p>`;
+      <p class="muted center aide-outil">Touche une œuvre pour ouvrir sa fiche, à projeter en grand.</p>`;
     remplirImages(vue);
   };
 
@@ -350,7 +347,7 @@ function photosMots(root, petit) {
       im.onload = () => box.classList.add("ok");
       im.onerror = () => { if (vg && im.src !== info.url) im.src = info.url; else im.remove(); };
       im.src = vg || info.url; box.appendChild(im);
-      if (cred) cred.innerHTML = (OE[o.id] ? `<b>${esc(OE[o.id].titre)}</b> · ` : "") + creditHTML(OE[o.id] || o, info);
+      if (cred) { const qui = creditHTML(OE[o.id] || o, info); cred.innerHTML = (OE[o.id] ? `<b>${esc(OE[o.id].titre)}</b>${qui ? " · " : ""}` : "") + qui; }
     });
   });
 }
@@ -363,8 +360,7 @@ function mots(el) {
     <div class="tool-top wrap">${niveauxHTML(NIVS, nm.get())}
       <div class="seg rc-keep" data-grp="mode"><button data-mode="explorer" class="on">${picto("book-open")} Explorer</button><button data-mode="associer">${picto("puzzle")} Associer</button><button data-mode="oeuvre">${picto("image")} Sur l'œuvre</button></div>
     </div>
-    <div class="ak-vue" id="akv"></div>
-    <p class="dk-source">Schémas dessinés pour BagaSchool. Photos : Wikipédia / Wikimedia Commons (licence sous l'image).</p>`;
+    <div class="ak-vue" id="akv"></div>`;
   const vue = el.querySelector("#akv");
   const stop = () => { pl?.cleanup(); pl = null; finImg?.(); finImg = null; };
 
@@ -489,8 +485,7 @@ function quiz(el) {
     <div class="tool-top wrap">${niveauxHTML(NIVS, nm.get())}
       <div class="seg rc-keep" data-grp="mode"><button data-mode="quiz" class="on">${picto("circle-help")} Quiz</button><button data-mode="frise">${picto("ruler")} Frise</button></div>
     </div>
-    <div class="ak-vue" id="akv"></div>
-    <p class="dk-source">${SOURCE}</p>`;
+    <div class="ak-vue" id="akv"></div>`;
   const vue = el.querySelector("#akv");
   const stop = () => { pl?.cleanup(); pl = null; };
 

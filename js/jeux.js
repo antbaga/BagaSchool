@@ -198,7 +198,7 @@ function motsmeles(el, ctx) {
     el.innerHTML = `
       <div class="tool-top wrap"><button class="pill" id="back">← Mots</button><span class="muted">${trouves.size} / ${jeu.places.length} trouvés</span><span class="grow"></span>
         <span class="colle"><button class="pill" id="sol">${solution ? "Cacher" : "Voir"} la solution</button><button class="pill" id="go">${picto("rotate-cw")} Nouvelle grille</button></span></div>
-      ${fini ? `<div class="banner ok" data-fete>Tous les mots sont trouvés ! ${picto("party-popper")}</div>` : `<p class="muted center">Touche la première lettre d'un mot, puis la dernière.</p>`}
+      ${fini ? `<div class="banner ok" data-fete>Tous les mots sont trouvés ! ${picto("party-popper")}</div>` : `<p class="muted center aide-outil">Touche la première lettre d'un mot, puis la dernière.</p>`}
       <div class="mm-wrap">
         <div class="mm-grid rc-board" style="--n:${taille}">${jeu.grille.map((row, r) => row.map((l, c) => { const k = cellTrouvee(r, c); return `<button class="mm-cell ${k >= 0 ? `f f${k % 6}` : ""} ${debut && debut[0] === r && debut[1] === c ? "start" : ""}" data-rc="${r},${c}">${l}</button>`; }).join("")).join("")}</div>
         <ul class="mm-list">${jeu.places.map((p, k) => `<li class="${trouves.has(k) ? "done" : ""}">${esc(p.mot)}</li>`).join("")}</ul>

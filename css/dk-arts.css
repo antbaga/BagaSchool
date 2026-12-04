@@ -55,6 +55,7 @@
 .ak-plus{background:#fff7d6;border-radius:12px;padding:8px 10px}
 .ak-credit{font-size:12px;color:var(--muted);line-height:1.4;margin-top:12px!important;word-break:break-word}
 .ak-credit a{font-weight:800}
+.ak-credit:empty{display:none}
 .ak-cred-off{font-style:italic}
 
 /* Œuvre mystère */

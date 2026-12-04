@@ -2124,3 +2124,32 @@ body.rs-selection .rs-carte[data-id]{-webkit-user-select:none;user-select:none}
 @media (min-width:821px){.rs-selbar{left:calc(50% + var(--nav) / 2)}}
 body.rs-selection #app{padding-bottom:90px}
 @media (max-width:600px){.rs-selbar{left:8px;right:8px;width:auto;transform:none;bottom:calc(76px + env(safe-area-inset-bottom))}}
+
+/* ===== v0.91 : plein écran et projection d'un outil ouvert seul (modePlein dans js/app.js) =====
+   La page fait exactement la hauteur de l'écran ; l'outil (#tool) devient un conteneur de taille, comme une zone
+   de Mon tableau : contenu centré dans la hauteur, zoom --mt-fit calculé par js/ajuster.js, puis taille manuelle --echelle. */
+.board.plein{height:100vh;min-height:0;max-height:100vh}
+body.projection .board.plein{height:calc(100vh - 24px);max-height:calc(100vh - 24px)}
+.board.plein .board-head{padding:8px 12px}
+.board.plein .board-head .round-btn{width:40px;height:40px}
+.board.plein .board-head h2{font-size:20px}
+.board.plein #tool{container:outil/size;min-height:0;overflow:auto;justify-content:safe center;padding:clamp(12px,2vmin,28px) clamp(16px,3vw,56px);zoom:calc(var(--mt-fit,1) * var(--echelle,1))}
+.board.plein #tool>.rc-board{justify-content:safe center}
+.board.plein #tool .explore-main{min-height:0}
+.board.plein #tool .explore-card{min-height:0;overflow:auto}
+/* Réglages d'un outil (niveau, période, options) : présents mais discrets en plein écran, l'activité passe devant. */
+.board.plein #tool .outil-reglages{zoom:.8;opacity:.8;transition:opacity .2s}
+.board.plein #tool .outil-reglages:is(:hover,:focus-within){opacity:1}
+/* Aide d'utilisation (geste, mode d'emploi) : utile à la prof sur son écran, masquée en plein écran et en projection. */
+p.aide-outil{font-size:13px;color:var(--muted);text-align:center;margin:6px 0 0}
+.board.plein #tool .aide-outil{display:none}
+/* Page Crédits et sources (js/credits.js, v0.91) */
+.credits-page h3{display:flex;align-items:center;gap:8px;margin:22px 0 8px}
+.cr-liste{display:grid;grid-template-columns:minmax(180px,30%) 1fr;gap:8px 18px;margin:0}
+.cr-liste dt{font-weight:800}
+.cr-liste dd{margin:0;color:var(--ink)}
+@media (max-width:600px){.cr-liste{grid-template-columns:1fr;gap:2px}.cr-liste dd{margin-bottom:10px}}
+.cr-photos{columns:2 340px;column-gap:28px;padding-left:18px;font-size:14px;line-height:1.45}
+.cr-photos li{break-inside:avoid;margin-bottom:4px}
+.moi-pied{text-align:center;margin:18px 0 0}
+.moi-pied a{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-weight:700}

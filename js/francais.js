@@ -515,7 +515,7 @@ function accords(el) {
     el.innerHTML = tete + `
       <div class="tool-top wrap"><span class="colle"><button class="pill" id="verif">Vérifier</button><button class="pill" id="sol">Solution</button><button class="pill" id="suiv">Suivant ${picto("arrow-right")}</button></span><span class="hint">${(i % liste.length) + 1} / ${liste.length} · ${picto("star")} ${score}</span></div>
       <div class="tool-center rc-board">
-        <p class="hint">Touche les mots en couleur pour choisir la bonne forme.</p>
+        <p class="hint aide-outil">Touche les mots en couleur pour choisir la bonne forme.</p>
         <p class="acc-phrase">${parts.map((p, k) => p.var ? motHTML(p, k) : escF(p.txt)).join("")}</p>
         ${verif && !sol ? `<div class="banner ${juste ? "ok" : "ko"}">${juste ? "Bravo, tout est bien accordé !" : "Pas encore : regarde les mots en rouge."}</div>` : ""}
         ${sol || (verif && juste) ? `<p class="homo-astuce">${picto("link")} ${escF(a.e)}</p>` : ""}

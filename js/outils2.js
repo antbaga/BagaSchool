@@ -288,7 +288,7 @@ function fractionsImages(el) {
       corps = `
         <div class="fr-zone rc-board">${Array.from({ length: nb }, (_, i) => formeSVG(forme, n, actives, i)).join("")}</div>
         <div class="fr-big ${voir ? "" : "cache"}">${fracHTML(k, n)}${k > n && resteK ? ` = ${entier} + ${fracHTML(resteK, n)}` : k >= n && !resteK && k ? ` = ${entier}` : ""}</div>
-        <p class="muted center">Touche les parts pour les colorier.</p>`;
+        <p class="muted center aide-outil">Touche les parts pour les colorier.</p>`;
     } else if (mode === "comparer") {
       const v = (f) => f.k / f.n, s = v(cmp[0]) < v(cmp[1]) ? "<" : v(cmp[0]) > v(cmp[1]) ? ">" : "=";
       const act = (f, i) => new Set(Array.from({ length: f.k }, (_, j) => `${i}:${j}`));
@@ -427,7 +427,7 @@ function geometrie(el) {
           ${inst.compas.on ? compasSVG() : ""}
         </g>
       </svg>
-      <p class="muted center">${outil === "main" ? "Fais glisser un instrument pour le déplacer, la pastille ronde pour le faire tourner. Compas : la pointe se pose, la mine règle l'écartement." : outil === "trait" ? "Commence le trait le long d'un bord de la règle ou de l'équerre : il suivra le bord." : outil === "gomme" ? "Touche un trait pour l'effacer." : "Écris ou dessine librement. Pour tracer un cercle, fais tourner la mine du compas avec le crayon."}</p>`;
+      <p class="muted center aide-outil">${outil === "main" ? "Fais glisser un instrument pour le déplacer, la pastille ronde pour le faire tourner. Compas : la pointe se pose, la mine règle l'écartement." : outil === "trait" ? "Commence le trait le long d'un bord de la règle ou de l'équerre : il suivra le bord." : outil === "gomme" ? "Touche un trait pour l'effacer." : "Écris ou dessine librement. Pour tracer un cercle, fais tourner la mine du compas avec le crayon."}</p>`;
   };
   const svg = () => el.querySelector("#geo");
   const pt = (e) => { const r = svg().getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
