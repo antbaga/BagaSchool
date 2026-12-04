@@ -8,7 +8,7 @@
 // Une zone couchée (bien plus large que haute) ne prend pas les mises en page « téléphone » des outils
 // (@container outil (max-width…)) : elles empilent tout en colonne, ce qui ne tient pas en hauteur.
 
-const MIN = 0.8, MAX = 2.2;
+const MIN = 0.8, MAX_ZONE = 2.2; // plein écran : max 3 (grands écrans, 2560 px et plus)
 const PAS = 0.06; // on ne change pas le zoom pour moins de 6 % : rien ne saute pendant l'activité
 
 const deborde = (c) => c.scrollHeight > c.clientHeight + 2 || c.scrollWidth > c.clientWidth + 2;
@@ -39,7 +39,8 @@ function etendue(c) {
 }
 
 // zoneEl : la zone (pas zoomée, observée pour sa taille) ; corps : .mt-corps où l'outil est monté.
-export function ajusterZone(zoneEl, corps) {
+// Sert aussi au plein écran d'un outil ouvert seul (v0.91) : zoneEl = #board, corps = #tool, echelle = "--echelle".
+export function ajusterZone(zoneEl, corps, { echelle: varEchelle = "--mt-echelle", max: MAX = MAX_ZONE } = {}) {
   let fit = 1, minuterie = 0, appui = false, fini = false;
   const poser = (z) => { fit = z; corps.style.setProperty("--mt-fit", z.toFixed(3)); };
 
@@ -51,9 +52,9 @@ export function ajusterZone(zoneEl, corps) {
   // La taille choisie à la main (--mt-echelle, menu de la zone) s'ajoute au zoom trouvé ici : on mesure sans elle,
   // sinon l'ajustement la défait (200 % déborde → on réduirait ; 10 % laisse de la place → on grossirait).
   const sansEchelle = (fn) => () => {
-    const e = corps.style.getPropertyValue("--mt-echelle");
-    if (e) corps.style.removeProperty("--mt-echelle");
-    try { fn(); } finally { if (e) corps.style.setProperty("--mt-echelle", e); }
+    const e = corps.style.getPropertyValue(varEchelle);
+    if (e) corps.style.removeProperty(varEchelle);
+    try { fn(); } finally { if (e) corps.style.setProperty(varEchelle, e); }
   };
 
   // Recherche complète : à l'ouverture et quand la zone change de taille.

@@ -186,8 +186,7 @@ function anglais(el, ctx = {}) {
         ${ctx.imprimer ? `<button class="pill" id="imprimer" title="Imprimer les images de ce thème">${picto("printer")} Imprimer</button>` : ""}
       </div>
       <div class="tool-top wrap"><div class="seg">${[["flash", "🃏 Flashcards"], ["memory", "" + picto("brain") + " Memory"], ["morpion", "" + picto("circle") + " Morpion"], ["kim", "" + picto("eye-off") + " What's missing?"], ["gw", "" + picto("venetian-mask") + " Guess who?"], ["tirage", "" + picto("dices") + " Mot au hasard"]].map(([k, v]) => `<button data-jeu="${k}" class="${jeu === k ? "on" : ""}">${v}</button>`).join("")}</div></div>
-      <div class="en-jeu en-th-${theme}">${choisir && jeu !== "gw" ? vueChoix() : vue()}</div>
-      ${items().some(([, g]) => !/^(#|n:|fr:|i:)/.test(g)) ? `<p class="en-credit">Illustrations : Microsoft Fluent Emoji (MIT)</p>` : ""}`;
+      <div class="en-jeu en-th-${theme}">${choisir && jeu !== "gw" ? vueChoix() : vue()}</div>`;
   };
   el.onclick = (e) => {
     const t = e.target.closest("button"); if (!t) return;

@@ -24,7 +24,8 @@ const siecle = (k) => `${romain(k)}<sup>${k === 1 ? "er" : "e"}</sup> s.`;
 const MOIS = ["janv.", "févr.", "mars", "avril", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 const catStyle = (c) => `--cc:${CAT[c].coul};--cf:${CAT[c].fonce}`;
 const progTag = (r) => `<span class="dk-tag ${r.hp ? "hi-hp" : ""}">${r.hp === "6e" ? "Programme de 6e" : r.hp ? "Hors programme" : "Programme 2026"}</span>`;
-const SOURCE = `Repères : programmes d'histoire 2026 (cycles 2 et 3, BO n°22 du 28 mai 2026). Les repères « hors programme » sont des dates classiques ajoutées pour enrichir la frise.`;
+// Repères : programmes d'histoire 2026 (cycles 2 et 3, BO n°22 du 28 mai 2026) ; les repères « hors programme » sont des dates
+// classiques ajoutées pour enrichir la frise. Plus de ligne de source dans l'outil (v0.87) : page Crédits et sources (#/credits).
 
 // Carte-repère (bouton). opts : date (afficher la date), cls, style, attrs.
 function carteHTML(r, { date = true, cls = "", style = "", attrs = "" } = {}) {
@@ -67,13 +68,12 @@ function grandeFrise(el) {
   const cum = cumul(POIDS);
 
   el.innerHTML = `
-    <div class="tool-top wrap">
+    <div class="tool-top wrap outil-reglages">
       <div class="seg" id="modes"><button data-mode="explorer" class="on">${picto("search")} Explorer</button><button data-mode="periodes">${picto("puzzle")} Placer les périodes</button><button data-mode="dates">${picto("pin")} Placer les dates</button></div>
       <span id="niv"></span>
     </div>
     <div class="tool-top wrap" id="opts"></div>
-    <div class="hi-zone rc-board" id="zone"></div>
-    <p class="dk-source">${SOURCE}</p>`;
+    <div class="hi-zone rc-board" id="zone"></div>`;
   const zone = el.querySelector("#zone");
 
   const resetPeriodes = () => { poses = {}; etat = {}; ordreLab = shuffle(Object.keys(LABS)); msg = ""; sel = null; };
@@ -236,7 +236,7 @@ function frisePeriode(el) {
   const items = () => tousItems().filter((r) => cats.has(r.c));
 
   el.innerHTML = `
-    <div class="tool-top wrap">
+    <div class="tool-top wrap outil-reglages">
       <div class="seg" id="modes"><button data-mode="explorer" class="on">${picto("search")} Explorer</button><button data-mode="placer">${picto("pin")} Placer les dates</button></div>
       <span id="niv"></span>${hpHTML(hp)}
     </div>
@@ -247,7 +247,7 @@ function frisePeriode(el) {
       <div class="hi-scroll" id="sc"><div class="hi-track" id="tr" data-cible="frise"></div></div>
       <div id="bas"></div>
     </div>
-    <p class="dk-source">${SOURCE} Faire glisser la frise avec le doigt, zoomer en pinçant ou avec + / −.</p>`;
+    <p class="aide-outil">Faire glisser la frise avec le doigt, zoomer en pinçant ou avec + / −.</p>`;
   const sc = el.querySelector("#sc"), tr = el.querySelector("#tr");
 
   const distribuer = () => { cartes = shuffle(items()).slice(0, NCARTES[niv.get()]).map((r) => r.id); pos = {}; st = {}; sel = null; verifie = false; msg = ""; };
@@ -488,15 +488,13 @@ function remettreOrdre(el) {
   let per = -1, hp = true, ordre = [], st = [], sel = null, montrer = false, msg = "";
 
   el.innerHTML = `
-    <div class="tool-top wrap"><span id="niv"></span>${hpHTML(hp)}</div>
-    <div class="hi-cats colle" id="pers"></div>
+    <div class="tool-top wrap outil-reglages"><span id="niv"></span>${hpHTML(hp)}<div class="hi-cats colle" id="pers"></div></div>
     <div class="hi-zone rc-board">
-      <p class="hi-consigne">Range les cartes de la plus ancienne à la plus récente : glisse une carte sur une autre pour les échanger (ou touche deux cartes).</p>
+      <p class="hi-consigne">Range les cartes de la plus ancienne à la plus récente<span class="aide-outil"> : glisse une carte sur une autre pour les échanger (ou touche deux cartes)</span>.</p>
       <div class="hi-sens"><span>${picto("rewind")} le plus ancien</span><span>le plus récent ${picto("fast-forward")}</span></div>
       <div class="hi-ordre" id="ordre"></div>
       ${boutonsHTML("" + picto("shuffle") + " Nouvelles cartes")}<div class="hi-msg" id="msg"></div><div id="fiche"></div>
-    </div>
-    <p class="dk-source">${SOURCE}</p>`;
+    </div>`;
 
   const tirer = () => {
     let pool = dispo(niv.get(), hp).filter((r) => per < 0 || perDe(r.v) === per);

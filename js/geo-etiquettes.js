@@ -357,7 +357,7 @@ function legende(el) {
         ${verif && !sol ? (justes === n ? `<div class="banner ok" data-fete>Bravo, tout est juste ! ${picto("party-popper")}</div>`
           : `<div class="banner ko">${justes} / ${n} : regarde les cases en rouge.${presque ? ` En orange : c'est vrai, mais il y a un nom plus précis.` : ""}</div>`) : ""}
         <div class="pills rc-keep"><button class="pill" id="verif">${picto("circle-check")} Vérifier</button><button class="pill" id="sol">${picto("eye")} Solution</button><button class="pill" id="eff">${picto("rotate-ccw")} Recommencer</button><button class="pill" id="nouv">${picto("dices")} Nouvelle série</button></div>
-        <p class="hint">${saisie === "etq" ? "Touche une étiquette puis une case, ou fais-la glisser." : "Les accents oubliés sont acceptés : la bonne orthographe s'affiche à la correction."}</p>
+        <p class="hint aide-outil">${saisie === "etq" ? "Touche une étiquette puis une case, ou fais-la glisser." : "Les accents oubliés sont acceptés : la bonne orthographe s'affiche à la correction."}</p>
       </div>`;
   };
   // Glisser une étiquette vers une case (souris, doigt, stylet) : même geste que le Tableau de conjugaison.

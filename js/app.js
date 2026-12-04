@@ -35,6 +35,8 @@ import { installerAnnotation, tapFiable } from "./annoter.js";
 import { glisser } from "./glisser.js";
 import { installerBarre } from "./barre.js";
 import { echelleHTML, brancherEchelle } from "./echelle.js";
+import { ajusterZone } from "./ajuster.js";
+import { viewCredits } from "./credits.js";
 import { initAnimations, animReduites, setAnimReduites, entree, FX, vague, fete, moinsAnim } from "./anim.js";
 import * as res from "./ressources.js";
 import { viewPartager, viewVoir } from "./partage.js";
@@ -53,7 +55,7 @@ import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.j
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.91";
+export const VERSION = "0.92";
 
 // ---------- état ----------
 let state = {};
@@ -2264,7 +2266,7 @@ async function viewReglages() {
       <div id="compteBox"><p class="hint">…</p></div>
       <h2>Données d'exemple</h2>
       <div class="row"><button class="ghost" id="demo">Charger un exemple</button><button class="danger" id="wipe">Tout effacer</button></div>
-      <p class="hint">BagaSchool version ${VERSION}</p>
+      <p class="hint">BagaSchool version ${VERSION} · <a href="#/credits">Crédits et sources</a></p>
     </div>`;
   $("#animR").onchange = (e) => setAnimReduites(e.target.checked);
   $("#suggR").onchange = (e) => { if (e.target.checked) delete state.reglages.suggProg; else state.reglages.suggProg = false; save("reglages"); };
@@ -2594,6 +2596,25 @@ function viewOutil(id) {
     if (document.fullscreenElement) document.exitFullscreen?.();
     else { try { (b.requestFullscreen || b.webkitRequestFullscreen)?.call(b)?.catch?.(() => {}); } catch {} }
   };
+  const finPlein = modePlein($("#board"), $("#tool"));
+  const finAvantPlein = toolCleanup;
+  toolCleanup = () => { finPlein(); finAvantPlein?.(); };
+}
+// Plein écran et projection d'un outil ouvert seul (v0.90) : l'outil prend toute la hauteur de l'écran, centré,
+// et grandit pour se lire du fond de la classe (même ajustement que dans une zone de Mon tableau, js/ajuster.js).
+// La taille choisie à la main (--echelle, v0.82) s'ajoute par-dessus. Classe .plein sur #board (css/app.css « v0.91 »).
+function modePlein(board, tool) {
+  let fin = null;
+  const maj = () => {
+    const on = board.isConnected && (document.fullscreenElement === board || document.webkitFullscreenElement === board || document.body.classList.contains("projection"));
+    if (on === !!fin) return;
+    board.classList.toggle("plein", on);
+    if (on) fin = ajusterZone(board, tool, { echelle: "--echelle", max: 3 });
+    else { fin(); fin = null; }
+  };
+  document.addEventListener("fullscreenchange", maj); document.addEventListener("webkitfullscreenchange", maj);
+  maj();
+  return () => { document.removeEventListener("fullscreenchange", maj); document.removeEventListener("webkitfullscreenchange", maj); fin?.(); fin = null; };
 }
 
 // ---------- À IMPRIMER (générateurs) ----------
@@ -5652,7 +5673,7 @@ const SECTIONS = [
   { id: "documents", ico: ico("documents"), nom: "Mes documents", court: "Documents", accueil: "ressources", pages: [["ressources", "Mes documents"], ["numeriser", "Numériser"]] },
   { id: "preparer", ico: ico("sec-preparer"), nom: "Préparer", accueil: "preparer", pages: [["programmations", "Programmations"], ["edt", "Emploi du temps"], ["fiches", "Fiches de prép"], ["imprimer", "À imprimer"]] },
   { id: "eleves", ico: ico("sec-eleves"), nom: "Mes élèves", accueil: "classe", pages: [["classe", "Élèves"], ["evaluations", "Évaluations"], ["suivi", "Résultats"], ["comportement", "Comportement"], ["apc", "APC"]] },
-  { id: "moi", ico: ico("sec-moi"), nom: "Moi", accueil: "moi", pages: [["remplacements", "Mes remplacements"], ["calendrier", "Calendrier"], ["competences", "Compétences"], ["reglages", "Réglages et compte"], ["lier", "Lier un appareil"], ["aide", "Installer et projeter"]], aussi: ["connexion", "admin"] },
+  { id: "moi", ico: ico("sec-moi"), nom: "Moi", accueil: "moi", pages: [["remplacements", "Mes remplacements"], ["calendrier", "Calendrier"], ["competences", "Compétences"], ["reglages", "Réglages et compte"], ["lier", "Lier un appareil"], ["aide", "Installer et projeter"]], aussi: ["connexion", "admin", "credits"] },
 ];
 const sectionDe = (page) => SECTIONS.find((s) => s.accueil === page || s.pages.some(([p]) => p === page) || s.aussi?.includes(page));
 // Pages dont l'identifiant est une date ou un filtre : on garde les onglets de section.
@@ -5674,7 +5695,7 @@ function majNavigation(page, id) {
   } else { sn.hidden = true; sn.innerHTML = ""; }
 }
 // Choix de la classe dans la barre du haut, seulement quand il y en a plusieurs et sur les pages qui en dépendent.
-const PAGES_SANS_CLASSE = new Set(["classe", "bienvenue", "connexion", "inscription", "lier", "admin", "voir", "montableau", "preparer", "programmations", "edt", "fiches", "moi", "remplacements", "calendrier", "competences", "reglages", "aide", "ressources", "telecommande", "numeriser"]);
+const PAGES_SANS_CLASSE = new Set(["classe", "bienvenue", "connexion", "inscription", "lier", "admin", "voir", "montableau", "preparer", "programmations", "edt", "fiches", "moi", "remplacements", "calendrier", "competences", "reglages", "aide", "credits", "ressources", "telecommande", "numeriser"]);
 function majClasseSel(page) {
   const box = $("#classeSel"), l = classes();
   box.hidden = l.length < 2 || PAGES_SANS_CLASSE.has(page);
@@ -5705,13 +5726,14 @@ function viewMoi() {
       ${bigCard("#/aide", ico("aide"), "Installer et projeter", "Ordinateur, téléphone, TBI", "#fff0c2")}
       <button type="button" class="big-card" id="moiVisite" style="--tile:#e3f4ff"><span class="ic">${ico("bienvenue")}</span><span><b>Revoir la visite</b><span class="d">Un petit tour de l'app en 1 minute</span></span></button>
       ${compte.configure() ? `<button type="button" class="big-card" id="moiAvis" style="--tile:#ffe3c7"><span class="ic">${ico("avis")}</span><span><b>Donner mon avis</b><span class="d">Un bug, une idée, une question</span></span></button>` : ""}
-    </div>`;
+    </div>
+    <p class="moi-pied"><a href="#/credits">${picto("info")} Crédits et sources</a></p>`;
   $("#moiAvis")?.addEventListener("click", ouvrirAvis);
   $("#moiVisite")?.addEventListener("click", visiteApp);
 }
 
 // ---------- routeur ----------
-const TITLES = { accueil: "Aujourd'hui", outils: "Au tableau", montableau: "Mon tableau", imprimer: "À imprimer", edt: "Emploi du temps", programmations: "Programmations", fiches: "Fiches de préparation", evaluations: "Évaluations", classe: "Mes élèves", competences: "Compétences", reglages: "Réglages", journal: "Cahier journal", appel: "Appel et cantine", calendrier: "Calendrier", telecommande: "Télécommande", lier: "Lier un appareil", devoirs: "Devoirs", suivi: "Résultats de la classe", comportement: "Comportement", preparer: "Préparer", moi: "Moi", apc: "APC", aide: "Installer et projeter", remplacements: "Mes remplacements", ressources: "Mes documents", numeriser: "Numériser un document", partager: "Partager ma journée", voir: "Journée de classe", connexion: "Se connecter", inscription: "Créer mon compte", bienvenue: "Bienvenue", admin: "Administration" };
+const TITLES = { accueil: "Aujourd'hui", outils: "Au tableau", montableau: "Mon tableau", imprimer: "À imprimer", edt: "Emploi du temps", programmations: "Programmations", fiches: "Fiches de préparation", evaluations: "Évaluations", classe: "Mes élèves", competences: "Compétences", reglages: "Réglages", journal: "Cahier journal", appel: "Appel et cantine", calendrier: "Calendrier", telecommande: "Télécommande", lier: "Lier un appareil", devoirs: "Devoirs", suivi: "Résultats de la classe", comportement: "Comportement", preparer: "Préparer", moi: "Moi", apc: "APC", aide: "Installer et projeter", credits: "Crédits et sources", remplacements: "Mes remplacements", ressources: "Mes documents", numeriser: "Numériser un document", partager: "Partager ma journée", voir: "Journée de classe", connexion: "Se connecter", inscription: "Créer mon compte", bienvenue: "Bienvenue", admin: "Administration" };
 function setTitle(t) { $("#viewTitle").textContent = t; document.title = `${t} · BagaSchool`; }
 function notFound() { app.innerHTML = `<p>Élément introuvable. <a href="#/accueil">Retour</a></p>`; }
 function route(doux = false) {
@@ -5752,7 +5774,7 @@ function route(doux = false) {
     telecommande: () => { toolCleanup = viewTelecommande(app, { outils: OUTILS, actif: syncActif() }); },
     lier: () => viewLier(app, ctxLiaison(), id),
     connexion: () => viewConnexion(id), inscription: () => viewInscription(id), bienvenue: () => viewBienvenue(id), admin: viewAdmin,
-    devoirs: () => viewDevoirs(id), suivi: () => viewSuivi(id), apc: () => (id ? viewApc(id) : viewApcList()), comportement: () => viewComportement(id), aide: viewAide,
+    devoirs: () => viewDevoirs(id), suivi: () => viewSuivi(id), apc: () => (id ? viewApc(id) : viewApcList()), comportement: () => viewComportement(id), aide: viewAide, credits: () => viewCredits(app),
     journal: () => viewJournal(id), appel: () => (id === "bilan" ? viewAppelBilan() : viewAppel(id)), calendrier: viewCalendrier, remplacements: viewRemplacements, partager: () => viewPartager(ctxPartage(), id), voir: () => viewVoir(ctxPartage(), location.hash.slice("#/voir/".length)), ressources: () => (id ? viewRessource(id) : viewRessources()),
     numeriser: () => { toolCleanup = viewNumeriser(app, id, { openModal, closeModal }); },
   };
