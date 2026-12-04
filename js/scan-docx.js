@@ -39,6 +39,12 @@ function couleurDe(el) {
   m = v.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/); if (m) return [m[1], m[2], m[3]].map((n) => (+n).toString(16).padStart(2, "0")).join("").toUpperCase();
   return null;
 }
+// Couleur CSS (#rrggbb ou rgb(...)) → RRGGBB pour Word.
+const hexDe = (c) => {
+  if (!c) return null;
+  const h = c.match(/#([0-9a-f]{6})/i); if (h) return h[1].toUpperCase();
+  const r = c.match(/rgb\((\d+),\s*(\d+),\s*(\d+)/); return r ? [r[1], r[2], r[3]].map((v) => (+v).toString(16).padStart(2, "0")).join("").toUpperCase() : null;
+};
 const x = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const LARGEUR_TEXTE = 9638; // twips : A4 moins 2 cm de marge de chaque côté
 const EMU_TEXTE = 6120000;
@@ -79,14 +85,14 @@ export async function versDocx(racine, { titre = "Document", police = "classique
       if (n.nodeType === 3) {
         const t = n.nodeValue.replace(/\s+/g, " ");
         if (!t) continue;
-        const rpr = `${st.b ? "<w:b/>" : ""}${st.i ? "<w:i/>" : ""}${st.u ? '<w:u w:val="single"/>' : ""}${st.c ? `<w:color w:val="${st.c}"/>` : ""}`;
+        const rpr = `${st.b ? "<w:b/>" : ""}${st.i ? "<w:i/>" : ""}${st.c ? `<w:color w:val="${st.c}"/>` : ""}${st.u ? '<w:u w:val="single"/>' : ""}${st.sup ? '<w:vertAlign w:val="superscript"/>' : ""}`;
         out += `<w:r>${rpr ? `<w:rPr>${rpr}</w:rPr>` : ""}<w:t xml:space="preserve">${x(t)}</w:t></w:r>`;
       } else if (n.nodeType === 1) {
         const tag = n.tagName.toLowerCase();
         if (tag === "br") out += "<w:r><w:br/></w:r>";
         else if (tag === "img") { const im = await imgIndex(n, 30); if (im) out += dessin(im); }
         else if (/^(ul|ol|table|figure|p|h[1-6]|div|hr)$/.test(tag)) continue; // blocs traités ailleurs
-        else out += await runs(n, { b: st.b || tag === "b" || tag === "strong" || /font-weight:\s*(bold|[6-9]00)/.test(n.getAttribute("style") || ""), i: st.i || tag === "i" || tag === "em", u: st.u || tag === "u", c: couleurDe(n) || st.c });
+        else out += await runs(n, { b: st.b || tag === "b" || tag === "strong" || /font-weight:\s*(bold|[6-9]00)/.test(n.getAttribute("style") || ""), i: st.i || tag === "i" || tag === "em", u: st.u || tag === "u", c: couleurDe(n) || st.c, sup: st.sup || tag === "sup" });
       }
     }
     return out;
@@ -109,10 +115,16 @@ export async function versDocx(racine, { titre = "Document", police = "classique
       if (n.nodeType !== 1) continue;
       await viderLigne();
       const tag = n.tagName.toLowerCase();
-      if (/^h[1-4]$/.test(tag)) out += para(await runs(n, { c: couleurDe(n) }), { style: `Titre${Math.min(3, +tag[1])}`, align: jc(n) });
+      // Bandeau (texte clair sur fond de couleur) : paragraphe ombré, texte blanc.
+      const fond = n.classList?.contains("sc-bandeau") ? hexDe(n.style.background || n.style.backgroundColor) : null;
+      const ombre = fond ? `<w:shd w:val="clear" w:color="auto" w:fill="${fond}"/>` : "";
+      if (/^h[1-4]$/.test(tag)) out += para(await runs(n, { c: fond ? "FFFFFF" : couleurDe(n) }), { style: `Titre${Math.min(3, +tag[1])}`, align: jc(n), extra: ombre });
       else if (tag === "div" && n.classList.contains("sc-encadre")) {
         // Encadré : tableau d'une case avec bordure.
-        out += `<w:tbl><w:tblPr><w:tblW w:w="${LARGEUR_TEXTE}" w:type="dxa"/><w:tblBorders>${["top", "left", "bottom", "right"].map((b) => `<w:${b} w:val="single" w:sz="10" w:space="0" w:color="333333"/>`).join("")}</w:tblBorders><w:tblCellMar><w:top w:w="80" w:type="dxa"/><w:left w:w="140" w:type="dxa"/><w:bottom w:w="80" w:type="dxa"/><w:right w:w="140" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="${LARGEUR_TEXTE}"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="${LARGEUR_TEXTE}" w:type="dxa"/></w:tcPr>${(await blocs(n)) || "<w:p/>"}</w:tc></w:tr></w:tbl><w:p/>`;
+        // Largeur de la colonne qui le contient ; pointillés ; hauteur minimale gardée (place pour calculer).
+        const lw = ctx.largeur || LARGEUR_TEXTE, trait = n.classList.contains("sc-pointille") ? "dashed" : "single";
+        const em = parseFloat(n.style.minHeight) || 0, haut = em ? `<w:trPr><w:trHeight w:val="${Math.round(em * taille * 20)}" w:hRule="atLeast"/></w:trPr>` : "";
+        out += `<w:tbl><w:tblPr><w:tblW w:w="${lw}" w:type="dxa"/><w:tblBorders>${["top", "left", "bottom", "right"].map((b) => `<w:${b} w:val="${trait}" w:sz="10" w:space="0" w:color="333333"/>`).join("")}</w:tblBorders><w:tblCellMar><w:top w:w="80" w:type="dxa"/><w:left w:w="140" w:type="dxa"/><w:bottom w:w="80" w:type="dxa"/><w:right w:w="140" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="${lw}"/></w:tblGrid><w:tr>${haut}<w:tc><w:tcPr><w:tcW w:w="${lw}" w:type="dxa"/></w:tcPr>${(await blocs(n, { largeur: lw - 280 })) || "<w:p/>"}</w:tc></w:tr></w:tbl><w:p/>`;
       }
       else if (tag === "p") {
         if (n.classList.contains("sc-ligne")) {
@@ -122,7 +134,7 @@ export async function versDocx(racine, { titre = "Document", police = "classique
           const [g, ...d] = [...n.children];
           let r = await runs(g); r += "<w:r><w:tab/></w:r>"; for (const s of d) r += await runs(s);
           out += para(r, { extra: `<w:tabs><w:tab w:val="right" w:pos="${LARGEUR_TEXTE}"/></w:tabs>` });
-        } else out += para(await runs(n, { b: !!ctx.gras, c: couleurDe(n) }), { align: jc(n) });
+        } else out += para(await runs(n, { b: !!ctx.gras, c: fond ? "FFFFFF" : couleurDe(n) }), { align: jc(n), extra: ombre });
       } else if (tag === "ul" || tag === "ol") out += await liste(n, 0);
       else if (tag === "table") out += await tableau(n);
       else if (tag === "figure") {
@@ -133,7 +145,7 @@ export async function versDocx(racine, { titre = "Document", police = "classique
       else if (tag === "div" && n.classList.contains("sc-cols")) {
         const cols = [...n.children].filter((c) => c.classList.contains("sc-col")), lw = Math.floor(LARGEUR_TEXTE / Math.max(1, cols.length));
         let cells = "";
-        for (const c of cols) cells += `<w:tc><w:tcPr><w:tcW w:w="${lw}" w:type="dxa"/></w:tcPr>${(await blocs(c)) || "<w:p/>"}</w:tc>`;
+        for (const c of cols) cells += `<w:tc><w:tcPr><w:tcW w:w="${lw}" w:type="dxa"/></w:tcPr>${(await blocs(c, { largeur: lw - 280 })) || "<w:p/>"}</w:tc>`;
         out += `<w:tbl><w:tblPr><w:tblW w:w="${LARGEUR_TEXTE}" w:type="dxa"/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders><w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="280" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${cols.map(() => `<w:gridCol w:w="${lw}"/>`).join("")}</w:tblGrid><w:tr>${cells}</w:tr></w:tbl><w:p/>`;
       } else out += await blocs(n, ctx); // div ou autre conteneur
     }
