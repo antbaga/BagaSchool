@@ -381,10 +381,10 @@ function mountCircuits(el, modeInit) {
         <div class="el-consigne" hidden></div>
         <div class="el-bar"><div class="el-pal"></div>
           <div class="el-outils"><div class="seg el-vue rc-keep" role="group" aria-label="Vue"><button data-vue="reel">${picto("camera")} Réaliste</button><button data-vue="schema">${picto("pencil")} Schéma</button></div>
-            <span class="colle"><button class="el-ou" data-act="gomme" title="Gomme : touche un fil ou un composant pour l'enlever">${picto("eraser")} Gomme</button><button class="el-ou" data-act="annuler" title="Annuler">↶</button><button class="el-ou" data-act="vider" title="Tout effacer">${picto("trash-2")}</button></span></div></div>
+            <span class="colle"><button class="el-ou" data-act="gomme" title="Supprimer un élément : touche un fil ou un composant pour l'enlever">${picto("circle-x")} Supprimer</button><button class="el-ou" data-act="annuler" title="Annuler">↶</button><button class="el-ou" data-act="vider" title="Tout effacer">${picto("trash-2")}</button></span></div></div>
         <div class="el-defi-bar colle" hidden><button class="big-btn" data-act="verifier">${picto("check")} Vérifier</button><button class="pill" data-act="solution">${picto("lightbulb")} Solution</button><button class="pill" data-act="recommencer">${picto("rotate-ccw")} Recommencer</button><button class="pill" data-act="suivant">Défi suivant →</button></div>
-        <div class="el-zone"><div class="el-alerte" aria-live="polite"></div><svg class="el-svg" viewBox="0 0 ${VW} ${VH}" role="img" aria-label="Établi : circuit électrique"></svg><div class="el-actions"></div></div>
-        <p class="el-aide"></p>
+        <div class="el-zone"><div class="el-alerte" aria-live="polite"></div><svg class="el-svg" viewBox="0 0 ${VW} ${VH}" role="img" aria-label="Établi : circuit électrique"></svg>
+          <div class="el-pied"><div class="el-actions"></div><p class="el-aide"></p></div></div>
       </div>
       <aside class="explore-card el-card"></aside>
     </div></div>`;
@@ -448,8 +448,8 @@ function mountCircuits(el, modeInit) {
       b.push(`<button data-act="retirer">${picto("trash-2")} Retirer</button>`);
       act = `<b>${esc(nomNum(c))}</b>${b.join("")}<button data-act="desel" aria-label="Fermer">✕</button>`;
     } else if (selFil) act = `<b>Fil</b><button data-act="retirer-fil">${picto("trash-2")} Retirer ce fil</button><button data-act="desel" aria-label="Fermer">✕</button>`;
-    $(".el-actions").innerHTML = act; $(".el-actions").hidden = !act;
-    $(".el-aide").innerHTML = placing ? `Touche un emplacement pour poser : <b>${esc(TYPES[placing].nom)}</b>. <button class="pill" data-act="annuler-pose">Annuler</button>` : pending ? "Touche une autre borne pour tirer le fil." : gomme ? "Gomme : touche un fil ou un composant pour l'enlever." : "Touche une borne (un point) puis une autre pour tirer un fil · Glisse un composant sur un fil pour l'y insérer · Touche un composant pour l'utiliser.";
+    $(".el-actions").innerHTML = act; $(".el-actions").hidden = !act; $(".el-aide").hidden = !!act;
+    $(".el-aide").innerHTML = placing ? `Touche un emplacement pour poser : <b>${esc(TYPES[placing].nom)}</b>. <button class="pill" data-act="annuler-pose">Annuler</button>` : pending ? "Touche une autre borne pour tirer le fil." : gomme ? "Supprimer : touche un fil ou un composant pour l'enlever. Touche à nouveau <b>Supprimer</b> pour arrêter." : "Touche une borne (un point) puis une autre pour tirer un fil · Glisse un composant sur un fil pour l'y insérer · Touche un composant pour l'utiliser.";
     $(".el-pal").querySelectorAll("[data-t]").forEach((b) => b.classList.toggle("on", b.dataset.t === placing));
     $("[data-act=gomme]").classList.toggle("on", gomme);
     renduCarte();
