@@ -1,7 +1,11 @@
-// Numériser un document (v0.79) : reconnaissance du texte sur l'appareil, avec Tesseract 5 compilé en WebAssembly.
-// Le moteur et les langues sont servis par l'app (js/vendor/tesseract) : aucune image ni aucun texte n'est envoyé ailleurs.
-// Premier usage : ~4 Mo de moteur + ~1 à 3 Mo par langue, gardés ensuite par le navigateur (hors ligne).
+// Numériser un document (v0.95) : reconnaissance du texte sur l'appareil, avec Tesseract 5 compilé en WebAssembly.
+// Le moteur, les langues et la liste de mots sont servis par l'app (js/vendor) : aucune image ni aucun texte n'est envoyé ailleurs.
+// Premier usage : ~4 Mo de moteur + ~1 à 3 Mo par langue + 0,8 Mo de mots français, gardés ensuite par le navigateur (hors ligne).
+// La qualité passe avant la vitesse : la page est d'abord analysée (scan-page.js), puis chaque bloc est lu à part,
+// agrandi à la taille où le moteur lit le mieux, en plusieurs passes si besoin ; les mots douteux sont relus seuls
+// et départagés avec le dictionnaire.
 import * as I from "./scan-image.js";
+import { analyserMiseEnPage } from "./scan-page.js";
 
 const BASE = new URL("./vendor/tesseract/", import.meta.url).href;
 export const LANGUES = [["fra", "Français"], ["eng", "Anglais"], ["spa", "Espagnol"]];
@@ -28,6 +32,27 @@ async function moteur(langs) {
 }
 export async function arreter() { const w = worker; worker = null; workerLangs = ""; await w?.terminate().catch(() => {}); }
 
+// ---------- dictionnaire (français) ----------
+let motsP = null;
+export const dictionnaire = () => (motsP ??= (async () => {
+  const r = await fetch(new URL("./vendor/mots-fr/mots.txt.gz", import.meta.url));
+  if (!r.ok) throw new Error("mots");
+  const txt = await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).text();
+  return new Set(txt.split("\n"));
+})().catch(() => { motsP = null; return null; }));
+// Mot présent dans le dictionnaire (élisions « l' », « d' »… et ponctuation retirées). Nombres et sigles acceptés.
+export function connu(dico, t) {
+  if (!dico) return true;
+  const m = t.toLowerCase().replace(/[’`]/g, "'").replace(/^[«"“(\[]+|[»"”)\],.;:!?…]+$/g, "");
+  if (!m) return true;
+  if (/^[\d\s.,:/%€$°+\-=×x()]+$/.test(m)) return true;
+  if (/^(n°|n[o°]\.?|#)\d*$/.test(m) || /^#\d+$/.test(m)) return true; // « N° 51070 #02 »
+  if (/^([a-z]\)|\d+\))?[\d\s.,:/%€$°+\-=×x÷()]+$/.test(m.replace(/=[^\d=]{1,3}$/, "="))) return true; // « c)58+27+14= » : calcul numéroté
+  const sans = m.replace(/^(l|d|j|m|n|s|t|c|qu|jusqu|lorsqu|puisqu)'/, "");
+  return dico.has(m) || dico.has(sans) || (/^[A-ZÉÈ]{2,}$/.test(t) && t.length <= 6);
+}
+
+// ---------- lecture d'une image ----------
 const versCanvas = (G) => {
   const c = document.createElement("canvas"); c.width = G.w; c.height = G.h;
   const g = c.getContext("2d"), im = g.createImageData(G.w, G.h);
@@ -35,79 +60,201 @@ const versCanvas = (G) => {
   g.putImageData(im, 0, 0);
   return c;
 };
+const agrandir = (c, s) => {
+  if (Math.abs(s - 1) < 0.05) return c;
+  const o = document.createElement("canvas"); o.width = Math.round(c.width * s); o.height = Math.round(c.height * s);
+  const g = o.getContext("2d"); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.drawImage(c, 0, 0, o.width, o.height);
+  return o;
+};
 
-// Lit un gris { w, h, g } ; psm : 3 = page entière (mise en page auto), 6 = bloc, 11 = texte épars.
-// Renvoie les lignes : [{ x0, y0, x1, y1, hl (hauteur de ligne), bloc, para, mots: [{ t, x0, y0, x1, y1, conf }] }].
-export function lire(G, { langs = "fra", psm = 3, dx = 0, dy = 0, progres = null } = {}) {
+// Lit un canvas ; psm : 3 = page, 4 = colonne, 6 = bloc, 7 = une ligne, 8 = un mot, 11 = texte épars.
+// Les positions sont ramenées à la page : x / s + dx.
+function lireCanvas(c, { langs = "fra", psm = 6, s = 1, dx = 0, dy = 0, progres = null } = {}) {
   return enFile(async () => {
     suivi = progres;
     try {
       const w = await moteur(langs);
       await w.setParameters({ tessedit_pageseg_mode: String(psm), preserve_interword_spaces: "1", user_defined_dpi: "300" });
-      const r = await w.recognize(versCanvas(G), {}, { blocks: true, text: false });
-      const lignes = [];
+      const r = await w.recognize(c, {}, { blocks: true, text: false });
+      const P = (v, d) => v / s + d, lignes = [];
       (r.data.blocks || []).forEach((b, ib) => b.paragraphs.forEach((p, ip) => p.lines.forEach((l) => {
-        const mots = l.words.filter((m) => m.text.trim()).map((m) => ({ t: m.text.trim(), conf: m.confidence, x0: m.bbox.x0 + dx, y0: m.bbox.y0 + dy, x1: m.bbox.x1 + dx, y1: m.bbox.y1 + dy }));
+        const mots = l.words.filter((m) => m.text.trim()).map((m) => ({ t: m.text.trim(), conf: m.confidence, x0: P(m.bbox.x0, dx), y0: P(m.bbox.y0, dy), x1: P(m.bbox.x1, dx), y1: P(m.bbox.y1, dy) }));
         if (!mots.length) return;
-        lignes.push({ x0: l.bbox.x0 + dx, y0: l.bbox.y0 + dy, x1: l.bbox.x1 + dx, y1: l.bbox.y1 + dy, hl: l.rowAttributes?.rowHeight || l.bbox.y1 - l.bbox.y0, bloc: ib, para: `${ib}.${ip}`, mots });
+        // Boîte de mot qui déborde sur les mots suivants (Tesseract étend parfois un mot à toute la ligne) : ramenée avant le suivant.
+        mots.forEach((m, i) => { const n = mots[i + 1]; if (n && m.x1 > n.x0 && m.x0 < n.x0) m.x1 = Math.max(m.x0 + 1, n.x0 - 1); });
+        lignes.push({ x0: P(l.bbox.x0, dx), y0: P(l.bbox.y0, dy), x1: P(l.bbox.x1, dx), y1: P(l.bbox.y1, dy), hl: (l.rowAttributes?.rowHeight || l.bbox.y1 - l.bbox.y0) / s, bloc: ib, para: `${ib}.${ip}`, mots });
       })));
       return lignes;
     } finally { suivi = null; }
   });
 }
+// Compatibilité : lecture d'un gris { w, h, g }.
+export const lire = (G, o = {}) => lireCanvas(versCanvas(G), o);
 
-// Analyse complète d'une page déjà redressée et nettoyée.
-// propre = résultat de I.nettoyer ; couleur = image affichée (RGBA) pour découper les illustrations.
-// Renvoie les éléments bruts que scan-structure.js transforme en document.
+// Note d'une lecture : confiance moyenne pondérée par la longueur, et part des mots connus du dictionnaire.
+function note(lignes, dico) {
+  let c = 0, n = 0, k = 0, t = 0;
+  for (const l of lignes) for (const m of l.mots) {
+    const L = Math.max(1, m.t.replace(/[^\p{L}\p{N}]/gu, "").length);
+    c += m.conf * L; n += L;
+    if (/\p{L}{2,}/u.test(m.t)) { t++; if (connu(dico, m.t)) k++; }
+  }
+  if (!n) return 0;
+  return (c / n) * 0.6 + (t ? (k / t) * 100 : 70) * 0.4;
+}
+
+// Texte pâle (photo floue, gris clair) : l'encre la plus foncée du morceau est ramenée au noir.
+function contraste(c) {
+  const g = c.getContext("2d"), im = g.getImageData(0, 0, c.width, c.height), d = im.data, v = [];
+  for (let i = 0; i < d.length; i += 4) if (d[i] < 235) v.push(d[i]);
+  if (v.length < 20) return;
+  v.sort((a, b) => a - b);
+  const lo = v[Math.floor(v.length * 0.05)];
+  if (lo < 60) return; // déjà assez noir
+  const k = 255 / Math.max(1, 245 - lo);
+  for (let i = 0; i < d.length; i += 4) { const x = Math.max(0, Math.min(255, (d[i] - lo) * k)); d[i] = d[i + 1] = d[i + 2] = x; }
+  g.putImageData(im, 0, 0);
+}
+
+// ---------- analyse complète d'une page ----------
+const med = (a) => { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
+const CIBLE = 30; // hauteur de lettre visée (pixels) pour la lecture
+
+// propre = résultat de I.nettoyer. Renvoie l'arbre de la page, dont chaque bloc porte ses lignes lues.
 export async function analyserPage(propre, { langs = "fra", progres = null } = {}) {
   const { w, h } = propre.norm, encre = propre.encre;
   const etape = (t, p) => progres?.({ etape: t, p });
-  etape("Repérage des tableaux et des lignes", 0.02);
-  const T = I.traits(encre, w, h), tb = I.tableaux(T, w, h);
-  // Texte de la page sans les tableaux (lus à part, cellule par cellule) ni les lignes de réponse pleines.
-  // Bords des encadrés : effacés aussi, leur texte est lu avec le reste de la page.
-  const bordsCadres = [...T.h, ...T.v].filter((s) => tb.cadres.some((c) => s.x0 >= c.x0 - 4 && s.x1 <= c.x1 + 4 && s.y0 >= c.y0 - 4 && s.y1 <= c.y1 + 4));
-  const sansTab = I.effacer(propre.norm, [...tb.tableaux, ...tb.restes, ...bordsCadres], 2);
-  const lignes = await lire(sansTab, { langs, psm: 3, progres: (m) => m.status === "recognizing text" ? etape("Lecture du texte", 0.05 + m.progress * 0.75) : etape(libelle(m.status), 0.04) });
-  // Tableaux : chaque tableau est lu à part, traits effacés, puis chaque mot va dans la cellule qui contient son centre.
-  const tableaux = [];
-  for (const [k, t] of tb.tableaux.entries()) {
-    etape(`Lecture du tableau ${tb.tableaux.length > 1 ? k + 1 : ""}`.trim(), 0.8 + (k / tb.tableaux.length) * 0.12);
-    const traitsTab = [...T.h, ...T.v].filter((s) => s.x0 >= t.x0 - 4 && s.x1 <= t.x1 + 4 && s.y0 >= t.y0 - 4 && s.y1 <= t.y1 + 4);
-    const zone = I.decouperGris(I.effacer(propre.norm, traitsTab, 3), t, 2);
-    const lt = await lire(zone, { langs, psm: 11, dx: zone.x0, dy: zone.y0 });
-    const cellules = t.cellules.map((ligne) => ligne.map((c) => ({ ...c, mots: [] })));
-    for (const l of lt) for (const m of l.mots) {
-      const cx = (m.x0 + m.x1) / 2, cy = (m.y0 + m.y1) / 2;
-      const c = cellules.flat().find((c) => cx >= c.x0 && cx <= c.x1 && cy >= c.y0 && cy <= c.y1);
-      if (c) c.mots.push({ ...m, hl: l.hl });
+  etape("Analyse de la mise en page", 0.02);
+  const L = analyserMiseEnPage(propre);
+  const dico = /fra/.test(langs) ? await dictionnaire() : null;
+  // Gris pour la lecture : l'encre qui n'est pas du texte (décor, cadres, dessins) et les traits sont effacés.
+  const g = new Uint8Array(propre.norm.g);
+  for (let i = 0; i < g.length; i++) if (encre[i] && !L.texte[i]) g[i] = 255;
+  // Pointillés effacés aussi (« Nom : ...... » se lit mieux), sauf s'ils traversent des lettres (faux pointillé sur un mot).
+  const surLettres = (s) => L.lettres.some((c) => c.bh >= L.th * 0.6 && c.x1 > s.x0 && c.x0 < s.x1 && c.y1 > s.y0 - 2 && c.y0 < s.y1 + 2);
+  const GT = I.effacer(I.effacer({ w, h, g }, L.traits.filter((s) => !s.pointille), 2), L.traits.filter((s) => s.pointille && !surLettres(s)), 1);
+  const GTc = versCanvas(GT);
+
+  // Blocs dans l'ordre de lecture.
+  const feuilles = [];
+  const parcourir = (n) => { if (!n) return; if (n.genre === "bloc" || n.genre === "tableau" || n.genre === "bandeau") feuilles.push(n); (n.enfants || []).forEach(parcourir); if (n.contenu) parcourir(n.contenu); };
+  parcourir(L.arbre);
+  etape("Préparation du moteur de lecture", 0.05);
+  await moteur(langs);
+
+  const lettres = (r) => {
+    const hs = [];
+    for (const c of L.lettres) if (c.x0 >= r.x0 - 2 && c.x1 <= r.x1 + 2 && c.y0 >= r.y0 - 2 && c.y1 <= r.y1 + 2) hs.push(c.bh);
+    return hs.length >= 3 ? med(hs) : L.th;
+  };
+  const decoupe = (src, r, m) => {
+    const x0 = Math.max(0, Math.floor(r.x0 - m)), y0 = Math.max(0, Math.floor(r.y0 - m)), x1 = Math.min(w, Math.ceil(r.x1 + m)), y1 = Math.min(h, Math.ceil(r.y1 + m));
+    const c = document.createElement("canvas"); c.width = x1 - x0; c.height = y1 - y0;
+    c.getContext("2d").drawImage(src, x0, y0, c.width, c.height, 0, 0, c.width, c.height);
+    contraste(c);
+    return { c, x0, y0 };
+  };
+
+  // Part de l'encre de texte d'un bloc qui tombe dans une boîte de mot.
+  const couverture = (lignes, b) => {
+    const bx = lignes.flatMap((l) => l.mots).map((m) => ({ x0: m.x0 - 3, y0: m.y0 - 3, x1: m.x1 + 3, y1: m.y1 + 3 }));
+    let n = 0, k = 0;
+    for (let y = Math.max(0, b.y0 | 0); y < Math.min(h, b.y1); y += 2) for (let x = Math.max(0, b.x0 | 0); x < Math.min(w, b.x1); x += 2) {
+      if (!L.texte[y * w + x] || GT.g[y * w + x] === 255) continue;
+      n++; if (bx.some((r) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1)) k++;
     }
-    // Cellule encrée mais restée vide (souvent un en-tête en gras) : relue seule, comme une ligne.
-    for (const c of cellules.flat()) {
-      if (c.mots.length) continue;
-      const m = Math.max(4, (c.y1 - c.y0) * 0.12), r = { x0: c.x0 + m, y0: c.y0 + m, x1: c.x1 - m, y1: c.y1 - m };
-      if (r.x1 - r.x0 < 8 || r.y1 - r.y0 < 8 || I.densite(encre, w, r) < 0.01) continue;
-      const zc = I.decouperGris(I.effacer(propre.norm, traitsTab, 3), r, 6);
-      const lc = await lire(zc, { langs, psm: 7, dx: zc.x0, dy: zc.y0 });
-      for (const l of lc) for (const mo of l.mots) if (mo.conf >= 40) c.mots.push({ ...mo, hl: l.hl });
+    return n ? k / n : 1;
+  };
+  let fait = 0;
+  for (const b of feuilles) {
+    etape("Lecture du texte", 0.08 + (fait++ / Math.max(1, feuilles.length)) * 0.72);
+    if (b.genre === "tableau") { b.cellules = await lireTableau(b, L, propre, langs); continue; }
+    const thb = lettres(b);
+    if (b.genre === "bandeau") {
+      // Texte clair sur fond de couleur : image inversée.
+      b.src = versCanvas(negatif(propre, b));
+      const { c, x0, y0 } = decoupe(b.src, b, 4), s = Math.min(4, Math.max(1, CIBLE / Math.max(8, (b.y1 - b.y0) * 0.45)));
+      let best = null;
+      for (const [psm, sc] of [[6, s], [7, s], [6, Math.min(5, s * 1.5)]]) {
+        const r = await lireCanvas(agrandir(c, sc), { langs, psm, s: sc, dx: x0, dy: y0 }), q = note(r, dico);
+        if (!best || q > best.q + 1) best = { r, q };
+        if (best.q >= 85) break;
+      }
+      b.lignes = best.r; b.note = best.q;
+      continue;
     }
-    tableaux.push({ ...t, cellules });
+    const { c, x0, y0 } = decoupe(GTc, b, Math.max(6, thb * 0.6));
+    const s = Math.min(4, Math.max(1, CIBLE / thb)), uneLigne = b.y1 - b.y0 < thb * 2.3;
+    // Note d'une lecture = qualité des mots lus × part de l'encre du bloc couverte par des mots (un mot sauté se voit).
+    const essai = async (psm, sc) => { const r = await lireCanvas(agrandir(c, sc), { langs, psm, s: sc, dx: x0, dy: y0 }); const cv = couverture(r, b); return { r, cv, n: note(r, dico) * (0.4 + 0.6 * cv), q: note(r, dico) }; };
+    let best = await essai(uneLigne ? 7 : 6, s);
+    const autres = uneLigne ? [[6, s], [7, Math.min(5, s * 1.4)], [8, s]] : [[4, Math.min(5, s * 1.4)], [11, s], [6, Math.min(5, s * 1.8)]];
+    for (const [psm, sc] of autres) {
+      if (best.q >= 85 && best.cv >= 0.93) break;
+      const alt = await essai(psm, sc);
+      if (alt.n > best.n + 1) best = alt;
+    }
+    b.lignes = best.r; b.note = best.q; b.couv = best.cv; b.th = thb;
   }
-  // Encre restée sans mot (texte isolé que la mise en page automatique a sauté, comme « Date : …… » en haut à droite) :
-  // les zones qui ont la forme d'une ligne de texte sont relues une par une.
-  etape("Relecture des oublis", 0.92);
-  const hlTyp = [...lignes.map((l) => l.hl)].sort((a, b) => a - b)[Math.floor(lignes.length / 2)] || 30;
-  const exclus = [...lignes.flatMap((l) => l.mots.map((m) => ({ x0: m.x0 - 3, y0: m.y0 - 3, x1: m.x1 + 3, y1: m.y1 + 3 }))), ...tb.tableaux.map((t) => ({ x0: t.x0 - 4, y0: t.y0 - 4, x1: t.x1 + 4, y1: t.y1 + 4 })), ...[...tb.restes, ...T.p, ...bordsCadres].map((s) => ({ x0: s.x0 - 2, y0: s.y0 - 3, x1: s.x1 + 2, y1: s.y1 + 3 }))];
-  const oublis = I.zonesImages(encre, w, h, exclus, { min: hlTyp * 0.6 }).filter((z) => z.y1 - z.y0 <= hlTyp * 4.5 && z.x1 - z.x0 >= (z.y1 - z.y0) * 0.9).slice(0, 16);
-  for (const z of oublis) {
-    const zg = I.decouperGris(I.effacer(propre.norm, [...tb.restes, ...T.p], 1), z, hlTyp * 0.4);
-    const lz = await lire(zg, { langs, psm: 6, dx: zg.x0, dy: zg.y0 });
-    for (const l of lz) {
-      const mots = l.mots.filter((m) => m.conf >= 55 && /[\p{L}\p{N}]/u.test(m.t) || (m.conf >= 55 && /^[:;?!.]$/.test(m.t)));
-      if (mots.some((m) => /[\p{L}\p{N}]{2,}/u.test(m.t))) lignes.push({ ...l, mots, bloc: -1, para: "oubli" });
-    }
+
+  // Mots douteux relus seuls, plus grands ; le dictionnaire départage.
+  etape("Relecture des mots douteux", 0.82);
+  const douteux = [];
+  for (const b of feuilles) for (const l of b.lignes || []) for (const m of l.mots) if (/\p{L}{3,}/u.test(m.t) && (m.conf < 70 || !connu(dico, m.t))) douteux.push({ m, b });
+  for (const [i, { m, b }] of douteux.slice(0, 160).entries()) {
+    if (i % 8 === 0) etape("Relecture des mots douteux", 0.82 + (i / Math.min(160, douteux.length)) * 0.13);
+    const hh = m.y1 - m.y0, { c, x0, y0 } = decoupe(b.src || GTc, m, Math.max(4, hh * 0.35)), s = Math.min(5, Math.max(1.5, (CIBLE * 1.3) / Math.max(8, hh * 0.75)));
+    const r = await lireCanvas(agrandir(c, s), { langs, psm: 8, s, dx: x0, dy: y0 });
+    const n = r.flatMap((l) => l.mots);
+    if (n.length !== 1) continue;
+    const t = n[0].t, ok = connu(dico, t), avant = connu(dico, m.t);
+    if ((ok && !avant) || (ok === avant && n[0].conf > m.conf + 15)) { m.t = t; m.conf = Math.max(m.conf, ok ? Math.max(n[0].conf, 75) : n[0].conf); m.relu = true; }
+    else if (avant && ok && t === m.t) m.conf = Math.max(m.conf, n[0].conf);
   }
+  if (dico) for (const b of feuilles) for (const l of b.lignes || []) for (const m of l.mots) m.connu = connu(dico, m.t);
+
   etape("Mise en page", 0.96);
-  return { w, h, lignes, tableaux, cadres: tb.cadres, bordsCadres, bruts: T, traits: [...tb.restes, ...T.p].filter((s) => !tb.tableaux.some((t) => s.y >= t.y0 - 4 && s.y <= t.y1 + 4 && s.x0 >= t.x0 - 8 && s.x1 <= t.x1 + 8)), verticaux: tb.verticaux };
+  return { w, h, th: L.th, arbre: L.arbre, traits: L.traits, cadres: L.cadres, deco: L.deco, texte: L.texte, dico: !!dico, gris: GT };
 }
-const libelle = (s) => ({ "loading tesseract core": "Chargement du moteur de lecture", "initializing tesseract": "Préparation du moteur", "loading language traineddata": "Chargement de la langue", "initializing api": "Préparation du moteur" }[s] || "Préparation");
+
+// Bandeau : gris inversé (le texte clair devient sombre).
+function negatif(propre, r) {
+  const { w, h } = propre.norm, d = propre.img.d, encre = propre.encre, g = new Uint8Array(w * h).fill(255);
+  const X0 = Math.max(0, r.x0 | 0), X1 = Math.min(w, Math.ceil(r.x1)), Y0 = Math.max(0, r.y0 | 0), Y1 = Math.min(h, Math.ceil(r.y1));
+  // Couleur du fond du bandeau : médiane des pixels d'encre (le texte clair n'est pas de l'encre).
+  const R = [], G = [], B = [];
+  for (let y = Y0; y < Y1; y += 2) for (let x = X0; x < X1; x += 2) { const i = y * w + x; if (!encre[i]) continue; R.push(d[i * 4]); G.push(d[i * 4 + 1]); B.push(d[i * 4 + 2]); }
+  const md = (a) => { a.sort((u, v) => u - v); return a[a.length >> 1] || 0; }, fr = md(R), fg = md(G), fb = md(B);
+  // Texte = ce qui s'éloigne de la couleur du fond ; étiré pour que le texte devienne noir sur blanc.
+  const dist = new Float32Array((X1 - X0) * (Y1 - Y0)), tri = [];
+  for (let y = Y0, k = 0; y < Y1; y++) for (let x = X0; x < X1; x++, k++) { const i = (y * w + x) * 4; dist[k] = Math.hypot(d[i] - fr, d[i + 1] - fg, d[i + 2] - fb); if ((x + y) % 5 === 0) tri.push(dist[k]); }
+  tri.sort((u, v) => u - v);
+  const lo = tri[Math.floor(tri.length * 0.5)] || 0, hi = Math.max(lo + 20, tri[Math.floor(tri.length * 0.97)] || 255);
+  for (let y = Y0, k = 0; y < Y1; y++) for (let x = X0; x < X1; x++, k++) g[y * w + x] = 255 - Math.max(0, Math.min(255, ((dist[k] - lo) / (hi - lo)) * 255));
+  return { w, h, g };
+}
+
+// Tableau : traits effacés, chaque mot va dans la case qui contient son centre ; case encrée restée vide relue seule.
+async function lireTableau(t, L, propre, langs) {
+  const { w } = propre.norm, encre = propre.encre, T = L.bruts;
+  const traitsTab = [...T.h, ...T.v].filter((s) => s.x0 >= t.x0 - 4 && s.x1 <= t.x1 + 4 && s.y0 >= t.y0 - 4 && s.y1 <= t.y1 + 4);
+  const sans = I.effacer(propre.norm, traitsTab, 3), zone = I.decouperGris(sans, t, 2);
+  const hs = L.lettres.filter((c) => c.x0 >= t.x0 && c.x1 <= t.x1 && c.y0 >= t.y0 && c.y1 <= t.y1).map((c) => c.bh);
+  const s = Math.min(4, Math.max(1, CIBLE / (hs.length >= 3 ? med(hs) : L.th)));
+  const lt = await lireCanvas(agrandir(versCanvas(zone), s), { langs, psm: 11, s, dx: zone.x0, dy: zone.y0 });
+  const cellules = t.t.cellules.map((ligne) => ligne.map((c) => ({ ...c, mots: [] })));
+  for (const l of lt) for (const m of l.mots) {
+    const cx = (m.x0 + m.x1) / 2, cy = (m.y0 + m.y1) / 2;
+    const c = cellules.flat().find((c) => cx >= c.x0 && cx <= c.x1 && cy >= c.y0 && cy <= c.y1);
+    if (c) c.mots.push({ ...m, hl: l.hl });
+  }
+  for (const c of cellules.flat()) {
+    if (c.mots.length) continue;
+    const m = Math.max(4, (c.y1 - c.y0) * 0.12), r = { x0: c.x0 + m, y0: c.y0 + m, x1: c.x1 - m, y1: c.y1 - m };
+    if (r.x1 - r.x0 < 8 || r.y1 - r.y0 < 8 || I.densite(encre, w, r) < 0.01) continue;
+    const zc = I.decouperGris(sans, r, 6), sc = Math.min(4, Math.max(1, CIBLE / Math.max(8, (r.y1 - r.y0) * 0.5)));
+    const lc = await lireCanvas(agrandir(versCanvas(zc), sc), { langs, psm: 7, s: sc, dx: zc.x0, dy: zc.y0 });
+    for (const l of lc) for (const mo of l.mots) if (mo.conf >= 40) c.mots.push({ ...mo, hl: l.hl });
+  }
+  return cellules;
+}

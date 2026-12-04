@@ -208,7 +208,7 @@ export function detecterPage(img, { maxCote = 420 } = {}) {
     const gy = lis[i + w - 1] + 2 * lis[i + w] + lis[i + w + 1] - lis[i - w - 1] - 2 * lis[i - w] - lis[i - w + 1];
     G[i] = Math.hypot(gx, gy);
   }
-  const ech = Array.from({ length: 4000 }, () => G[(Math.random() * n) | 0]).sort((a, b) => a - b), ref = Math.max(8, ech[Math.floor(ech.length * 0.92)]);
+  const ech = Array.from({ length: 4000 }, (_, k) => G[Math.floor(((k + 0.5) * 2654435761) % n)]) /* échantillon fixe : même photo, même détection */.sort((a, b) => a - b), ref = Math.max(8, ech[Math.floor(ech.length * 0.92)]);
   for (let i = 0; i < n; i++) G[i] = Math.min(1.5, G[i] / ref);
   // Cartes « papier » : brute, et corrigée de l'éclairage (divisée par la moyenne locale large).
   const flou = flouBoite(sc, w, h, Math.round(Math.max(w, h) / 6)), corr = new Uint8Array(n);

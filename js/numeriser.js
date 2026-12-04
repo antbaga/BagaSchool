@@ -387,7 +387,7 @@ function vueRecadrer(el, ctx) {
         const cvp = canvasDe(propre.img);
         const A = await analyserPage(propre, { langs: langsChoisies, progres: ({ etape: t, p: v }) => { etape.textContent = pref + t + "…"; barre.style.width = `${Math.round((avant + part * v) * 100)}%`; } });
         if (fini) return;
-        if (localStorage.getItem("bagaschool-numeriser-debug")) (window.__scan ??= []).push({ A, coins: p.coins, w: propre.norm.w, h: propre.norm.h, encre: propre.encre });
+        if (localStorage.getItem("bagaschool-numeriser-debug")) (window.__scan ??= []).push({ A, propre, coins: p.coins, w: propre.norm.w, h: propre.norm.h, encre: propre.encre });
         const r = construire(A, {
           encre: propre.encre, couleur: propre.img, page: i,
           decouper: (f) => { const c = nouveauCanvas(Math.round(f.x1 - f.x0), Math.round(f.y1 - f.y0)); c.getContext("2d").drawImage(cvp, f.x0, f.y0, c.width, c.height, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", 0.88); },
@@ -634,6 +634,7 @@ function vueEditeur(el, id, ctx) {
     .sc-deux{display:flex;justify-content:space-between;gap:2em}.sc-cols{display:grid;grid-template-columns:repeat(var(--n,2),1fr);gap:2em}
     .sc-ligne{border-bottom:1px solid #555;min-height:1.6em;margin:.2em 0 .5em}.sc-pointille{border-bottom-style:dotted}
     .sc-encadre{border:1.5px solid #333;border-radius:6px;padding:.5em .8em;margin:.5em 0 .8em}.sc-encadre>:last-child{margin-bottom:0}
+    .sc-encadre.sc-pointille{border-style:dashed;border-radius:14px}.sc-bandeau{padding:.25em .6em;border-radius:6px;-webkit-print-color-adjust:exact;print-color-adjust:exact}sup{font-size:.62em;line-height:0}
     figure{margin:.3em 0}figure img{width:100%;display:block}.sc-droite{float:right;margin:0 0 .5em 1em}.sc-gauche{float:left;margin:0 1em .5em 0}
     hr.sc-saut{border:0;break-after:page;page-break-after:always;margin:0}`;
 
