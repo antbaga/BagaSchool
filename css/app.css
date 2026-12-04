@@ -2107,3 +2107,23 @@ p.ae-dest{text-align:right}
 #ech.on{color:var(--primary)}
 /* téléphone : avec le bouton de taille, l'en-tête d'un outil a quatre boutons ; le titre se raccourcit au lieu de passer dessous */
 @media (max-width:600px){.board-head{gap:6px;padding:10px}.board-head .round-btn{width:40px;height:40px;flex:none}.board-head h2{display:block;min-width:0;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.board-head h2>span{display:inline-block;vertical-align:-3px;margin-right:4px}}
+/* v0.84 : numérisation affichée dans l'outil Projeter un document (lecture seule). */
+.dc-num{display:flex;flex-direction:column;gap:10px;height:100%;min-height:0;width:100%}
+.dc-num-tete{display:flex;align-items:center;gap:10px;font-size:1.1em}
+.dc-num-tete .ghost{padding:6px 10px}
+.dc-num-corps{flex:1;min-height:0;overflow:auto;background:#f4f1fb;border-radius:12px;padding:14px}
+.dc-num-corps .sc-feuille{min-height:0;text-align:left}.dc-num-corps .sc-doc{min-height:0}
+.dc-num-corps .sc-doute{background:none;border-bottom:0;cursor:auto}
+/* v0.84 : sélection multiple dans Mes documents. */
+.rs-coche{position:absolute;top:8px;right:8px;z-index:3;width:26px;height:26px;border-radius:50%;background:var(--primary);color:#fff;display:none;place-items:center;box-shadow:0 2px 6px #0003}
+.rs-coche .pi{width:16px;height:16px}
+.rs-carte.sel{outline:3px solid var(--primary);outline-offset:-1px}.rs-carte.sel .rs-coche{display:grid}
+.rs-carte.sel .rs-vig-box::after{content:"";position:absolute;inset:0;background:#6c5ce71f;pointer-events:none}
+.rs-carte .rs-vig,.rs-carte .rs-nom{-webkit-touch-callout:none}
+body.rs-selection .rs-carte[data-id]{-webkit-user-select:none;user-select:none}
+.rs-selbar{position:fixed;left:50%;transform:translateX(-50%);bottom:20px;width:min(760px,calc(100vw - 32px));z-index:25;display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;border-radius:14px;box-shadow:0 6px 22px #2a224a26;padding:8px 10px 8px 16px;margin:0}
+.rs-selbar[hidden]{display:none}
+.rs-selbar{flex-wrap:nowrap}.rs-selbar>b{white-space:nowrap}.rs-selbar .hint{margin:0;min-width:0;flex:1 1 auto;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.rs-selbar>.colle{flex:none;flex-wrap:nowrap}
+@media (min-width:821px){.rs-selbar{left:calc(50% + var(--nav) / 2)}}
+body.rs-selection #app{padding-bottom:90px}
+@media (max-width:600px){.rs-selbar{left:8px;right:8px;width:auto;transform:none;bottom:calc(76px + env(safe-area-inset-bottom))}}

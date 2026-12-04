@@ -33,9 +33,13 @@ const ouvrirDB = () => (dbp ??= new Promise((ok, ko) => {
 }));
 const tx = async (mode, fn) => { const db = await ouvrirDB(); return new Promise((ok, ko) => { const t = db.transaction(ST, mode); const q = fn(t.objectStore(ST)); t.oncomplete = () => ok(q?.result); t.onerror = () => ko(t.error); t.onabort = () => ko(t.error); }); };
 export const lister = async () => ((await tx("readonly", (s) => s.getAll())) || []).sort((a, b) => (b.modifie || "").localeCompare(a.modifie || ""));
-const lire = (id) => tx("readonly", (s) => s.get(id));
-const enregistrer = (d) => tx("readwrite", (s) => s.put(d));
-const supprimer = (id) => tx("readwrite", (s) => s.delete(id));
+// v0.84 : les numérisations apparaissent aussi dans Mes documents (catégories f.cats, dossier dossierId/dossier, comme un fichier).
+export const lire = (id) => tx("readonly", (s) => s.get(id));
+export const enregistrer = (d) => tx("readwrite", (s) => s.put(d));
+export const supprimer = (id) => tx("readwrite", (s) => s.delete(id));
+// Dossier et catégorie donnés à la prochaine numérisation, quand elle est lancée depuis Mes documents.
+let destination = null;
+export const viserDossier = (m) => { destination = m; };
 export const toutSupprimer = () => tx("readwrite", (s) => s.clear());
 
 // ---------- images ----------
@@ -142,7 +146,8 @@ async function demarrer(files, el, ctx) {
 }
 
 // Depuis Mes documents (photo prise au téléphone) : ouvre directement le recadrage.
-export async function numeriserFichiers(files) {
+export async function numeriserFichiers(files, dest = null) {
+  destination = dest;
   const pages = await pagesDeFichiers(files);
   if (!pages.length) return false;
   session ??= { pages: [], courante: 0 };
@@ -396,9 +401,9 @@ function vueRecadrer(el, ctx) {
       barre.style.width = "100%"; etape.textContent = "Terminé.";
       const html = morceaux.join('<hr class="sc-saut">');
       const maintenant = new Date().toISOString();
-      const doc = { id: uid(), titre: titreDe(html), cree: maintenant, modifie: maintenant, html, langs: langsChoisies, police: "classique", taille: 12, pages: pagesDoc.map(({ blob, w, h }) => ({ blob, w, h })), vignette: pagesDoc.vignette, doutes };
+      const doc = { cats: ["cours"], ...(destination || {}), id: uid(), titre: titreDe(html), cree: maintenant, modifie: maintenant, html, langs: langsChoisies, police: "classique", taille: 12, pages: pagesDoc.map(({ blob, w, h }) => ({ blob, w, h })), vignette: pagesDoc.vignette, doutes };
       await enregistrer(doc);
-      session = null;
+      session = null; destination = null;
       location.hash = `#/numeriser/${doc.id}`;
     } catch (e) {
       console.error(e);
@@ -451,6 +456,7 @@ function titreDe(html) {
 }
 
 // ---------- éditeur ----------
+export const styleDoc = (d) => STYLE_DOC(d.police, d.taille || 12);
 export const POLICES = [["classique", "Classique", "Arial, Helvetica, sans-serif"], ["ecole", "École (Andika)", "'Andika', sans-serif"], ["lisible", "Très lisible (dys)", "'Atkinson Hyperlegible', sans-serif"], ["cursive", "Cursive", "'Playwrite FR Trad', cursive"]];
 const TAILLES = [10, 11, 12, 14, 16, 18, 20, 24];
 const COULEURS = [["", "Couleur"], ["#111111", "Noir"], ["#d32f2f", "Rouge"], ["#c2185b", "Rose"], ["#1565c0", "Bleu"], ["#2e7d32", "Vert"], ["#6a1b9a", "Violet"], ["#ef6c00", "Orange"]];
@@ -472,7 +478,7 @@ function vueEditeur(el, id, ctx) {
   (async () => {
     doc = await lire(id).catch(() => null);
     if (fini) return;
-    if (!doc) { el.innerHTML = `<div class="sheet"><p>Cette numérisation n'existe plus sur cet appareil. <a href="#/numeriser">Retour</a></p></div>`; return; }
+    if (!doc) { el.innerHTML = `<div class="sheet"><p>Cette numérisation n'existe plus sur cet appareil. <a href="#/ressources">Retour</a></p></div>`; return; }
     pagesImg = (doc.pages || []).map((p) => { const u = URL.createObjectURL(p.blob); urls.push(u); return { ...p, url: u }; });
     rendre(); window.scrollTo(0, 0);
   })();
@@ -481,7 +487,7 @@ function vueEditeur(el, id, ctx) {
     el.innerHTML = `
       <div class="sc-ed">
         <div class="sc-ed-tete">
-          <a class="btn ghost small" href="#/numeriser" title="Mes numérisations" aria-label="Mes numérisations">${picto("arrow-left")}</a>
+          <a class="btn ghost small" href="#/ressources" title="Mes documents" aria-label="Retour à Mes documents">${picto("arrow-left")}</a>
           <input class="title-input sc-titre" value="${esc(doc.titre)}" aria-label="Titre du document">
           <span class="sc-etat hint">Enregistré</span>
           <span class="colle"><button type="button" class="ghost small" data-a="copier" title="Copier, pour coller dans Google Docs, Word ou un mail">${picto("copy")} Copier</button><button type="button" class="ghost small" data-a="word" title="Télécharger au format Word (.docx)">${picto("download")} Word</button><button type="button" class="ghost small" data-a="imprimer" title="Imprimer ou enregistrer en PDF">${picto("printer")} Imprimer</button></span>
@@ -653,7 +659,7 @@ function vueEditeur(el, id, ctx) {
     if (a === "suppr") {
       if (!confirm(`Supprimer « ${doc.titre} » de cet appareil ?`)) return;
       const d = doc; doc = null; clearTimeout(minuterie);
-      await supprimer(d.id); location.hash = "#/numeriser";
+      await supprimer(d.id); location.hash = "#/ressources";
     }
     if (a === "copier") {
       const d = copiePropre(), html = `<div style="${STYLE_DOC(doc.police, doc.taille)}">${d.innerHTML}</div>`, texte = d.innerText || d.textContent;

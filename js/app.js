@@ -49,9 +49,9 @@ import { panneauLiaison, scanner, viewLier, autreAppareil } from "./liaison.js";
 import { lancerVisite } from "./visite.js";
 import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.js";
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
-import { viewNumeriser, numeriserFichiers, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
+import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.83";
+export const VERSION = "0.84";
 
 // ---------- état ----------
 let state = {};
@@ -5253,18 +5253,34 @@ function jourRempl(iso, finInit = iso) {
 // ---------- MES DOCUMENTS (PDF, images, vidéos, diapos importés) ----------
 // v0.81 : section à part. Une barre (Ajouter, Numériser ; sur téléphone Numériser ouvre l'appareil photo), des dossiers
 // imbriqués comme sur un Drive, et des catégories cumulables (À projeter, Cours, Privé) en logos sur chaque miniature.
-// « Tout » parcourt les dossiers sans jamais montrer le privé (la page peut être ouverte au tableau) ;
-// une catégorie choisie montre tous ses documents, quel que soit leur dossier.
+// « Tout » parcourt les dossiers et montre tout, privé compris (v0.84, choix de Kiara) ; une catégorie choisie montre
+// tous ses documents, quel que soit leur dossier. Le privé ne va jamais dans l'outil Projeter un document.
+// v0.84 : les numérisations (numeriser.js, base à part) sont listées comme des documents (_num), avec dossier et catégories.
 let filtreRang = "", dossierCourant = "";
+// Sélection multiple (v0.84) : Ctrl/Cmd + clic, Maj + clic (plage) sur PC ; appui long puis touchers sur téléphone.
+const rsSel = new Set(); let rsAncre = "";
 const RS_AIDE = { projeter: "À projeter : proposé en premier dans l'outil Projeter un document", cours: "Cours : visible dans l'outil Projeter un document, onglet Cours", prive: "Privé : jamais affiché au tableau" };
 // Les trois logos de catégorie d'un document, cliquables.
 const rsCats = (f, cls = "") => `<span class="rs-cats colle ${cls}" data-cats="${f.id}">${res.RANGEMENTS.map(([k, nom, ic]) => {
   const on = res.dans(f, k);
   return `<button type="button" class="rs-cat rs-cat-${k} ${on ? "on" : ""}" data-cat="${k}" aria-pressed="${on}" title="${esc(RS_AIDE[k])}${on ? " (cliquer pour retirer)" : ""}" aria-label="${nom}">${ic}<span class="rs-cat-nom">${nom}</span></button>`;
 }).join("")}</span>`;
+// Document = fichier importé (ressources.js) ou numérisation (numeriser.js, marquée _num).
+const enNum = (n) => ({ ...n, _num: true, nom: n.titre || "Sans titre", ajoute: n.cree || n.modifie || "" });
+async function lireDoc(id) {
+  const f = await res.lire(id).catch(() => null); if (f) return f;
+  const n = await numLire(id).catch(() => null); return n ? enNum(n) : null;
+}
+function enregistrerDoc(d) {
+  if (!d._num) return res.enregistrer(d);
+  const { _num, nom, ajoute, ...n } = d; n.titre = nom;
+  return numEnregistrer(n);
+}
+const deplacerDoc = (d, dossier) => { d.dossierId = dossier?.id || ""; d.dossier = dossier?.nom || ""; return enregistrerDoc(d); };
+const listerNums = async () => (await numLister().catch(() => [])).map(enNum);
 async function basculerCat(id, k) {
-  const f = await res.lire(id); if (!f) return null;
-  res.basculer(f, k); await res.enregistrer(f);
+  const f = await lireDoc(id); if (!f) return null;
+  res.basculer(f, k); await enregistrerDoc(f);
   if (k === "prive" && res.dans(f, "prive")) toast("Privé : ce document ne s'affichera plus au tableau.");
   return f;
 }
@@ -5278,49 +5294,50 @@ async function viewRessources() {
   try {
     liste = await res.lister();
     if (await res.migrer(liste)) liste = await res.lister();
+    liste = [...liste, ...(await listerNums())].sort((a, b) => (b.ajoute || "").localeCompare(a.ajoute || ""));
     dossiers = await res.listerDossiers();
   } catch (e) { app.innerHTML = `<div class="sheet"><p class="err">Impossible d'ouvrir le stockage des fichiers sur ce navigateur (${esc(e?.message || e)}).</p></div>`; return; }
   if (document.body.dataset.view !== "ressources") return;
   if (dossierCourant && !dossiers.some((d) => d.id === dossierCourant)) dossierCourant = "";
   const tactile = matchMedia("(pointer: coarse)").matches;
-  const visibles = liste.filter(res.projetable);
   const nCat = (k) => liste.filter((f) => res.dans(f, k)).length;
   const sousDossiers = filtreRang ? [] : dossiers.filter((d) => (d.parent || "") === dossierCourant);
-  const vus = filtreRang ? liste.filter((f) => res.dans(f, filtreRang)) : visibles.filter((f) => (f.dossierId || "") === dossierCourant);
-  const privesIci = filtreRang ? 0 : liste.filter((f) => !res.projetable(f) && (f.dossierId || "") === dossierCourant).length;
-  const contenu = (id) => { const ids = res.descendants(dossiers, id); return { n: visibles.filter((f) => ids.has(f.dossierId)).length, s: dossiers.filter((d) => d.parent === id).length }; };
+  const vus = filtreRang ? liste.filter((f) => res.dans(f, filtreRang)) : liste.filter((f) => (f.dossierId || "") === dossierCourant);
+  const contenu = (id) => { const ids = res.descendants(dossiers, id); return { n: liste.filter((f) => ids.has(f.dossierId)).length, s: dossiers.filter((d) => d.parent === id).length }; };
   const nomChemin = (id) => res.chemin(dossiers, id).map((d) => d.nom).join(" › ");
   const pl = await res.place();
   const urls = [];
-  const vignette = (f) => { const g = res.genre(f); if (g === "image") { const u = URL.createObjectURL(f.blob); urls.push(u); return `<img src="${u}" alt="" loading="lazy" draggable="false">`; } return `<span class="rs-ico">${res.ICONES[g]}</span>`; };
+  const vignette = (f) => { if (f._num) return f.vignette ? `<img src="${f.vignette}" alt="" class="rs-vig-pdf" draggable="false">` : `<span class="rs-ico">${picto("scan-text")}</span>`; const g = res.genre(f); if (g === "image") { const u = URL.createObjectURL(f.blob); urls.push(u); return `<img src="${u}" alt="" loading="lazy" draggable="false">`; } return `<span class="rs-ico">${res.ICONES[g]}</span>`; };
   const fil = res.chemin(dossiers, dossierCourant);
   const carteDossier = (d) => { const c = contenu(d.id); return `
       <div class="rs-carte rs-dos" data-dos="${d.id}">
         <button type="button" class="rs-dos-ouvrir" data-ouvrir="${d.id}"><span class="rs-dos-ic">${picto("folder")}</span><span class="rs-info"><b class="rs-nom">${esc(d.nom)}</b><span class="hint">${c.n} document${c.n > 1 ? "s" : ""}${c.s ? ` · ${c.s} dossier${c.s > 1 ? "s" : ""}` : ""}</span></span></button>
         <button type="button" class="rs-menu-btn" data-menu-dos="${d.id}" aria-label="Plus d'actions sur ce dossier" title="Renommer, supprimer">${picto("ellipsis-vertical")}</button>
       </div>`; };
+  const lienDoc = (f) => (f._num ? `#/numeriser/${f.id}` : `#/ressources/${f.id}`);
   const carteFichier = (f) => `
-      <div class="rs-carte" data-id="${f.id}" ${tactile ? "" : 'draggable="true"'}>
-        <div class="rs-vig-box"><a class="rs-vig" href="#/ressources/${f.id}" draggable="false">${vignette(f)}</a>${rsCats(f)}</div>
-        <div class="rs-info-l"><div class="rs-info"><a href="#/ressources/${f.id}" class="rs-nom" draggable="false">${esc(f.nom)}</a><span class="hint">${filtreRang && f.dossierId ? `${picto("folder")} ${esc(nomChemin(f.dossierId))} · ` : ""}${res.taille(f.taille || f.blob?.size || 0)}</span></div>
+      <div class="rs-carte ${rsSel.has(f.id) ? "sel" : ""}" data-id="${f.id}" ${tactile ? "" : 'draggable="true"'}><span class="rs-coche" aria-hidden="true">${picto("check")}</span>
+        <div class="rs-vig-box"><a class="rs-vig" href="${lienDoc(f)}" draggable="false">${vignette(f)}</a>${rsCats(f)}</div>
+        <div class="rs-info-l"><div class="rs-info"><a href="${lienDoc(f)}" class="rs-nom" draggable="false">${esc(f.nom)}</a><span class="hint">${filtreRang && f.dossierId ? `${picto("folder")} ${esc(nomChemin(f.dossierId))} · ` : ""}${f._num ? `${picto("scan-text")} Numérisé · ${f.pages?.length || 1} page${(f.pages?.length || 1) > 1 ? "s" : ""}` : res.taille(f.taille || f.blob?.size || 0)}</span></div>
         <button type="button" class="rs-menu-btn" data-menu="${f.id}" aria-label="Plus d'actions sur ce document" title="Renommer, déplacer, supprimer">${picto("ellipsis-vertical")}</button></div>
       </div>`;
   const vide = !vus.length && !sousDossiers.length;
+  [...rsSel].forEach((id) => vus.some((f) => f.id === id) || rsSel.delete(id));
   app.innerHTML = `
     <div class="rs-barre">
       <span class="colle plein-tel rs-actions">
         <label class="btn primary rs-ajout" title="Ajouter des PDF, images, vidéos, sons…">${picto("upload")} <span class="pc-seul">Ajouter des fichiers</span><span class="tel-seul">Ajouter</span><input type="file" id="rsFile" multiple hidden accept=".pdf,image/*,video/*,audio/*,.ppt,.pptx,.odp,.key,.doc,.docx,.odt,.xls,.xlsx,.ods"></label>
         ${tactile ? `<label class="btn primary" title="Photographier une feuille et la refaire en document modifiable">${picto("camera")} Numériser<input type="file" id="rsPhoto" accept="image/*" capture="environment" hidden></label>`
-          : `<a class="btn primary" href="#/numeriser" title="Photographier une feuille et la refaire en document modifiable">${picto("scan-text")} <span class="pc-seul">Numériser une feuille</span><span class="tel-seul">Numériser</span></a>`}
+          : `<a class="btn primary" href="#/numeriser" id="rsNum" title="Photographier une feuille et la refaire en document modifiable">${picto("scan-text")} <span class="pc-seul">Numériser une feuille</span><span class="tel-seul">Numériser</span></a>`}
       </span>
       <button type="button" class="ghost rs-nouveau" id="rsNouveau" title="Nouveau dossier" aria-label="Nouveau dossier">${picto("folder-plus")}<span class="pc-seul">Nouveau dossier</span></button>
-      <div class="seg rs-rangs"><button data-rang="" class="${!filtreRang ? "on" : ""}" title="Tous les documents, sauf le privé">Tout</button>${res.RANGEMENTS.map(([k, nom, ic]) => `<button data-rang="${k}" class="${filtreRang === k ? "on" : ""}" title="${esc(RS_AIDE[k])}">${ic} ${nom}<span class="rs-n">${nCat(k)}</span></button>`).join("")}</div>
+      <div class="seg rs-rangs"><button data-rang="" class="${!filtreRang ? "on" : ""}" title="Tous les documents">Tout</button>${res.RANGEMENTS.map(([k, nom, ic]) => `<button data-rang="${k}" class="${filtreRang === k ? "on" : ""}" title="${esc(RS_AIDE[k])}">${ic} ${nom}<span class="rs-n">${nCat(k)}</span></button>`).join("")}</div>
     </div>
     ${!filtreRang && fil.length ? `<nav class="rs-fil" aria-label="Dossier"><button type="button" data-ouvrir="" class="rs-fil-el">${picto("folder-open")} Mes documents</button>${fil.map((d, i) => `<span class="rs-fil-sep">${picto("chevron-right")}</span><button type="button" data-ouvrir="${d.id}" class="rs-fil-el ${i === fil.length - 1 ? "on" : ""}">${esc(d.nom)}</button>`).join("")}</nav>` : ""}
+    <div class="rs-selbar" id="rsSel" hidden></div>
     ${sousDossiers.length ? `<div class="rs-grille rs-dossiers">${sousDossiers.map(carteDossier).join("")}</div>` : ""}
     <div class="rs-grille" id="rsDrop">${vus.map(carteFichier).join("")}
       ${vide ? `<div class="empty"><span>${ico("documents")}</span><p>${filtreRang ? `Aucun document dans « ${res.RANGEMENTS.find(([k]) => k === filtreRang)[1]} ».` : dossierCourant ? "Ce dossier est vide. Ajoute des fichiers ou glisse des documents ici." : "Aucun document pour l'instant. Ajoute tes PDF, images ou vidéos de classe."}</p></div>` : ""}</div>
-    ${privesIci ? `<p class="hint center">${picto("lock")} ${privesIci} document${privesIci > 1 ? "s" : ""} privé${privesIci > 1 ? "s" : ""} masqué${privesIci > 1 ? "s" : ""} ici. <a href="#" data-voir-prive>Voir le privé</a></p>` : ""}
     <p class="hint rs-pied">${liste.length ? `${picto("presentation")} À projeter et ${picto("book-open")} Cours s'ouvrent au tableau, ${picto("lock")} Privé jamais. ` : ""}Les fichiers restent sur cet appareil${pl?.dispo ? ` (${res.taille(pl.utilise)} utilisés)` : ""}.</p>`;
   // Un fichier ajouté va dans le dossier ouvert, et dans la catégorie choisie (sinon « À projeter »).
   const ajouter = async (files) => {
@@ -5333,8 +5350,11 @@ async function viewRessources() {
     if (n) viewRessources();
   };
   $("#rsFile").onchange = (e) => ajouter([...e.target.files]);
+  // Une numérisation lancée d'ici arrive dans le dossier ouvert (et la catégorie choisie, sinon « Cours »).
+  const destNum = () => { const dos = dossiers.find((d) => d.id === dossierCourant); return { dossierId: dos?.id || "", dossier: dos?.nom || "", cats: [filtreRang || "cours"] }; };
+  const lienNum = $("#rsNum"); if (lienNum) lienNum.onclick = () => viserDossier(destNum());
   const photo = $("#rsPhoto");
-  if (photo) photo.onchange = async (e) => { const files = [...e.target.files]; if (!files.length) return; try { if (!(await numeriserFichiers(files))) toast("Aucune image dans ce que tu as choisi."); } catch (err) { toast(`Impossible d'ouvrir cette photo (${err?.message || err}).`); } };
+  if (photo) photo.onchange = async (e) => { const files = [...e.target.files]; if (!files.length) return; try { if (!(await numeriserFichiers(files, destNum()))) toast("Aucune image dans ce que tu as choisi."); } catch (err) { toast(`Impossible d'ouvrir cette photo (${err?.message || err}).`); } };
   // Vignettes des PDF (première page), une par une.
   (async () => {
     for (const f of vus.filter((x) => res.genre(x) === "pdf")) {
@@ -5344,7 +5364,11 @@ async function viewRessources() {
   // Glisser : des fichiers de l'ordinateur sur la page (ajout), un document sur un dossier ou sur le fil (déplacement).
   const TYPE = "application/x-bagaschool-doc";
   const cibleDe = (e) => e.target.closest?.("[data-dos], .rs-fil-el");
-  app.ondragstart = (e) => { const c = e.target.closest?.(".rs-carte[data-id]"); if (!c) return; e.dataTransfer.setData(TYPE, c.dataset.id); e.dataTransfer.effectAllowed = "move"; c.classList.add("rs-tire"); };
+  app.ondragstart = (e) => {
+    const c = e.target.closest?.(".rs-carte[data-id]"); if (!c) return;
+    e.dataTransfer.setData(TYPE, c.dataset.id); e.dataTransfer.effectAllowed = "move";
+    (rsSel.has(c.dataset.id) ? $$(".rs-carte.sel") : [c]).forEach((x) => x.classList.add("rs-tire"));
+  };
   app.ondragend = () => $$(".rs-tire, .rs-cible").forEach((x) => x.classList.remove("rs-tire", "rs-cible"));
   app.ondragover = (e) => {
     const types = [...(e.dataTransfer?.types || [])];
@@ -5356,28 +5380,81 @@ async function viewRessources() {
     const id = e.dataTransfer?.getData(TYPE);
     if (id) {
       const c = cibleDe(e); if (!c) return; e.preventDefault();
-      const cible = c.dataset.dos ?? c.dataset.ouvrir ?? "", f = await res.lire(id);
-      if (f) { await res.deplacer(f, dossiers.find((d) => d.id === cible)); toast(`« ${f.nom} » déplacé dans ${cible ? `« ${dossiers.find((d) => d.id === cible)?.nom} »` : "Mes documents"}.`); }
-      return viewRessources();
+      const cible = c.dataset.dos ?? c.dataset.ouvrir ?? "", vers = dossiers.find((d) => d.id === cible);
+      const ids = rsSel.has(id) && rsSel.size > 1 ? [...rsSel] : [id];
+      const docs = (await Promise.all(ids.map(lireDoc))).filter(Boolean);
+      for (const d of docs) await deplacerDoc(d, vers);
+      if (docs.length) toast(`${docs.length > 1 ? `${docs.length} documents déplacés` : `« ${docs[0].nom} » déplacé`} dans ${vers ? `« ${vers.nom} »` : "Mes documents"}.`);
+      rsSel.clear(); return viewRessources();
     }
     if (!e.dataTransfer?.files?.length) return; e.preventDefault(); $("#rsDrop")?.classList.remove("survol"); ajouter([...e.dataTransfer.files]);
   };
+  // Sélection : classes sur les cartes et barre d'actions, sans tout redessiner.
+  const majSel = () => {
+    $$(".rs-carte[data-id]").forEach((c) => c.classList.toggle("sel", rsSel.has(c.dataset.id)));
+    document.body.classList.toggle("rs-selection", rsSel.size > 0);
+    const bar = $("#rsSel"); if (!bar) return;
+    bar.hidden = !rsSel.size;
+    bar.innerHTML = rsSel.size ? `<b>${rsSel.size} sélectionné${rsSel.size > 1 ? "s" : ""}</b><span class="hint pc-seul">Les logos de catégorie s'appliquent à tous.</span><span class="grow"></span>
+      <span class="colle"><button type="button" class="ghost" data-sel="dep">${picto("folder-input")} Déplacer</button><button type="button" class="ghost danger-txt" data-sel="sup" aria-label="Supprimer">${picto("trash-2")}<span class="pc-seul">&nbsp;Supprimer</span></button></span>
+      <button type="button" class="ghost" data-sel="fin" aria-label="Annuler la sélection" title="Annuler la sélection (Échap)">${picto("x")}</button>` : "";
+  };
+  const choisir = (id, e) => {
+    if (e?.shiftKey && rsAncre) {
+      const ids = vus.map((f) => f.id), a = ids.indexOf(rsAncre), b = ids.indexOf(id);
+      if (a >= 0 && b >= 0) ids.slice(Math.min(a, b), Math.max(a, b) + 1).forEach((x) => rsSel.add(x));
+    } else if (rsSel.has(id)) rsSel.delete(id); else rsSel.add(id);
+    rsAncre = id; majSel();
+  };
+  const viderSel = () => { rsSel.clear(); rsAncre = ""; majSel(); };
+  majSel();
+  // Téléphone : un appui long sur un document le sélectionne ; ensuite un toucher ajoute ou retire.
+  let appui = 0, avale = false, x0 = 0, y0 = 0;
+  app.onpointerdown = (e) => {
+    const c = e.target.closest(".rs-carte[data-id]"); if (!c || e.pointerType === "mouse" || e.target.closest(".rs-cats, .rs-menu-btn, .rs-pop")) return;
+    x0 = e.clientX; y0 = e.clientY; clearTimeout(appui);
+    appui = setTimeout(() => { avale = true; navigator.vibrate?.(15); if (!rsSel.has(c.dataset.id)) choisir(c.dataset.id); }, 480);
+  };
+  app.onpointermove = (e) => { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 10) clearTimeout(appui); };
+  app.onpointerup = app.onpointercancel = () => clearTimeout(appui);
+  app.oncontextmenu = (e) => { if (avale || (e.target.closest(".rs-carte[data-id]") && matchMedia("(pointer: coarse)").matches)) e.preventDefault(); };
   const fermerMenus = () => $$(".rs-pop").forEach((p) => p.remove());
   app.onclick = async (e) => {
     if (!e.target.closest(".rs-pop")) fermerMenus();
-    if (e.target.closest("[data-voir-prive]")) { e.preventDefault(); filtreRang = "prive"; return viewRessources(); }
+    const carte = e.target.closest(".rs-carte[data-id]");
+    if (avale) { avale = false; if (carte) { e.preventDefault(); return; } }
+    if (carte && !e.target.closest(".rs-cats, .rs-menu-btn, .rs-pop") && (e.ctrlKey || e.metaKey || e.shiftKey || rsSel.size)) { e.preventDefault(); return choisir(carte.dataset.id, e); }
+    if (!carte && rsSel.size && !e.target.closest(".rs-selbar, button, a, input, label, .rs-fil")) return viderSel();
     const t = e.target.closest("button"); if (!t) return;
+    if (t.dataset.sel) {
+      if (t.dataset.sel === "fin") return viderSel();
+      const docs = (await Promise.all([...rsSel].map(lireDoc))).filter(Boolean);
+      if (t.dataset.sel === "dep") return deplacerRessource(docs, dossiers, () => rsSel.clear());
+      if (t.dataset.sel === "sup" && confirm(`Supprimer ${docs.length} document${docs.length > 1 ? "s" : ""} de BagaSchool ? (Les fichiers d'origine sur ton ordinateur ne sont pas touchés.)`)) {
+        for (const d of docs) await (d._num ? numSupprimer(d.id) : res.supprimer(d.id));
+        rsSel.clear(); viewRessources();
+      }
+      return;
+    }
     if (t.dataset.cat) {
-      const box = t.closest("[data-cats]"), f = await basculerCat(box.dataset.cats, t.dataset.cat); if (!f) return;
-      // Sur place, pour ne pas recharger les miniatures ; le privé ajouté en « Tout » disparaît de la vue.
-      if (!filtreRang && !res.projetable(f)) return viewRessources();
-      box.outerHTML = rsCats(f);
-      liste = liste.map((x) => (x.id === f.id ? f : x));
+      const box = t.closest("[data-cats]"), id = box.dataset.cats, k = t.dataset.cat;
+      // Plusieurs documents sélectionnés, dont celui-ci : tous prennent le nouvel état de cette catégorie.
+      const ids = rsSel.has(id) && rsSel.size > 1 ? [...rsSel] : [id];
+      const ref = liste.find((x) => x.id === id), on = !(ref && res.dans(ref, k));
+      let prive = false;
+      for (const i of ids) {
+        const f = await lireDoc(i); if (!f) continue;
+        res.fixer(f, k, on); await enregistrerDoc(f); prive ||= k === "prive" && on;
+        // Sur place, pour ne pas recharger les miniatures.
+        const b = $(`.rs-carte[data-id="${i}"] [data-cats]`); if (b) b.outerHTML = rsCats(f);
+        liste = liste.map((x) => (x.id === f.id ? f : x));
+      }
+      if (prive) toast(ids.length > 1 ? `Privé : ces ${ids.length} documents ne s'afficheront plus au tableau.` : "Privé : ce document ne s'affichera plus au tableau.");
       res.RANGEMENTS.forEach(([k]) => { const n = $(`.rs-rangs [data-rang="${k}"] .rs-n`); if (n) n.textContent = nCat(k); });
       return;
     }
-    if (t.dataset.rang != null) { filtreRang = t.dataset.rang; return viewRessources(); }
-    if (t.dataset.ouvrir != null) { filtreRang = ""; dossierCourant = t.dataset.ouvrir; return viewRessources(); }
+    if (t.dataset.rang != null) { filtreRang = t.dataset.rang; rsSel.clear(); return viewRessources(); }
+    if (t.dataset.ouvrir != null) { filtreRang = ""; dossierCourant = t.dataset.ouvrir; rsSel.clear(); return viewRessources(); }
     if (t.id === "rsNouveau") return nomDossier("Nouveau dossier", "", async (nom) => { const d = await res.creerDossier(nom, filtreRang ? "" : dossierCourant); filtreRang = ""; dossierCourant = d.parent; viewRessources(); });
     if (t.dataset.menu || t.dataset.menuDos) {
       const actions = t.dataset.menu ? [["ren", "pencil", "Renommer"], ["dep", "folder-input", "Déplacer"], ["sup", "trash-2", "Supprimer"]] : [["ren-dos", "pencil", "Renommer"], ["sup-dos", "trash-2", "Supprimer le dossier"]];
@@ -5388,20 +5465,23 @@ async function viewRessources() {
     }
     if (!t.dataset.pop) return;
     const a = t.dataset.pop, id = t.dataset.cible; fermerMenus();
-    if (a === "ren-dos") { const d = dossiers.find((x) => x.id === id); return nomDossier("Renommer le dossier", d?.nom, async (nom) => { await res.renommerDossier(id, nom); viewRessources(); }); }
+    if (a === "ren-dos") { const d = dossiers.find((x) => x.id === id); return nomDossier("Renommer le dossier", d?.nom, async (nom) => { await res.renommerDossier(id, nom); for (const n of liste.filter((x) => x._num && x.dossierId === id)) await deplacerDoc(n, { id, nom: nom.trim() }); viewRessources(); }); }
     if (a === "sup-dos") {
       const d = dossiers.find((x) => x.id === id), c = contenu(id), parent = dossiers.find((x) => x.id === d?.parent);
-      if (confirm(`Supprimer le dossier « ${d?.nom} » ?${c.n || c.s ? ` Ce qu'il contient remonte dans « ${parent?.nom || "Mes documents"} » : aucun document n'est supprimé.` : ""}`)) { await res.supprimerDossier(id); viewRessources(); }
+      if (confirm(`Supprimer le dossier « ${d?.nom} » ?${c.n || c.s ? ` Ce qu'il contient remonte dans « ${parent?.nom || "Mes documents"} » : aucun document n'est supprimé.` : ""}`)) { for (const n of liste.filter((x) => x._num && x.dossierId === id)) await deplacerDoc(n, parent); await res.supprimerDossier(id); viewRessources(); }
       return;
     }
-    const f = await res.lire(id); if (!f) return;
-    if (a === "dep") return deplacerRessource(f, dossiers);
-    if (a === "ren") { const n = prompt("Nouveau nom :", f.nom); if (n && n.trim()) { f.nom = n.trim(); await res.enregistrer(f); } }
-    if (a === "sup" && confirm(`Supprimer « ${f.nom} » de BagaSchool ? (Le fichier d'origine sur ton ordinateur n'est pas touché.)`)) await res.supprimer(id);
+    const f = await lireDoc(id); if (!f) return;
+    if (a === "dep") return deplacerRessource(rsSel.has(id) && rsSel.size > 1 ? (await Promise.all([...rsSel].map(lireDoc))).filter(Boolean) : f, dossiers, () => rsSel.clear());
+    if (a === "ren") { const n = prompt("Nouveau nom :", f.nom); if (n && n.trim()) { f.nom = n.trim(); await enregistrerDoc(f); } }
+    if (a === "sup" && confirm(f._num ? `Supprimer la numérisation « ${f.nom} » ?` : `Supprimer « ${f.nom} » de BagaSchool ? (Le fichier d'origine sur ton ordinateur n'est pas touché.)`)) await (f._num ? numSupprimer(id) : res.supprimer(id));
     viewRessources();
   };
   app.onkeydown = (e) => { if (e.key === "Escape") fermerMenus(); };
-  toolCleanup = () => { urls.forEach((u) => URL.revokeObjectURL(u)); app.ondragstart = app.ondragend = app.onkeydown = null; };
+  // Échap annule la sélection, où que soit le focus (sauf dans une fenêtre ouverte).
+  const echap = (e) => { if (e.key === "Escape" && modal.hidden && rsSel.size) viderSel(); };
+  document.addEventListener("keydown", echap);
+  toolCleanup = () => { urls.forEach((u) => URL.revokeObjectURL(u)); app.ondragstart = app.ondragend = app.onkeydown = app.onpointerdown = app.onpointermove = app.onpointerup = app.onpointercancel = app.oncontextmenu = null; document.removeEventListener("keydown", echap); document.body.classList.remove("rs-selection"); };
 }
 // Petite fenêtre pour nommer un dossier (création, renommage).
 function nomDossier(titre, valeur, ok) {
@@ -5412,15 +5492,19 @@ function nomDossier(titre, valeur, ok) {
   });
 }
 // Déplacer un document : liste des dossiers en arbre.
-function deplacerRessource(f, dossiers) {
-  const arbre = (parent, niv) => dossiers.filter((d) => (d.parent || "") === parent).map((d) => `<button type="button" class="rs-arbre-el ${f.dossierId === d.id ? "on" : ""}" data-vers="${d.id}" style="--niv:${niv}">${picto("folder")} ${esc(d.nom)}</button>${arbre(d.id, niv + 1)}`).join("");
-  openModal(`<h2>Déplacer « ${esc(f.nom)} »</h2>
-    <div class="rs-arbre"><button type="button" class="rs-arbre-el ${!f.dossierId ? "on" : ""}" data-vers="" style="--niv:0">${picto("folder-open")} Mes documents</button>${arbre("", 1)}</div>
+function deplacerRessource(docs, dossiers, apres) {
+  docs = [].concat(docs);
+  const ici = docs.length === 1 ? docs[0].dossierId || "" : null;
+  const arbre = (parent, niv) => dossiers.filter((d) => (d.parent || "") === parent).map((d) => `<button type="button" class="rs-arbre-el ${ici === d.id ? "on" : ""}" data-vers="${d.id}" style="--niv:${niv}">${picto("folder")} ${esc(d.nom)}</button>${arbre(d.id, niv + 1)}`).join("");
+  openModal(`<h2>Déplacer ${docs.length === 1 ? `« ${esc(docs[0].nom)} »` : `${docs.length} documents`}</h2>
+    <div class="rs-arbre"><button type="button" class="rs-arbre-el ${ici === "" ? "on" : ""}" data-vers="" style="--niv:0">${picto("folder-open")} Mes documents</button>${arbre("", 1)}</div>
     ${dossiers.length ? "" : `<p class="hint">Aucun dossier pour l'instant : crée-en un avec « Nouveau dossier ».</p>`}
     <div class="actions"><button data-close class="ghost">Annuler</button></div>`, (m) => {
     m.onclick = async (e) => {
       const b = e.target.closest("[data-vers]"); if (!b) return;
-      await res.deplacer(f, dossiers.find((d) => d.id === b.dataset.vers)); closeModal(true); viewRessources();
+      const vers = dossiers.find((d) => d.id === b.dataset.vers);
+      for (const d of docs) await deplacerDoc(d, vers);
+      closeModal(true); apres?.(); viewRessources();
     };
   });
 }
@@ -5563,7 +5647,7 @@ function visiteApp() {
 const SECTIONS = [
   { id: "aujourdhui", ico: ico("sec-aujourdhui"), nom: "Aujourd'hui", accueil: "accueil", pages: [["accueil", "Ma journée"], ["journal", "Cahier journal"], ["appel", "Appel"], ["devoirs", "Devoirs"]], aussi: ["partager"] },
   { id: "tableau", ico: ico("sec-tableau"), nom: "Au tableau", accueil: "outils", pages: [["montableau", "Mon tableau"], ["outils", "Outils"], ["telecommande", "Télécommande"]] },
-  { id: "documents", ico: ico("documents"), nom: "Mes documents", court: "Documents", accueil: "ressources", pages: [["ressources", "Mes documents"], ["numeriser", "Numérisations"]] },
+  { id: "documents", ico: ico("documents"), nom: "Mes documents", court: "Documents", accueil: "ressources", pages: [["ressources", "Mes documents"], ["numeriser", "Numériser"]] },
   { id: "preparer", ico: ico("sec-preparer"), nom: "Préparer", accueil: "preparer", pages: [["programmations", "Programmations"], ["edt", "Emploi du temps"], ["fiches", "Fiches de prép"], ["imprimer", "À imprimer"]] },
   { id: "eleves", ico: ico("sec-eleves"), nom: "Mes élèves", accueil: "classe", pages: [["classe", "Élèves"], ["evaluations", "Évaluations"], ["suivi", "Résultats"], ["comportement", "Comportement"], ["apc", "APC"]] },
   { id: "moi", ico: ico("sec-moi"), nom: "Moi", accueil: "moi", pages: [["remplacements", "Mes remplacements"], ["calendrier", "Calendrier"], ["competences", "Compétences"], ["reglages", "Réglages et compte"], ["lier", "Lier un appareil"], ["aide", "Installer et projeter"]], aussi: ["connexion", "admin"] },
