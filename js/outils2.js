@@ -5,6 +5,7 @@ import { rituels } from "./rituels.js";
 import { cahier } from "./cahier.js";
 import { picto } from "./pictos.js";
 import { FX } from "./anim.js";
+import { ecritureCases } from "./ecriture.js";
 
 const hasard = (n) => Math.floor(Math.random() * n);
 const entre = (a, b) => a + hasard(b - a + 1);
@@ -18,6 +19,7 @@ const dateLongue = (d = new Date()) => { const s = d.toLocaleDateString("fr-FR",
 // Calcul posé au tableau : page Seyès, un chiffre par carreau, cases de retenues.
 // Plusieurs opérations côte à côte ; la barre du haut agit sur l'opération active.
 // On touche une case puis on tape le chiffre (clavier de l'outil ou du PC). Retoucher une retenue la barre.
+// Ou on écrit directement dans la case au stylo (ecriture.js) : trait penché sur une case remplie = barrer, gribouillis = effacer.
 // « Sans carreaux » (CM) : mêmes colonnes, mais page blanche et lignes d'écriture sous la barre.
 // Hauteurs de lignes en quarts de carreau (interlignes Seyès) : chiffres = 4, retenues = 2 ou 4.
 // =====================================================================
@@ -166,8 +168,18 @@ function calculPose(el) {
     render();
   };
   el.onchange = (e) => { if (e.target.id === "nd") { nd = +e.target.value; tirer(ops[act]); sel = null; render(); } };
+  // Écriture au stylo : le chiffre reconnu va dans la case (avec la couleur choisie), la case reste sélectionnée
+  // pour corriger au clavier si besoin.
+  const cellule = (c) => { const k = c.dataset.cell, { i, rc } = parse(k); return { k, i, rc, o: ops[i] }; };
+  const finEcriture = ecritureCases(el, {
+    cible: ".cp-c[data-cell]", zone: ".cp-page",
+    couleur: () => (rouge ? "#d0342c" : "#1d3a8a"),
+    pleine: (c) => !!ops[parse(c.dataset.cell).i]?.cells[parse(c.dataset.cell).rc],
+    ecrire: (c, v) => { const { k, i, rc, o } = cellule(c); if (!o) return; if (v) o.cells[rc] = { v, rouge }; else delete o.cells[rc]; sel = k; act = i; render(); },
+    barrer: (c) => { const { k, i, rc, o } = cellule(c); if (!o?.cells[rc]) return; o.cells[rc].barre = !o.cells[rc].barre; sel = k; act = i; render(); },
+  });
   render();
-  return () => document.removeEventListener("keydown", onKey);
+  return () => { document.removeEventListener("keydown", onKey); finEcriture(); };
 }
 
 // =====================================================================

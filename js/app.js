@@ -38,6 +38,7 @@ import { echelleHTML, brancherEchelle } from "./echelle.js";
 import { ajusterZone } from "./ajuster.js";
 import { viewCredits } from "./credits.js";
 import { initAnimations, animReduites, setAnimReduites, entree, FX, vague, fete, moinsAnim } from "./anim.js";
+import { ecritureActive, setEcritureActive } from "./ecriture.js";
 import * as res from "./ressources.js";
 import { viewPartager, viewVoir } from "./partage.js";
 import { grilleHoraire, fusionQLM, SOURCE_HORAIRES, LIEN_HORAIRES, TOTAL_HEBDO } from "./data/horaires.js";
@@ -55,7 +56,7 @@ import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.j
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.92";
+export const VERSION = "0.93";
 
 // ---------- état ----------
 let state = {};
@@ -2241,6 +2242,8 @@ async function viewReglages() {
       <h2>Affichage</h2>
       <label class="check"><input type="checkbox" id="animR" ${animReduites() ? "checked" : ""}> Réduire les animations</label>
       <p class="hint">Pour cet appareil seulement. Utile si le TBI ou l'ordinateur est lent, ou si un élève est gêné par ce qui bouge.${matchMedia("(prefers-reduced-motion: reduce)").matches ? " Ton système demande déjà moins d'animations : elles sont coupées." : ""}</p>
+      <label class="check"><input type="checkbox" id="ecrR" ${ecritureActive() ? "checked" : ""}> Écrire au stylo dans les cases</label>
+      <p class="hint">Calcul posé, tableau de conversion, conversions, défi des tables : on écrit le chiffre dans la case au stylet du TBI, au doigt ou à la souris. Un trait penché barre, un gribouillis efface. La reconnaissance se fait sur cet appareil, rien n'est envoyé. Sur téléphone, le doigt fait défiler : écrire au stylet.</p>
       <h2>Préparation</h2>
       <label class="check"><input type="checkbox" id="suggR" ${suggOn() ? "checked" : ""}> Proposer des compétences des programmes</label>
       <p class="hint">Dans les fiches, le cahier journal et les séquences, quand aucune compétence n'est choisie : quelques objectifs du programme adaptés à la discipline et au niveau, à ajouter d'un clic. Rien n'est ajouté tout seul.</p>
@@ -2269,6 +2272,7 @@ async function viewReglages() {
       <p class="hint">BagaSchool version ${VERSION} · <a href="#/credits">Crédits et sources</a></p>
     </div>`;
   $("#animR").onchange = (e) => setAnimReduites(e.target.checked);
+  $("#ecrR").onchange = (e) => setEcritureActive(e.target.checked);
   $("#suggR").onchange = (e) => { if (e.target.checked) delete state.reglages.suggProg; else state.reglages.suggProg = false; save("reglages"); };
   $("#exp").onclick = () => fichierSauvegarde((texte) => {
     const blob = new Blob([texte], { type: "application/json" });

@@ -928,6 +928,9 @@ body.projection .cp-x{display:none}
 .cp-op.div .cp-row.div .cp-c.pot::after,.cp-op.div .cp-row.div .cp-c.pot~.cp-c::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:4px;background:var(--ink);pointer-events:none;z-index:2}
 .cp-res{height:var(--c);line-height:var(--c);font-size:calc(var(--c) * .4);font-weight:800;margin:0;white-space:nowrap}
 .cp-keys{margin:0 auto}
+/* Écriture au stylo dans les cases (js/ecriture.js) : encre provisoire, par-dessus tout */
+.ecr-calque{position:fixed;left:0;top:0;pointer-events:none;z-index:2147483000;transition:opacity .2s}
+.ecr-calque.fin{opacity:0}
 @container outil (max-width:600px){.cp-page{--c:40px!important}}
 
 /* Fractions en images */

@@ -6,6 +6,7 @@
 // Calculs exacts : toutes les valeurs sont des entiers dans la plus petite unité (mm, mg, mL, minutes…).
 import { niveauJeux, segNiveau, surNiveau, rang } from "./niveau.js";
 import { picto } from "./pictos.js";
+import { ecritureCases } from "./ecriture.js";
 import { illu } from "./illus.js";
 import { MONNAIE } from "./monnaie.js";
 import { BALANCE } from "./balance.js";
@@ -474,8 +475,17 @@ function tableauConversion(el) {
     }
     if (e.key === "Enter" && ex) { verifier(); render(); return true; }
   });
+  // Écriture au stylo : un chiffre par case du tableau ; un nombre (virgule comprise) dans la réponse
+  const finCases = ecritureCases(el, {
+    cible: ".mes-td[data-cell]", zone: ".mes-table",
+    ecrire: (c, v) => { const e = +c.dataset.cell; verdict = null; focus = "table"; sel = e; if (v) cases[e] = v; else delete cases[e]; render(); },
+  });
+  const finRep = ecritureCases(el, {
+    cible: ".mes-slot[data-rep]", zone: ".mes-enonce", mode: "nombre", virgule: true,
+    ecrire: (c, v) => { if (!ex) return; verdict = null; focus = "rep"; rep = v.replace(/^,/, "0,").slice(0, 10); render(); },
+  });
   valider(); effacer(); render();
-  return finClavier;
+  return () => { finClavier(); finCases(); finRep(); };
 }
 
 // =====================================================================
@@ -527,8 +537,12 @@ export function tableauMini(el) {
     if (t.dataset.col !== undefined) { const c = +t.dataset.col; if (dep === c) dep = null; else if (arr === c) arr = null; else if (dep == null) dep = c; else arr = c; return render(); }
     if (t.dataset.k !== undefined) touche(t.dataset.k);
   };
+  const finCases = ecritureCases(el, {
+    cible: ".mes-td[data-cell]", zone: ".mes-table",
+    ecrire: (c, v) => { const e = +c.dataset.cell; sel = e; if (v) cases[e] = v; else delete cases[e]; render(); },
+  });
   effacer(); render();
-  return () => { el.onclick = null; };
+  return () => { el.onclick = null; finCases(); };
 }
 
 // =====================================================================
@@ -863,7 +877,17 @@ function conversions(el, ctx) {
     if (e.key === "Enter") { if (etat) suivant(); else corriger(); return true; }
   });
   nouveau(); render();
-  return () => { finClavier(); clearTimeout(attente); document.body.classList.remove("mes-imp"); document.querySelector(".mes-print")?.remove(); };
+  // Écriture au stylo dans les réponses : jeu (une conversion à la fois) et fiche au tableau
+  const finEcriture = ecritureCases(el, {
+    cible: ".mes-slot[data-slot],.mes-fi-box[data-fi]", mode: "nombre", virgule: true,
+    ecrire: (c, v) => {
+      v = (virguleOk() ? v : v.replace(/,/g, "")).replace(/^,/, "0,").slice(0, 9);
+      if (c.dataset.fi !== undefined) { actif = { i: +c.dataset.fi, j: +c.dataset.fj }; repF[actif.i][actif.j] = v; return render(); }
+      if (etat) return;
+      slotActif = +c.dataset.slot; saisies[slotActif] = v; render();
+    },
+  });
+  return () => { finClavier(); finEcriture(); clearTimeout(attente); document.body.classList.remove("mes-imp"); document.querySelector(".mes-print")?.remove(); };
 }
 
 // =====================================================================
