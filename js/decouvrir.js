@@ -6,6 +6,7 @@ import { chargerImage, dessinerSphere, figer, disqueAnneaux, dessinerAnneaux } f
 import { CLIMAT } from "./decouvrir/climat.js";
 import { moinsAnim } from "./anim.js";
 import { picto } from "./pictos.js";
+import { zoomSVG, cadreFiche, libre } from "./decouvrir/kit.js";
 
 const TAU = Math.PI * 2;
 const rad = (d) => (d * Math.PI) / 180;
@@ -62,20 +63,19 @@ function systemeSolaire(el) {
   let vue = "orbites", play = !reduced(), vitesse = 1, noms = true, sel = 2, spin = 0, dirty = true, tps = 0;
   const ang = PLANETES.map((_, i) => i * 1.7 + 0.6);
   el.innerHTML = `
-    <div class="tool-top wrap">
+    <div class="cadre sombre"><div class="tool-top wrap">
       <div class="seg"><button class="on" data-vue="orbites">${picto("globe")} Orbites</button><button data-vue="tailles">${picto("ruler")} Tailles</button></div>
       <button class="pill" id="pp">${play ? "" + picto("pause") + " Pause" : "" + picto("play") + " Lecture"}</button>
       <label class="inline">Vitesse <input type="range" id="sp" min="0.2" max="4" step="0.1" value="1" style="width:130px"></label>
       <label class="check"><input type="checkbox" id="nm" checked> Noms</label>
+      <div class="pills colle pl-bar"><button data-p="-1">${picto("sun")} Soleil</button>${PLANETES.map((p, i) => `<button data-p="${i}" class="${i === sel ? "on" : ""}"><i style="background:radial-gradient(circle at 35% 35%,${p.c1},${p.c2})"></i>${p.nom}</button>`).join("")}</div>
     </div>
-    <div class="pills colle pl-bar"><button data-p="-1">${picto("sun")} Soleil</button>${PLANETES.map((p, i) => `<button data-p="${i}" class="${i === sel ? "on" : ""}"><i style="background:radial-gradient(circle at 35% 35%,${p.c1},${p.c2})"></i>${p.nom}</button>`).join("")}</div>
     <div class="explore explore-space">
-      <div class="explore-main space-main"><canvas id="cv" class="space-cv" aria-label="Système solaire : touche une planète"></canvas></div>
+      <div class="explore-main space-main"><canvas id="cv" class="space-cv cadre-fond" aria-label="Système solaire : touche une planète"></canvas></div>
       <aside class="explore-card ec-space" id="card"></aside>
-    </div>
-    <p class="muted center" id="note"></p>
-    <p class="muted center credits">Textures : Solar System Scope (INOVE), d'après la NASA, licence CC BY 4.0.</p>`;
-  const cv = el.querySelector("#cv"), g = cv.getContext("2d"), card = el.querySelector("#card"), note = el.querySelector("#note");
+    </div></div>`;
+  const finCadre = cadreFiche(el, "systeme-solaire");
+  const cv = el.querySelector("#cv"), g = cv.getContext("2d"), card = el.querySelector("#card");
   let W = 600, H = 600, dpr = 1, c3 = null, g3 = null, S3 = 200;
   const imgs = {}; let anneaux = null, sprites = [], spriteSun = null, stars = null;
   const fit = () => {
@@ -83,20 +83,23 @@ function systemeSolaire(el) {
     W = Math.max(200, r.width); H = Math.max(200, r.height);
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0);
     stars = Array.from({ length: Math.round((W * H) / 5000) }, () => [Math.random() * W, Math.random() * H, Math.random() < 0.15 ? 1.6 : 0.9, 0.25 + Math.random() * 0.5]);
-    sprites = []; spriteSun = null; dirty = true;
+    sprites = []; spriteSun = null; dirty = true; zl = libre(cv);
   };
-  const ro = new ResizeObserver(fit); ro.observe(cv);
+  // la scène se dessine dans la partie que la barre et la fiche ne couvrent pas (plein cadre) ; les étoiles partout
+  let zl = null;
+  const Z = () => zl ?? { x: 0, y: 0, w: W, h: H };
+  const ro = new ResizeObserver(fit); ro.observe(cv); ro.observe(card); ro.observe(el.querySelector(".tool-top"));
   // ----- géométrie de la vue orbites : orbites en ellipses pour remplir un écran large (TBI)
   const geo = () => {
-    const m = 0.06 * Math.min(W, H) + 18;
-    const rx = W / 2 - m - 10, ry = Math.min(rx, H / 2 - m);
+    const L = Z(), m = 0.04 * Math.min(L.w, L.h) + 14;
+    const rx = Math.max(40, L.w / 2 - m - 10), ry = Math.max(30, Math.min(rx, L.h / 2 - m));
     const k = Math.min(rx, ry / 0.42) / 470;
     const flat = Math.max(0.42, Math.min(1, ry / rx));
-    return { cx: W / 2, cy: H / 2, rx, flat, k };
+    return { cx: L.x + L.w / 2, cy: L.y + L.h / 2, rx, flat, k };
   };
   const orbite = (i, G) => (0.2 + (i + 1) * 0.1) * G.rx; // 8 orbites régulières, du Soleil au bord
   const taille = (p, G) => (8 + Math.sqrt(p.d) * 8) * G.k * 1.3;
-  const fs = () => Math.round(Math.max(14, Math.min(26, Math.min(W, H) * 0.028)));
+  const fs = () => Math.round(Math.max(14, Math.min(26, Math.min(Z().w, Z().h) * 0.028)));
   const pos = [];
   const lumiere = [-1, 0, 0.28];
   const sprite = (i, r) => {
@@ -172,13 +175,14 @@ function systemeSolaire(el) {
   };
   const drawTailles = () => {
     fond();
-    const gap = Math.max(14, W * 0.018), sunVis = W * 0.09;
+    const L = Z(), x0 = L.x;
+    const gap = Math.max(14, L.w * 0.018), sunVis = L.w * 0.09;
     const somme = PLANETES.reduce((s, p) => s + 2 * p.d, 0);
-    const e = Math.min((W - sunVis - gap * 9) / somme, H * 0.36 / 11.2);
-    const cy = H * 0.5, rs = 109 * e;
-    soleil(sunVis - rs, cy, rs, false);
-    pos.length = 0; pos.push({ i: -1, x: sunVis - 20, y: cy, r: 40, rect: [0, 0, sunVis, H] });
-    let x = sunVis + gap;
+    const e = Math.min((L.w - sunVis - gap * 9) / somme, L.h * 0.36 / 11.2);
+    const cy = L.y + L.h * 0.5, rs = 109 * e;
+    soleil(x0 + sunVis - rs, cy, rs, false);
+    pos.length = 0; pos.push({ i: -1, x: x0 + sunVis - 20, y: cy, r: 40, rect: [0, 0, x0 + sunVis, H] });
+    let x = x0 + sunVis + gap;
     PLANETES.forEach((p, i) => {
       const r = p.d * e; x += r;
       planete(i, x, cy, r, 0);
@@ -188,7 +192,7 @@ function systemeSolaire(el) {
       pos.push({ i, x, y: cy, r: Math.max(r, 22) });
       x += r + gap;
     });
-    if (noms) { g.save(); g.translate(sunVis * 0.45, cy); g.rotate(-Math.PI / 2); etiquette("Soleil", 0, -fs() / 2, sel === -1); g.restore(); }
+    if (noms) { g.save(); g.translate(x0 + sunVis * 0.45, cy); g.rotate(-Math.PI / 2); etiquette("Soleil", 0, -fs() / 2, sel === -1); g.restore(); }
   };
   const draw = () => { if (vue === "orbites") drawOrbites(); else drawTailles(); };
   // ----- fiche avec la planète en 3D qui tourne
@@ -202,7 +206,8 @@ function systemeSolaire(el) {
       <div class="ec-3d-wrap"><canvas class="ec-3d" id="c3"></canvas></div>
       <p class="ec-txt">${o.txt}</p>
       <dl class="ec-facts">${faits.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl>
-      <p class="ec-plus"><b>Le savais-tu ?</b> ${o.plus}</p>`;
+      <p class="ec-plus"><b>Le savais-tu ?</b> ${o.plus}</p>
+      <p class="muted ec-note">${noteTxt()}</p>`;
     c3 = card.querySelector("#c3"); g3 = c3.getContext("2d");
     const s = c3.getBoundingClientRect().width || 200; S3 = s; const d = Math.min(2, devicePixelRatio || 1);
     c3.width = Math.round(s * d); c3.height = Math.round(s * d); g3.setTransform(d, 0, 0, d, 0, 0);
@@ -223,7 +228,8 @@ function systemeSolaire(el) {
     sel = i; el.querySelectorAll(".pl-bar [data-p]").forEach((b) => b.classList.toggle("on", +b.dataset.p === i));
     drawCard(); dirty = true;
   };
-  const setNote = () => { note.textContent = vue === "orbites" ? "Les distances et les tailles ne sont pas à l'échelle. Les vitesses respectent les durées des années." : "Ici, les tailles des planètes sont à l'échelle entre elles. Le Soleil est bien plus grand : on n'en voit qu'un morceau."; };
+  const noteTxt = () => (vue === "orbites" ? "Les distances et les tailles ne sont pas à l'échelle. Les vitesses respectent les durées des années." : "Ici, les tailles des planètes sont à l'échelle entre elles. Le Soleil est bien plus grand : on n'en voit qu'un morceau.");
+  const setNote = () => { const n = card.querySelector(".ec-note"); if (n) n.textContent = noteTxt(); };
   const stop = loop((dt) => {
     tps += dt;
     if (play && vue === "orbites") { PLANETES.forEach((p, i) => { ang[i] += (dt * vitesse * 0.9) / p.p; }); dirty = true; }
@@ -256,8 +262,9 @@ function systemeSolaire(el) {
   el.oninput = (e) => { if (e.target.id === "sp") vitesse = +e.target.value; if (e.target.id === "nm") { noms = e.target.checked; dirty = true; } };
   const ro3 = new ResizeObserver(() => { if (c3) { const s = c3.getBoundingClientRect().width; if (s && Math.abs(s - S3) > 2) { const d = Math.min(2, devicePixelRatio || 1); S3 = s; c3.width = Math.round(s * d); c3.height = Math.round(s * d); g3.setTransform(d, 0, 0, d, 0, 0); } } });
   ro3.observe(card);
-  fit(); setNote(); drawCard();
-  return () => { stop(); ro.disconnect(); ro3.disconnect(); };
+  el.addEventListener("click", (e) => { if (e.target.closest(".cadre-plier")) fit(); });
+  fit(); drawCard();
+  return () => { stop(); ro.disconnect(); ro3.disconnect(); finCadre(); };
 }
 
 // ---------- Phases de la Lune ----------
@@ -511,21 +518,21 @@ function carteTerre() {
 function globe(el) {
   let lon0 = -10, lat0 = 20, spin = !reduced(), drag = null, mode = "explorer", target = null, score = [0, 0], flash = null, labels = true, style = "photo", vlon = 0, photo = null;
   el.innerHTML = `
-    <div class="tool-top wrap">
+    <div class="cadre sombre"><div class="tool-top wrap">
       <div class="seg"><button class="on" data-mode="explorer">${picto("globe")} Explorer</button><button data-mode="quiz">${picto("circle-help")} Quiz</button></div>
       <div class="seg"><button class="on" data-style="photo">${picto("satellite")} Photo</button><button data-style="carte">${picto("map")} Carte</button></div>
       <button class="pill" id="sp">${spin ? "" + picto("pause") + " Arrêter" : "" + picto("rotate-cw") + " Tourner"}</button>
       <label class="check"><input type="checkbox" id="lb" checked> Noms</label>
     </div>
     <div class="explore">
-      <div class="explore-main space-main"><canvas id="cv" class="globe"></canvas></div>
+      <div class="explore-main space-main"><canvas id="cv" class="globe cadre-fond"></canvas></div>
       <aside class="explore-card" id="card"></aside>
-    </div>
-    <p class="muted center">Fais tourner le globe avec le doigt, le stylet ou la souris. Contours : Natural Earth. Photo : Solar System Scope (INOVE) d'après la NASA, CC BY 4.0.</p>`;
+    </div></div>`;
+  const finCadre = cadreFiche(el, "globe");
   const cv = el.querySelector("#cv"), g = cv.getContext("2d");
   let W = 400, H = 400, dpr = 1;
-  const fit = () => { const r = cv.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0); };
-  const ro = new ResizeObserver(fit); ro.observe(cv);
+  const fit = () => { const r = cv.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0); zl = libre(cv); };
+  const ro = new ResizeObserver(fit); ro.observe(cv); ro.observe(el.querySelector("#card")); ro.observe(el.querySelector(".tool-top"));
   chargerImage("img/planetes/terre.jpg").then((im) => { photo = im; }).catch(() => { style = "carte"; });
   const proj = (lat, lon, R, cx, cy) => {
     const φ = rad(lat), λ = rad(lon - lon0), φ0 = rad(lat0);
@@ -540,7 +547,9 @@ function globe(el) {
     const lon = rad(lon0) + Math.atan2(px * Math.sin(c), ρ * Math.cos(c) * Math.cos(φ0) - py * Math.sin(c) * Math.sin(φ0));
     return [(lat * 180) / Math.PI, ((((lon * 180) / Math.PI + 540) % 360) - 180)];
   };
-  const geom = () => { const R = Math.min(W, H) * 0.43; return [R, W / 2, H / 2]; };
+  // le globe se centre dans la partie que la barre et la fiche ne couvrent pas (plein cadre)
+  let zl = null;
+  const geom = () => { const L = zl ?? { x: 0, y: 0, w: W, h: H }; const R = Math.min(L.w, L.h) * 0.46; return [R, L.x + L.w / 2, L.y + L.h / 2]; };
   const render = () => {
     const [R, cx, cy] = geom();
     g.clearRect(0, 0, W, H);
@@ -616,8 +625,9 @@ function globe(el) {
     if (b.id === "skip") { newQ(); flash = null; card(); }
   };
   el.oninput = (e) => { if (e.target.id === "lb") labels = e.target.checked; };
+  el.addEventListener("click", (e) => { if (e.target.closest(".cadre-plier")) fit(); });
   card();
-  return () => { stop(); ro.disconnect(); };
+  return () => { stop(); ro.disconnect(); finCadre(); };
 }
 
 // ---------- Régions de France ----------
@@ -630,16 +640,19 @@ function regions(el) {
   const area = (r) => Math.abs(r.reduce((s, [x, y], i) => { const [x2, y2] = r[(i + 1) % r.length]; return s + x * y2 - x2 * y; }, 0));
   const cent = REGIONS.map((reg) => { const r = reg.rings.reduce((a, b) => (area(b) > area(a) ? b : a)); const cx = r.reduce((s, p) => s + p[0], 0) / r.length, cy = r.reduce((s, p) => s + p[1], 0) / r.length; return [X(cx), Y(cy)]; });
   el.innerHTML = `
-    <div class="tool-top wrap">
+    <div class="cadre fr-cadre"><div class="tool-top wrap">
       <div class="seg"><button class="on" data-mode="explorer">${picto("map")} Explorer</button><button data-mode="quiz">${picto("circle-help")} Quiz</button></div>
       <label class="check"><input type="checkbox" id="nm"> Afficher les noms</label>
     </div>
     <div class="explore">
-      <div class="explore-main"><svg viewBox="0 0 ${X(10)} ${Y(41.2)}" class="fr-map" id="mp"></svg></div>
+      <div class="explore-main"><svg viewBox="-20 -20 ${(X(10) + 40).toFixed(0)} ${(Y(41.2) + 40).toFixed(0)}" class="fr-map cadre-fond" id="mp"></svg></div>
       <aside class="explore-card" id="card"></aside>
-    </div>
-    <p class="muted center">Les 13 régions de France métropolitaine. Tracés : IGN Admin Express (Licence Ouverte), simplifiés.</p>`;
+    </div></div>`;
   const mp = el.querySelector("#mp");
+  const zm = zoomSVG(mp, { max: 5, libre: () => libre(mp) });
+  const main = el.querySelector(".explore-main"); main.insertAdjacentHTML("beforeend", zm.boutonsHTML); zm.lier(main);
+  const finCadre = cadreFiche(el, "regions", () => zm.maj());
+  const roC = new ResizeObserver(() => zm.maj()); roC.observe(el.querySelector("#card")); roC.observe(el.querySelector(".tool-top"));
   const draw = () => {
     mp.innerHTML = REGIONS.map((reg, i) => {
       const d = reg.rings.map((r) => "M" + r.map(([lo, la]) => `${X(lo).toFixed(1)},${Y(la).toFixed(1)}`).join("L") + "Z").join("");
@@ -658,6 +671,7 @@ function regions(el) {
   const order = { list: [], i: 0 };
   const newQ = () => { if (order.i >= order.list.length) { order.list = shuffle(REGIONS.map((_, i) => i)); order.i = 0; } target = order.list[order.i++]; };
   el.onclick = (e) => {
+    if (zm.panFini()) return;
     const p = e.target.closest("[data-r]");
     if (p) {
       const i = +p.dataset.r;
@@ -675,6 +689,7 @@ function regions(el) {
   };
   el.oninput = (e) => { if (e.target.id === "nm") { noms = e.target.checked; draw(); } };
   draw(); card();
+  return () => { zm.cleanup(); roC.disconnect(); finCadre(); };
 }
 
 export const DECOUVRIR = [
