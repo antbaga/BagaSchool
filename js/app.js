@@ -2598,9 +2598,9 @@ function viewOutil(id) {
   const finAvantPlein = toolCleanup;
   toolCleanup = () => { finPlein(); finAvantPlein?.(); };
 }
-// Plein écran et projection d'un outil ouvert seul (v0.87) : l'outil prend toute la hauteur de l'écran, centré,
+// Plein écran et projection d'un outil ouvert seul (v0.88) : l'outil prend toute la hauteur de l'écran, centré,
 // et grandit pour se lire du fond de la classe (même ajustement que dans une zone de Mon tableau, js/ajuster.js).
-// La taille choisie à la main (--echelle, v0.82) s'ajoute par-dessus. Classe .plein sur #board (css/app.css « v0.87 »).
+// La taille choisie à la main (--echelle, v0.82) s'ajoute par-dessus. Classe .plein sur #board (css/app.css « v0.88 »).
 function modePlein(board, tool) {
   let fin = null;
   const maj = () => {
