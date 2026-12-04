@@ -106,7 +106,8 @@ Deno.serve(async (req) => {
   const { data: u, error: eu } = await admin.auth.getUser(jeton);
   if (eu || !u?.user?.email) return rep({ erreur: "session" }, 401);
 
-  const user = Deno.env.get("SMTP_USER"), pass = Deno.env.get("SMTP_PASS");
+  // Espaces et retours à la ligne retirés : Google affiche le mot de passe d'application en 4 groupes, et la case Value accepte plusieurs lignes.
+  const user = Deno.env.get("SMTP_USER")?.trim(), pass = Deno.env.get("SMTP_PASS")?.replace(/\s+/g, "");
   if (!user || !pass) return rep({ erreur: "smtp_non_configure" }, 503);
 
   // Réserve l'envoi en une seule écriture : un seul mail par compte, même en cas d'appels simultanés.
