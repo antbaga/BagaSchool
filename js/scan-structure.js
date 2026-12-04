@@ -50,7 +50,18 @@ function marqueur(l) {
 export function construire(A, { encre, couleur = null, decouper, page = 0 }) {
   const { w, h } = A;
   // 1. Mots : on enlève le bruit (traits lus comme des lettres, confiance quasi nulle).
-  let lignes = A.lignes.map((l) => ({ ...l, mots: l.mots.filter((m, i) => (m.conf >= 15 || (i === 0 && l.mots.length > 1 && (PUCE.test(m.t) || PUCE_LUE.test(m.t)))) && !/^[|_=~\\/'`"¦]+$/.test(m.t)) })).filter((l) => l.mots.length);
+  let lignes = A.lignes.map((l) => ({ ...l, mots: l.mots.filter((m, i) => (m.conf >= 15 || /\p{L}{3,}/u.test(m.t) || (i === 0 && l.mots.length > 1 && (PUCE.test(m.t) || PUCE_LUE.test(m.t)))) && !/^[|_=~\\/'`"¦]+$/.test(m.t)) })).filter((l) => l.mots.length);
+
+  // 1 bis. Mots lus deux fois (lignes qui se chevauchent sur un pli, relecture des oublis) : on garde la lecture la plus sûre.
+  {
+    const tous = lignes.flatMap((l) => l.mots.map((m) => ({ m, l }))).sort((a, b) => b.m.conf - a.m.conf), gardes = [];
+    for (const e of tous) {
+      const a = (e.m.x1 - e.m.x0) * (e.m.y1 - e.m.y0);
+      if (gardes.some((g) => recouvreX(g.m, e.m) * recouvreY(g.m, e.m) > Math.min(a, (g.m.x1 - g.m.x0) * (g.m.y1 - g.m.y0)) * 0.5)) e.m.double = true;
+      else gardes.push(e);
+    }
+    lignes = lignes.map((l) => ({ ...l, mots: l.mots.filter((m) => !m.double) })).filter((l) => l.mots.length);
+  }
 
   // 2. Illustrations : encre restante une fois retirés les mots sûrs, les tableaux et les traits.
   const hlTyp = med(lignes.map((l) => l.hl)) || 30;
@@ -66,14 +77,25 @@ export function construire(A, { encre, couleur = null, decouper, page = 0 }) {
     ...A.traits.map((s) => ({ x0: s.x0 - 2, y0: s.y0 - 4, x1: s.x1 + 2, y1: s.y1 + 4 })),
     ...[...(A.verticaux || []), ...(A.bordsCadres || [])].map((s) => ({ x0: s.x0 - 3, y0: s.y0 - 3, x1: s.x1 + 3, y1: s.y1 + 3 })),
   ];
+  const tousMots = lignes.flatMap((l) => l.mots.filter((m) => /[\p{L}\p{N}]{2,}/u.test(m.t)));
+  const dans = (m, f, t = 3) => m.x0 >= f.x0 - t && m.x1 <= f.x1 + t && m.y0 >= f.y0 - t && m.y1 <= f.y1 + t;
   let figures = encre ? zonesImages(encre, w, h, exclus) : [];
   // Une « illustration » couverte surtout de mots sûrs est du texte bruité : on l'ignore.
   figures = figures.filter((f) => {
-    const aire = (f.x1 - f.x0) * (f.y1 - f.y0);
+    const fw = f.x1 - f.x0, fh = f.y1 - f.y0, aire = fw * fh;
     const texte = sur.reduce((s, m) => s + recouvreX(f, m) * recouvreY(f, m), 0);
     if (texte >= aire * 0.25) return false;
+    // Zone où la lecture a trouvé beaucoup de mots, même incertains : du texte mal lu (pli, encre pâle), pas un dessin.
+    const lus = tousMots.reduce((s, m) => s + recouvreX(f, m) * recouvreY(f, m), 0);
+    if (lus >= aire * 0.35) return false;
+    const lignesDedans = lignes.filter((l) => l.mots.length >= 3 && (l.y0 + l.y1) / 2 > f.y0 && (l.y0 + l.y1) / 2 < f.y1 && recouvreX(l, f) > (l.x1 - l.x0) * 0.5).length;
+    if (lignesDedans >= 2 && lus >= aire * 0.15) return false;
+    // Bandeau de titre (texte clair sur fond de couleur) dont le texte a été lu : le titre suffit.
+    if (fh <= hlTyp * 3.5 && lignes.some((l) => l.mots.filter((m) => sur.includes(m) && dans(m, f)).length >= 2 && recouvreX(l, f) >= fw * 0.3 && recouvreY(l, f) > 0)) return false;
+    // Petite zone au milieu d'une ligne de texte (et pas devant) : un mot que la lecture a sauté, pas une image.
+    const cx = (f.x0 + f.x1) / 2;
+    if (f.y1 - f.y0 <= hlTyp * 3 && lignes.some((l) => l.mots.length >= 3 && recouvreY(l, f) > Math.min(l.y1 - l.y0, f.y1 - f.y0) * 0.5 && cx > l.x0 && cx < l.x1)) return false;
     // Restes de pointillés ou de traits : zone basse et très allongée, ou presque vide.
-    const fw = f.x1 - f.x0, fh = f.y1 - f.y0;
     if (fh < hlTyp * 2.4 && fw > fh * 3) return false;
     // Encre presque toute sous des mots sûrs (halo de lettres grasses ou floues) : du texte, pas un dessin.
     const proches = sur.filter((m) => recouvreX(f, m) > 0 && recouvreY(f, m) > 0), mg = Math.max(3, hlTyp * 0.3);
@@ -84,9 +106,8 @@ export function construire(A, { encre, couleur = null, decouper, page = 0 }) {
     }
     return t && n / t >= 0.02 && reste >= n * 0.3;
   });
-  const dans = (m, f, t = 3) => m.x0 >= f.x0 - t && m.x1 <= f.x1 + t && m.y0 >= f.y0 - t && m.y1 <= f.y1 + t;
   const aireM = (m) => Math.max(1, (m.x1 - m.x0) * (m.y1 - m.y0));
-  lignes = lignes.map((l) => ({ ...l, mots: l.mots.filter((m) => !figures.some((f) => dans(m, f) || (m.conf < 60 && recouvreX(m, f) * recouvreY(m, f) > aireM(m) * 0.5))) })).filter((l) => l.mots.length);
+  lignes = lignes.map((l) => ({ ...l, mots: l.mots.filter((m) => sur.includes(m) || !figures.some((f) => dans(m, f) || (m.conf < 60 && recouvreX(m, f) * recouvreY(m, f) > aireM(m) * 0.5))) })).filter((l) => l.mots.length);
 
   // 3. Gras : épaisseur du trait comparée aux mots de hauteur voisine (texte courant et cellules des tableaux).
   if (encre) {
@@ -130,6 +151,12 @@ export function construire(A, { encre, couleur = null, decouper, page = 0 }) {
       const v = rgb(m.coul), p = palette.find((p) => p.v.reduce((s, x, i) => s + Math.abs(x - v[i]), 0) < 60);
       if (p) m.coul = p.c; else palette.push({ v, c: m.coul });
     }
+    // Feuille imprimée entièrement en couleur (encre orange, bleue…) : cette couleur est celle du texte, on écrit en noir.
+    const poids = new Map(); let total = 0;
+    for (const m of tous) { const n = m.t.length; total += n; if (m.coul) poids.set(m.coul, (poids.get(m.coul) || 0) + n); }
+    const dist = (a, b) => { const u = rgb(a), v = rgb(b); return u.reduce((s, x, i) => s + Math.abs(x - v[i]), 0); };
+    const dom = [...poids.keys()].map((c) => ({ c, n: [...poids].filter(([d]) => dist(c, d) < 110).reduce((s, [, n]) => s + n, 0) })).sort((a, b) => b.n - a.n)[0];
+    if (dom && dom.n >= total * 0.4) for (const m of tous) if (m.coul && dist(m.coul, dom.c) < 110) m.coul = null;
     // Un mot isolé de couleur dans une ligne noire est souvent un reflet : il faut au moins deux mots ou un mot long.
     for (const l of lignes) l.mots.forEach((m, i) => { if (m.coul && m.t.length < 4 && !l.mots[i - 1]?.coul && !l.mots[i + 1]?.coul) m.coul = null; });
   }
@@ -140,7 +167,7 @@ export function construire(A, { encre, couleur = null, decouper, page = 0 }) {
     const l = lignes.find((l) => s.y >= l.y0 - l.hl * 0.1 && s.y <= l.y1 + l.hl * 0.4 && s.x0 < l.x1 + l.hl * 6 && s.x1 > l.x0 - l.hl * 6);
     if (!l) { lignesReponse.push(s); continue; }
     // Pointillés « trouvés » au milieu de mots bien lus : c'était le texte lui-même.
-    if (s.pointille && l.mots.some((m) => m.conf >= 60 && /\p{L}{2,}/u.test(m.t) && recouvreX(m, s) > Math.min(m.x1 - m.x0, s.x1 - s.x0) * 0.3)) continue;
+    if (s.pointille && l.mots.some((m) => ((m.conf >= 60 && /\p{L}{2,}/u.test(m.t)) || /\p{L}{4,}/u.test(m.t)) && recouvreX(m, s) > Math.min(m.x1 - m.x0, s.x1 - s.x0) * 0.3)) continue;
     // Points ou tirets déjà lus par la reconnaissance à cet endroit : remplacés par le blanc.
     l.mots = l.mots.filter((m) => !(recouvreX(m, s) > (m.x1 - m.x0) * 0.5 && (/^[._…\-—–:]+$/.test(m.t) || m.conf < 50)));
     const dessous = l.mots.filter((m) => recouvreX(m, s) > (m.x1 - m.x0) * 0.6);
@@ -175,11 +202,16 @@ export function construire(A, { encre, couleur = null, decouper, page = 0 }) {
     const ecarts = ms.slice(1).map((m, i) => m.x0 - ms[i].x1), eTyp = Math.min(Math.max(med(ecarts), l.hl * 0.25), l.hl * 0.8);
     const parts = []; let cur = [ms[0]];
     for (let i = 1; i < ms.length; i++) {
-      if (coupes[li].has(i) || ms[i].x0 - ms[i - 1].x1 > Math.max(l.hl * 1.6, eTyp * 3, w * 0.035)) { parts.push(cur); cur = []; }
+      if (coupes[li].has(i) || ms[i].x0 - ms[i - 1].x1 > Math.max(l.hl * 2, eTyp * 3, w * 0.05)) { parts.push(cur); cur = []; }
       cur.push(ms[i]);
     }
     parts.push(cur);
-    for (const p of parts) items.push({ ...boite(p), hl: l.hl, mots: p });
+    // Morceaux de tailles différentes réunis dans une même ligne (« N° 51070 » à côté d'un titre) : chacun garde sa taille.
+    const hMed = med(ms.filter((m) => !m.blanc).map((m) => m.y1 - m.y0)) || 1;
+    for (const p of parts) {
+      const hp = med(p.filter((m) => !m.blanc).map((m) => m.y1 - m.y0)) || hMed;
+      items.push({ ...boite(p), hl: parts.length > 1 ? l.hl * Math.min(1, hp / hMed) : l.hl, mots: p });
+    }
   });
   // Puce dessinée (rond, carré) que la reconnaissance a ignorée : petite tache d'encre juste avant le premier mot.
   if (encre) for (const it of items) {
@@ -211,7 +243,7 @@ export function construire(A, { encre, couleur = null, decouper, page = 0 }) {
   items.sort((a, b) => (a.y0 + a.y1) / 2 - (b.y0 + b.y1) / 2);
   const rangees = [];
   for (const it of items) {
-    const cy = (it.y0 + it.y1) / 2, r = rangees.find((r) => Math.abs(r.cy - cy) < Math.min(r.hl, it.hl) * 0.5);
+    const cy = (it.y0 + it.y1) / 2, r = rangees.find((r) => Math.abs(r.cy - cy) < Math.min(r.hl, it.hl) * 0.5 && Math.max(r.hl, it.hl) < Math.min(r.hl, it.hl) * 1.45);
     if (r) { r.items.push(it); r.hl = Math.min(r.hl, it.hl); } else rangees.push({ cy, hl: it.hl, items: [it] });
   }
   rangees.forEach((r) => { r.items.sort((a, b) => a.x0 - b.x0); r.y0 = Math.min(...r.items.map((i) => i.y0)); r.y1 = Math.max(...r.items.map((i) => i.y1)); });
@@ -238,17 +270,23 @@ export function construire(A, { encre, couleur = null, decouper, page = 0 }) {
         j++;
       }
       const multi = memes.filter((m) => m.items.length >= 2).length;
-      if (multi >= 2) {
-        const colonnes = cols.map(() => []);
-        for (const m of memes) for (const it of m.items) {
-          let k = cols.findIndex((c) => it.x0 >= c.x0 - tol && it.x0 <= c.x1); if (k < 0) k = 0;
-          colonnes[k].push(it);
-        }
+      const colonnes = cols.map(() => []);
+      for (const m of memes) for (const it of m.items) {
+        let k = cols.findIndex((c) => it.x0 >= c.x0 - tol && it.x0 <= c.x1); if (k < 0) k = 0;
+        colonnes[k].push(it);
+      }
+      // Vraies colonnes : chacune a au moins deux lignes (sinon ce sont des morceaux d'une ligne mal lue).
+      if (multi >= 2 && colonnes.every((c) => c.length >= 2)) {
         blocs.push({ genre: "colonnes", y0: memes[0].y0, y1: memes[memes.length - 1].y1, colonnes: colonnes.map((c, k) => ({ items: c, x0: cols[k].x0, x1: cols[k].x1 })) });
         i = j; continue;
       }
-      blocs.push({ genre: "deux", y0: r.y0, y1: r.y1, items: r.items });
-      i++; continue;
+      // « Prénom : …… Date : …… » : quelques mots de chaque côté. Une longue ligne coupée par un trou de lecture reste une ligne.
+      if (r.items.every((it) => it.mots.filter((m) => !m.blanc).length <= 6)) {
+        blocs.push({ genre: "deux", y0: r.y0, y1: r.y1, items: r.items });
+        i++; continue;
+      }
+      const mots = r.items.flatMap((it) => it.mots).sort((a, b) => a.x0 - b.x0);
+      r.items = [{ ...boite(mots), hl: Math.min(...r.items.map((it) => it.hl)), mots }];
     }
     // Rangées simples consécutives : un flux de texte.
     const flux = blocs[blocs.length - 1]?.genre === "flux" && blocs[blocs.length - 1].fin === i - 1 && !barriere(rangees[i - 1].y1, r.y0) ? blocs[blocs.length - 1] : null;
@@ -412,7 +450,7 @@ export function construire(A, { encre, couleur = null, decouper, page = 0 }) {
     } else if (b.genre === "colonnes") {
       html += `<div class="sc-cols" style="--n:${b.colonnes.length}">${b.colonnes.map((c) => `<div class="sc-col">${parasHTML(c.paras) || "<p><br></p>"}</div>`).join("")}</div>`;
     } else if (b.genre === "tableau") {
-      const t = b.t, entete = t.cellules[0]?.every((c) => c.mots.length && c.mots.every((m) => m.gras));
+      const t = b.t, pleines = (t.cellules[0] || []).filter((c) => c.mots.length), entete = pleines.length >= 2 && pleines.filter((c) => c.mots.every((m) => m.gras)).length >= pleines.length * 0.7 && (t.cellules[1] || []).every((c) => !c.mots.length || !c.mots.every((m) => m.gras));
       html += `<table class="sc-table"><tbody>${t.cellules.map((ligne, r) => `<tr>${ligne.map((c) => {
         const ms = c.mots.sort((a, b) => (Math.abs(a.y0 - b.y0) > (a.hl || corps) * 0.5 ? a.y0 - b.y0 : a.x0 - b.x0));
         const tag = r === 0 && entete ? "th" : "td";
