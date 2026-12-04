@@ -56,7 +56,7 @@ export function ajusterZone(zoneEl, corps, { echelle: varEchelle = "--mt-echelle
   const sansEchelle = (fn) => () => {
     const e = corps.style.getPropertyValue(varEchelle);
     if (e) corps.style.removeProperty(varEchelle);
-    // .aj-mesure : on mesure sans les marges automatiques qui collent les boutons de la prof en haut (css/app.css v0.95),
+    // .aj-mesure : on mesure sans les marges automatiques qui collent les boutons de la prof en haut (css/app.css v0.96),
     // sinon l'outil paraîtrait remplir toute la hauteur et ne grandirait pas.
     const deja = corps.classList.contains("aj-mesure"); corps.classList.add("aj-mesure");
     try { fn(); } finally { if (e) corps.style.setProperty(varEchelle, e); if (!deja) corps.classList.remove("aj-mesure"); }
@@ -107,7 +107,7 @@ export function ajusterZone(zoneEl, corps, { echelle: varEchelle = "--mt-echelle
     })();
   };
 
-  // Stabilité (v0.95, Kiara : frise qui « vibre » en plein écran). Un changement de zoom fait réagir l'outil (ResizeObserver
+  // Stabilité (v0.96, Kiara : frise qui « vibre » en plein écran). Un changement de zoom fait réagir l'outil (ResizeObserver
   // de l'outil qui redessine, images rechargées, barre de défilement qui apparaît) : ces réactions ne doivent pas relancer
   // l'ajustement, sinon zoom → redessin → zoom… en boucle. On les ignore pendant 700 ms après chaque zoom posé, et au-delà
   // de 4 ajustements automatiques en 4 s on s'arrête jusqu'au prochain geste ou changement de taille de la zone.

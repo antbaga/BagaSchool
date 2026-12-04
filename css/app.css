@@ -2162,7 +2162,7 @@ p.aide-outil{font-size:13px;color:var(--muted);text-align:center;margin:6px 0 0}
 .cr-photos li{break-inside:avoid;margin-bottom:4px}
 .moi-pied{text-align:center;margin:18px 0 0}
 .moi-pied a{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-weight:700}
-/* États de l'eau (v0.95) : le canvas est posé en absolu dans la scène, il ne pèse plus sur la hauteur. Avant, sa hauteur
+/* États de l'eau (v0.96) : le canvas est posé en absolu dans la scène, il ne pèse plus sur la hauteur. Avant, sa hauteur
    suivait le rapport de ses attributs width/height et la scène pouvait dépasser l'écran en plein écran. */
 .states{justify-content:flex-start}
 .states .particles{position:absolute;top:16px;bottom:16px;left:112px;right:16px;width:auto;min-height:0}
