@@ -1,14 +1,13 @@
 // À découvrir : le monde à plat (planisphères en projection Equal Earth).
 // 4 activités : continents et océans, pays du monde, monde physique, grandes villes.
 // Toutes reposent sur un même « atelier » : carte zoomable + modes Explorer / Quiz / Placer (glisser ou toucher-toucher).
-import { esc, shuffle, niveauxHTML, niveauMemo, bravo, dragEtiquettes, clicApresDrag, NIVEAUX } from "./kit.js";
+import { esc, shuffle, niveauxHTML, niveauMemo, bravo, dragEtiquettes, clicApresDrag, NIVEAUX, zoomSVG, cadreFiche, libre } from "./kit.js";
 import { CARTE, PAYS_D, AUTRES_D, CONT_D, FLEUVES_D } from "../data/decouvrir/monde-carte.js";
 import { CONTINENTS, PAYS_INFO, PAYS_NOTE, UE27, UE_FONDATEURS } from "../data/decouvrir/monde-infos.js";
 import { CONT_FICHE, OCEANS, MERS_NEUTRES, EUROPE_CLIP, LIMITE_EU_AS, LIGNES, FLEUVES, MASSIFS, MILIEUX, MILIEUX_PT, ZONES, BANDES, VILLES } from "../data/decouvrir/monde-physique.js";
 import { picto } from "../pictos.js";
 
 const { W, H, S: ECH } = CARTE;
-const SOURCE = "Fonds de carte : Natural Earth (domaine public), projection Equal Earth. Tracés simplifiés.";
 const nivIdx = (n) => NIVEAUX.indexOf(n);
 
 // ---------- Projection Equal Earth (mêmes constantes que le script qui a pré-projeté les pays) ----------
@@ -78,71 +77,6 @@ function drapeau(code) {
 // Largeur d'un texte (pour dessiner les étiquettes posées sur la carte).
 const mesure = (() => { let g; return (t) => { g ||= document.createElement("canvas").getContext("2d"); g.font = "800 15px Nunito, system-ui, sans-serif"; return g.measureText(t).width; }; })();
 
-// Copie de zoomSVG (kit.js) avec en plus : aller(vue) pour cadrer une région, vue() et un rappel onChange.
-function zoomCarte(svg, { max = 8, onChange } = {}) {
-  const vb0 = svg.viewBox.baseVal; const base = [vb0.x, vb0.y, vb0.width, vb0.height];
-  let v = [...base];
-  const appliquer = () => { svg.setAttribute("viewBox", v.map((n) => n.toFixed(2)).join(" ")); onChange?.(); };
-  const borner = () => {
-    v[2] = Math.min(base[2], Math.max(base[2] / max, v[2])); v[3] = v[2] * (base[3] / base[2]);
-    v[0] = Math.min(base[0] + base[2] - v[2], Math.max(base[0], v[0]));
-    v[1] = Math.min(base[1] + base[3] - v[3], Math.max(base[1], v[1]));
-  };
-  const versSVG = (cx, cy) => { const r = svg.getBoundingClientRect(); const s = Math.max(v[2] / r.width, v[3] / r.height); const ox = (r.width * s - v[2]) / 2, oy = (r.height * s - v[3]) / 2; return [v[0] + (cx - r.left) * s - ox, v[1] + (cy - r.top) * s - oy]; };
-  const zoomer = (k, cx, cy) => {
-    const [px, py] = cx == null ? [v[0] + v[2] / 2, v[1] + v[3] / 2] : versSVG(cx, cy);
-    const w = v[2] / k; const kk = v[2] / Math.min(base[2], Math.max(base[2] / max, w));
-    v[0] = px - (px - v[0]) / kk; v[1] = py - (py - v[1]) / kk; v[2] /= kk; v[3] = v[2] * (base[3] / base[2]);
-    borner(); appliquer();
-  };
-  const wheel = (e) => { e.preventDefault(); zoomer(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX, e.clientY); };
-  const pts = new Map(); let pan = null, pinch = null;
-  const down = (e) => {
-    pts.set(e.pointerId, [e.clientX, e.clientY]);
-    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) }; pan = null; }
-    else if (pts.size === 1 && v[2] < base[2] - 0.01 && !e.target.closest("[data-etq]")) pan = { x: e.clientX, y: e.clientY, v: [...v], moved: false };
-  };
-  const move = (e) => {
-    if (!pts.has(e.pointerId)) return;
-    pts.set(e.pointerId, [e.clientX, e.clientY]);
-    if (pinch && pts.size === 2) {
-      const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-      if (d > 0 && pinch.d > 0) zoomer(d / pinch.d, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); pinch.d = d; e.preventDefault();
-    } else if (pan) {
-      const r = svg.getBoundingClientRect(); const s = Math.max(v[2] / r.width, v[3] / r.height);
-      const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
-      if (Math.hypot(dx, dy) > 6) pan.moved = true;
-      if (pan.moved) { v[0] = pan.v[0] - dx * s; v[1] = pan.v[1] - dy * s; borner(); appliquer(); }
-    }
-  };
-  const up = (e) => {
-    pts.delete(e.pointerId);
-    if (pan?.moved) { svg._dkPanFini = true; setTimeout(() => { svg._dkPanFini = false; }, 0); }
-    if (pts.size < 2) pinch = null; if (!pts.size) pan = null;
-  };
-  svg.addEventListener("wheel", wheel, { passive: false });
-  svg.addEventListener("pointerdown", down); svg.addEventListener("pointermove", move);
-  svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up);
-  svg.style.touchAction = "none";
-  const reset = () => { v = [...base]; appliquer(); };
-  const boutonsHTML = `<div class="dk-zoom"><button data-zoom="in" aria-label="Zoomer">+</button><button data-zoom="out" aria-label="Dézoomer">−</button><button data-zoom="reset" aria-label="Vue entière">⟲</button></div>`;
-  const clic = (e) => { const b = e.target.closest?.("[data-zoom]"); if (!b) return; e.stopPropagation(); b.dataset.zoom === "in" ? zoomer(1.5) : b.dataset.zoom === "out" ? zoomer(1 / 1.5) : reset(); };
-  let hote = null;
-  return {
-    reset, boutonsHTML,
-    lier(conteneur) { hote = conteneur; conteneur.addEventListener("click", clic, true); },
-    panFini: () => !!svg._dkPanFini,
-    vue: () => [...v],
-    // cadre [x, y, largeur, hauteur] (coordonnées SVG), en gardant les proportions de la carte
-    aller(c) {
-      if (!c) return reset();
-      const k = base[3] / base[2]; let [x, y, w, h] = c;
-      if (h > w * k) { const w2 = h / k; x -= (w2 - w) / 2; w = w2; } else { const h2 = w * k; y -= (h2 - h) / 2; h = h2; }
-      v = [x, y, w, h]; borner(); appliquer();
-    },
-    cleanup() { svg.removeEventListener("wheel", wheel); hote?.removeEventListener("click", clic, true); },
-  };
-}
 // boîte [lon0, lat0, lon1, lat1] → cadre SVG
 function cadre([lo0, la0, lo1, la1]) {
   const pts = []; for (let i = 0; i <= 8; i++) { const lo = lo0 + ((lo1 - lo0) * i) / 8, la = la0 + ((la1 - la0) * i) / 8; pts.push(P(lo, la0), P(lo, la1), P(lo0, la), P(lo1, la)); }
@@ -158,7 +92,7 @@ function cadre([lo0, la0, lo1, la1]) {
 function atelier(el, cfg) {
   const memo = niveauMemo(cfg.id, cfg.niveaux, cfg.defaut);
   const S = { niv: memo.get(), mode: cfg.modes[0][0], sel: null, noms: false, ...(cfg.etat?.() || {}) };
-  let svg = null, zoom = null, ro = null, vueGardee = null, raf = 0, minuteur = 0, cadrer = true;
+  let svg = null, zoom = null, ro = null, vueGardee = null, raf = 0, minuteur = 0, cadrer = true, finCadre = null;
   const J = { pos: {}, verif: null, sol: false, pris: null, lot: [], q: null, coul: {}, pal: null, flash: {} };
   const items = () => cfg.items(S);
   const nomDe = (id) => items().find((i) => i.id === id)?.nom ?? cfg.nom?.(id, S) ?? id;
@@ -183,17 +117,18 @@ function atelier(el, cfg) {
   function monter() {
     if (svg) vueGardee = zoom.vue();
     zoom?.cleanup(); ro?.disconnect();
-    el.innerHTML = `<div class="tool-top wrap mo-top">
+    finCadre?.();
+    el.innerHTML = `<div class="cadre mo-cadre"><div class="tool-top wrap mo-top">
         <div class="seg" role="group" aria-label="Mode">${cfg.modes.map(([m, t]) => `<button data-mode="${m}" class="${S.mode === m ? "on" : ""}">${t}</button>`).join("")}</div>
         ${niveauxHTML(cfg.niveaux, S.niv)}${cfg.options?.(S) ?? ""}</div>
-      <div class="explore mo-explore rc-board"><div class="explore-main mo-main"><svg class="mo-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Planisphère"></svg>${cfg.sous?.(S) ?? ""}</div>
-      <aside class="explore-card mo-card"></aside></div>
-      <p class="dk-source">${cfg.source ?? SOURCE}</p>`;
+      <div class="explore mo-explore rc-board"><div class="explore-main mo-main"><svg class="mo-svg cadre-fond" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Planisphère"></svg>${cfg.sous?.(S) ?? ""}</div>
+      <aside class="explore-card mo-card"></aside></div></div>`;
     svg = el.querySelector(".mo-svg");
     const main = el.querySelector(".mo-main");
-    zoom = zoomCarte(svg, { max: 12, onChange: () => majEchelle() });
+    zoom = zoomSVG(svg, { max: 12, onChange: () => majEchelle(), libre: () => libre(svg) });
     main.insertAdjacentHTML("beforeend", zoom.boutonsHTML); zoom.lier(main);
-    ro = new ResizeObserver(() => majEchelle()); ro.observe(svg);
+    finCadre = cadreFiche(el, cfg.id, () => zoom?.maj());
+    ro = new ResizeObserver(() => zoom?.maj()); ro.observe(el.querySelector(".mo-card")); ro.observe(el.querySelector(".mo-top"));
     dessinerCarte();
     if (cadrer) { cadrer = false; const b = cfg.vue?.(S); zoom.aller(b ? cadre(b) : null); }
     else if (vueGardee) zoom.aller(vueGardee);
@@ -274,7 +209,7 @@ function atelier(el, cfg) {
       } else {
         const reste = cfg.lot && items().filter((i) => i.quiz !== false).length > J.lot.length;
         c.innerHTML = `<h3>${cfg.titrePlacer?.(S) ?? "Place les étiquettes"}</h3><p class="muted mo-consigne">Glisse chaque étiquette sur la carte, ou touche une étiquette puis l'endroit. Touche une étiquette posée pour la reprendre.</p>
-          <div class="dk-banque mo-banque"></div>${boutons(reste)}<div class="answer mo-msg ${msg ? "" : "vide"}">${msg || "&nbsp;"}</div>`;
+          <div class="dk-banque mo-banque"></div>${boutons(reste)}${cfg.notePlacer?.(S) ?? ""}<div class="answer mo-msg ${msg ? "" : "vide"}">${msg || "&nbsp;"}</div>`;
         banque();
       }
     }
@@ -405,7 +340,7 @@ function atelier(el, cfg) {
     const r = cfg.change?.(t, S); if (r) reagir(r);
   };
   nouveauJeu(); monter();
-  return () => { finDrag(); zoom?.cleanup(); ro?.disconnect(); clearTimeout(minuteur); cancelAnimationFrame(raf); el.onclick = el.onchange = null; };
+  return () => { finDrag(); finCadre?.(); zoom?.cleanup(); ro?.disconnect(); clearTimeout(minuteur); cancelAnimationFrame(raf); el.onclick = el.onchange = null; };
 }
 
 // ---------- Couleurs ----------
@@ -428,7 +363,7 @@ function continentsOceans(el) {
   }).join("");
   return atelier(el, {
     id: "monde-continents", niveaux: ["CP", "CE1", "CE2", "CM1", "CM2"], defaut: "CP",
-    modes: [["explorer", "" + picto("globe") + " Explorer"], ["quiz", "" + picto("circle-help") + " Touche…"], ["placer", "" + picto("tag") + " Placer"]],
+    modes: [["explorer", "" + picto("globe") + " Explorer"], ["quiz", "" + picto("circle-help") + " Quiz"], ["placer", "" + picto("tag") + " Placer"]],
     etat: () => ({ sept: sept0, lignes: false }),
     options: (S) => `<div class="seg" role="group" aria-label="Nombre de continents"><button data-sept="0" class="${S.sept ? "" : "on"}">6 continents</button><button data-sept="1" class="${S.sept ? "on" : ""}">7 continents</button></div>`,
     bouton(b, S) { if (b.dataset.sept) { S.sept = b.dataset.sept === "1"; localStorage.setItem("bagaschool-dk-monde-7", S.sept ? "1" : "0"); S.sel = null; return "monter"; } },
@@ -486,7 +421,7 @@ function paysDuMonde(el) {
   const ptPays = (c, S) => (c === "ru" && S.serie === "eu" ? P(42, 57) : PD[c] ? [PD[c][2], PD[c][3]] : null);
   return atelier(el, {
     id: "monde-pays", niveaux: ["CE2", "CM1", "CM2"], defaut: "CM1", aimant: 30, pillK: 0.88,
-    modes: [["explorer", "" + picto("search") + " Explorer"], ["quiz", "" + picto("circle-help") + " Touche…"], ["placer", "" + picto("tag") + " Placer"]],
+    modes: [["explorer", "" + picto("search") + " Explorer"], ["quiz", "" + picto("circle-help") + " Quiz"], ["placer", "" + picto("tag") + " Placer"]],
     etat() { const n = niveauMemo("monde-pays", ["CE2", "CM1", "CM2"], "CM1").get(); return { serie: localStorage.getItem("bagaschool-dk-monde-serie") || defSerie(n) }; },
     options: (S) => `<label class="inline mo-serie">Série <select data-opt="serie">${Object.entries(SERIES).map(([k, [n]]) => `<option value="${k}" ${S.serie === k ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`,
     change(t, S) { if (t.dataset.opt === "serie") { S.serie = t.value; localStorage.setItem("bagaschool-dk-monde-serie", S.serie); return "cadrer"; } },
@@ -499,7 +434,9 @@ function paysDuMonde(el) {
       for (const [c, d, lx, ly, a] of PAYS_D) {
         const i = PAYS_INFO[c], cont = i?.[2];
         const hors = !actif && !serie.has(c);
-        h += `<path class="mo-pays ${hors ? "hors" : ""}" data-cible="${c}" style="--c:${CLAIR[cont] ?? "#eee"}" d="${d}"/>`;
+        // pays du même continent mais pas de ce niveau : couleur du continent en plus pâle (pas en gris, qui se lit « hors du continent »)
+        const meme = hors && cont && cont === SERIES[S.serie][1];
+        h += `<path class="mo-pays ${hors ? "hors" : ""} ${meme ? "meme" : ""}" data-cible="${c}" style="--c:${CLAIR[cont] ?? "#eee"}" d="${d}"/>`;
         if (a < 150 && i && (i[3] > 0 || serie.has(c)) && (actif || serie.has(c))) dots += `<g class="mo-dot" data-cible="${c}" data-x="${lx}" data-y="${ly}"><circle r="15" class="hit"/><circle r="6"/></g>`;
       }
       if (ue) for (const c of UE_FONDATEURS) { const p = ptPays(c, S); if (p && S.mode !== "placer") dots += `<g class="mo-star" data-x="${f1(p[0])}" data-y="${f1(p[1] + 0)}"><text y="-14">★</text></g>`; }
@@ -533,13 +470,13 @@ function paysDuMonde(el) {
         ${ue ? `<dt>Union européenne</dt><dd>${UE_FONDATEURS.includes(c) ? "★ Pays fondateur (1957)" : "Pays membre"}</dd>` : ""}</dl>${PAYS_NOTE[c] ? `<p>${PAYS_NOTE[c]}</p>` : ""}`;
     },
     titrePlacer: (S) => `Place les pays : ${esc(SERIES[S.serie][0])}`,
+    notePlacer: (S) => (typeof SERIES[S.serie][1] === "string" && palierMax(S) < 3 ? `<p class="muted mo-note">En plus pâle : les autres pays de ce continent, vus ${S.niv === "CE2" ? "en CM1 et en CM2" : "en CM2"}.</p>` : ""),
   });
 }
 
 // ---------- 3. Le monde physique ----------
 // Fond : planisphère en relief (image pré-calculée dans la même projection), tracés et zones par-dessus.
 const IMG_RELIEF = "img/decouvrir/relief-monde.webp";
-const SOURCE_RELIEF = "Relief : Mapzen Terrain Tiles / AWS (SRTM, ETOPO1, GMTED…), mis en couleurs pour BagaSchool · Fonds de carte et fleuves : Natural Earth (domaine public), projection Equal Earth. Déserts et forêts : contours simplifiés.";
 const ALTI = [["#76b260", "moins de 100 m"], ["#9ac770", "100 à 200 m"], ["#cede92", "200 à 500 m"], ["#f2dc8e", "500 à 1 000 m"], ["#e6b268", "1 000 à 1 500 m"], ["#d18b4c", "1 500 à 2 000 m"], ["#ab663c", "2 000 à 3 000 m"], ["#8a5038", "3 000 à 4 500 m"], ["#704234", "plus de 4 500 m"]];
 let frontieres = null;
 const CATS = { fleuves: "" + picto("droplet") + " Fleuves", massifs: "" + picto("mountain") + " Montagnes", milieux: "" + picto("sun") + " Déserts et forêts", zones: "" + picto("thermometer") + " Zones climatiques" };
@@ -555,7 +492,7 @@ function mondePhysique(el) {
       ${voir(S, "milieux") ? `<span><i class="mo-li-de"></i>désert</span><span><i class="mo-li-fo"></i>forêt tropicale</span>` : ""}</div></div></details>`;
   return atelier(el, {
     id: "monde-physique", niveaux: ["CE1", "CE2", "CM1", "CM2"], defaut: "CE1", aimant: 34,
-    modes: [["explorer", "" + picto("search") + " Explorer"], ["quiz", "" + picto("circle-help") + " Touche…"], ["placer", "" + picto("tag") + " Placer"]],
+    modes: [["explorer", "" + picto("search") + " Explorer"], ["quiz", "" + picto("circle-help") + " Quiz"], ["placer", "" + picto("tag") + " Placer"]],
     etat: () => ({ cat: "fleuves", zones: false, front: front0, leg: innerWidth >= 1500 || document.body.classList.contains("projection") }),
     options: (S) => (S.mode === "placer" ? `<div class="seg" role="group" aria-label="Thème">${Object.entries(CATS).map(([k, n]) => `<button data-cat="${k}" class="${S.cat === k ? "on" : ""}">${n}</button>`).join("")}</div>` : "")
       + `<a class="pill mo-lien-fr rc-keep" href="#/outils/geo-relief">${picto("flag")} La même chose pour la France</a>`,
@@ -564,7 +501,7 @@ function mondePhysique(el) {
       if (t.dataset.opt === "zones") { S.zones = t.checked; return "monter"; }
       if (t.dataset.opt === "front") { S.front = t.checked; localStorage.setItem("bagaschool-dk-monde-front", S.front ? "1" : "0"); return "carte"; }
     },
-    source: SOURCE_RELIEF, sous: legende,
+    sous: legende,
     fond(S) {
       let h = `<path d="${SPHERE}" class="mo-mer"/><g clip-path="url(#mo-sph)"><image href="${IMG_RELIEF}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none" class="mo-relief"/>`;
       const zonesActives = voir(S, "zones");
@@ -617,7 +554,7 @@ function grandesVilles(el) {
   const dispo = (S) => VILLES.map((v, i) => [v, i]).filter(([v]) => nivIdx(v[3]) <= nivIdx(S.niv));
   return atelier(el, {
     id: "monde-villes", niveaux: ["CE1", "CE2", "CM1", "CM2"], defaut: "CE1", aimant: 36,
-    modes: [["explorer", "" + picto("search") + " Explorer"], ["quiz", "" + picto("circle-help") + " Touche…"], ["placer", "" + picto("tag") + " Placer"]],
+    modes: [["explorer", "" + picto("search") + " Explorer"], ["quiz", "" + picto("circle-help") + " Quiz"], ["placer", "" + picto("tag") + " Placer"]],
     fond(S) {
       let h = MER(false) + `<g clip-path="url(#mo-sph)"><path class="mo-autres" d="${AUTRES_D}"/>`;
       for (const [c, d] of PAYS_D) h += `<path class="mo-pays fixe" style="--c:${CLAIR[contPays(c)] ?? "#eee"}" d="${d}"/>`;
