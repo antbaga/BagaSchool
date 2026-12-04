@@ -2171,3 +2171,17 @@ p.aide-outil{font-size:13px;color:var(--muted);text-align:center;margin:6px 0 0}
    suivait le rapport de ses attributs width/height et la scène pouvait dépasser l'écran en plein écran. */
 .states{justify-content:flex-start}
 .states .particles{position:absolute;top:16px;bottom:16px;left:112px;right:16px;width:auto;min-height:0}
+/* Importer une progression (v0.102) */
+.pi-colle{min-height:120px;max-height:40vh;overflow:auto;border:2px dashed #d9cdea;border-radius:14px;padding:10px 12px;margin:10px 0;background:#fcfaff;font-size:14px}
+.pi-colle:empty::before{content:attr(data-vide);color:var(--muted)}
+.pi-colle:focus{outline:none;border-color:#8b7ad8}
+.pi-colle table{border-collapse:collapse;font-size:13px}.pi-colle td,.pi-colle th{border:1px solid #ddd;padding:3px 6px;vertical-align:top}
+.pi-nums{display:flex;flex-wrap:wrap;gap:6px}.pi-sources>*{margin:0;display:inline-flex;align-items:center;gap:6px}
+.pi-t{margin:12px 0 6px}
+.pi-g{border:1px solid var(--line);border-radius:14px;padding:8px 10px;margin:10px 0}
+.pi-gh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}.pi-gh select{width:auto;margin:0}
+.pi-l{display:grid;grid-template-columns:auto minmax(150px,210px) minmax(110px,180px) 1fr;gap:6px;align-items:center;margin:4px 0}
+.pi-l>*{margin:0}.pi-l.off>:not(input[type=checkbox]){opacity:.45}
+.pi-manque{border-color:#e0a03c!important;background:#fff6e6}
+.pi-warn{color:#a36a10}
+@media (max-width:700px){.pi-l{grid-template-columns:auto 1fr 1fr}.pi-l .pi-txt{grid-column:2/-1}}
