@@ -20,38 +20,60 @@ const entete = (p, esc, titre = p.titre, consigne = p.consigne) => `
 // capitales et script : Andika (police dessinée pour l'apprentissage de la lecture) ; cursive : Playwrite FR Trad.
 // corps = hauteur des majuscules (capitales) ou des minuscules sans hampe (script, cursive), en mm.
 const POLICE = { capitales: "'Andika','Nunito',sans-serif", script: "'Andika','Nunito',sans-serif", cursive: "'Playwrite FR Trad',cursive" };
-const RATIO = { capitales: 0.7, script: 0.53 };
+// Métriques mesurées des polices, en em (Chromium, canvas measureText) : x = hauteur de référence (capitale ou minuscule sans hampe),
+// haut = plus haut tracé (capitale accentuée), bas = plus bas jambage. La cursive prend le x mesuré au chargement (xr).
+const METRIQUE = { capitales: { x: 0.72, haut: 1.0, bas: 0.1 }, script: { x: 0.5, haut: 1.0, bas: 0.24 }, cursive: { x: 0.52, haut: 1.69, bas: 0.93 } };
+const xDe = (e, xr) => (e === "cursive" ? xr || METRIQUE.cursive.x : METRIQUE[e].x);
 const enGraphie = (t, e) => (e === "capitales" ? String(t).toLocaleUpperCase("fr-FR") : String(t));
-const taillePolice = (e, corps, xr) => corps / (e === "cursive" ? xr || 0.42 : RATIO[e] ?? 0.6);
+const taillePolice = (e, corps, xr) => corps / xDe(e, xr);
+// Zone d'une ligne, en multiples du corps : au-dessus et au-dessous de la ligne de base (marge de 0,12 corps).
+const zoneLigne = (e, xr) => { const m = METRIQUE[e], x = xDe(e, xr); return { haut: m.haut / x + 0.12, bas: m.bas / x + 0.12 }; };
+// Largeur d'un texte en em, mesurée sur la vraie police (les polices sont chargées avant le rendu).
+let ctxMesure = null;
+function largeurEm(texte, e) {
+  try {
+    ctxMesure ??= document.createElement("canvas").getContext("2d");
+    ctxMesure.font = `${e === "capitales" ? 700 : 400} 100px ${POLICE[e]}`;
+    return ctxMesure.measureText(texte).width / 100;
+  } catch { return String(texte).length * (e === "cursive" ? 0.7 : 0.62); }
+}
 const ECRITURES = [["capitales", "Capitales"], ["script", "Script"], ["cursive", "Cursive"]];
 const NOM_ECR = { capitales: "capitales", script: "script", cursive: "cursive" };
 // Texte HTML dans une écriture (étiquettes, cartes) : taille en pt.
 const txt = (t, e, pt, esc, cls = "") => `<span class="mt-ecr ${e} ${cls}" style="font-size:${pt}pt">${esc(enGraphie(t, e))}</span>`;
 
 // Une ligne d'écriture en SVG, avec ses lignes guides. ton : "modele" (foncé), "repasser" (gris clair), "vide" (lignes seules).
+// La zone contient les hampes, les accents des capitales et les jambages ; guides cursive à 1, 2 et 3 corps (comme le Seyès).
 function ligneSVG(texte, e, { corps, xr, ton = "modele", W = 182, esc }) {
-  const caps = e === "capitales";
-  const haut = caps ? corps * 1.45 : corps * 2.15, bas = caps ? corps * 0.45 : corps * 0.95, H = haut + bas;
-  let s = `<svg class="mt-ligne" viewBox="0 0 ${W} ${H}" width="${W}mm" height="${H}mm">`;
-  const y0 = haut;
-  s += `<line x1="0" x2="${W}" y1="${y0}" y2="${y0}" stroke="#7b8fd6" stroke-width="0.35"/>`;
-  s += `<line x1="0" x2="${W}" y1="${y0 - corps}" y2="${y0 - corps}" stroke="#c9d3f2" stroke-width="0.25"/>`;
-  if (!caps) s += `<line x1="0" x2="${W}" y1="${y0 - corps * 2}" y2="${y0 - corps * 2}" stroke="#e3e8f7" stroke-width="0.2" stroke-dasharray="1 1"/>`;
+  const caps = e === "capitales", z = zoneLigne(e, xr);
+  const haut = corps * z.haut, bas = corps * z.bas, H = haut + bas;
+  let s = `<svg class="mt-ligne" viewBox="0 0 ${W} ${H.toFixed(2)}" width="${W}mm" height="${H.toFixed(2)}mm">`;
+  const y0 = haut, ligne = (y, c, w, d = "") => `<line x1="0" x2="${W}" y1="${y.toFixed(2)}" y2="${y.toFixed(2)}" stroke="${c}" stroke-width="${w}"${d}/>`;
+  s += ligne(y0, "#7b8fd6", 0.35) + ligne(y0 - corps, "#c9d3f2", 0.25);
+  if (!caps) s += ligne(y0 - corps * 2, "#e3e8f7", 0.2, ' stroke-dasharray="1 1"');
+  if (e === "cursive") s += ligne(y0 - corps * 3, "#e3e8f7", 0.2, ' stroke-dasharray="1 1"');
   if (ton !== "vide" && texte) {
     const fill = ton === "modele" ? "#2b2b55" : "#c3c7de";
-    s += `<text x="4" y="${y0}" font-family="${POLICE[e]}" font-size="${taillePolice(e, corps, xr).toFixed(2)}" fill="${fill}"${caps ? ' letter-spacing="1.5"' : ""}>${esc(enGraphie(texte, e))}</text>`;
+    s += `<text x="4" y="${y0.toFixed(2)}" font-family="${POLICE[e]}" font-size="${taillePolice(e, corps, xr).toFixed(2)}" fill="${fill}"${caps ? ' letter-spacing="1.5"' : ""}>${esc(enGraphie(texte, e))}</text>`;
   }
   return s + "</svg>";
 }
-// Prénom en capitales dans des cases (une lettre par case) ; vide = cases à remplir.
-function casesSVG(texte, { corps, ton = "modele", esc }) {
+// Corps maximal pour qu'un texte tienne sur une ligne de largeur W (départ à 4 mm, marge de 4 mm à droite).
+function corpsPourLargeur(texte, e, W, xr) {
+  const t = enGraphie(texte, e), place = W - 8 - (e === "capitales" ? 1.5 * [...t].length : 0);
+  return (Math.max(10, place) / Math.max(0.1, largeurEm(t, e))) * xDe(e, xr);
+}
+// Prénom en capitales dans des cases (une lettre par case) ; vide = cases à remplir. Les cases rétrécissent si le prénom est long.
+const LETTRE_ACCENT = /[ÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŸ]/;
+function casesSVG(texte, { corps, ton = "modele", esc, W = 182 }) {
   const lettres = [...enGraphie(texte, "capitales")].filter((c) => c.trim());
-  const c = corps * 1.5, gap = 1.2, W = Math.min(182, lettres.length * (c + gap)), H = c + 1;
-  let s = `<svg class="mt-ligne" viewBox="0 0 ${W} ${H}" width="${W}mm" height="${H}mm">`;
+  const gap = 1.2, c = Math.min(corps * 1.5, (W - 1) / Math.max(1, lettres.length) - gap), larg = lettres.length * (c + gap), H = c + 1;
+  const capH = c * 0.6, fs = capH / METRIQUE.capitales.x; // capitale = 60 % de la case : l'accent tient dedans
+  let s = `<svg class="mt-ligne" viewBox="0 0 ${larg.toFixed(2)} ${H.toFixed(2)}" width="${larg.toFixed(2)}mm" height="${H.toFixed(2)}mm">`;
   lettres.forEach((l, i) => {
-    const x = i * (c + gap);
-    s += `<rect x="${x + 0.3}" y="0.3" width="${c}" height="${c}" rx="1.5" fill="#fff" stroke="#9aa3c9" stroke-width="0.4"/>`;
-    if (ton !== "vide") s += `<text x="${x + 0.3 + c / 2}" y="${0.3 + c / 2 + corps / 2}" text-anchor="middle" font-family="${POLICE.capitales}" font-weight="700" font-size="${taillePolice("capitales", corps).toFixed(2)}" fill="${ton === "modele" ? "#2b2b55" : "#c3c7de"}">${esc(l)}</text>`;
+    const x = i * (c + gap), h = LETTRE_ACCENT.test(l) ? capH * 1.39 : capH; // hauteur réelle du tracé, centrée dans la case
+    s += `<rect x="${(x + 0.3).toFixed(2)}" y="0.3" width="${c.toFixed(2)}" height="${c.toFixed(2)}" rx="1.5" fill="#fff" stroke="#9aa3c9" stroke-width="0.4"/>`;
+    if (ton !== "vide") s += `<text x="${(x + 0.3 + c / 2).toFixed(2)}" y="${(0.3 + c / 2 + h / 2).toFixed(2)}" text-anchor="middle" font-family="${POLICE.capitales}" font-weight="700" font-size="${fs.toFixed(2)}" fill="${ton === "modele" ? "#2b2b55" : "#c3c7de"}">${esc(l)}</text>`;
   });
   return s + "</svg>";
 }
@@ -151,13 +173,22 @@ export const GEN_MAT = [
       if (!noms.length) return [page(`<div class="ws-empty">Aucun prénom. Ajoute tes élèves dans « Mes élèves » ou choisis « Liste ci-dessous ».</div>`)];
       const e = p.ecriture, n = +p.parPage, cases = e === "capitales" && p.cases;
       const nbL = 1 + +p.repasser + +p.ecrire;
-      const hauteurBloc = (273 - 4 * (n - 1)) / n - (p.mobiles ? 24 : 0) - 14;
-      const facteur = e === "capitales" ? (cases ? 1.62 : 2.0) : 3.25;
-      const corps = Math.max(5, Math.min(e === "capitales" ? 26 : 13, hauteurBloc / (nbL * facteur)));
+      // Largeur utile du cadre : 182 mm de page moins le padding (2 × 4 mm) et la bordure.
+      const W = 172;
+      // Lettres à découper : cases de 15 à 17 mm de large, sur une ou plusieurs rangées.
+      const rangeesMobiles = (nom) => Math.ceil([...enGraphie(nom, e)].filter((c) => c.trim()).length / Math.floor(W / 17.5));
+      const mobMax = p.mobiles ? Math.max(...noms.map(rangeesMobiles)) : 0;
+      // Hauteur d'un cadre : page utile 273 mm, écart 4 mm, en-tête, bordure et padding 15,5 mm, rangées de lettres 17,3 mm + 2 mm.
+      const hauteurBloc = (273 - 4 * (n - 1)) / n - (mobMax ? mobMax * 17.3 + 2 : 0) - 15.5;
+      const z = zoneLigne(e, xRatio), facteur = cases ? 1.5 : z.haut + z.bas;
+      const place = hauteurBloc - 1.5 * (nbL - 1) - (cases ? nbL + 1.5 : 0);
+      const corpsMax = Math.max(1.5, Math.min(e === "capitales" ? 26 : 13, place / (nbL * facteur)));
       const bloc = (nom) => {
-        const L = (ton) => (cases ? casesSVG(nom, { corps, ton, esc }) : ligneSVG(nom, e, { corps, xr: xRatio, ton, esc }));
+        // Prénom long : on réduit le corps de ce prénom pour qu'il tienne en largeur (les cases rétrécissent d'elles-mêmes).
+        const corps = cases ? corpsMax : Math.min(corpsMax, corpsPourLargeur(nom, e, W, xRatio));
+        const L = (ton) => (cases ? casesSVG(nom, { corps, ton, esc, W }) : ligneSVG(nom, e, { corps, xr: xRatio, ton, esc, W }));
         const rows = [L("modele"), ...Array.from({ length: +p.repasser }, () => L("repasser")), ...Array.from({ length: +p.ecrire }, () => L("vide"))];
-        const mob = p.mobiles ? `<div class="mt-mobiles">${melange([...enGraphie(nom, e)].filter((c) => c.trim()), seedRnd(nom)).map((l) => `<span>${txt(l, e, e === "cursive" ? 22 : 26, esc)}</span>`).join("")}</div>` : "";
+        const mob = p.mobiles ? `<div class="mt-mobiles${e === "cursive" ? " cursive" : ""}">${melange([...enGraphie(nom, e)].filter((c) => c.trim()), seedRnd(nom)).map((l) => `<span>${txt(l, e, e === "cursive" ? 16 : 26, esc)}</span>`).join("")}</div>` : "";
         return `<div class="mt-prenom n${n}"><div class="mt-prenom-tete"><b>${esc(nom)}</b><span>Écriture ${NOM_ECR[e]}</span></div><div class="mt-rows">${rows.join("")}</div>${mob}</div>`;
       };
       const pages = [];
