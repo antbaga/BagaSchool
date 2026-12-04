@@ -724,19 +724,9 @@ a.pill{text-decoration:none;color:inherit}
 .mm-list{list-style:none;padding:0;margin:0;font-size:18px;font-weight:800;columns:2}
 .mm-list li.done{text-decoration:line-through;color:var(--muted)}
 .center{text-align:center}
-.price-tag{font-size:clamp(26px,5cqmin,44px);background:#fff;border-radius:18px;padding:8px 22px;box-shadow:var(--shadow)}
 .tray{min-height:84px;width:min(720px,100%);display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;background:#fff8e6;border:3px dashed #f2d48a;border-radius:20px;padding:10px}
 .tray.big{min-height:140px}
 .bank{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}
-.piece{border-radius:50%;padding:0;display:grid;place-items:center;font-weight:900;color:#4a3410;box-shadow:inset 0 -3px 0 #0002,0 2px 4px #0002}
-.piece span{font-size:12px}
-.piece.cu{background:radial-gradient(circle at 35% 30%,#f2b48a,#c56b3a);width:44px;height:44px}
-.piece.or{background:radial-gradient(circle at 35% 30%,#ffe9a0,#d4a72c);width:50px;height:50px}
-.piece.bi{width:58px;height:58px;background:radial-gradient(circle,#f3d77a 0 52%,#c9ccd3 53%)}
-.piece.p200{background:radial-gradient(circle,#c9ccd3 0 52%,#f3d77a 53%);width:62px;height:62px}
-.piece.p1,.piece.p10{transform:scale(.88)}
-.billet{width:96px;height:52px;border-radius:8px;padding:0;font-weight:900;color:#fff;box-shadow:0 2px 4px #0003;display:grid;place-items:center;font-size:16px;text-shadow:0 1px 2px #0005}
-.billet.b5{background:#9aa3ad}.billet.b10{background:#d9776a}.billet.b20{background:#5b86c9}.billet.b50{background:#e39a3b}
 .tab-q.ok{color:#2f9e58}.tab-q.ko{color:var(--danger)}.tab-q.ko .tab-rep{text-decoration:underline}
 .keypad{display:grid;grid-template-columns:repeat(3,72px);gap:8px}
 .keypad button{height:60px;font-size:24px;font-weight:900;background:#f4f1fb;border-radius:14px}
@@ -2150,7 +2140,7 @@ body.projection .board.plein{height:calc(100vh - 24px);max-height:calc(100vh - 2
 /* Aide d'utilisation (geste, mode d'emploi) : utile à la prof sur son écran, masquée en plein écran et en projection. */
 p.aide-outil{font-size:13px;color:var(--muted);text-align:center;margin:6px 0 0}
 .board.plein #tool .aide-outil{display:none}
-/* Page Crédits et sources (js/credits.js, v0.87) */
+/* Page Crédits et sources (js/credits.js, v0.88) */
 .credits-page h3{display:flex;align-items:center;gap:8px;margin:22px 0 8px}
 .cr-liste{display:grid;grid-template-columns:minmax(180px,30%) 1fr;gap:8px 18px;margin:0}
 .cr-liste dt{font-weight:800}

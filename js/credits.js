@@ -1,4 +1,4 @@
-// Page Crédits et sources (#/credits, v0.87).
+// Page Crédits et sources (#/credits, v0.88).
 // Règle (Kiara, 2026-12-04) : aucune ligne de source ou de crédit dans les outils affichés en classe, ça ne sert à rien
 // au tableau. Ce qu'une licence impose (CC BY, CC BY-SA, MIT…) reste dans l'app : ici. Les références (programmes, données)
 // sont listées ici aussi. Un nouvel outil qui utilise une image, une carte ou des données d'autrui ajoute sa ligne ici.

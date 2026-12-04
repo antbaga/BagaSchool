@@ -7,6 +7,8 @@
 import { niveauJeux, segNiveau, surNiveau, rang } from "./niveau.js";
 import { picto } from "./pictos.js";
 import { illu } from "./illus.js";
+import { MONNAIE } from "./monnaie.js";
+import { BALANCE } from "./balance.js";
 
 // =====================================================================
 // 1. DONNÉES PAR NIVEAU (à relire)
@@ -1003,4 +1005,6 @@ export const MESURES = [
   { id: "conversions", nom: "Conversions", icone: picto("repeat"), couleur: "#d7ccff", desc: "Longueurs, masses, contenances, durées · fiche · vrai ou faux", mount: conversions },
   { id: "problemes-mesures", nom: "Problèmes de mesures", icone: picto("calculator"), couleur: "#ffe3a3", desc: "Des problèmes du quotidien, avec indice", mount: problemesMesures },
   { id: "quelle-unite", nom: "Quelle unité ?", icone: picto("ruler"), couleur: "#c9ecd4", desc: "Choisir la bonne unité de mesure", mount: quelleUnite },
+  MONNAIE,
+  BALANCE,
 ];

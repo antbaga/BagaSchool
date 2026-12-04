@@ -3,7 +3,7 @@
 // Contenus d'exemple rédigés pour l'outil (pas des textes officiels).
 // Même format que outils.js : mount(el, ctx) -> cleanup.
 import { enLettres } from "./imprimer.js";
-import { pieceHTML } from "./jeux.js";
+import { pieceHTML } from "./monnaie.js";
 import { MOTS } from "./data/mots.js";
 import { glisser } from "./glisser.js";
 import { picto } from "./pictos.js";
