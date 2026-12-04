@@ -1,0 +1,105 @@
+/* Maths : la monnaie (js/monnaie.js). Classes mo-. Tailles en --mo-u (= 1 mm à l'échelle de l'outil). */
+
+/* ----- pièces ----- */
+.piece.mo-m{--s:calc(var(--d) * var(--mo-u,2.2px));width:var(--s);height:var(--s);min-height:0;padding:0;flex:none;border-radius:50%;position:relative;display:grid;place-items:center;
+  background:repeating-conic-gradient(var(--c2) 0 2.5deg,var(--c1) 2.5deg 5deg);color:var(--enc);font-size:calc(var(--s) * .4);font-family:var(--font);
+  box-shadow:0 calc(var(--s) * .05) calc(var(--s) * .1) #0005,inset 0 0 0 1px #0003;transition:transform .15s}
+.mo-face{position:absolute;inset:6%;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:.86;
+  background:radial-gradient(circle at 32% 28%,var(--hl) 0,var(--c1) 38%,var(--c2) 100%);
+  box-shadow:inset 0 0 0 calc(var(--s) * .035) var(--rim),inset 0 calc(var(--s) * -.05) calc(var(--s) * .09) #0003,inset 0 calc(var(--s) * .04) calc(var(--s) * .06) #fff6}
+.mo-face b,.mo-face small{position:relative;z-index:1}
+.mo-face b{font-size:1em;font-weight:900;letter-spacing:-.03em;text-shadow:0 .03em 0 #fff9,0 -.03em 0 #0002}
+.mo-face small{font-size:.27em;font-weight:900;letter-spacing:.1em;margin-top:.12em;opacity:.85}
+.piece.cu{--c1:#e8a074;--c2:#a6522b;--hl:#ffd9be;--rim:#c46b3d;--enc:#62280f}
+.piece.or{--c1:#f2d16a;--c2:#b38b1d;--hl:#fff6cf;--rim:#d1aa3a;--enc:#5f4508}
+.piece.p10 .mo-face b,.piece.p20 .mo-face b,.piece.p50 .mo-face b{font-size:.9em}
+/* bimétalliques : 1 € anneau doré, centre argenté ; 2 € l'inverse */
+.piece.bi{--c1:#f2d16a;--c2:#b38b1d;--hl:#fff6cf;--rim:#d1aa3a;--enc:#3c4048}
+.piece.p200{--c1:#e3e7ec;--c2:#8d96a2;--hl:#ffffff;--rim:#b4bcc6}
+.piece.bi .mo-face::before{content:"";position:absolute;inset:17%;border-radius:50%;background:radial-gradient(circle at 34% 30%,#fff 0,#dde2e8 36%,#959ea9 100%);box-shadow:0 0 0 calc(var(--s) * .012) #0003,inset 0 calc(var(--s) * -.03) calc(var(--s) * .05) #0002}
+.piece.p200 .mo-face::before{background:radial-gradient(circle at 34% 30%,#fff6cf 0,#f2d16a 38%,#b38b1d 100%)}
+.piece.p200{--enc:#4d3b08}
+
+/* ----- billets (stylisés : couleur, arche, cercle d'étoiles, bande argentée) ----- */
+.billet.mo-m{--k:var(--mo-bn,.62);--hh:calc(var(--h) * var(--mo-u,2.2px) * var(--k));width:calc(var(--w) * var(--mo-u,2.2px) * var(--k));height:var(--hh);min-height:0;padding:0;flex:none;
+  position:relative;overflow:hidden;border-radius:calc(var(--hh) * .07);color:#fff;font-family:var(--font);font-size:calc(var(--hh) * .3);text-align:left;
+  background:radial-gradient(ellipse 60% 80% at 52% 45%,#ffffff38,transparent 70%),repeating-linear-gradient(118deg,#ffffff14 0 1px,transparent 1px 5px),linear-gradient(135deg,var(--c1),var(--c2));
+  box-shadow:0 calc(var(--hh) * .04) calc(var(--hh) * .1) #0004,inset 0 0 0 calc(var(--hh) * .03) #ffffff45;transition:transform .15s}
+.billet.b5{--c1:#93a39d;--c2:#55645f}.billet.b10{--c1:#e46d5f;--c2:#a33a2f}.billet.b20{--c1:#5089d6;--c2:#2a5394}
+.billet.b50{--c1:#f19e40;--c2:#b6621a}.billet.b100{--c1:#4eae70;--c2:#287143}.billet.b200{--c1:#dcb24c;--c2:#97711d}
+.mo-bv{position:absolute;left:6%;top:5%;font-weight:900;font-size:1.35em;line-height:1;text-shadow:0 .04em 0 #0003}
+.mo-bv2{position:absolute;right:25%;bottom:7%;font-weight:900;font-size:.85em;line-height:1;opacity:.9}
+.mo-be{position:absolute;left:6%;bottom:9%;font-size:.34em;font-weight:900;letter-spacing:.22em;opacity:.85}
+.mo-arc{position:absolute;left:36%;top:18%;width:27%;height:82%;border:calc(var(--hh) * .045) solid #ffffff60;border-bottom:0;border-radius:50% 50% 0 0/38% 38% 0 0;
+  box-shadow:0 0 0 calc(var(--hh) * .06) #ffffff1c,inset 0 0 0 calc(var(--hh) * .07) #ffffff1c}
+.mo-etoiles{position:absolute;left:39%;top:31%;width:21%;aspect-ratio:1;opacity:.9;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='%23ffe14d'%3E%3Cpolygon points='88.0,43.0 89.6,47.7 94.7,47.8 90.7,50.9 92.1,55.7 88.0,52.8 83.9,55.7 85.3,50.9 81.3,47.8 86.4,47.7'/%3E%3Cpolygon points='82.9,62.0 84.6,66.7 89.6,66.8 85.6,69.9 87.0,74.7 82.9,71.8 78.8,74.7 80.2,69.9 76.3,66.8 81.3,66.7'/%3E%3Cpolygon points='69.0,75.9 70.6,80.6 75.7,80.7 71.7,83.8 73.1,88.6 69.0,85.7 64.9,88.6 66.3,83.8 62.3,80.7 67.4,80.6'/%3E%3Cpolygon points='50.0,81.0 51.6,85.7 56.7,85.8 52.7,88.9 54.1,93.7 50.0,90.8 45.9,93.7 47.3,88.9 43.3,85.8 48.4,85.7'/%3E%3Cpolygon points='31.0,75.9 32.6,80.6 37.7,80.7 33.7,83.8 35.1,88.6 31.0,85.7 26.9,88.6 28.3,83.8 24.3,80.7 29.4,80.6'/%3E%3Cpolygon points='17.1,62.0 18.7,66.7 23.7,66.8 19.8,69.9 21.2,74.7 17.1,71.8 13.0,74.7 14.4,69.9 10.4,66.8 15.4,66.7'/%3E%3Cpolygon points='12.0,43.0 13.6,47.7 18.7,47.8 14.7,50.9 16.1,55.7 12.0,52.8 7.9,55.7 9.3,50.9 5.3,47.8 10.4,47.7'/%3E%3Cpolygon points='17.1,24.0 18.7,28.7 23.7,28.8 19.8,31.9 21.2,36.7 17.1,33.8 13.0,36.7 14.4,31.9 10.4,28.8 15.4,28.7'/%3E%3Cpolygon points='31.0,10.1 32.6,14.8 37.7,14.9 33.7,18.0 35.1,22.8 31.0,19.9 26.9,22.8 28.3,18.0 24.3,14.9 29.4,14.8'/%3E%3Cpolygon points='50.0,5.0 51.6,9.7 56.7,9.8 52.7,12.9 54.1,17.7 50.0,14.8 45.9,17.7 47.3,12.9 43.3,9.8 48.4,9.7'/%3E%3Cpolygon points='69.0,10.1 70.6,14.8 75.7,14.9 71.7,18.0 73.1,22.8 69.0,19.9 64.9,22.8 66.3,18.0 62.3,14.9 67.4,14.8'/%3E%3Cpolygon points='82.9,24.0 84.6,28.7 89.6,28.8 85.6,31.9 87.0,36.7 82.9,33.8 78.8,36.7 80.2,31.9 76.3,28.8 81.3,28.7'/%3E%3C/svg%3E") center/contain no-repeat}
+.mo-holo{position:absolute;right:11%;top:0;bottom:0;width:8%;opacity:.85;background:linear-gradient(180deg,#eef2f8,#c3cbd8 25%,#f6f1ff 48%,#b6c4d8 72%,#eef2f7);box-shadow:inset 0 0 0 1px #ffffff90}
+.mo-m:disabled{opacity:1;cursor:default}
+
+/* Rituels : petites pièces dans la carte « En euros » */
+.rit-m{--mo-u:1.5px;--mo-bn:.55}
+
+/* ----- l'outil ----- */
+.mo-board{flex:1;display:flex;flex-direction:column;align-items:center;gap:clamp(8px,1.6cqmin,16px);width:100%;--mo-u:clamp(1.3px,.26cqmin,3.4px)}
+.mo-bas{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center}
+.mo-bas>.pill.on{background:var(--primary);color:#fff}
+.mo-consigne{margin:0;color:var(--muted);text-align:center;font-size:clamp(14px,1.9cqmin,19px)}
+.mo-scene{flex:1;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px,2.2cqmin,24px)}
+.mo-tickets{display:flex;flex-wrap:wrap;gap:clamp(8px,2cqmin,20px);justify-content:center;align-items:stretch}
+.mo-ticket{display:flex;align-items:center;gap:calc(var(--mo-u) * 5);background:#fff;border-radius:calc(var(--mo-u) * 8);padding:calc(var(--mo-u) * 4) calc(var(--mo-u) * 9);
+  box-shadow:0 6px 18px #3b335522,inset 0 0 0 2px #f1ecfb;position:relative}
+.mo-ticket::before{content:"";position:absolute;left:calc(var(--mo-u) * -3);top:50%;width:calc(var(--mo-u) * 6);height:calc(var(--mo-u) * 6);margin-top:calc(var(--mo-u) * -3);border-radius:50%;background:var(--panel);box-shadow:inset -2px 0 0 #f1ecfb}
+.mo-art .illu{width:calc(var(--mo-u) * 25);height:calc(var(--mo-u) * 25);object-fit:contain;display:block}
+.mo-tk{display:flex;flex-direction:column;line-height:1.05;text-align:left}
+.mo-tk small{font-size:calc(var(--mo-u) * 6.5);font-weight:800;color:var(--muted)}
+.mo-tk b{font-size:calc(var(--mo-u) * 15);font-weight:900;font-variant-numeric:tabular-nums;color:var(--ink)}
+.mo-donne{background:#f4fbf6;box-shadow:0 6px 18px #3b335522,inset 0 0 0 2px #d6efdd}
+.mo-donne::before{background:var(--panel)}
+.mo-donne-m{display:flex;flex-wrap:wrap;gap:calc(var(--mo-u) * 3);align-items:center}
+
+/* tapis de caisse */
+.mo-zone{width:min(100%,1180px);position:relative;padding-bottom:calc(var(--mo-u) * 6)}
+.mo-plateau{min-height:calc(var(--mo-u) * 62);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:calc(var(--mo-u) * 3.5);position:relative;
+  padding:calc(var(--mo-u) * 10) calc(var(--mo-u) * 8);border-radius:calc(var(--mo-u) * 10);
+  background:radial-gradient(ellipse at 50% 30%,#4a9c76,#2e6c50 85%);box-shadow:inset 0 4px 14px #0004,inset 0 0 0 calc(var(--mo-u) * 2.5) #2a5f47,0 3px 0 #ffffff80;transition:box-shadow .15s}
+.mo-plateau::after{content:"";position:absolute;inset:calc(var(--mo-u) * 4);border:2px dashed #ffffff3a;border-radius:calc(var(--mo-u) * 7);pointer-events:none}
+.mo-plateau.survol{box-shadow:inset 0 4px 14px #0004,inset 0 0 0 calc(var(--mo-u) * 2.5) #2a5f47,0 0 0 4px var(--primary)}
+.mo-pt{position:absolute;left:calc(var(--mo-u) * 8);top:calc(var(--mo-u) * -5);background:#fff;color:#2e6c50;font-weight:900;font-size:calc(var(--mo-u) * 6.5);padding:2px 12px;border-radius:999px;box-shadow:var(--shadow);z-index:1}
+.mo-vide{color:#e6f4ec;font-weight:700;font-size:clamp(14px,2cqmin,20px);opacity:.85}
+.mo-plateau .mo-m{cursor:pointer}
+.mo-plateau .mo-m:hover{transform:translateY(-2px) scale(1.03)}
+.mo-tas .mo-m{cursor:default}
+.mo-tas .mo-m:nth-child(3n){transform:rotate(-9deg)}.mo-tas .mo-m:nth-child(3n+1){transform:rotate(6deg)}.mo-tas .mo-m:nth-child(5n){transform:rotate(14deg)}
+.mo-total{position:absolute;right:calc(var(--mo-u) * 8);bottom:0;background:#fff;color:var(--ink);border-radius:999px;padding:4px 16px;min-height:0;box-shadow:var(--shadow);font-size:clamp(17px,2.8cqmin,30px);font-weight:700;font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;gap:.3em}
+.mo-total .pi{color:var(--muted)}
+.mo-total b{font-weight:900}
+.mo-total.cache{color:var(--muted)}
+.mo-verdict{text-align:center}
+
+/* solution */
+.mo-sol{background:#fff8e1;border-radius:18px;padding:10px 18px;max-width:min(100%,1100px);display:flex;flex-direction:column;align-items:center;gap:8px;box-shadow:inset 0 0 0 2px #f6e3a6}
+.mo-sol p{margin:0}
+.mo-sol-t{font-weight:800;font-size:clamp(15px,2.2cqmin,22px)}
+.mo-sol-r{font-size:clamp(17px,2.6cqmin,26px)}
+.mo-sol-m{display:flex;flex-wrap:wrap;gap:calc(var(--mo-u) * 3);justify-content:center;align-items:center;--mo-bn:.5}
+.mo-pas{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 4px;--mo-bn:.45}
+.mo-jalon{background:#fff;border-radius:12px;padding:3px 10px;font-weight:900;font-size:clamp(15px,2.3cqmin,24px);box-shadow:var(--shadow);font-variant-numeric:tabular-nums}
+.mo-saut{display:inline-flex;flex-direction:column;align-items:center;gap:2px;padding:0 4px;position:relative}
+.mo-saut>span{display:flex}
+.mo-saut{flex-direction:row;flex-wrap:wrap;justify-content:center;max-width:40cqw}
+.mo-saut small{flex-basis:100%;text-align:center;font-weight:800;color:#2e6c50;font-size:clamp(12px,1.7cqmin,16px)}
+.mo-saut::before{content:"";position:absolute;left:0;right:0;top:-6px;height:8px;border:2px solid #2e6c5080;border-bottom:0;border-radius:50% 50% 0 0}
+
+/* caisse */
+.mo-banque{width:100%;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:calc(var(--mo-u) * 4) calc(var(--mo-u) * 10);padding:calc(var(--mo-u) * 5) calc(var(--mo-u) * 6);
+  background:linear-gradient(#f6f3fc,#ece6f7);border-radius:20px;box-shadow:inset 0 2px 0 #fff,inset 0 -3px 0 #ded8f0;--mo-bn:.5}
+.mo-b-billets,.mo-b-pieces{display:flex;flex-wrap:wrap;gap:calc(var(--mo-u) * 4);align-items:center;justify-content:center}
+.mo-banque .mo-m{cursor:grab}
+.mo-banque .mo-m:hover{transform:translateY(-3px)}
+.mo-actions .big-btn{font-size:clamp(16px,2.4cqmin,20px)}
+
+@container outil (max-width:640px){
+  .mo-board{--mo-u:clamp(1.1px,.42cqw,2.2px)}
+  .mo-banque{--mo-bn:.42}
+  .mo-modes button{padding:6px 9px}
+}

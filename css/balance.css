@@ -1,0 +1,86 @@
+/* Maths : la balance (js/balance.js). Classes bal-. Le dessin est un conteneur : ses tailles sont en cqw du dessin. */
+.bal-board{flex:1;display:flex;flex-direction:column;align-items:center;gap:clamp(8px,1.5cqmin,16px);width:100%;--bu:min(9px,.9cqw)}
+.bal-bas{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center}
+.bal-opts .pill.on{background:var(--primary);color:#fff}
+.bal-consigne{margin:0;color:var(--muted);text-align:center;font-size:clamp(14px,1.9cqmin,19px);max-width:900px}
+/* La scène prend la place qui reste (conteneur de taille) : le dessin s'y ajuste en largeur et en hauteur. */
+.bal-scene{flex:1 1 0;min-height:240px;width:100%;container-type:size;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+
+/* ----- dessin de la balance ----- */
+.bal-dessin{position:relative;width:max(240px,min(100cqw,1000px,calc((100cqh - 96px) * 1.9)));aspect-ratio:1.9;container-type:inline-size;--bu:1.4cqw;--t-a:.9s cubic-bezier(.34,1.32,.5,1)}
+.bal-socle{position:absolute;left:31cqw;width:38cqw;bottom:0;height:4cqw;border-radius:2cqw 2cqw 1cqw 1cqw;background:linear-gradient(#8a78ec,#5b48c9);box-shadow:0 1cqw 1.6cqw #3b335533,inset 0 .4cqw 0 #ffffff40}
+.bal-pied{position:absolute;left:47.6cqw;width:4.8cqw;bottom:3.5cqw;top:30cqw;border-radius:1cqw 1cqw 0 0;background:linear-gradient(90deg,#5b48c9,#9d8ff3 45%,#6c58d6)}
+.bal-cadran{position:absolute;left:39cqw;width:22cqw;height:11cqw;top:19cqw;border-radius:11cqw 11cqw 0 0;background:radial-gradient(circle at 50% 100%,#fff 0 58%,#f1edfb 59%);box-shadow:inset 0 0 0 .3cqw #e2dcf5;overflow:hidden}
+.bal-cadran i{position:absolute;left:calc(50% - .25cqw);bottom:0;width:.5cqw;height:10.6cqw;transform-origin:50% 100%;background:linear-gradient(#b9b0dc 0 1.8cqw,transparent 1.8cqw)}
+.bal-cadran i:nth-child(1){transform:rotate(-40deg)}.bal-cadran i:nth-child(2){transform:rotate(-20deg)}.bal-cadran i:nth-child(4){transform:rotate(20deg)}.bal-cadran i:nth-child(5){transform:rotate(40deg)}
+.bal-cadran i:nth-child(3){width:.8cqw;left:calc(50% - .4cqw);background:linear-gradient(#5cc87a 0 2.6cqw,transparent 2.6cqw)}
+.bal-fleau{position:absolute;left:17cqw;width:66cqw;top:28.8cqw;height:2.4cqw;border-radius:1.2cqw;transform:rotate(var(--a,0deg));transform-origin:50% 50%;transition:transform var(--t-a);
+  background:linear-gradient(#b8bfca,#eef1f5 40%,#8e97a5);box-shadow:0 .5cqw .8cqw #3b335533}
+.bal-pivot{position:absolute;left:calc(50% - 2cqw);top:calc(50% - 2cqw);width:4cqw;height:4cqw;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#ffd34d 40%,#c99a12);box-shadow:0 0 0 .4cqw #5b48c9;z-index:2}
+.bal-aiguille{position:absolute;left:calc(50% - .6cqw);bottom:50%;width:1.2cqw;height:10cqw;background:#ef6461;clip-path:polygon(50% 0,100% 100%,0 100%);transition:background .3s}
+.bal-scene.eq .bal-aiguille{background:#2fa35a}
+/* côtés : attachés aux bouts du fléau, tournés à l'inverse pour rester horizontaux */
+.bal-cote{position:absolute;top:50%;width:31cqw;height:0;transform:translateX(-50%) rotate(calc(-1 * var(--a,0deg)));transform-origin:50% 0;transition:transform var(--t-a)}
+.bal-cote.g{left:1.2cqw}.bal-cote.d{left:calc(100% - 1.2cqw)}
+.bal-tige{position:absolute;left:calc(50% - .9cqw);bottom:0;width:1.8cqw;height:5.5cqw;background:linear-gradient(90deg,#8e97a5,#eef1f5 50%,#8e97a5)}
+.bal-assiette{position:absolute;left:0;right:0;bottom:5.3cqw;height:1.8cqw;border-radius:.4cqw .4cqw 1.6cqw 1.6cqw;background:linear-gradient(#f4f6f9,#b9c0cb);box-shadow:0 .5cqw .8cqw #3b335530,inset 0 .3cqw 0 #fff}
+.bal-plat{position:absolute;left:.8cqw;right:.8cqw;bottom:7.05cqw;min-height:14cqw;display:flex;flex-wrap:wrap-reverse;align-content:flex-start;align-items:flex-end;justify-content:center;gap:.3cqw .5cqw;border-radius:2cqw 2cqw 0 0;transition:background .15s}
+.bal-cote.survol .bal-plat,.bal-plat.survol{background:#7b6cf622;box-shadow:0 0 0 .4cqw #7b6cf655}
+.bal-cale{position:absolute;top:31.2cqw;width:5cqw;height:5cqw;background:linear-gradient(135deg,#ffd98a,#e0a33c);clip-path:polygon(50% 0,100% 100%,0 100%);border-radius:.4cqw}
+.bal-cale.g{left:15.5cqw}.bal-cale.d{left:79.5cqw}
+.bal-sans-anim .bal-fleau,.bal-sans-anim .bal-cote,html.anim-reduites .bal-fleau,html.anim-reduites .bal-cote{transition:none}
+
+/* ----- éléments ----- */
+.bal-o{padding:0;min-height:0;flex:none;background:none;box-shadow:none;border-radius:0;position:relative;color:var(--ink);font-family:var(--font);cursor:grab;transition:transform .15s,opacity .15s}
+.bal-o:hover{transform:translateY(-.3cqw)}
+.bal-o.fixe{cursor:default}
+.bal-o.fixe:hover{transform:none}
+.bal-o.pris{opacity:.18}
+.bal-o:disabled{cursor:default}
+.bal-ill .illu{display:block;width:calc(var(--t,1) * 8.5 * var(--bu));height:calc(var(--t,1) * 8.5 * var(--bu));object-fit:contain;filter:drop-shadow(0 .3cqw .3cqw #3b335533)}
+.bal-et{position:absolute;left:50%;bottom:-.4em;transform:translateX(-50%);background:#fff;border-radius:999px;padding:0 .5em;font-weight:900;white-space:nowrap;font-size:max(11px,calc(1.5 * var(--bu)));box-shadow:var(--shadow)}
+/* masses marquées en laiton */
+.bal-laiton,.bal-fonte{display:flex;flex-direction:column;align-items:center}
+.bal-laiton i{width:calc(var(--t) * 2.4 * var(--bu));height:calc(var(--t) * 1.6 * var(--bu));border-radius:50% 50% .3em .3em;background:linear-gradient(90deg,#9b7419,#f7dc84 40%,#b88d26);margin-bottom:-1px}
+.bal-laiton b{min-width:calc(var(--t) * 5.4 * var(--bu));height:calc(var(--t) * 5.6 * var(--bu));min-height:max(18px,calc(2.4 * var(--bu)));padding:0 .35em;display:grid;place-items:center;border-radius:calc(.6 * var(--bu));
+  background:linear-gradient(90deg,#8d6714,#e9c45c 22%,#fff1bd 40%,#dcb24a 62%,#94701a);color:#4a3606;font-weight:900;white-space:nowrap;font-size:max(10px,min(calc(1.45 * var(--bu)),calc(var(--t) * 1.9 * var(--bu))));box-shadow:0 .3cqw .4cqw #3b335540,inset 0 -.2em 0 #0002;text-shadow:0 1px 0 #fff8}
+/* masses en fonte (kg) */
+.bal-fonte i{width:calc(var(--t) * 3.6 * var(--bu));height:calc(var(--t) * 2.4 * var(--bu));border:calc(var(--t) * .8 * var(--bu)) solid #4b515b;border-bottom:0;border-radius:50% 50% 0 0;box-sizing:border-box;margin-bottom:-1px}
+.bal-fonte b{width:calc(var(--t) * 7 * var(--bu));height:calc(var(--t) * 5.2 * var(--bu));display:grid;place-items:center;clip-path:polygon(14% 0,86% 0,100% 100%,0 100%);
+  background:linear-gradient(90deg,#3a3f47,#7c8592 40%,#4b525c 70%,#2c3036);color:#fff;font-weight:900;white-space:nowrap;font-size:max(11px,calc(var(--t) * 1.6 * var(--bu)))}
+/* nombres (égalités, boîte mystère) */
+.bal-nb b{display:grid;place-items:center;min-width:calc(var(--t) * 5.4 * var(--bu));height:calc(var(--t) * 5.4 * var(--bu));padding:0 .3em;border-radius:calc(var(--t) * .9 * var(--bu));
+  font-size:max(13px,calc(var(--t) * 2.6 * var(--bu)));font-weight:900;font-variant-numeric:tabular-nums;background:linear-gradient(#fff6d3,#ffd76e);box-shadow:inset 0 calc(-.5 * var(--bu)) 0 #e3ae2c,0 .3cqw .5cqw #3b335533;color:#5a4206}
+.bal-nb.c2 b{background:linear-gradient(#e2efff,#8fbcf5);box-shadow:inset 0 calc(-.5 * var(--bu)) 0 #5a92dc,0 .3cqw .5cqw #3b335533;color:#173f73}
+.bal-nb.c3 b{background:linear-gradient(#e0f7e6,#86d39c);box-shadow:inset 0 calc(-.5 * var(--bu)) 0 #4fae6b,0 .3cqw .5cqw #3b335533;color:#14532a}
+.bal-nb.c4 b{background:linear-gradient(#ffe6ee,#f6a3bb);box-shadow:inset 0 calc(-.5 * var(--bu)) 0 #df6f91,0 .3cqw .5cqw #3b335533;color:#6e1a33}
+.bal-nb.fixe b{outline:calc(.3 * var(--bu)) solid #3b335560;outline-offset:calc(-.3 * var(--bu))}
+/* boîte mystère */
+.bal-boite-c{display:grid;place-items:center;width:calc(6.4 * var(--bu));height:calc(6.4 * var(--bu));border-radius:calc(.8 * var(--bu));position:relative;
+  background:linear-gradient(90deg,transparent 43%,#ffd34d 43% 57%,transparent 57%),linear-gradient(135deg,#9a88f5,#5b48c9);box-shadow:inset 0 calc(-.5 * var(--bu)) 0 #4434a8,0 .3cqw .5cqw #3b335540}
+.bal-boite-c b{position:relative;z-index:1;color:#fff;font-weight:900;font-size:calc(3.2 * var(--bu));text-shadow:0 .1em .15em #0006;background:#5b48c9cc;border-radius:.3em;padding:0 .18em;line-height:1.1}
+
+/* ----- équation, messages ----- */
+.bal-info{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:40px;justify-content:center}
+.bal-eq{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.3em;font-size:clamp(20px,6cqmin,44px);font-weight:900;font-variant-numeric:tabular-nums}
+.bal-eq .illu{width:1.3em;height:1.3em;object-fit:contain;vertical-align:middle}
+.bal-eq-boite{display:inline-grid;place-items:center;min-width:1.1em;height:1.1em;border-radius:.18em;background:linear-gradient(135deg,#9a88f5,#5b48c9);color:#fff;font-size:.85em;padding:0 .1em}
+.bal-signe{display:inline-grid;place-items:center;width:1.4em;height:1.4em;border-radius:50%;background:#f4f1fb;color:var(--ink)}
+.bal-signe.seq{background:#c9ecd4;color:#1f7a45}
+.bal-signe.sgt,.bal-signe.slt{background:#ffe1e8;color:#b3263b}
+.bal-msg{color:var(--muted);font-weight:700;font-size:clamp(14px,2cqmin,20px)}
+.bal-msg.ok{color:#1f7a45}
+.bal-note{background:#fff7e0;border-radius:14px;padding:6px 14px;font-weight:800;font-size:clamp(14px,2cqmin,20px)}
+.bal-ban{font-size:clamp(18px,3.2cqmin,30px)}
+.bal-actions .big-btn{font-size:clamp(15px,2.3cqmin,20px)}
+
+/* ----- réserve ----- */
+.bal-reserve{width:100%;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;padding:8px 12px;background:linear-gradient(#f6f3fc,#ece6f7);border-radius:20px;box-shadow:inset 0 2px 0 #fff,inset 0 -3px 0 #ded8f0}
+.bal-reserve.survol{outline:3px dashed var(--primary);outline-offset:2px}
+.bal-rt{font-weight:900;color:var(--muted);font-size:clamp(13px,1.7cqmin,16px)}
+.bal-r-items{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:center;gap:6px 10px}
+
+@container outil (max-width:640px){
+  .bal-board{--bu:1.25cqw}
+  .bal-modes button{padding:6px 9px}
+}

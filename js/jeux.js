@@ -1,4 +1,4 @@
-// Jeux « En classe » : flashcards, memory, mots mêlés, monnaie, défi des tables.
+// Jeux « En classe » : flashcards, memory, mots mêlés, défi des tables (la monnaie est dans monnaie.js).
 // Même format que outils.js : { id, nom, icone, couleur, desc, mount(el, ctx) -> cleanup }.
 // ctx : { eleves, esc, decks, saveDecks } (decks = paquets de cartes créés par l'enseignante).
 import { grilleMotsMeles } from "./motsmeles.js";
@@ -225,68 +225,6 @@ function motsmeles(el, ctx) {
   setup();
 }
 
-// ---------- Monnaie ----------
-const PIECES = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000]; // en centimes
-const euro = (c) => (c % 100 === 0 ? `${c / 100} €` : (c / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2 }) + " €");
-export const pieceHTML = (v, attrs = "") => v >= 500
-  ? `<button class="billet b${v / 100}" ${attrs}><span>${v / 100} €</span></button>`
-  : `<button class="piece ${v >= 100 ? "bi" : v >= 10 ? "or" : "cu"} p${v}" ${attrs}><span>${v >= 100 ? v / 100 + " €" : v + " c"}</span></button>`;
-const NIVEAUX_M = [
-  { nom: "Euros entiers (jusqu'à 10 €)", pieces: [100, 200, 500, 1000], prix: () => 100 * (1 + hasard(10)) },
-  { nom: "Avec centimes (jusqu'à 10 €)", pieces: [1, 2, 5, 10, 20, 50, 100, 200, 500], prix: () => 5 * (2 + hasard(198)) },
-  { nom: "Jusqu'à 100 €", pieces: [100, 200, 500, 1000, 2000, 5000], prix: () => 100 * (5 + hasard(96)) },
-];
-function monnaie(el) {
-  let mode = "payer", niv = 0, prix = 0, tas = [], verdict = null, voirTotal = true, montre = false;
-  const nouveau = () => {
-    const N = NIVEAUX_M[niv]; prix = N.prix(); verdict = null; montre = false; tas = [];
-    if (mode === "compter") { // décomposition aléatoire du prix avec les pièces du niveau
-      let reste = prix;
-      while (reste > 0) { const ok = N.pieces.filter((p) => p <= reste); const p = ok[Math.max(0, ok.length - 1 - hasard(Math.min(3, ok.length)))]; tas.push(p); reste -= p; }
-      tas.sort((a, b) => b - a);
-    }
-  };
-  const total = () => tas.reduce((a, b) => a + b, 0);
-  const render = () => {
-    const N = NIVEAUX_M[niv];
-    el.innerHTML = `
-      <div class="tool-top wrap">
-        <div class="seg"><button data-mode="payer" class="${mode === "payer" ? "on" : ""}">${picto("shopping-cart")} Payer</button><button data-mode="compter" class="${mode === "compter" ? "on" : ""}">${picto("hash")} Compter</button></div>
-        <select id="niv">${NIVEAUX_M.map((n, k) => `<option value="${k}" ${k === niv ? "selected" : ""}>${n.nom}</option>`).join("")}</select>
-        ${mode === "payer" ? `<label class="inline"><input type="checkbox" id="vt" ${voirTotal ? "checked" : ""}> Afficher le total</label>` : ""}
-      </div>
-      ${mode === "payer" ? `
-        <div class="tool-center">
-          <div class="price-tag">À payer : <b>${euro(prix)}</b></div>
-          <div class="tray rc-keep" aria-label="Porte-monnaie">${tas.map((v, k) => pieceHTML(v, `data-rm="${k}"`)).join("") || `<span class="muted">Touche les pièces et les billets pour payer.</span>`}</div>
-          ${voirTotal ? `<div class="muted">Total : <b>${euro(total())}</b></div>` : ""}
-          ${verdict ? `<div class="banner ${verdict === "ok" ? "ok" : "ko"}">${verdict === "ok" ? "C'est juste ! " + picto("party-popper") + "" : verdict === "plus" ? "Il manque de l'argent." : "C'est trop !"}</div>` : ""}
-          <div class="pills colle"><button class="big-btn soft" id="chk">Vérifier</button><button class="big-btn" id="nx">Suivant ${picto("arrow-right")}</button></div>
-          <div class="bank">${N.pieces.map((v) => pieceHTML(v, `data-add="${v}"`)).join("")}</div>
-        </div>` : `
-        <div class="tool-center">
-          <div class="tray big">${tas.map((v) => pieceHTML(v, "tabindex=-1")).join("")}</div>
-          <div class="calc-q">Total : <span class="calc-r ${montre ? "" : "hide"}">${montre ? euro(prix) : "?"}</span></div>
-          <div class="pills colle"><button class="big-btn soft" id="sh">${picto("eye")} Réponse</button><button class="big-btn" id="nx">Suivant ${picto("arrow-right")}</button></div>
-        </div>`}`;
-  };
-  el.onclick = (e) => {
-    const t = e.target.closest("button"); if (!t) return;
-    if (t.dataset.mode) { mode = t.dataset.mode; nouveau(); }
-    if (t.dataset.add) { tas.push(+t.dataset.add); tas.sort((a, b) => b - a); verdict = null; }
-    if (t.dataset.rm !== undefined && mode === "payer") { tas.splice(+t.dataset.rm, 1); verdict = null; }
-    if (t.id === "chk") verdict = total() === prix ? "ok" : total() < prix ? "plus" : "trop";
-    if (t.id === "nx") nouveau();
-    if (t.id === "sh") montre = true;
-    render();
-  };
-  el.onchange = (e) => {
-    if (e.target.id === "niv") { niv = +e.target.value; nouveau(); render(); }
-    if (e.target.id === "vt") { voirTotal = e.target.checked; render(); }
-  };
-  nouveau(); render();
-}
-
 // ---------- Défi des tables ----------
 function tables(el) {
   let choix = [2, 3, 4, 5], duree = 60, q = null, rep = "", score = 0, erreurs = [], fin = 0, tick = null, flash = "", attente = null;
@@ -358,6 +296,5 @@ export const JEUX = [
   { id: "flashcards", nom: "Flashcards", icone: "🃏", couleur: "#ffd0dc", desc: "Tes cartes question / réponse", mount: flashcards },
   { id: "memory", nom: "Memory", icone: picto("brain"), couleur: "#d7ccff", desc: "Retrouver les paires, seul ou en équipes", mount: memory },
   { id: "motsmeles", nom: "Mots mêlés", icone: picto("search"), couleur: "#c9ecd4", desc: "Avec tes mots ou un thème", mount: motsmeles },
-  { id: "monnaie", nom: "La monnaie", icone: picto("euro"), couleur: "#ffe3a3", desc: "Payer et compter en euros", mount: monnaie },
   { id: "tables", nom: "Défi des tables", icone: picto("x"), couleur: "#cfe6ff", desc: "Tables de multiplication chronométrées", mount: tables },
 ];
