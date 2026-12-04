@@ -56,7 +56,7 @@ import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.j
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.95";
+export const VERSION = "0.96";
 
 // ---------- état ----------
 let state = {};
@@ -2695,20 +2695,20 @@ async function viewGenerateur(id) {
       </aside>
       <section class="gen-preview" id="preview"></section>
     </div>`;
-  const drawFields = () => { $("#fields").innerHTML = g.params.map(field).join(""); };
+  const drawFields = () => { $("#fields").innerHTML = g.params.filter((x) => !x.si || x.si(p)).map(field).join(""); }; // si(p) : réglage montré seulement quand il sert
   const ratio = g.cursive ? await cursiveRatio() : 0.42;
   if (!$("#preview")) return; // la vue a changé pendant le chargement de la police
   const prev = $("#preview");
   const draw = () => {
     let pages;
-    try { pages = g.render(p, { rnd: seeded(seed), esc, eleves: elevesClasse(), xRatio: ratio }); }
+    try { pages = g.render(p, { rnd: seeded(seed), esc, eleves: elevesClasse(), xRatio: ratio, statutJour }); }
     catch (err) { pages = [`<div class="page"><p>Impossible de générer cette fiche (${esc(err.message)}).</p></div>`]; }
-    prev.innerHTML = pages.map((h) => `<div class="page-wrap">${h}</div>`).join("") + (pages.length > 1 ? `<p class="hint center">${pages.length} pages</p>` : "");
+    prev.innerHTML = pages.map((h) => `<div class="page-wrap${/^<div class="page [^"]*\bpaysage\b/.test(h.trim()) ? " paysage" : ""}">${h}</div>`).join("") + (pages.length > 1 ? `<p class="hint center">${pages.length} pages</p>` : "");
     fit();
   };
   const fit = () => {
     const w = prev.clientWidth;
-    const pagePx = 210 * 96 / 25.4;
+    const pagePx = ($(".page-wrap.paysage", prev) ? 297 : 210) * 96 / 25.4; // feuilles à l'italienne : on cale sur 297 mm
     prev.style.setProperty("--s", Math.min(1, (w - 4) / pagePx));
   };
   const ro = new ResizeObserver(fit); ro.observe(prev);
@@ -2724,7 +2724,7 @@ async function viewGenerateur(id) {
   app.oninput = onField; app.onchange = onField;
   app.onclick = (e) => {
     const t = e.target.closest("button"); if (!t) return;
-    if (t.dataset.k) { p[t.dataset.k] = t.dataset.v; persist(); drawFields(); draw(); }
+    if (t.dataset.k) { p[t.dataset.k] = t.dataset.v; g.change?.(p, t.dataset.k); persist(); drawFields(); draw(); }
     if (t.dataset.tout) { const x = g.params.find((y) => y.key === t.dataset.tout); p[x.key] = (typeof x.options === "function" ? x.options(p) : x.options).map(([v]) => v); persist(); drawFields(); draw(); }
     if (t.dataset.rien) { p[t.dataset.rien] = []; persist(); drawFields(); draw(); }
     if (t.dataset.multi) { const arr = p[t.dataset.multi]; const i = arr.indexOf(t.dataset.v); i >= 0 ? arr.splice(i, 1) : arr.push(t.dataset.v); persist(); drawFields(); draw(); }

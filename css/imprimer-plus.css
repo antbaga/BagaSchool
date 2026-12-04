@@ -1,0 +1,123 @@
+/* Modèles « À imprimer » v0.96 (js/imprimer-plus.js). Dimensions en mm : page A4, zone utile 182 × 273. */
+
+/* ----- Fiches d'exercices : blocs, listes, réponses ----- */
+.wx-sec{margin:0 0 6mm;break-inside:avoid}
+.wx-sec .ws-consigne{margin-bottom:3mm}
+.wx-suite-tete{font-size:10pt;font-weight:800;color:#8a829c;margin:0 0 4mm}
+.wx-items{list-style:none;margin:0;padding:0;display:grid;column-gap:10mm;row-gap:1mm;counter-reset:wx;font-size:13pt;font-weight:700}
+.wx-items.wx-c1{grid-template-columns:1fr}.wx-items.wx-c2{grid-template-columns:1fr 1fr}.wx-items.wx-c3{grid-template-columns:1fr 1fr 1fr}
+.wx-items li{counter-increment:wx;display:flex;align-items:flex-end;gap:2mm;padding:2mm 0;border-bottom:.2mm dashed #ece9f3;min-height:10mm}
+.wx-items li::before{content:counter(wx, lower-alpha);font-size:9pt;color:#9a93b3;width:4mm;flex:none;align-self:center}
+.wx-items.centre li{justify-content:center}
+.wx-r{flex:1;min-width:22mm;border-bottom:.35mm solid #9a93b3;text-align:center;color:#e0475c;min-height:7mm;line-height:7mm;font-weight:800}
+.wx-r.court{flex:0 0 12mm;min-width:12mm}.wx-r.moyen{flex:0 0 26mm}.wx-r.large{min-width:60mm}
+.wx-r .fr{color:#e0475c}
+.wx-items.encadrer li{gap:3mm;align-items:center}.wx-items.encadrer small{color:#8a829c;font-size:10pt;font-weight:700;margin-left:auto}
+.wx-cmp{display:inline-flex;align-items:center;gap:3mm;white-space:nowrap}
+.wx-rond{display:inline-grid;place-items:center;width:9mm;height:9mm;border:.4mm solid #9a93b3;border-radius:50%;color:#e0475c;font-size:14pt;font-weight:900}
+.wx-case{display:inline-grid;place-items:center;min-width:24mm;height:10mm;padding:0 2mm;border:.35mm solid #b9b3cc;border-radius:2mm;color:#e0475c;font-weight:800;font-size:12pt}
+.wx-ranger{border:.4mm solid #e6e1f0;border-radius:4mm;padding:3mm 4mm;margin-bottom:3mm}
+.wx-serie{margin:0 0 1mm;font-size:13pt;font-weight:800;letter-spacing:.02em}
+.wx-sens{margin:0 0 2mm;font-size:9.5pt;color:#8a829c;font-weight:700}
+.wx-cases{display:flex;flex-wrap:wrap;align-items:center;gap:1.5mm}.wx-cases>span{font-weight:900;color:#55506b}
+.wx-cases .wx-case{min-width:22mm}
+.wx-suite{display:flex;flex-wrap:wrap;gap:2mm;align-items:center}.wx-suite>span{min-width:18mm;text-align:center}
+.wx-suite .wx-case{min-width:20mm}
+.wx-note{font-size:11pt;color:#55506b;margin:0 0 4mm}
+.rouge,.fr.rouge{color:#e0475c}
+
+/* Tableau de numération */
+.wx-tnum{border-collapse:collapse;width:100%;font-size:12pt;table-layout:fixed}
+.wx-tnum th,.wx-tnum td{border:.25mm solid #b9b3cc;text-align:center;height:9mm;padding:0}
+.wx-tnum thead th{background:#f2f0fa;font-size:9.5pt;color:#3b3355;height:6.5mm}
+.wx-tnum th.dec,.wx-tnum td.dec{background:#fff7e6}
+.wx-tnum thead th.dec{background:#ffeccc;font-size:7.5pt}
+.wx-tnum .nb{width:36mm;font-weight:800;text-align:right;padding-right:2mm}
+.wx-tnum td{color:#e0475c;font-weight:800;font-size:14pt}
+.wx-tnum td.nb{color:#2b2b45;font-size:12.5pt}
+.wx-tnum .sep{border-right:.6mm solid #3b3355}.wx-tnum .virg{border-right:.9mm solid #e0475c}
+
+/* Fractions */
+.fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1;font-weight:800;margin:0 .5mm}
+.fr>i{font-style:normal;padding:.3mm 1mm}.fr>i:first-child{border-bottom:.35mm solid currentColor}
+.fr.vide>i{width:8mm;height:7mm;border:.3mm solid #b9b3cc;border-radius:1mm;padding:0;display:grid;place-items:center}
+.fr.vide>i:first-child{border-bottom:.3mm solid #b9b3cc;margin-bottom:1.2mm;position:relative}
+.fr.vide>i:first-child::after{content:"";position:absolute;left:-1.5mm;right:-1.5mm;bottom:-.95mm;border-bottom:.4mm solid #3b3355}
+.fr.vide>i.plein{border-color:transparent}
+.wx-grid.fr{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm;margin:0}
+.wx-case-fr{border:.4mm solid #e6e1f0;border-radius:4mm;padding:3mm;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:2mm;min-height:40mm}
+.wx-formes{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2mm;flex:1}
+.wx-frl{font-size:15pt}
+.wx-droite{border:.4mm solid #e6e1f0;border-radius:4mm;padding:2mm 2mm 3mm;margin-bottom:3mm}
+.wx-droite-r{display:flex;gap:10mm;justify-content:center;font-size:13pt;font-weight:700;align-items:center}
+.wx-droite-r>span{display:inline-flex;align-items:center;gap:2mm}.wx-droite-r b{color:#e0475c}
+
+/* Mesures */
+.wx-tconvs{display:flex;flex-direction:column;gap:3mm}
+.wx-tconv>b{font-size:10pt;color:#55506b}
+.wx-tconv table{border-collapse:collapse;width:100%;table-layout:fixed;margin-top:1mm}
+.wx-tconv th,.wx-tconv td{border:.25mm solid #b9b3cc;height:6.5mm;text-align:center;font-size:10.5pt}
+.wx-tconv th{background:#f2f0fa}.wx-tconv th.base{background:#ffe3a3}
+
+/* ----- Feuilles lignées et quadrillées ----- */
+.page.papier{padding:10mm;display:flex;flex-direction:column}
+.page.papier .ws-head{margin-bottom:3mm}
+.wx-titre-papier{margin:0 0 3mm;font-size:18pt}
+.wx-dessin{border:.4mm solid #9a94ad;border-radius:3mm;margin-bottom:4mm;flex:none}
+.wx-papier{display:block;flex:none}
+
+/* ----- Liste de classe ----- */
+.page.wx-liste{padding:10mm}
+.wx-liste .ws-title{margin:0 0 4mm;font-size:18pt}
+.wx-sous{font-size:12pt;color:#6b6585;font-weight:800}
+.wx-lc{border-collapse:collapse;table-layout:fixed;font-size:11pt}
+.wx-lc th,.wx-lc td{border:.25mm solid #b9b3cc;height:var(--hr,8.2mm);padding:0 1.5mm;vertical-align:middle}
+.wx-lc th{background:#f2f0fa;font-size:9pt;line-height:1.1;font-weight:800;color:#3b3355;width:var(--wc);text-align:center;height:10mm}
+.wx-lc th small{display:block;font-size:7pt;color:#8a829c;font-weight:700}
+.wx-lc .nom{width:52mm;text-align:left;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wx-lc th.nom{font-size:10pt}
+.wx-lc .n{width:8mm;text-align:center;color:#8a829c;font-size:9pt;padding:0}
+.wx-lc td{width:var(--wc)}
+.wx-lc tbody tr:nth-child(even) td{background:#faf9fd}
+.wx-lc .lundi{border-left:.6mm solid #6b6585}
+.wx-lc .total{background:#fff7e6}
+.wx-lc.vert th:not(.nom):not(.n){height:34mm;vertical-align:bottom;padding:1.5mm 0}
+.wx-lc.vert th span{writing-mode:vertical-rl;transform:rotate(180deg);display:inline-block;max-height:32mm;text-align:left;white-space:normal}
+
+/* ----- J'ai… Qui a ? ----- */
+.page.jq{padding:8mm}
+.jq-grille{display:grid;grid-template-columns:1fr 1fr;height:100%;border-top:.3mm dashed #9a94ad;border-left:.3mm dashed #9a94ad}
+.page.jq.n8 .jq-grille{grid-template-rows:repeat(4,1fr)}
+.page.jq.n12 .jq-grille{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,1fr)}
+.jq-carte{position:relative;display:flex;flex-direction:column;border-right:.3mm dashed #9a94ad;border-bottom:.3mm dashed #9a94ad;padding:3mm;gap:2mm;min-height:0;overflow:hidden}
+.jq-haut,.jq-bas{flex:1;display:flex;align-items:center;gap:3mm;border-radius:4mm;padding:2mm 4mm;min-height:0;border:.4mm solid #e0dcea}
+.jq-haut{background:#fff}.jq-bas{background:#f6f4fb}
+.jq-carte.jq-c0 .jq-haut{background:#ffe1e8}.jq-carte.jq-c1 .jq-haut{background:#fff0c9}.jq-carte.jq-c2 .jq-haut{background:#dcf3e2}
+.jq-carte.jq-c3 .jq-haut{background:#dcebff}.jq-carte.jq-c4 .jq-haut{background:#ebe4ff}.jq-carte.jq-c5 .jq-haut{background:#ffe6d3}
+.jq-lab{font-size:11pt;font-weight:800;color:#6b6585;flex:none;width:17mm}
+.jq-rep{flex:1;text-align:center;font-size:30pt;font-weight:900;color:#2b2b45;display:flex;justify-content:center;align-items:center;min-width:0;min-height:0;height:100%}
+.jq-q{flex:1;text-align:center;font-size:15pt;font-weight:800;color:#2b2b45;line-height:1.15}
+.page.jq.n12 .jq-rep{font-size:24pt}.page.jq.n12 .jq-q{font-size:12.5pt}.page.jq.n12 .jq-lab{width:auto;font-size:9.5pt}
+.page.jq.n12 .jq-haut,.page.jq.n12 .jq-bas{flex-direction:column;gap:1mm;padding:1.5mm 2mm}
+.jq-rep svg{height:100%;max-height:30mm;width:auto}
+.jq-img{display:flex;height:100%;max-height:32mm;aspect-ratio:1;align-items:center;justify-content:center}
+.jq-img .en-emo{display:flex;width:100%;height:100%}.jq-img .en-img{width:100%;height:100%;object-fit:contain}
+.jq-img .en-sw{width:22mm;height:22mm;border-radius:3mm;border:.3mm solid #ccc}
+.jq-img .en-num{font-size:26pt}
+.jq-depart{flex:1;text-align:center;font-size:17pt;font-weight:900;color:#e0475c}
+.jq-num{position:absolute;right:4.5mm;bottom:3.5mm;font-size:7pt;color:#b0aac4;font-weight:800}
+.jq-ordre{columns:2;column-gap:8mm;font-size:10pt;line-height:1.35;padding-left:6mm;margin:0}
+.jq-ordre li{break-inside:avoid;margin-bottom:1mm}
+
+/* ----- Carte muette ----- */
+.page.wx-carte-page{display:flex;flex-direction:column}
+.wx-carte-box{display:flex;justify-content:center;margin:1mm 0 3mm}
+.wx-carte{display:block}
+.wx-banque{display:flex;flex-wrap:wrap;gap:1.5mm 2mm;justify-content:center;margin:0 0 3mm}
+.wx-banque span{border:.3mm solid #b9b3cc;border-radius:2mm;padding:1mm 2.5mm;font-size:10pt;font-weight:700}
+.wx-carte-liste{list-style:none;margin:0;padding:0;display:grid;column-gap:6mm;row-gap:0;font-size:10.5pt}
+.wx-carte-liste.wx-c2{grid-template-columns:1fr 1fr}.wx-carte-liste.wx-c3{grid-template-columns:1fr 1fr 1fr}
+.wx-carte-liste li{display:flex;align-items:flex-end;gap:2mm;padding:1.2mm 0;min-height:7mm}
+.wx-carte-liste b{flex:none;display:inline-grid;place-items:center;width:5.5mm;height:5.5mm;border-radius:50%;border:.35mm solid #e0556a;color:#e0556a;font-size:8.5pt}
+.wx-carte-liste i{flex:1;border-bottom:.3mm dotted #8a829c;font-style:normal;font-weight:800;min-height:5mm}
+.wx-carte-liste small{font-size:7.5pt;color:#9a93b3;flex:none}

@@ -8,6 +8,7 @@ import { THEMES, imageHTML } from "./anglais.js";
 import { picto } from "./pictos.js";
 import { illu } from "./illus.js";
 import { GEN_MAT } from "./imprimer-mat.js";
+import { GEN_PLUS } from "./imprimer-plus.js";
 
 const ELEM = ["CP", "CE1", "CE2", "CM1", "CM2"];
 
@@ -582,6 +583,7 @@ export const GENERATEURS = [
     },
   },
   ...GEN_MAT,
+  ...GEN_PLUS,
 ];
 
 // Générateur pseudo-aléatoire à graine (même série tant qu'on ne demande pas « Nouvelle série »)
