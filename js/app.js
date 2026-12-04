@@ -44,6 +44,7 @@ import { viewPartager, viewVoir } from "./partage.js";
 import { grilleHoraire, fusionQLM, SOURCE_HORAIRES, LIEN_HORAIRES, TOTAL_HEBDO } from "./data/horaires.js";
 import { proposerEmploiDuTemps, matieresDepuisGrille, tempsDisponible, blocs, cout } from "./edt-auto.js";
 import { remplirSemaine } from "./journal-auto.js";
+import { grilleHTML, brancherGrille, appliquer as appliquerGrille, enMinutes, NOUVEAU as COPIE_GRILLE, PAS as PAS_GRILLE } from "./edt-grille.js";
 import { proposerGroupes, dejaEnApc } from "./besoins.js";
 import { repartir, compterCours } from "./progression-auto.js";
 import { lireHTML, lireDuTexte, lireFichier, isoDe } from "./progression-import.js";
@@ -57,7 +58,7 @@ import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.j
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.102";
+export const VERSION = "0.103";
 
 // ---------- état ----------
 let state = {};
@@ -288,12 +289,16 @@ function reglerEdt(e) {
       <label>Nom<input name="nom" value="${esc(e.nom)}" required></label>
       <div class="field"><span class="field-label">Niveaux</span>${casesNiveaux(niveauxEdt(e))}
         <p class="hint">Les niveaux choisissent ce qui est proposé : moments de maternelle et ATSEM, ou horaires officiels de l'élémentaire.</p></div>
+      <div class="field"><span class="field-label">Journée de classe</span><div class="row"><label>De<input type="time" name="hD" value="${esc(horairesEdt(e).debut)}" step="300" required></label><label>À<input type="time" name="hF" value="${esc(horairesEdt(e).fin)}" step="300" required></label></div>
+        <p class="hint">Un créneau qui en sort est signalé en rouge pointillé.</p></div>
       <div class="actions">${plusieurs ? `<button type="button" class="danger" id="del">Supprimer</button>` : ""}<button type="button" data-close class="ghost">Annuler</button><button class="primary">Enregistrer</button></div>
     </form>`, (m) => {
     $("#f", m).onsubmit = (ev) => {
       ev.preventDefault();
       const x = listeEdts().find((y) => y.id === e.id), niveaux = $$(".edt-niv input:checked", m).map((i) => i.value);
       x.nom = ev.target.nom.value.trim() || x.nom;
+      if (ev.target.hF.value <= ev.target.hD.value) return alertInline(m, "La fin de la journée doit être après son début.");
+      x.horaires = { debut: ev.target.hD.value, fin: ev.target.hF.value };
       if (niveaux.length) x.niveaux = niveaux; else delete x.niveaux;
       save("reglages"); closeModal(true); viewEdt();
     };
@@ -309,22 +314,65 @@ function reglerEdt(e) {
     });
   });
 }
+// ---------- grille manipulable (v0.103, js/edt-grille.js) ----------
+// Horaires de la journée d'un emploi du temps : fixés dans « Nom et niveaux », sinon déduits des créneaux
+// (premier début, dernière fin) et retenus au premier geste, pour que pousser un cours le fasse bien sortir.
+let edtSel = null, edtDefil = 0, finGrille = null, edtAnnulMinuteur = 0;
+function horairesEdt(e = edtAffiche(), slots = slotsEdt(e.id)) {
+  if (e.horaires?.debut && e.horaires?.fin) return e.horaires;
+  if (!slots.length) return { debut: "08:30", fin: "16:30" };
+  return { debut: slots.reduce((m, s) => (s.debut < m ? s.debut : m), "23:59"), fin: slots.reduce((m, s) => (s.fin > m ? s.fin : m), "00:00") };
+}
+function fixerHorairesEdt(e) {
+  const x = listeEdts().find((y) => y.id === e.id);
+  if (x && !x.horaires) { x.horaires = horairesEdt(e); save("reglages"); }
+}
+// Résultat d'un geste (liste en minutes) → state.edt, avec « Annuler ».
+function validerGrille(res, op, opt = {}) {
+  const vu = edtAffiche(), avant = structuredClone(state.edt);
+  fixerHorairesEdt(vu);
+  const src = state.edt.find((s) => s.id === op.id);
+  let pousses = 0;
+  for (const r of res) {
+    const v = { jour: r.jour, debut: min2hm(r.debut), fin: min2hm(r.fin) };
+    if (r.id === COPIE_GRILLE) { const x = { ...structuredClone(src), id: uid(), ...v }; state.edt.push(x); edtSel = x.id; continue; }
+    const s = state.edt.find((x) => x.id === r.id);
+    if (!s) continue;
+    if (s.id !== op.id && (s.jour !== v.jour || s.debut !== v.debut)) pousses++;
+    Object.assign(s, v);
+  }
+  const remplace = op.remplace && state.edt.find((s) => s.id === op.remplace);
+  if (remplace) state.edt = state.edt.filter((s) => s.id !== op.remplace);
+  if (op.type === "deplacer") edtSel = op.id;
+  const nom = `« ${src?.discipline || "Créneau"} »`;
+  const quoi = op.type === "duree" ? `${nom} : ${dureeTxt(src.debut, src.fin)}` : remplace ? `${nom} remplace « ${remplace.discipline || "un créneau"} »` : `${nom} ${op.type === "copier" ? "dupliqué" : "déplacé"}`;
+  save("edt");
+  annulerEdt(avant, quoi + (pousses ? ` · ${pousses} cours décalé${pousses > 1 ? "s" : ""}` : ""));
+  viewEdt();
+  if (opt.focus) $(`.eg-b[data-id="${CSS.escape(opt.focus)}"]`, app)?.focus();
+}
+function annulerEdt(avant, texte) {
+  document.querySelector(".eg-annul")?.remove(); clearTimeout(edtAnnulMinuteur);
+  const d = document.createElement("div");
+  d.className = "eg-annul no-print"; d.setAttribute("role", "status"); d.setAttribute("data-mv-ignore", "");
+  d.innerHTML = `<span>${esc(texte)}</span><button type="button" class="link">${picto("undo-2")} Annuler</button>`;
+  d.querySelector("button").onclick = () => {
+    state.edt = avant; save("edt"); d.remove();
+    if (document.body.dataset.view === "edt") viewEdt();
+  };
+  document.body.append(d);
+  edtAnnulMinuteur = setTimeout(() => d.remove(), 7000);
+}
 function viewEdt() {
   const days = state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"];
   const vu = edtAffiche(), actif = edtActif(), liste = edts(), mat = edtMaternelle(vu), mesSlots = slotsEdt(vu.id);
   const multi = niveauxEdt(vu).length > 1;
   const tags = (s) => [s.organisation && s.organisation !== "classe" && nomOrga(s.organisation), s.atsem && "ATSEM"].filter(Boolean);
-  const slotBtn = (s) => `
-      <button class="slot" data-edit="${s.id}" style="background:${s.couleur}">
-        <span class="time">${esc(s.debut)}–${esc(s.fin)} · ${dureeTxt(s.debut, s.fin)}</span>
-        <strong>${esc(s.discipline || "")}${badgeNiveau(s)}</strong>${s.libelle ? `<span>${esc(s.libelle)}</span>` : ""}
-        ${tags(s).length ? `<span class="slot-tags">${tags(s).map((t) => `<i>${esc(t)}</i>`).join("")}</span>` : ""}
-      </button>`;
-  const cols = days.map((d) => {
-    const groupes = enParallele(mesSlots.filter((s) => s.jour === d));
-    return `<section class="day"><h3>${d}</h3>${groupes.map((g) => (g.length > 1 ? `<div class="slot-par">${g.map(slotBtn).join("")}</div>` : slotBtn(g[0]))).join("") || `<p class="hint">Rien pour l'instant.</p>`}
-      <button class="ghost small" data-add="${d}">+ Créneau</button></section>`;
-  }).join("");
+  // Corps d'une bulle de la grille (js/edt-grille.js) : l'horaire est écrit par la grille.
+  const contenuBulle = (s) => `<strong>${esc(s.discipline || "")}${badgeNiveau(s)}</strong>${s.libelle ? `<span class="eg-lib">${esc(s.libelle)}</span>` : ""}
+        ${tags(s).length ? `<span class="slot-tags">${tags(s).map((t) => `<i>${esc(t)}</i>`).join("")}</span>` : ""}`;
+  const H = horairesEdt(vu), horsN = mesSlots.filter((s) => s.debut < H.debut || s.fin > H.fin).length;
+  if (edtSel && !mesSlots.some((s) => s.id === edtSel)) edtSel = null;
   const nivTxt = niveauxEdt(vu).join("-");
   app.innerHTML = `
     <div class="edt-choix">
@@ -340,16 +388,36 @@ function viewEdt() {
     </div>
     ${!mesSlots.length && !mat ? `<div class="banner-soft edt-modeles">${picto("sparkles")} Pas encore de créneau. Donne tes matières et leur temps par semaine : l'app te propose des emplois du temps. <button type="button" class="primary small" id="edtAuto2">Générer un emploi du temps</button></div>` : ""}
     ${!mesSlots.length && mat ? `<div class="banner-soft edt-modeles">${picto("sparkles")} Pars d'une journée type de maternelle, puis adapte-la : ${NIVEAUX_MAT.map((n) => `<button type="button" class="pill" data-modele="${n}">Modèle ${n}</button>`).join("")}</div>` : ""}
-    <div class="week" style="--n:${days.length}">${cols}</div>
+    <p class="hint eg-aide no-print">${picto("hand")} <span class="pc-seul">Glisse un créneau : sur un cours, il le remplace ; entre deux cours, il s'insère et pousse la suite. Alt ou Ctrl en lâchant : il est dupliqué. Tire son bas pour changer sa durée.</span><span class="tel-seul">Touche un créneau pour le choisir, garde le doigt appuyé pour le déplacer, tire son bas pour changer sa durée.</span></p>
+    <div class="banner-soft eg-alerte" ${horsN ? "" : "hidden"}>${picto("triangle-alert")} <span>${horsN > 1 ? `${horsN} créneaux sortent` : "Un créneau sort"} de ta journée (${esc(H.debut)}–${esc(H.fin)}) : en rouge pointillé.</span> <button type="button" class="link" id="edtHor">Changer les horaires</button></div>
+    ${grilleHTML({ jours: days, slots: mesSlots, horaires: H, contenu: contenuBulle, couleur: (s) => s.couleur || COULEURS[0], selection: edtSel, picto, esc })}
     ${mat ? reperesMatHTML(days) : ""}
     ${volumesHTML(days)}`;
   $(".days-pick", app).onchange = () => {
     state.reglages.jours = JOURS.filter((d) => $(`.days-pick input[value="${d}"]`, app).checked);
     save("reglages"); viewEdt();
   };
+  const defil = $(".eg-defil", app); if (defil) defil.scrollLeft = edtDefil;
+  defil?.addEventListener("scroll", () => (edtDefil = defil.scrollLeft), { passive: true });
+  finGrille?.();
+  finGrille = brancherGrille(app, {
+    slots: mesSlots,
+    selection: () => edtSel, choisir: (id) => (edtSel = id),
+    barre: () => `<span class="eg-barre colle" data-mv-ignore><button type="button" class="ghost small" data-egact="modifier" title="Modifier">${picto("pencil")}<span class="pc-seul"> Modifier</span></button><button type="button" class="ghost small" data-egact="dupliquer" title="Dupliquer juste après">${picto("copy")}<span class="pc-seul"> Dupliquer</span></button><button type="button" class="ghost small" data-egact="supprimer" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}</button></span>`,
+    modifier: (id) => { const s = state.edt.find((x) => x.id === id); if (s) editSlot(s); },
+    ajouter: (jour, t) => editSlot({ jour, debut: min2hm(t), fin: min2hm(t + 45) }),
+    dupliquer: (id) => { const L = enMinutes(mesSlots), s = L.find((x) => x.id === id); validerGrille(appliquerGrille(L, { type: "copier", id, jour: s.jour, debut: s.fin }), { type: "copier", id }); },
+    supprimer: (id) => {
+      const s = state.edt.find((x) => x.id === id); if (!s) return;
+      const avant = structuredClone(state.edt);
+      state.edt = state.edt.filter((x) => x.id !== id); edtSel = null;
+      save("edt"); annulerEdt(avant, `« ${s.discipline || "Créneau"} » supprimé`); viewEdt();
+    },
+    valider: (res, op, opt) => validerGrille(res, op, opt),
+  });
   app.onclick = (e) => {
     const a = e.target.closest("[data-add]"); if (a) return editSlot({ jour: a.dataset.add });
-    const ed = e.target.closest("[data-edit]"); if (ed) return editSlot(state.edt.find((s) => s.id === ed.dataset.edit));
+    if (e.target.closest("#edtHor")) return reglerEdt(vu);
     const nv = e.target.closest("[data-volniv]"); if (nv) { volNiveau = nv.dataset.volniv; return viewEdt(); }
     const v = e.target.closest("[data-edtvu]"); if (v) { edtVu = v.dataset.edtvu; return viewEdt(); }
     const md = e.target.closest("[data-modele]");
