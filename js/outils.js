@@ -402,7 +402,7 @@ function droite(el) {
             return `<button class="tick ${marks.has(i) ? "mark" : ""}" data-i="${i}" style="left:${(i / n) * 100}%"><span class="tick-line"></span><span class="tick-label">${show ? String(v).replace(".", ",") : "?"}</span></button>`;
           }).join("")}
         </div>
-        <p class="muted">${hidden ? "Touche un « ? » pour faire apparaître le nombre." : "Touche une graduation pour la marquer."}</p>` : `<p>Choisis un intervalle avec 1 à 40 graduations.</p>`}
+        <p class="muted aide-outil">${hidden ? "Touche un « ? » pour faire apparaître le nombre." : "Touche une graduation pour la marquer."}</p>` : `<p>Choisis un intervalle avec 1 à 40 graduations.</p>`}
       </div>`;
   };
   render();
@@ -428,7 +428,7 @@ function fractions(el) {
     el.innerHTML = `
       <div class="tool-top wrap"><div class="tables">Barres : <span class="colle">${[1, 2, 3, 4, 5, 6, 8, 10, 12].map((d) => `<button class="mini ${dens.includes(d) ? "on" : ""}" data-d="${d}">${d === 1 ? "1" : "1/" + d}</button>`).join("")}</span></div><button class="pill" id="clr">Effacer</button></div>
       <div class="fbars">${dens.map((d) => `<div class="fbar">${Array.from({ length: d }, (_, i) => `<button class="fseg f${d % 6} ${filled.has(d + ":" + i) ? "on" : ""}" data-s="${d}:${i}">${d === 1 ? "1" : `<sup>1</sup>⁄<sub>${d}</sub>`}</button>`).join("")}</div>`).join("")}</div>
-      <p class="muted">Touche une part pour la colorier.</p>`;
+      <p class="muted aide-outil">Touche une part pour la colorier.</p>`;
   };
   render();
   el.onclick = (e) => {

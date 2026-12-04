@@ -1010,7 +1010,7 @@ function figures(el) {
           </div>
           <div class="fg-ligne"><span class="colle"><button class="geo-tb ${aimant ? "on" : ""}" data-fg="aimant" title="Les sommets se posent sur les nœuds du quadrillage">${picto("magnet")} Aimant</button>
             <select id="fg-grille" aria-label="Fond"><option value="carreaux" ${grille === "carreaux" ? "selected" : ""}>Carreaux</option><option value="points" ${grille === "points" ? "selected" : ""}>Points</option><option value="blanc" ${grille === "blanc" ? "selected" : ""}>Blanc</option></select></span></div>
-          <p class="muted fg-aide">Fais glisser un sommet, la figure entière, ou la pastille ${picto("rotate-cw")} pour la faire tourner.${voir.mesures ? " Longueurs en carreaux." : ""}</p>
+          <p class="muted fg-aide aide-outil">Fais glisser un sommet, la figure entière, ou la pastille ${picto("rotate-cw")} pour la faire tourner.${voir.mesures ? " Longueurs en carreaux." : ""}</p>
         </div>
       </div>`;
   };
@@ -1389,7 +1389,7 @@ function solides(el) {
         <div class="geo-info"><h3>${esc(s.nom)}</h3>
           ${des(niv, "CM1") ? `<p class="geo-badge ${s.poly ? "oui" : "non"}">${s.poly ? "C'est un polyèdre" : "Ce n'est pas un polyèdre"}</p>` : ""}
           ${s.poly ? `<div class="geo-cpt colle">${COMPTER[niv].map((k) => `<button class="geo-tb ${compte?.type === k ? "on" : ""}" data-cpt="${k}">Compter les ${NOMS_COMPTE[k]}</button>`).join("")}</div>
-            ${compte ? `<p class="geo-compte">${compte.k} ${NOMS_COMPTE[compte.type]}${compte.k === compte.total ? " : c'est fini !" : "…"}</p>` : `<p class="muted geo-compte-aide">Touche un bouton pour compter.</p>`}
+            ${compte ? `<p class="geo-compte">${compte.k} ${NOMS_COMPTE[compte.type]}${compte.k === compte.total ? " : c'est fini !" : "…"}</p>` : `<p class="muted geo-compte-aide aide-outil">Touche un bouton pour compter.</p>`}
             ${compte && compte.k === compte.total ? `<p class="muted">${COMPTER[niv].map((k) => `${c[k]} ${NOMS_COMPTE[k]}`).join(" • ")}${compte.type === "faces" ? ` — ${s.faces}` : ""}</p>` : ""}`
           : `<p class="geo-desc">${s.desc}</p>`}
           <p class="muted">${s.roule ? "Il peut rouler." : "Il ne roule pas."} Fais-le tourner avec le doigt.</p>

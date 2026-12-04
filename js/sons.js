@@ -260,14 +260,14 @@ function sons(el) {
       if (L.zoom) {
         const z = L.zoom;
         corps = `<div class="sl-fusion ${L.colle ? "colle" : ""}" id="fusion"><span class="sl-fa">${esc(z.a)}</span><span class="sl-fb">${esc(z.b)}</span></div>
-          <p class="hint">On fait glisser le premier son jusqu'au second : « ${esc(z.a)} » et « ${esc(z.b)} » font « ${esc(z.t)} ».</p>
+          <p class="hint aide-outil">On fait glisser le premier son jusqu'au second : « ${esc(z.a)} » et « ${esc(z.b)} » font « ${esc(z.t)} ».</p>
           <div class="pills rc-keep">${btn("refus", "Refaire glisser")}${btn("hasardSyl", "Une autre au hasard")}${btn("retourTab", "Revenir au tableau")}</div>`;
       } else if (!t.cons.length || !t.voy.length) corps = `<p class="hint">Il faut au moins une consonne et une voyelle étudiées pour fabriquer des syllabes.</p>`;
       else corps = `<div class="sl-tab rc-board" style="--nc:${t.voy.length}">
           <span></span>${t.voy.map((v) => `<b class="sl-th ${v === j.id ? "cible" : ""}">${esc(lettre(v))}</b>`).join("")}
           ${t.cons.map((c) => `<b class="sl-th ${c === j.id ? "cible" : ""}">${esc(L.type === "CCV" ? c : lettre(c))}</b>${t.voy.map((v) => { const s = t.cell(c, v); return s ? `<button class="sl-cell ${c === j.id || v === j.id ? "cible" : ""} ${L.pointe === s.t ? "pointe" : ""}" data-a="${esc(s.a)}" data-b="${esc(s.b)}">${esc(s.t)}</button>` : `<span class="sl-cell vide"></span>`; }).join("")}`).join("")}
         </div>
-        <p class="hint">Touchez une syllabe pour la faire glisser en grand. « Au hasard » montre une syllabe à lire.</p>
+        <p class="hint aide-outil">Touchez une syllabe pour la faire glisser en grand. « Au hasard » montre une syllabe à lire.</p>
         <div class="pills rc-keep">${btn("pointer", "Au hasard")}</div>`;
     } else {
       const liste = L.act === "mots" ? L.mots : L.inv;
