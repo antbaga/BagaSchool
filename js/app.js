@@ -10,6 +10,7 @@ import { ANGLAIS } from "./anglais.js";
 import { FRANCAIS } from "./francais.js";
 import { FLUENCE } from "./fluence.js";
 import { MESURES } from "./mesures.js";
+import { PROBLEMES } from "./problemes.js";
 import { GEO } from "./geo.js";
 import { ESPAGNOL as ES_CONJUGAISON, NIVEAUX_ES, CLE_NIV_ES } from "./espagnol.js";
 import { GRAMATICA } from "./espagnol-gramatica.js";
@@ -18,7 +19,7 @@ import { choisirNiveau, niveauJeux } from "./niveau.js";
 import { projeterDocument, visionneuse, vignettePdf } from "./documents.js";
 // Projeter un document de Mes documents (icône img/ico/documents.webp, comme la page Mes documents).
 const DOCUMENTS = [{ id: "documents", nom: "Projeter un document", couleur: "#e8e3ff", desc: "Tes PDF et images, on écrit par-dessus", mount: projeterDocument, encre: true }];
-const OUTILS = [...OUTILS_CLASSE, ...DOCUMENTS, ...OUTILS2, ...FRANCAIS, ...FLUENCE, ...MESURES, ...GEO, ...ANGLAIS, ...ESPAGNOL, ...DECOUVRIR, ...DECOUVRIR_PLUS, ...JEUX];
+const OUTILS = [...OUTILS_CLASSE, ...DOCUMENTS, ...OUTILS2, ...FRANCAIS, ...FLUENCE, ...MESURES, ...PROBLEMES, ...GEO, ...ANGLAIS, ...ESPAGNOL, ...DECOUVRIR, ...DECOUVRIR_PLUS, ...JEUX];
 import { GENERATEURS, seeded } from "./imprimer.js";
 import { ico, appliquerIcones } from "./icones.js";
 appliquerIcones(OUTILS, GENERATEURS);
@@ -53,7 +54,7 @@ import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.j
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.88";
+export const VERSION = "0.89";
 
 // ---------- état ----------
 let state = {};
@@ -2383,7 +2384,7 @@ const CAT_PAR_ID = {
 };
 const catOutil = (() => {
   const parListe = new Map();
-  for (const [liste, cat] of [[FRANCAIS, "francais"], [FLUENCE, "francais"], [MESURES, "maths"], [GEO, "maths"], [ANGLAIS, "anglais"], [ESPAGNOL, "espagnol"], [JEUX, "jeux"], [DECOUVRIR, "decouvrir"], [DECOUVRIR_PLUS, "decouvrir"]])
+  for (const [liste, cat] of [[FRANCAIS, "francais"], [FLUENCE, "francais"], [MESURES, "maths"], [PROBLEMES, "maths"], [GEO, "maths"], [ANGLAIS, "anglais"], [ESPAGNOL, "espagnol"], [JEUX, "jeux"], [DECOUVRIR, "decouvrir"], [DECOUVRIR_PLUS, "decouvrir"]])
     for (const o of liste) parListe.set(o.id, cat);
   return (o) => CAT_PAR_ID[o.id] ?? parListe.get(o.id) ?? "autres";
 })();
@@ -2598,9 +2599,9 @@ function viewOutil(id) {
   const finAvantPlein = toolCleanup;
   toolCleanup = () => { finPlein(); finAvantPlein?.(); };
 }
-// Plein écran et projection d'un outil ouvert seul (v0.88) : l'outil prend toute la hauteur de l'écran, centré,
+// Plein écran et projection d'un outil ouvert seul (v0.89) : l'outil prend toute la hauteur de l'écran, centré,
 // et grandit pour se lire du fond de la classe (même ajustement que dans une zone de Mon tableau, js/ajuster.js).
-// La taille choisie à la main (--echelle, v0.82) s'ajoute par-dessus. Classe .plein sur #board (css/app.css « v0.88 »).
+// La taille choisie à la main (--echelle, v0.82) s'ajoute par-dessus. Classe .plein sur #board (css/app.css « v0.89 »).
 function modePlein(board, tool) {
   let fin = null;
   const maj = () => {

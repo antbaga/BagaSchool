@@ -53,6 +53,7 @@ const REGLES = [
   [".mem-card.ok, .dt-tile.ok", FX.juste],
   [".rit-carte.vu, .rit-rep.vu", FX.retourne],
   [".mem-card, .en-carte", FX.retourne, true],
+  [".pb-rev, .pp-rev", FX.bravo],
   [".good, .tab-q.ok", FX.juste],
   [".tab-q.ko", FX.faux],
   [".calc-r:not(.hide)", FX.question],

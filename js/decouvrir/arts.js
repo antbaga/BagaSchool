@@ -123,7 +123,7 @@ function remplirImages(root, petit = true) {
   });
 }
 // Sous l'image : seulement l'auteur de l'œuvre (ou le repli hors ligne). Photographe, licence et lien Commons de chaque photo :
-// page Crédits et sources (js/credits.js), pas au tableau (v0.88).
+// page Crédits et sources (js/credits.js), pas au tableau (v0.89).
 function creditHTML(o, info) {
   if (!info) return `<span class="ak-cred-off">Image non disponible (hors ligne ?) : la carte illustrée la remplace.</span>`;
   return o.qui ? `<span>${esc(o.qui)}</span>` : "";

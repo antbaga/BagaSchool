@@ -2122,7 +2122,7 @@ body.rs-selection .rs-carte[data-id]{-webkit-user-select:none;user-select:none}
 body.rs-selection #app{padding-bottom:90px}
 @media (max-width:600px){.rs-selbar{left:8px;right:8px;width:auto;transform:none;bottom:calc(76px + env(safe-area-inset-bottom))}}
 
-/* ===== v0.88 : plein écran et projection d'un outil ouvert seul (modePlein dans js/app.js) =====
+/* ===== v0.89 : plein écran et projection d'un outil ouvert seul (modePlein dans js/app.js) =====
    La page fait exactement la hauteur de l'écran ; l'outil (#tool) devient un conteneur de taille, comme une zone
    de Mon tableau : contenu centré dans la hauteur, zoom --mt-fit calculé par js/ajuster.js, puis taille manuelle --echelle. */
 .board.plein{height:100vh;min-height:0;max-height:100vh}
@@ -2140,7 +2140,7 @@ body.projection .board.plein{height:calc(100vh - 24px);max-height:calc(100vh - 2
 /* Aide d'utilisation (geste, mode d'emploi) : utile à la prof sur son écran, masquée en plein écran et en projection. */
 p.aide-outil{font-size:13px;color:var(--muted);text-align:center;margin:6px 0 0}
 .board.plein #tool .aide-outil{display:none}
-/* Page Crédits et sources (js/credits.js, v0.88) */
+/* Page Crédits et sources (js/credits.js, v0.89) */
 .credits-page h3{display:flex;align-items:center;gap:8px;margin:22px 0 8px}
 .cr-liste{display:grid;grid-template-columns:minmax(180px,30%) 1fr;gap:8px 18px;margin:0}
 .cr-liste dt{font-weight:800}
