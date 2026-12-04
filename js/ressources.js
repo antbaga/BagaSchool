@@ -1,38 +1,95 @@
 // « Mes ressources » : PDF, images, vidéos, diapos importés dans l'app, rangés par dossier.
 // Les fichiers restent sur cet appareil (IndexedDB, base séparée « bagaschool-fichiers ») :
 // ils ne sont ni synchronisés ni inclus dans la sauvegarde JSON.
-// Chaque fichier a aussi un rangement (f.rangement) : « À projeter », « Cours » ou « Privé ».
-// Le privé (papiers administratifs…) ne s'affiche jamais dans l'outil de projection.
+// Chaque fichier a des catégories (f.cats, v0.81) : aucune, une ou plusieurs parmi « À projeter », « Cours », « Privé ».
+// Le privé (papiers administratifs…) ne s'affiche jamais dans l'outil de projection : il exclut les deux autres.
+// Dossiers (v0.81) : store « dossiers » ({ id, nom, parent }), imbriqués comme sur un Drive ; un fichier a f.dossierId.
+// f.dossier (texte) reste le nom du dossier, pour l'affichage ailleurs et pour les supports de séance ou d'APC.
 // v0.62 : les annotations faites au tableau sur un document sont dans un store à part (annotations, clé = id du fichier).
 import { picto } from "./pictos.js";
-const DB = "bagaschool-fichiers", ST = "fichiers", AN = "annotations";
+const DB = "bagaschool-fichiers", ST = "fichiers", AN = "annotations", DO = "dossiers";
 let dbp;
 const ouvrirDB = () => (dbp ??= new Promise((ok, ko) => {
-  const r = indexedDB.open(DB, 2);
+  const r = indexedDB.open(DB, 3);
   r.onupgradeneeded = () => {
     if (!r.result.objectStoreNames.contains(ST)) r.result.createObjectStore(ST, { keyPath: "id" });
     if (!r.result.objectStoreNames.contains(AN)) r.result.createObjectStore(AN);
+    if (!r.result.objectStoreNames.contains(DO)) r.result.createObjectStore(DO, { keyPath: "id" });
   };
   r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
 }));
 const tx = async (mode, fn, st = ST) => { const db = await ouvrirDB(); return new Promise((ok, ko) => { const t = db.transaction(st, mode); const q = fn(t.objectStore(st)); t.oncomplete = () => ok(q?.result); t.onerror = () => ko(t.error); t.onabort = () => ko(t.error); }); };
 export const lister = async () => ((await tx("readonly", (s) => s.getAll())) || []).sort((a, b) => (b.ajoute || "").localeCompare(a.ajoute || ""));
 export const lire = (id) => tx("readonly", (s) => s.get(id));
-export const enregistrer = (f) => tx("readwrite", (s) => s.put(f));
+// Un fichier enregistré avec un nom de dossier (séance, APC, ancien fichier) est rangé dans le dossier de ce nom, créé au besoin.
+export const enregistrer = async (f) => {
+  if (f.dossier && !f.dossierId) f.dossierId = await dossierParNom(f.dossier);
+  if (!f.cats) f.cats = cats(f);
+  // Gardé pour une version antérieure de l'app (retour en arrière) : le privé y reste privé.
+  f.rangement = f.cats.includes("prive") ? "prive" : f.cats[0] || "cours";
+  return tx("readwrite", (s) => s.put(f));
+};
 export const supprimer = async (id) => { await tx("readwrite", (s) => s.delete(id)); await tx("readwrite", (s) => s.delete(id), AN).catch(() => {}); };
-export const toutSupprimer = async () => { await tx("readwrite", (s) => s.clear()); await tx("readwrite", (s) => s.clear(), AN).catch(() => {}); };
+export const toutSupprimer = async () => { await tx("readwrite", (s) => s.clear()); await tx("readwrite", (s) => s.clear(), AN).catch(() => {}); await tx("readwrite", (s) => s.clear(), DO).catch(() => {}); };
 // Annotations d'un document : { [n° de page]: données de l'encre }.
 export const lireAnnotations = async (id) => (await tx("readonly", (s) => s.get(id), AN).catch(() => null)) || {};
 export const ecrireAnnotations = (id, a) => tx("readwrite", (s) => (Object.keys(a).length ? s.put(a, id) : s.delete(id)), AN);
 
-// Rangements. Un fichier importé avant la v0.62 (ou depuis une séance, une APC) est rangé dans « Cours ».
+// Catégories. Avant la v0.81 : un seul rangement (f.rangement) ; un fichier importé avant la v0.62
+// (ou depuis une séance, une APC) est dans « Cours ».
 export const RANGEMENTS = [
   ["projeter", "À projeter", picto("presentation")],
   ["cours", "Cours", picto("book-open")],
   ["prive", "Privé", picto("lock")],
 ];
-export const rangement = (f) => (RANGEMENTS.some(([k]) => k === f?.rangement) ? f.rangement : "cours");
-export const projetable = (f) => rangement(f) !== "prive";
+const CLES = RANGEMENTS.map(([k]) => k);
+export const cats = (f) => {
+  if (Array.isArray(f?.cats)) { const c = CLES.filter((k) => f.cats.includes(k)); return c.includes("prive") ? ["prive"] : c; }
+  return [CLES.includes(f?.rangement) ? f.rangement : "cours"];
+};
+export const dans = (f, k) => cats(f).includes(k);
+export const projetable = (f) => !dans(f, "prive");
+// Coche ou décoche une catégorie. Privé retire À projeter et Cours, et inversement.
+export const basculer = (f, k) => {
+  const c = cats(f);
+  f.cats = c.includes(k) ? c.filter((x) => x !== k) : k === "prive" ? ["prive"] : [...c.filter((x) => x !== "prive"), k];
+  return f;
+};
+
+// ---------- dossiers ----------
+export const listerDossiers = async () => ((await tx("readonly", (s) => s.getAll(), DO)) || []).sort((a, b) => a.nom.localeCompare(b.nom, "fr", { numeric: true }));
+export const enregistrerDossier = (d) => tx("readwrite", (s) => s.put(d), DO);
+const uidDo = () => "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+export const creerDossier = async (nom, parent = "") => { const d = { id: uidDo(), nom: nom.trim() || "Nouveau dossier", parent: parent || "", cree: new Date().toISOString() }; await enregistrerDossier(d); return d; };
+async function dossierParNom(nom) {
+  const n = nom.trim().toLocaleLowerCase("fr");
+  const d = (await listerDossiers()).find((x) => !x.parent && x.nom.trim().toLocaleLowerCase("fr") === n);
+  return (d || (await creerDossier(nom))).id;
+}
+// Tous les dossiers sous un dossier (lui compris).
+export const descendants = (dossiers, id) => { const out = new Set([id]); let n; do { n = out.size; dossiers.forEach((d) => { if (out.has(d.parent)) out.add(d.id); }); } while (out.size > n); return out; };
+export const chemin = (dossiers, id) => { const out = []; let d = dossiers.find((x) => x.id === id); while (d && out.length < 30) { out.unshift(d); d = dossiers.find((x) => x.id === d.parent); } return out; };
+// Supprime un dossier : ce qu'il contient (fichiers, sous-dossiers) remonte dans le dossier parent. Rien n'est perdu.
+export async function supprimerDossier(id) {
+  const dossiers = await listerDossiers(), d = dossiers.find((x) => x.id === id); if (!d) return;
+  const parent = dossiers.find((x) => x.id === d.parent);
+  for (const s of dossiers.filter((x) => x.parent === id)) await enregistrerDossier({ ...s, parent: d.parent || "" });
+  for (const f of (await lister()).filter((x) => x.dossierId === id)) await tx("readwrite", (s) => s.put({ ...f, dossierId: parent?.id || "", dossier: parent?.nom || "" }));
+  await tx("readwrite", (s) => s.delete(id), DO);
+}
+// Renomme un dossier et met à jour le nom gardé sur ses fichiers.
+export async function renommerDossier(id, nom) {
+  const d = (await listerDossiers()).find((x) => x.id === id); if (!d || !nom.trim()) return;
+  d.nom = nom.trim(); await enregistrerDossier(d);
+  for (const f of (await lister()).filter((x) => x.dossierId === id)) await tx("readwrite", (s) => s.put({ ...f, dossier: d.nom }));
+}
+export const deplacer = (f, dossier) => { f.dossierId = dossier?.id || ""; f.dossier = dossier?.nom || ""; return enregistrer(f); };
+// Migration v0.81, une fois par fichier : catégories en liste, dossier texte → vrai dossier.
+export async function migrer(liste) {
+  let n = 0;
+  for (const f of liste) if (!Array.isArray(f.cats) || (f.dossier && !f.dossierId)) { f.cats = cats(f); await enregistrer(f); n++; }
+  return n;
+}
 
 export function genre(f) {
   const t = f.type || "", n = (f.nom || "").toLowerCase();

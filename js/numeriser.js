@@ -141,6 +141,17 @@ async function demarrer(files, el, ctx) {
   } catch (e) { if (msg) msg.textContent = `Impossible d'ouvrir ce fichier (${e?.message || e}).`; }
 }
 
+// Depuis Mes documents (photo prise au téléphone) : ouvre directement le recadrage.
+export async function numeriserFichiers(files) {
+  const pages = await pagesDeFichiers(files);
+  if (!pages.length) return false;
+  session ??= { pages: [], courante: 0 };
+  session.pages.push(...pages);
+  session.courante = session.pages.length - pages.length;
+  location.hash = "#/numeriser/nouveau";
+  return true;
+}
+
 // ---------- liste ----------
 function vueListe(el, ctx) {
   let fini = false;
