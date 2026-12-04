@@ -1,4 +1,4 @@
-// « Remplir ma semaine » (v0.76) : place les séances prévues dans les progressions sur les cours de la semaine
+// « Remplir ma semaine » (v0.77) : place les séances prévues dans les progressions sur les cours de la semaine
 // (même matière, même niveau), dans l'ordre des séquences et des séances. Calcul local et déterministe :
 // mêmes données + même variante = même résultat. Ce qui est déjà rempli dans le cahier journal n'est jamais touché.
 //
