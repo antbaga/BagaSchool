@@ -1,6 +1,6 @@
 // « Projeter un document » (v0.62) : affiche au tableau un PDF ou une image de Mes documents, page par page,
 // et on écrit ou dessine par-dessus (même encre que le cahier et l'ardoise, js/encre.js).
-// - Seuls les rangements « À projeter » et « Cours » sont proposés : le « Privé » n'apparaît jamais ici.
+// - Seules les catégories « À projeter » et « Cours » sont proposées : un document « Privé » n'apparaît jamais ici.
 // - Le PDF est dessiné par pdf.js (js/vendor/pdfjs, chargé à la première ouverture) : la page tient dans
 //   la zone, quelle que soit sa taille (outil seul, zone de Mon tableau, plein écran).
 // - L'encre est posée sur la page elle-même (unités de page) : elle reste à sa place si la zone change de taille.
@@ -214,7 +214,7 @@ export function projeterDocument(el) {
     try { tous = (await res.lister()).filter((f) => res.projetable(f) && AFFICHABLES.has(res.genre(f))); }
     catch (e) { el.innerHTML = `<p class="err">Impossible d'ouvrir le stockage des fichiers sur ce navigateur (${escD(e?.message || e)}).</p>`; return; }
     if (fini) return;
-    const par = (k) => tous.filter((f) => res.rangement(f) === k);
+    const par = (k) => tous.filter((f) => res.dans(f, k));
     if (!par(onglet).length && par(onglet === "projeter" ? "cours" : "projeter").length) onglet = onglet === "projeter" ? "cours" : "projeter";
     const vus = par(onglet);
     let dernier = null;
@@ -229,15 +229,14 @@ export function projeterDocument(el) {
     el.innerHTML = `
       <div class="dc-liste">
         <div class="dc-tete">
-          <div class="seg">${res.RANGEMENTS.filter(([k]) => k !== "prive").map(([k, nom, ic]) => `<button data-onglet="${k}" class="${onglet === k ? "on" : ""}">${ic} ${nom} (${par(k).length})</button>`).join("")}</div>
+          <div class="seg">${res.RANGEMENTS.filter(([k]) => k !== "prive").map(([k, nom, ic]) => `<button data-onglet="${k}" class="${onglet === k ? "on" : ""}">${ic} ${nom}</button>`).join("")}</div>
           <span class="grow"></span>
-          ${reprendre ? `<button class="ghost" data-reprendre>${picto("rotate-ccw")} Reprendre « ${escD(reprendre.nom)} »</button>` : ""}
+          ${reprendre ? `<button class="ghost" data-reprendre title="Reprendre « ${escD(reprendre.nom)} »">${picto("rotate-ccw")} Reprendre</button>` : ""}
           <label class="btn primary dc-import">${picto("upload")} Importer<input type="file" multiple hidden accept=".pdf,image/*,video/*,audio/*"></label>
         </div>
         ${vus.length ? `<div class="dc-grille">${vus.map((f) => `
           <button class="dc-carte" data-id="${f.id}" title="${escD(f.nom)}"><span class="dc-vig" data-genre="${res.genre(f)}">${vignette(f)}</span><span class="dc-titre">${escD(f.nom)}</span></button>`).join("")}</div>`
-        : `<div class="empty"><span>${picto("presentation")}</span><p>${onglet === "projeter" ? "Aucun document à projeter pour l'instant. Importe un PDF ou une image : il sera rangé dans « À projeter »." : "Aucun document de cours."}</p></div>`}
-        <p class="hint dc-pied">${picto("lock")} Les documents rangés dans « Privé » ne s'affichent jamais ici. <a href="#/ressources">Ranger mes documents</a></p>
+        : `<div class="empty"><span>${picto("presentation")}</span><p>Aucun document à afficher</p></div>`}
       </div>`;
     // Vignettes des PDF, une par une, sans bloquer l'affichage.
     (async () => {
@@ -263,7 +262,7 @@ export function projeterDocument(el) {
     const input = e.target.closest(".dc-import input"); if (!input) return;
     const files = [...input.files]; let premier = null;
     for (const file of files) {
-      const f = { id: uidD(), nom: file.name, type: file.type, taille: file.size, dossier: "", rangement: onglet, ajoute: new Date().toISOString(), blob: file };
+      const f = { id: uidD(), nom: file.name, type: file.type, taille: file.size, dossier: "", cats: [onglet], ajoute: new Date().toISOString(), blob: file };
       try { await res.enregistrer(f); premier ??= f.id; }
       catch (err) { alert(`« ${file.name} » n'a pas pu être enregistré (${/quota/i.test(err?.name + err?.message) ? "plus assez de place sur l'appareil" : err?.message || err}).`); }
     }
