@@ -636,6 +636,7 @@ function vueEditeur(el, id, ctx) {
     .sc-encadre{border:1.5px solid #333;border-radius:6px;padding:.5em .8em;margin:.5em 0 .8em}.sc-encadre>:last-child{margin-bottom:0}
     .sc-encadre.sc-pointille{border-style:dashed;border-radius:14px}.sc-bandeau{padding:.25em .6em;border-radius:6px;-webkit-print-color-adjust:exact;print-color-adjust:exact}sup{font-size:.62em;line-height:0}
     figure{margin:.3em 0}figure img{width:100%;display:block}.sc-droite{float:right;margin:0 0 .5em 1em}.sc-gauche{float:left;margin:0 1em .5em 0}
+    .sc-ligne-img{margin:.2em 0}.sc-ligne-img img{max-width:100%;height:auto;vertical-align:middle}.sc-case{font-size:1.15em;line-height:1}table.sc-grille{width:100%;margin:.2em 0 .5em}table.sc-grille td{border:0;padding:.15em .6em .15em 0}
     hr.sc-saut{border:0;break-after:page;page-break-after:always;margin:0}`;
 
   el.onclick = async (e) => {

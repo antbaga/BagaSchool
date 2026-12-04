@@ -86,6 +86,9 @@
 .sc-doc table{border-collapse:collapse;margin:.4em 0 .8em;max-width:100%}
 .sc-doc td,.sc-doc th{border:1px solid #333;padding:.25em .6em;vertical-align:top;min-width:2.5em}
 .sc-doc .sc-deux{display:flex;justify-content:space-between;gap:.2em 2em;flex-wrap:wrap}
+.sc-doc .sc-ligne-img{margin:.2em 0}.sc-doc .sc-ligne-img img{max-width:100%;height:auto;vertical-align:middle;mix-blend-mode:multiply}
+.sc-doc table.sc-grille{border-collapse:collapse;width:100%;margin:.2em 0 .5em}.sc-doc table.sc-grille td{border:0;padding:.15em .6em .15em 0;vertical-align:top}.sc-doc table.sc-grille td:first-child{width:60%}
+.sc-doc .sc-case{font-size:1.15em;line-height:1}
 .sc-doc .sc-cols{display:grid;grid-template-columns:repeat(var(--n,2),minmax(0,1fr));gap:2em}
 .sc-doc .sc-col{min-width:0}
 .sc-doc .sc-ligne{border-bottom:1px solid #555;min-height:1.6em;margin:.2em 0 .5em}.sc-doc .sc-pointille{border-bottom-style:dotted}

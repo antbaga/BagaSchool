@@ -1,4 +1,4 @@
-// Numériser un document (v0.95) : de la page analysée et lue (scan-ocr.js) à un document modifiable.
+// Numériser un document (v0.98) : de la page analysée et lue (scan-ocr.js) à un document modifiable.
 // L'arbre de la page (scan-page.js) donne déjà l'ordre de lecture, les colonnes, les cadres, les tableaux et les images ;
 // ici, chaque bloc devient des paragraphes, titres, listes, blancs à compléter et lignes d'écriture.
 // Règles prudentes : gras seulement quand il est net et cohérent, mots parasites retirés,
@@ -31,7 +31,7 @@ const PUCE = /^[•●○◦▪▫■□►▸➢➤✓✔☐❑*·∙◆◇–�
 const PUCE_LUE = /^[eo°«»©®@ö¢]$/; // puces souvent lues comme ces lettres : acceptées seulement si le « mot » est petit
 const NUMERO = /^(\(?\d{1,2}[.)°]|\d{1,2}\s?[-–]|[a-hA-H][.)]|\(?[a-h]\)|[IVX]{1,4}[.)])$/;
 function marqueur(l) {
-  const m = l.mots[0]; if (!m || l.mots.length < 2 || m.blanc) return null;
+  const m = l.mots[0]; if (!m || l.mots.length < 2 || m.blanc || m.caseACocher) return null;
   const petit = m.x1 - m.x0 < l.hl * 0.55 && m.y1 - m.y0 < l.hl * 0.6;
   if (PUCE.test(m.t) || (PUCE_LUE.test(m.t) && petit)) return { genre: "ul" };
   if (NUMERO.test(m.t)) {
@@ -91,10 +91,12 @@ export function construire(A, { encre, couleur = null, decouper, page = 0 }) {
       const ms = b.lignes.flatMap((l) => l.mots).filter((m) => /[\p{L}\p{N}]{2,}/u.test(m.t));
       if (!ms.length) continue;
       const part = ms.filter((m) => m.gras).length / ms.length;
-      if (part >= 0.6) ms.forEach((m) => (m.gras = true)); // bloc en gras (énoncé, titre) : tout en gras
+      if (part >= 0.5) b.lignes.forEach((l) => l.mots.forEach((m) => { if (!m.blanc) m.gras = true; })); // bloc en gras (énoncé, titre) : tout en gras, petits mots compris
       else if (part <= 0.3) ms.forEach((m) => (m.gras = m.r > 1.7 && m.t.length >= 4)); // texte normal : seuls les mots très nets
       // Entre les deux : mots isolés seulement s'ils ont un voisin gras (groupe de mots mis en évidence).
-      for (const l of b.lignes) l.mots.forEach((m, i) => { if (m.gras && part > 0.3 && part < 0.6 && !l.mots[i - 1]?.gras && !l.mots[i + 1]?.gras && m.r < 1.6) m.gras = false; });
+      // Petit mot (« à », « M. ») entre deux mots gras : gras aussi.
+      for (const l of b.lignes) l.mots.forEach((m, i) => { if (!m.gras && !/[\p{L}\p{N}]{2,}/u.test(m.t) && l.mots[i - 1]?.gras && l.mots[i + 1]?.gras) m.gras = true; });
+      for (const l of b.lignes) l.mots.forEach((m, i) => { if (m.gras && part > 0.3 && part < 0.5 && !l.mots[i - 1]?.gras && !l.mots[i + 1]?.gras && m.r < 1.6) m.gras = false; });
     }
   }
 
@@ -138,6 +140,23 @@ export function construire(A, { encre, couleur = null, decouper, page = 0 }) {
   });
 
   // 5. Traits : blancs à compléter dans une ligne, soulignements, ou lignes d'écriture seules.
+  // Cases à cocher : placées dans la ligne qu'elles précèdent (ou suivent), à leur position.
+  for (const k of A.cases || []) {
+    const cy = (k.y0 + k.y1) / 2;
+    const bw = k.x1 - k.x0;
+    const l = toutes.filter((l) => cy >= l.y0 - l.hl * 0.2 && cy <= l.y1 + l.hl * 0.2 && k.x0 < l.x1 + bw * 2.5 && k.x1 > l.x0 - bw * 2.5)
+      .sort((a, b) => Math.abs((a.y0 + a.y1) / 2 - cy) - Math.abs((b.y0 + b.y1) / 2 - cy))[0];
+    if (!l) continue;
+    // Lecture parasite de la case elle-même (« [J », « O », « D »…) retirée.
+    l.mots = l.mots.filter((m) => !(recouvreX(m, k) > (m.x1 - m.x0) * 0.5 && recouvreY(m, k) > 0 && m.t.replace(/[^\p{L}\p{N}]/gu, "").length <= 2 && !/^\d+$/.test(m.t)));
+    l.mots.push({ t: k.cochee ? "☒" : "☐", caseACocher: true, conf: 100, x0: k.x0, x1: k.x1, y0: k.y0, y1: k.y1, hl: l.hl });
+    l.mots.sort((a, b) => a.x0 - b.x0);
+  }
+  // « ☐ ou » en fin de ligne : la réponse « oui » d'un formulaire (le « i » fin se perd souvent).
+  for (const l of toutes) l.mots.forEach((m, i) => {
+    const av = l.mots[i - 1];
+    if (av?.caseACocher && /^(ou|oul|oui|0ui|Oui|OUI)[.,]?$/.test(m.t) && l.mots.length - i <= 2) m.t = "oui";
+  });
   const lignesSeules = [];
   for (const s of A.traits) {
     const l = toutes.find((l) => s.y >= l.y0 - l.hl * 0.1 && s.y <= l.y1 + l.hl * 0.4 && s.x0 < l.x1 + l.hl * 6 && s.x1 > l.x0 - l.hl * 6);
@@ -159,6 +178,7 @@ export function construire(A, { encre, couleur = null, decouper, page = 0 }) {
       const n = m.blanc === "pointille" ? Math.max(4, Math.min(90, Math.round(m.lon / (m.hl || corps) / 0.27))) : Math.max(3, Math.min(60, Math.round(m.lon / (m.hl || corps) / 0.5)));
       return `<span class="sc-blanc">${(m.blanc === "pointille" ? "." : "_").repeat(n)}</span>`;
     }
+    if (m.caseACocher) return `<span class="sc-case">${m.t}</span>`;
     let t = esc(CORRECTIONS[m.t] ?? m.t);
     if (m.sup) t += `<sup>${m.sup}</sup>`;
     if (m.conf < SEUIL_DOUTE && /[\p{L}\p{N}]/u.test(m.t)) { doutes++; t = `<span class="sc-doute" data-zone="${page},${Math.round(m.x0)},${Math.round(m.y0)},${Math.round(m.x1)},${Math.round(m.y1)}">${t}</span>`; }
@@ -214,7 +234,7 @@ export function construire(A, { encre, couleur = null, decouper, page = 0 }) {
         const aCompleter = prev.mots[prev.mots.length - 1]?.blanc || it.mots[it.mots.length - 1]?.blanc;
         // Ligne d'intitulé seule (« Calcul 1 », « Exercice 2 : ») : le texte qui suit est un autre paragraphe.
         const intitule = p.lignes.length === 1 && prev.mots.length <= 4 && INTITULE.test(prev.mots.map((m) => m.t).join(" ").trim());
-        nouveau = ecart > Math.min(it.hl, prev.hl) * 0.75 || tailleChange || prevCourte || grasChange || retrait || courtes || aCompleter || intitule || !!p.titre;
+        nouveau = !!it.image || !!prev.image || ecart > Math.min(it.hl, prev.hl) * 0.75 || tailleChange || prevCourte || grasChange || retrait || courtes || aCompleter || intitule || !!p.titre;
       }
       if (nouveau) {
         const np = { lignes: [it], marqueur: mk, texteX0: mk ? it.mots[1]?.x0 ?? it.x0 : it.x0, motMarqueur: mk ? it.mots[0] : null };
@@ -241,6 +261,7 @@ export function construire(A, { encre, couleur = null, decouper, page = 0 }) {
       }
       p.align = alignement(p.lignes, c0, c1);
     }
+    for (const p of ps) p.c0 = c0;
     // Titre sur plusieurs lignes : un seul titre.
     for (let i = ps.length - 1; i > 0; i--) {
       const a = ps[i - 1], b = ps[i], la = a.lignes[a.lignes.length - 1];
@@ -254,6 +275,13 @@ export function construire(A, { encre, couleur = null, decouper, page = 0 }) {
     let out = "", liste = null;
     const fermer = () => { if (liste) { out += `</${liste.genre}>`; liste = null; } };
     for (const p of ps) {
+      if (p.lignes.every((l) => l.image)) {
+        // Ligne illisible : son image, à sa position dans la largeur du bloc.
+        fermer();
+        const r = { x0: Math.min(...p.lignes.map((l) => l.x0)) - 3, x1: Math.max(...p.lignes.map((l) => l.x1)) + 3, y0: Math.min(...p.lignes.map((l) => l.y0)) - 3, y1: Math.max(...p.lignes.map((l) => l.y1)) + 3 };
+        const src = decouper(r);
+        if (src) { figures++; out += `<p class="sc-ligne-img" style="margin-left:${Math.max(0, Math.round(((r.x0 - (p.c0 ?? r.x0)) / larg) * 100))}%"><img src="${src}" alt="" style="width:${pctDe(r)}%"></p>`; continue; }
+      }
       const contenu = motsHTML(joindre(p.lignes), !!p.couleur) || "<br>";
       const css = [p.align ? `text-align:${p.align}` : "", p.couleur ? `color:${p.couleur}` : ""].filter(Boolean).join(";");
       const st = css ? ` style="${css}"` : "";
@@ -281,11 +309,17 @@ export function construire(A, { encre, couleur = null, decouper, page = 0 }) {
     // Lignes du moteur à la même hauteur (une ligne lue en deux morceaux) : réunies.
     const rangs = [];
     for (const l of ls) {
-      const r = rangs.find((r) => Math.abs((r.y0 + r.y1) / 2 - (l.y0 + l.y1) / 2) < Math.min(r.hl, l.hl) * 0.5);
+      const r = rangs.find((r) => Math.abs((r.y0 + r.y1) / 2 - (l.y0 + l.y1) / 2) < Math.min(r.hl, l.hl, r.y1 - r.y0, l.y1 - l.y0) * 0.5);
       if (r) { r.mots.push(...l.mots); r.x0 = Math.min(r.x0, l.x0); r.x1 = Math.max(r.x1, l.x1); r.y0 = Math.min(r.y0, l.y0); r.y1 = Math.max(r.y1, l.y1); r.hl = Math.max(r.hl, l.hl); }
       else rangs.push({ ...l, mots: [...l.mots] });
     }
     rangs.forEach((r) => r.mots.sort((a, c) => a.x0 - c.x0));
+    // Ligne illisible (la moitié des mots inconnus ou peu sûrs) : gardée en image à sa place plutôt que du texte faux.
+    for (const r of rangs) {
+      const ms = r.mots.filter((m) => !m.blanc && !m.caseACocher && /[\p{L}\p{N}]{2,}/u.test(m.t));
+      const mauvais = ms.filter((m) => m.conf < 55 || (m.connu === false && m.conf < 85)).length;
+      r.image = !!decouper && ms.length >= 2 && mauvais / ms.length >= 0.5;
+    }
     b.items = rangs;
     const ms = rangs.flatMap((r) => r.mots).filter((m) => /[\p{L}\p{N}]{2,}/u.test(m.t));
     b.blocGras = ms.length >= 6 && ms.every((m) => m.gras);
@@ -347,14 +381,73 @@ export function construire(A, { encre, couleur = null, decouper, page = 0 }) {
   };
   const pctDe = (r) => Math.max(10, Math.min(100, Math.round(((r.x1 - r.x0) / larg) * 100)));
 
+  // Formulaire : rangée « libellé | réponses courtes » (« l'arrêt fait suite à … | ☐ oui | date | ☐ non »).
+  // questions(rangée) → une entrée par ligne de question : { lab: lignes du libellé, rep: [{ x, its }] }, ou null.
+  const lignesBloc = (b) => b.paras ? b.paras.flatMap((p) => p.marqueur && p.motMarqueur ? [{ ...p.lignes[0], mots: [p.motMarqueur, ...p.lignes[0].mots] }, ...p.lignes.slice(1)] : p.lignes) : b.items || [];
+  const feuillesBlocs = (n) => !n ? [] : n.genre === "bloc" ? [n] : n.genre === "pile" ? n.enfants.flatMap(feuillesBlocs) : [null];
+  const nbMots = (it) => it.mots.filter((m) => !m.blanc).length;
+  const questions = (n) => {
+    if (n?.genre !== "rangee") return null;
+    const e = n.enfants.filter(Boolean);
+    if (e.length < 2) return null;
+    const cols = e.map(feuillesBlocs);
+    if (cols.some((c) => !c.length || c.includes(null) || c.some((b) => illisible(b)))) return null;
+    const lignesCol = cols.map((c) => c.flatMap(lignesBloc).filter((it) => it.mots.length).sort((a, b) => a.y0 - b.y0));
+    if (lignesCol.some((ls) => !ls.length)) return null;
+    const reps = lignesCol.slice(1);
+    if (!reps.every((ls) => ls.every((it) => nbMots(it) <= 4))) return null;
+    if (lignesCol[0].reduce((k, it) => k + nbMots(it), 0) / lignesCol[0].length < 4) return null; // la première colonne porte les libellés
+    if (!reps.some((ls) => ls.some((it) => it.mots.some((m) => m.caseACocher || /^(oui|non|date)$/i.test(m.t))))) return null;
+    // Une rangée de tableau par ligne de réponse ; les lignes du libellé vont à la rangée à leur niveau, sinon à celle du dessus.
+    const tol = (it) => Math.max(it.hl, it.y1 - it.y0, A.th) * 0.6; // « ☐ ou » : hauteur de ligne lue trop petite
+    const centres = [];
+    for (const ls of reps) for (const it of ls) { const cy = (it.y0 + it.y1) / 2; if (!centres.some((c) => Math.abs(c - cy) < tol(it))) centres.push(cy); }
+    centres.sort((a, b) => a - b);
+    const out = centres.map(() => ({ lab: [], rep: [] }));
+    lignesCol.forEach((ls, ci) => ls.forEach((it) => {
+      const cy = (it.y0 + it.y1) / 2;
+      let ri = centres.findIndex((c) => Math.abs(c - cy) < tol(it));
+      if (ri < 0) ri = Math.max(0, centres.filter((c) => c < cy).length - 1);
+      if (ci === 0) out[ri].lab.push(it); else out[ri].rep.push({ x: it.x0, its: [it] });
+    }));
+    return out;
+  };
+  // Suite de rangées-questions : un seul tableau sans bordure, colonnes de réponses alignées sur toute la suite.
+  const tableauQuestions = (lignes) => {
+    const xs = [];
+    for (const q of lignes) for (const r of q.rep) if (!xs.some((v) => Math.abs(v - r.x) < A.th * 4)) xs.push(r.x);
+    xs.sort((a, b) => a - b);
+    const trs = lignes.map((q) => {
+      const cells = xs.map(() => []);
+      for (const r of q.rep) { let k = 0, d = Infinity; xs.forEach((v, i) => { if (Math.abs(v - r.x) < d) { d = Math.abs(v - r.x); k = i; } }); cells[k].push(...r.its); }
+      return `<tr><td>${motsHTML(joindre(q.lab))}</td>${cells.map((its) => `<td>${motsHTML(joindre(its.sort((a, b) => a.x0 - b.x0)))}</td>`).join("")}</tr>`;
+    });
+    return `<table class="sc-grille"><tbody>${trs.join("")}</tbody></table>`;
+  };
+
   const rendre = (n) => {
     if (!n) return "";
-    if (n.genre === "pile") return n.enfants.map(rendre).join("");
+    if (n.genre === "pile") {
+      // Plusieurs rangées de formulaire à la suite (une question par rangée) : un seul tableau, colonnes alignées.
+      let out = "";
+      const aplatir = (m) => m.enfants.filter(Boolean).flatMap((c) => (c.genre === "pile" ? aplatir(c) : [c])); // une pile dans une pile : même suite verticale
+      const enf = aplatir(n);
+      for (let i = 0; i < enf.length; ) {
+        const qs = [];
+        let j = i, q;
+        while (j < enf.length && (q = questions(enf[j]))) { qs.push(...q); j++; }
+        if (qs.length) { out += tableauQuestions(qs); i = j; }
+        else { out += rendre(enf[i]); i++; }
+      }
+      return out;
+    }
     if (n.genre === "rangee") {
       // Colonnes vides (bruit, ombre) retirées ; une seule colonne restante : rendue seule.
       const e = n.enfants.filter(Boolean).filter((c) => c.genre !== "bloc" || c.lignes.length || lignesSeules.some((s) => s.y >= c.y0 - 4 && s.y <= c.y1 + 4 && s.x0 < c.x1 && s.x1 > c.x0 && !s.rendue));
       if (!e.length) return "";
       if (e.length === 1) return rendre(e[0]);
+      const qs = questions(n);
+      if (qs) return tableauQuestions(qs);
       // Deux morceaux d'une même ligne (« Prénom : …… Date : …… »).
       const court = e.every((c) => c.genre === "bloc" && c.items?.length === 1 && c.items[0].mots.length <= 8);
       if (court && e.length === 2) {
