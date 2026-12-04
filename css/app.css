@@ -2138,7 +2138,7 @@ body.projection .board.plein{height:calc(100vh - 24px);max-height:calc(100vh - 2
 .board.plein #tool .explore-main{min-height:0}
 .board.plein #tool .explore-card{min-height:0;overflow:auto}
 /* Réglages d'un outil (niveau, période, options) : présents mais discrets en plein écran, l'activité passe devant. */
-/* v0.95, règle de Kiara (2026-12-04) : « dans tous les tools, les divers boutons destinés à la prof doivent rester discrets,
+/* v0.96, règle de Kiara (2026-12-04) : « dans tous les tools, les divers boutons destinés à la prof doivent rester discrets,
    plus petits, et collés au haut/bas de la fenêtre », pour que les élèves regardent le contenu.
    Boutons de la prof = .outil-reglages, toute rangée .tool-top qui contient le choix du niveau (data-niv), et les rangées
    .tool-top placées en tête de l'outil. Exception : .outil-actions (boutons de l'activité ou outils de dessin en tête).
