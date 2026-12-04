@@ -409,7 +409,10 @@ function etatsEau(el) {
   const N = 48;
   const P = Array.from({ length: N }, (_, i) => ({ gx: i % 8, gy: Math.floor(i / 8), x: 0, y: 0, vx: Math.random() - 0.5, vy: Math.random() - 0.5 }));
   let W = 300, H = 300;
-  const fit = () => { const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1; W = r.width; H = r.height; cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); };
+  // Taille en px CSS de l'outil (offset*, sans le zoom du plein écran ou de Mon tableau) ; pixels du canvas = taille affichée.
+  // Le canvas est en position absolue dans .states (css/app.css) : ses attributs width/height ne changent plus sa taille, sinon
+  // chaque ajustement l'agrandissait (Kiara, 2026-12-04 : « l'état de l'eau en plein écran bug »).
+  const fit = () => { const r = cv.getBoundingClientRect(); W = cv.offsetWidth || r.width; H = cv.offsetHeight || r.height; const d = (devicePixelRatio || 1) * (W ? r.width / W : 1); cv.width = Math.round(W * d); cv.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0); };
   const ro = new ResizeObserver(fit); ro.observe(cv);
   const etat = () => (temp < 0 ? "solide" : temp < 100 ? "liquide" : "gaz");
   const info = {

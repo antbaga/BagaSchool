@@ -8,7 +8,7 @@
 // Une zone couchée (bien plus large que haute) ne prend pas les mises en page « téléphone » des outils
 // (@container outil (max-width…)) : elles empilent tout en colonne, ce qui ne tient pas en hauteur.
 
-const MIN = 0.8, MAX_ZONE = 2.2; // plein écran : max 3 (grands écrans, 2560 px et plus)
+const MIN = 0.8, MAX_ZONE = 2.2; // plein écran : max 3, et au moins 1100 px CSS de large (js/app.js modePlein)
 const PAS = 0.06; // on ne change pas le zoom pour moins de 6 % : rien ne saute pendant l'activité
 
 const deborde = (c) => c.scrollHeight > c.clientHeight + 2 || c.scrollWidth > c.clientWidth + 2;
@@ -40,7 +40,9 @@ function etendue(c) {
 
 // zoneEl : la zone (pas zoomée, observée pour sa taille) ; corps : .mt-corps où l'outil est monté.
 // Sert aussi au plein écran d'un outil ouvert seul (v0.91) : zoneEl = #board, corps = #tool, echelle = "--echelle".
-export function ajusterZone(zoneEl, corps, { echelle: varEchelle = "--mt-echelle", max: MAX = MAX_ZONE } = {}) {
+export function ajusterZone(zoneEl, corps, { echelle: varEchelle = "--mt-echelle", max = MAX_ZONE } = {}) {
+  // max : nombre, ou fonction (plein écran : dépend de la largeur, pour que l'outil garde sa mise en page large).
+  const plafond = () => Math.max(1, typeof max === "function" ? max() : max);
   let fit = 1, minuterie = 0, appui = false, fini = false;
   const poser = (z) => { fit = z; corps.style.setProperty("--mt-fit", z.toFixed(3)); };
 
@@ -54,7 +56,10 @@ export function ajusterZone(zoneEl, corps, { echelle: varEchelle = "--mt-echelle
   const sansEchelle = (fn) => () => {
     const e = corps.style.getPropertyValue(varEchelle);
     if (e) corps.style.removeProperty(varEchelle);
-    try { fn(); } finally { if (e) corps.style.setProperty(varEchelle, e); }
+    // .aj-mesure : on mesure sans les marges automatiques qui collent les boutons de la prof en haut (css/app.css v0.96),
+    // sinon l'outil paraîtrait remplir toute la hauteur et ne grandirait pas.
+    const deja = corps.classList.contains("aj-mesure"); corps.classList.add("aj-mesure");
+    try { fn(); } finally { if (e) corps.style.setProperty(varEchelle, e); if (!deja) corps.classList.remove("aj-mesure"); }
   };
 
   // Recherche complète : à l'ouverture et quand la zone change de taille.
@@ -70,6 +75,7 @@ export function ajusterZone(zoneEl, corps, { echelle: varEchelle = "--mt-echelle
       if (deborde(corps)) bon = MIN;
       else { for (let i = 0; i < 6; i++) { const m = (lo + hi) / 2; poser(m); if (deborde(corps)) hi = m; else lo = m; } bon = lo; }
     } else if (etendue(corps) < 0.95) {
+      const MAX = plafond();
       let lo = 1, hi = MAX;
       poser(MAX);
       if (!deborde(corps)) bon = MAX;
@@ -86,16 +92,45 @@ export function ajusterZone(zoneEl, corps, { echelle: varEchelle = "--mt-echelle
     if (fini || appui) return;
     if (gros) return calculer();
     sansEchelle(() => {
-      if (!deborde(corps)) return;
+      // Nouvel écran plus petit (étape quiz, résultat…) : s'il tiendrait 15 % plus grand, recherche complète,
+      // sinon il resterait petit en haut (Kiara, 2026-12-04, quiz du climat en plein écran).
+      if (!deborde(corps)) {
+        const MAX = plafond();
+        if (fit >= MAX - 0.01 || etendue(corps) >= 0.95) return;
+        const avant = fit; poser(Math.min(MAX, fit * 1.15)); const tient = !deborde(corps); poser(avant);
+        if (tient) calculer();
+        return;
+      }
       let lo = MIN, hi = fit;
       for (let i = 0; i < 6; i++) { const m = (lo + hi) / 2; poser(m); if (deborde(corps)) hi = m; else lo = m; }
       poser(lo);
     })();
   };
 
-  let gros = false;
-  const planifier = (g = false) => { gros ||= g; clearTimeout(minuterie); minuterie = setTimeout(() => { const g2 = gros; gros = false; g2 === "tout" ? calculer() : surContenu(g2); }, 220); };
-  const ro = new ResizeObserver(() => planifier("tout"));
+  // Stabilité (v0.96, Kiara : frise qui « vibre » en plein écran). Un changement de zoom fait réagir l'outil (ResizeObserver
+  // de l'outil qui redessine, images rechargées, barre de défilement qui apparaît) : ces réactions ne doivent pas relancer
+  // l'ajustement, sinon zoom → redessin → zoom… en boucle. On les ignore pendant 700 ms après chaque zoom posé, et au-delà
+  // de 4 ajustements automatiques en 4 s on s'arrête jusqu'au prochain geste ou changement de taille de la zone.
+  let gros = false, calme = 0, coups = [];
+  const apresZoom = () => { calme = performance.now() + 700; };
+  const freine = () => { const t = performance.now(); coups = coups.filter((x) => t - x < 4000); coups.push(t); return coups.length > 4; };
+  const planifier = (g = false) => {
+    if (g !== "tout" && performance.now() < calme) return;
+    gros ||= g; clearTimeout(minuterie);
+    minuterie = setTimeout(() => {
+      const g2 = gros; gros = false;
+      if (g2 !== "zone" && freine()) return;
+      const avant = fit;
+      g2 === "tout" || g2 === "zone" ? calculer() : surContenu(g2);
+      if (fit !== avant) apresZoom();
+    }, 220);
+  };
+  let tailleZone = "";
+  const ro = new ResizeObserver(() => {
+    const r = zoneEl.getBoundingClientRect(), t = `${Math.round(r.width)}x${Math.round(r.height)}`;
+    if (t === tailleZone) return; // pas de vrai changement de taille de la zone
+    tailleZone = t; coups = []; planifier("zone");
+  });
   ro.observe(zoneEl);
   const mo = new MutationObserver((liste) => {
     const aire = corps.clientWidth * corps.clientHeight;
@@ -109,11 +144,11 @@ export function ajusterZone(zoneEl, corps, { echelle: varEchelle = "--mt-echelle
   });
   mo.observe(corps, { childList: true, subtree: true });
   // Pas de nouvel ajustement pendant qu'on glisse une étiquette ou qu'on dessine.
-  const bas = () => { appui = true; }, haut = () => { appui = false; planifier(); };
+  const bas = () => { appui = true; coups = []; }, haut = () => { appui = false; planifier(); };
   corps.addEventListener("pointerdown", bas);
   addEventListener("pointerup", haut); addEventListener("pointercancel", haut);
   // Images et polices arrivent après le montage.
-  const charge = () => planifier("tout");
+  const charge = () => { if (performance.now() >= calme) planifier("tout"); };
   corps.addEventListener("load", charge, true);
   document.fonts?.ready.then(charge);
   requestAnimationFrame(calculer);
