@@ -3,6 +3,8 @@
 // Les contenus par niveau sont regroupés dans des tables en haut de chaque partie pour être relus facilement.
 import { segNiveau, surNiveau, niveauJeux, rang } from "./niveau.js";
 import { GEO_ETIQUETTES } from "./geo-etiquettes.js";
+import { QUADRILLAGE } from "./quadrillage.js";
+import { GRAPHIQUES } from "./graphiques.js";
 import { glisser } from "./glisser.js";
 import { picto } from "./pictos.js";
 
@@ -1480,4 +1482,6 @@ export const GEO = [
   { id: "figures", nom: "Figures à manipuler", icone: picto("hand"), couleur: "#c9ecd4", desc: "Déplacer les sommets, tourner, agrandir : propriétés en direct", mount: figures },
   { id: "solides", nom: "Les solides", icone: picto("box"), couleur: "#d7ccff", desc: "Solides en 3D à faire tourner, patrons à plier", mount: solides },
   ...GEO_ETIQUETTES,
+  ...QUADRILLAGE,
+  ...GRAPHIQUES,
 ];
