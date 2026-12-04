@@ -88,6 +88,8 @@
   .gr-corps{flex-direction:column}
   .gr-cote{width:100%;max-width:560px}
   .gr-editeur{order:2}
+  .gr-vue{width:100%}
+  .gr-tab-box{width:100%}
   .gr-svg{--larg:100cqw;--haut:max(220px,calc(100cqh - 330px))}
   .gr-type-nom{display:none}
 }
