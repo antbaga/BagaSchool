@@ -12,12 +12,13 @@
 // Format : un objet par compétence. `id` doit rester stable (il est stocké dans
 // les fiches et évaluations de l'utilisatrice).
 import { REPERES_MAT, SOURCE_MATERNELLE, DISCIPLINES_MAT } from "./data/maternelle.js";
+import { OBJECTIFS_MAT } from "./data/maternelle-objectifs.js";
 
 export const SOURCES = {
   "c1-2026": {
     label: SOURCE_MATERNELLE.label,
     url: SOURCE_MATERNELLE.url,
-    couverture: "Les six domaines et les titres officiels de leurs parties (PS, MS, GS). Le détail de chaque objectif n'est pas encore recopié : ajoute ceux dont tu as besoin depuis le programme.",
+    couverture: "Les six domaines, avec tous les objectifs d'apprentissage des tableaux du programme, mot pour mot. Le programme donne des repères d'âge : avant 4 ans est rangé en PS, à partir de 4 ans en MS, à partir de 5 ans en GS. Les exemples de réussite ne sont pas repris.",
     verified: false,
   },
   "fr-c3-2025": {
@@ -471,13 +472,20 @@ for (const [src, b] of Object.entries(BLOCS)) {
   }
 }
 
-// Maternelle : un repère par titre officiel de partie ou sous-partie, pour chaque section (js/data/maternelle.js).
+// Maternelle (v0.107) : les objectifs d'apprentissage du programme 2026, mot pour mot (js/data/maternelle-objectifs.js).
+// Identifiant = position dans la liste (ajouter à la fin seulement).
+OBJECTIFS_MAT.forEach(([niveau, discipline, domaine, sousDomaine, texte, page], i) => {
+  COMPETENCES.push({ id: `c1o-${i + 1}`, cycle: 1, niveau, discipline, domaine, sousDomaine: sousDomaine || domaine, texte, page, source: "c1-2026" });
+});
+// Avant la v0.107 : un repère par titre de partie ou sous-partie (js/data/maternelle.js). Plus proposés dans les listes,
+// mais gardés pour afficher ceux déjà choisis dans des séquences, fiches ou évaluations.
+export const COMP_ANCIENNES = [];
 {
   const n = {};
   for (const [niveau, discipline, domaine, sousDomaine, texte] of REPERES_MAT) {
     const key = `${niveau}-${discipline}`.toLowerCase().normalize("NFD").replace(/[^a-z0-9-]/g, "");
     n[key] = (n[key] || 0) + 1;
-    COMPETENCES.push({ id: `c1-2026-${key}-${n[key]}`, cycle: 1, niveau, discipline, domaine, sousDomaine, texte, source: "c1-2026" });
+    COMP_ANCIENNES.push({ id: `c1-2026-${key}-${n[key]}`, cycle: 1, niveau, discipline, domaine, sousDomaine, texte, source: "c1-2026" });
   }
 }
 

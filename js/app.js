@@ -1,5 +1,5 @@
 import * as db from "./db.js";
-import { COMPETENCES, SOURCES, NIVEAUX, DISCIPLINES } from "./competences.js";
+import { COMPETENCES, COMP_ANCIENNES, SOURCES, NIVEAUX, DISCIPLINES } from "./competences.js";
 import { suggerer, niveauxDe, domainesRef } from "./suggestions.js";
 import { OUTILS as OUTILS_CLASSE } from "./outils.js";
 import { DECOUVRIR } from "./decouvrir.js";
@@ -58,7 +58,7 @@ import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.j
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.106";
+export const VERSION = "0.107";
 
 // ---------- état ----------
 let state = {};
@@ -82,7 +82,7 @@ function listeClasses() { if (!state.reglages.classes?.length) state.reglages.cl
 let ALL_COMP = COMPETENCES, compById = {};
 function rebuildComp() {
   ALL_COMP = [...COMPETENCES, ...(state.reglages?.compPerso ?? [])];
-  compById = Object.fromEntries(ALL_COMP.map((c) => [c.id, c]));
+  compById = Object.fromEntries([...COMP_ANCIENNES, ...ALL_COMP].map((c) => [c.id, c]));
 }
 
 // ---------- utilitaires DOM ----------
@@ -4275,7 +4275,7 @@ function importerCompetences(apres = null) {
   openModal(`<h2>Ajouter des compétences</h2>
     <p class="hint">Copie un passage du programme officiel (PDF du Bulletin officiel ou Éduscol), colle-le ici : chaque ligne devient une compétence que tu pourras insérer dans tes fiches et évaluations.</p>
     <form id="f">
-      ${aMaternelle() ? `<p class="hint">Maternelle : le programme 2026 est sur Eduscol, <a href="${SOURCE_MATERNELLE.url}" target="_blank" rel="noopener">ouvrir le PDF</a>. Les titres des domaines et de leurs parties sont déjà dans l'app ; ajoute ici les objectifs détaillés dont tu as besoin.</p>` : ""}
+      ${aMaternelle() ? `<p class="hint">Maternelle : le programme 2026 est sur Eduscol, <a href="${SOURCE_MATERNELLE.url}" target="_blank" rel="noopener">ouvrir le PDF</a>. Ses objectifs d'apprentissage sont déjà dans l'app (avant 4 ans en PS, à partir de 4 ans en MS, à partir de 5 ans en GS) ; ajoute ici ce qui te manque.</p>` : ""}
       <div class="grid4"><label>Niveau<select name="niveau">${opts(NIVEAUX, aMaternelle() && !aElementaire() ? niveauxMat()[0] : "", null)}</select></label>
       <label>Discipline<select name="discipline">${opts(disciplinesPour(), aElementaire() || !aMaternelle() ? "Français" : DISCIPLINES_MAT[0], null)}</select></label></div>
       <label>Domaine<input name="domaine" placeholder="ex. Grandeurs et mesures" required></label>
