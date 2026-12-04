@@ -2,14 +2,11 @@
 .mt-ecr{line-height:1.15;color:#2b2b45;white-space:nowrap}
 .mt-ecr.capitales{font-family:"Andika","Nunito",sans-serif;font-weight:700;letter-spacing:.04em}
 .mt-ecr.script{font-family:"Andika","Nunito",sans-serif}
-/* Cursive : le tracé dépasse la ligne de 1,6 em (hampes 1,43 em, É 1,69 em au-dessus de la ligne de base, jambages 0,93 em dessous ;
-   ligne de base à 1,30 em du haut de la boîte). Les marges internes gardent tout le tracé dans la boîte, donc dans l'étiquette. */
-.mt-ecr.cursive{font-family:"Playwrite FR Trad",cursive;line-height:1.6;display:inline-block;padding:.4em 0 .65em}
-.mt-ecr.cursive.acc{padding-top:.72em} /* capitale d'imprimerie accentuée (1,99 em) */
+/* Cursive (Marelle Bâton) : le tracé dépasse la ligne de 1,6 em (hampes 1,46 em au-dessus de la ligne de base, jambages 0,97 em
+   dessous ; ligne de base à 1,28 em du haut de la boîte). Les marges internes gardent tout le tracé dans la boîte, donc dans l'étiquette. */
+.mt-ecr.cursive{font-family:"Marelle Baton",cursive;line-height:1.6;display:inline-block;padding:.2em 0 .67em}
 /* Cursive sur plusieurs lignes (modèle, imagier) : interligne de 2,4 em pour que les jambages ne touchent pas la ligne suivante. */
-.mt-recon-modele .mt-ecr.cursive,.mt-mot .mt-ecr.cursive{line-height:2.4;padding:0 0 .25em}
-.mt-recon-modele .mt-ecr.cursive.acc,.mt-mot .mt-ecr.cursive.acc{padding-top:.3em}
-.mt-maj{font-family:"Andika","Nunito",sans-serif;font-weight:400;font-size:1.986em;line-height:0} /* capitale d'imprimerie dans la cursive (modèle Dumont maternelle) */
+.mt-recon-modele .mt-ecr.cursive,.mt-mot .mt-ecr.cursive{line-height:2.4;padding:0 0 .27em}
 .mt-ligne{display:block}
 .mt-note{font-size:11pt;font-weight:700;color:#55506b;margin:4mm 0 2mm}
 
@@ -57,7 +54,7 @@
 .mt-alpha-t{width:100%;border-collapse:collapse;margin-top:2mm}
 .mt-alpha-t th{font-size:10pt;text-transform:uppercase;color:#7a6cf0;padding:1mm;border-bottom:.5mm solid #3b3355}
 .mt-alpha-t td{text-align:center;height:18mm;overflow:hidden;border-bottom:.2mm solid #e6e1f0}
-.mt-alpha-t .mt-ecr.cursive{padding:.1em 0 .4em} /* minuscules seules (pas de É) : le reste du jambage (0,23 em) tient dans la marge de la case de 18 mm */
+.mt-alpha-t .mt-ecr.cursive{padding:.2em 0 .45em} /* minuscules seules : le reste du jambage (0,2 em) tient dans la marge de la case de 18 mm */
 .mt-frise{display:grid;grid-template-columns:repeat(9,20mm);border:.4mm solid #3b3355;width:max-content;margin-bottom:8mm}
 .mt-frise>div{height:46mm;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;border-right:.3mm solid #c9c2dd}
 .mt-frise>div:last-child{border-right:0}

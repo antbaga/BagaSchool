@@ -457,7 +457,7 @@ function titreDe(html) {
 
 // ---------- éditeur ----------
 export const styleDoc = (d) => STYLE_DOC(d.police, d.taille || 12);
-export const POLICES = [["classique", "Classique", "Arial, Helvetica, sans-serif"], ["ecole", "École (Andika)", "'Andika', sans-serif"], ["lisible", "Très lisible (dys)", "'Atkinson Hyperlegible', sans-serif"], ["cursive", "Cursive", "'Playwrite FR Trad', cursive"]];
+export const POLICES = [["classique", "Classique", "Arial, Helvetica, sans-serif"], ["ecole", "École (Andika)", "'Andika', sans-serif"], ["lisible", "Très lisible (dys)", "'Atkinson Hyperlegible', sans-serif"], ["cursive", "Cursive", "'Marelle', cursive"]];
 const TAILLES = [10, 11, 12, 14, 16, 18, 20, 24];
 const COULEURS = [["", "Couleur"], ["#111111", "Noir"], ["#d32f2f", "Rouge"], ["#c2185b", "Rose"], ["#1565c0", "Bleu"], ["#2e7d32", "Vert"], ["#6a1b9a", "Violet"], ["#ef6c00", "Orange"]];
 const STYLE_DOC = (police, taille) => `font-family:${POLICES.find((p) => p[0] === police)?.[2] || POLICES[0][2]};font-size:${taille}pt`;

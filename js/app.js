@@ -58,7 +58,7 @@ import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.j
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.107";
+export const VERSION = "0.108";
 
 // ---------- état ----------
 let state = {};
@@ -2928,13 +2928,13 @@ async function cursiveRatio() {
   if (xRatioCache) return xRatioCache;
   try {
     // Andika aussi : les fiches mesurent la largeur des textes avant de les placer.
-    await Promise.race([Promise.all([document.fonts.load('100px "Playwrite FR Trad"', "xl"), document.fonts.load('400 100px "Andika"', "Al"), document.fonts.load('700 100px "Andika"', "Al")]), new Promise((r) => setTimeout(r, 2500))]);
-    if (!document.fonts.check('100px "Playwrite FR Trad"')) return 0.52;
+    await Promise.race([Promise.all([document.fonts.load('100px "Marelle"', "xlK"), document.fonts.load('100px "Marelle Baton"', "xlK"), document.fonts.load('400 100px "Andika"', "Al"), document.fonts.load('700 100px "Andika"', "Al")]), new Promise((r) => setTimeout(r, 2500))]);
+    if (!document.fonts.check('100px "Marelle"')) return 0.49;
     const c = document.createElement("canvas").getContext("2d");
-    c.font = '100px "Playwrite FR Trad"';
+    c.font = '100px "Marelle"'; // Marelle et Marelle Baton ont les mêmes minuscules
     const m = c.measureText("x");
-    xRatioCache = m.actualBoundingBoxAscent / 100 || 0.52;
-  } catch { xRatioCache = 0.52; }
+    xRatioCache = m.actualBoundingBoxAscent / 100 || 0.49;
+  } catch { xRatioCache = 0.49; }
   return xRatioCache;
 }
 async function viewGenerateur(id) {

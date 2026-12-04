@@ -388,3 +388,20 @@
   src: url(../fonts/lato-latin-900-normal.woff2) format('woff2');
   unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
 }
+
+/* Marelle : cursive scolaire libre (DNE, SIL OFL 1.1, voir fonts/LICENSE-Marelle.txt). Fichiers d'origine, non modifiés.
+   Marelle = majuscules cursives (CE1 et après) ; Marelle Baton = majuscules bâton (maternelle, CP). */
+@font-face {
+  font-family: 'Marelle';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(../fonts/Marelle-Regular.ttf) format('truetype');
+}
+@font-face {
+  font-family: 'Marelle Baton';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(../fonts/MarelleBaton-Regular.ttf) format('truetype');
+}

@@ -510,7 +510,7 @@ p.comp{margin:6px 0 6px 8px}
 .ws-label>div{flex:1}
 .ws-label-name{font-size:24pt;font-weight:900;line-height:1.1}
 .ws-labels.cols3 .ws-label-name{font-size:17pt}
-.ws-label-cur{font-family:"Playwrite FR Trad",cursive;font-size:15pt;color:#55506b;margin-top:1mm}
+.ws-label-cur{font-family:"Marelle",cursive;font-size:15pt;color:#55506b;margin-top:1mm}
 .ws-labels.cols3 .ws-label-cur{font-size:11pt}
 .ws-deco{font-size:16pt}
 .ws-empty{display:grid;place-items:center;height:100%;font-size:16pt;color:#8a829c;text-align:center;padding:20mm}
@@ -883,7 +883,7 @@ kbd{background:#fff;border:1px solid #d9d2e8;border-bottom-width:3px;border-radi
 .cahier-txt{position:relative;z-index:1;padding:var(--l) 24px 24px 96px;color:#1d3a8a}
 .pap-carreaux .cahier-txt,.pap-blanc .cahier-txt{padding-left:28px}
 .cahier [contenteditable]{outline:none;min-height:var(--l);line-height:var(--l)}
-.cahier.ecr-cursive [contenteditable]{font-family:"Playwrite FR Trad",cursive;font-size:calc(22px * var(--k));line-height:var(--l)}
+.cahier.ecr-cursive [contenteditable]{font-family:"Marelle",cursive;font-size:calc(22px * var(--k));line-height:var(--l)}
 .cahier.ecr-script [contenteditable],.cahier.ecr-capitales [contenteditable]{font-family:"Andika","Nunito",sans-serif;font-size:calc(27px * var(--k))}
 .cahier.ecr-capitales [contenteditable]{text-transform:uppercase}
 .cahier.ecr-arrondie [contenteditable]{font-size:calc(26px * var(--k));font-weight:700}

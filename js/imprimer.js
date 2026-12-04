@@ -29,8 +29,11 @@ const page = (inner, cls = "") => `<div class="page ${cls}">${inner}</div>`;
 // Lignes Seyès en SVG. inter = interligne en mm. Une « rangée » = 4 interlignes (ligne foncée en haut).
 // Largeur d'un texte en cursive, en em (police chargée avant le rendu par cursiveRatio).
 let ctxCursive = null;
-function largeurCursive(t) {
-  try { ctxCursive ??= document.createElement("canvas").getContext("2d"); ctxCursive.font = '100px "Playwrite FR Trad"'; return ctxCursive.measureText(t).width / 100; }
+// Cursive : Marelle (majuscules cursives) ou Marelle Baton (majuscules bâton, maternelle et CP), SIL OFL 1.1.
+const MAJ_CURSIVE = { key: "maj", label: "Majuscules en cursive", type: "seg", options: [["baton", "Bâton (maternelle, CP)"], ["cursives", "Cursives (CE1 et après)"]] };
+const policeCursive = (maj) => (maj === "baton" ? "Marelle Baton" : "Marelle");
+function largeurCursive(t, famille = "Marelle") {
+  try { ctxCursive ??= document.createElement("canvas").getContext("2d"); ctxCursive.font = `100px "${famille}"`; return ctxCursive.measureText(t).width / 100; }
   catch { return t.length * 0.7; }
 }
 function seyesLines(W, H, inter, marge = 18) {
@@ -274,6 +277,7 @@ export const GENERATEURS = [
       { key: "taille", label: "Lignes", type: "seg", options: [["4", "Très grandes (GS)"], ["3", "Grand Seyès (CP)"], ["2", "Seyès classique"]], def: "3" },
       { key: "repasser", label: "Une ligne en pointillés à repasser", type: "toggle", def: true },
       { key: "lignes", label: "Lignes vides par mot", type: "seg", options: [["1", "1"], ["2", "2"], ["3", "3"]], def: "2" },
+      { ...MAJ_CURSIVE, def: "cursives" },
     ],
     render(p, { esc, xRatio }) {
       const inter = +p.taille, row = inter * 4, W = 182;
@@ -291,9 +295,9 @@ export const GENERATEURS = [
           const y0 = j * rowsPer * row;
           const base = (r) => y0 + r * row + row; // ligne foncée du bas de la rangée
           // Phrase trop longue pour la ligne (de la marge à 4 mm du bord) : on réduit sa taille plutôt que de la couper.
-          const f = Math.min(fs, (W - 24) / largeurCursive(m)).toFixed(2);
-          svg += `<text x="20" y="${base(0)}" font-family="'Playwrite FR Trad', cursive" font-size="${f}" fill="#2b2b55">${esc(m)}</text>`;
-          if (p.repasser) svg += `<text x="20" y="${base(1)}" font-family="'Playwrite FR Trad', cursive" font-size="${f}" fill="#c3c9e6">${esc(m)}</text>`;
+          const fam = policeCursive(p.maj), f = Math.min(fs, (W - 24) / largeurCursive(m, fam)).toFixed(2);
+          svg += `<text x="20" y="${base(0)}" font-family="'${fam}', cursive" font-size="${f}" fill="#2b2b55">${esc(m)}</text>`;
+          if (p.repasser) svg += `<text x="20" y="${base(1)}" font-family="'${fam}', cursive" font-size="${f}" fill="#c3c9e6">${esc(m)}</text>`;
         });
         pages.push(page((i === 0 ? entete(p, esc) : "") + svg + "</svg>"));
       }
@@ -370,6 +374,7 @@ export const GENERATEURS = [
   },
   {
     id: "etiquettes", cat: "gestion", cursive: true, nom: "Étiquettes prénoms", icone: picto("tag"), couleur: "#c9ecd4", desc: "Pour les tables, casiers, porte-manteaux", aleatoire: false,
+    change: (p, k) => k === "cursive", // montre ou masque le choix des majuscules
     params: [
       { key: "source", label: "Prénoms", type: "seg", options: [["classe", "Mes élèves"], ["liste", "Liste ci-dessous"]], def: "classe" },
       { key: "liste", label: "Liste (un prénom par ligne)", type: "textarea", def: "" },
@@ -378,6 +383,7 @@ export const GENERATEURS = [
       { key: "casse", label: "Prénom", type: "seg", options: [["tel", "Tel qu'écrit"], ["capitales", "En capitales"]], def: "tel" },
       { key: "script", label: "Ajouter le prénom en script (maternelle)", type: "toggle", def: false },
       { key: "cursive", label: "Ajouter le prénom en cursive", type: "toggle", def: true },
+      { ...MAJ_CURSIVE, def: "baton", si: (p) => p.cursive },
       { key: "photo", label: "Cadre pour coller une photo (maternelle)", type: "toggle", def: false },
       { key: "format", label: "Format", type: "seg", options: [["2", "Grandes (2 par ligne)"], ["3", "Petites (3 par ligne)"]], def: "2" },
     ],
@@ -390,7 +396,7 @@ export const GENERATEURS = [
       for (let i = 0; i < noms.length; i += per) {
         pages.push(page(`<div class="ws-labels cols${cols}">${noms.slice(i, i + per).map((n, k) => `
           <div class="ws-label ${p.photo ? "photo" : ""} ${p.script && p.cursive ? "trois" : ""}" style="--lc:${pal[(i + k) % pal.length]}">${p.photo ? `<span class="ws-photo">photo</span>` : p.deco ? `<span class="ws-deco">${illu(p.deco)}</span>` : ""}
-            <div><div class="ws-label-name">${esc(p.casse === "capitales" ? n.toLocaleUpperCase("fr-FR") : n)}</div>${p.script ? `<div class="ws-label-scr">${esc(n)}</div>` : ""}${p.cursive ? `<div class="ws-label-cur">${esc(n)}</div>` : ""}</div>
+            <div><div class="ws-label-name">${esc(p.casse === "capitales" ? n.toLocaleUpperCase("fr-FR") : n)}</div>${p.script ? `<div class="ws-label-scr">${esc(n)}</div>` : ""}${p.cursive ? `<div class="ws-label-cur" style="font-family:'${policeCursive(p.maj)}',cursive">${esc(typoCursive(n))}</div>` : ""}</div>
             ${p.deco ? `<span class="ws-deco">${illu(p.deco)}</span>` : ""}</div>`).join("")}</div>`, "labels"));
       }
       return pages;
