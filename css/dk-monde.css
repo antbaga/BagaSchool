@@ -12,6 +12,9 @@
 .mo-cont[data-cible="an"]{stroke:#b9c6d2;stroke-opacity:1}
 .mo-pays.fixe{cursor:default}
 .mo-pays.hors{fill:#ece8e1}
+.mo-pays.hors.meme{fill:var(--c);fill-opacity:.5}
+.mo-note{font-size:.85em;margin-top:8px}
+.mo-cadre{--cadre-bg:#cfeaff}
 .mo-autres{fill:#e4e0d8;stroke:none;pointer-events:none}
 .mo-cont:hover,.mo-pays:not(.fixe):hover{filter:brightness(.96)}
 .mo-fr{fill:#7a6cf0;fill-opacity:.85;stroke:#fff;stroke-width:1px;vector-effect:non-scaling-stroke;cursor:pointer}
