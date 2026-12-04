@@ -634,7 +634,7 @@ function tableau(el) {
         <div class="cj-banque">${banque.map((b, k) => (b.pris || sol ? "" : `<button class="cj-etq ${sel === k ? "sel" : ""}" data-e="${k}">${esc(b.txt)}</button>`)).join("") || (sol ? "" : `<span class="hint">Toutes les étiquettes sont placées.</span>`)}</div>
         ${verif && !sol ? `<div class="banner ${justes === tous.length ? "ok" : "ko"}">${justes === tous.length ? "Bravo, le tableau est juste ! " + picto("party-popper") + "" : `${justes} / ${tous.length} : regarde les cases en rouge.`}</div>` : ""}
         <div class="pills rc-keep"><button class="pill" id="verif">${picto("circle-check")} Vérifier</button><button class="pill" id="sol">${picto("eye")} Solution</button><button class="pill" id="eff">${picto("rotate-ccw")} Recommencer</button></div>
-        <p class="hint">Touche une étiquette puis une case, ou fais-la glisser.</p>
+        <p class="hint aide-outil">Touche une étiquette puis une case, ou fais-la glisser.</p>
       </div>`;
   };
   // Glisser une étiquette vers une case (souris, doigt, stylet).

@@ -350,7 +350,7 @@ function vocabulaire(el) {
         <p class="vo-consigne">${esc(B.consigne)}</p>
         ${corps}
         <div class="pills rc-keep vo-actions">${boutons}</div>
-        ${B.kind !== "intrus" ? `<p class="hint vo-astuce">Touche une étiquette puis sa place, ou fais-la glisser.</p>` : ""}
+        ${B.kind !== "intrus" ? `<p class="hint vo-astuce aide-outil">Touche une étiquette puis sa place, ou fais-la glisser.</p>` : ""}
       </div>`;
   };
 

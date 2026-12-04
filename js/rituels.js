@@ -386,7 +386,7 @@ export function horloge(el, opts = {}) {
         ${cfg.h24 ? `<p class="clk-moment">${momentIcone(t)}</p>` : ""}
         <div class="clock-digital">${voirDig ? fmt(t) : "? h ??"}</div>
         ${voirDig ? phrases(t) : ""}
-        <p class="muted">Fais glisser la grande ou la petite aiguille.</p>
+        <p class="muted aide-outil">Fais glisser la grande ou la petite aiguille.</p>
         <div class="pills colle"><button class="pill" data-a="-60">− 1 h</button><button class="pill" data-a="-5">− 5 min</button><button class="pill" data-a="-1">− 1 min</button><button class="pill" data-a="1">+ 1 min</button><button class="pill" data-a="5">+ 5 min</button><button class="pill" data-a="60">+ 1 h</button></div>
         <div class="pills colle"><button class="pill" id="ckNow">Heure actuelle</button><button class="pill" id="ckRand">${picto("dices")} Au hasard</button><button class="pill" id="ckDig">${voirDig ? "" + picto("eye-off") + " Masquer l'heure" : "" + picto("eye") + " Afficher l'heure"}</button></div>
       </div></div>`;
@@ -560,8 +560,8 @@ export function dateDuJour(el) {
           const etat = construire && verifie ? (choix[k] == null ? "vide" : choix[k] === v[k] ? "ok" : "ko") : "";
           return `<button class="dt-tile t-${k} ${construire && val == null ? "attente" : ""} ${etat}" data-tile="${k}" aria-label="${titre(lf, le)}"><span class="dt-lab">${titre(lf, le)}</span><span class="dt-val">${cache ? "?" : val == null ? "" : double(libelle(k, val))}</span></button>`;
         }).join("")}</div>
-        ${construire ? `<p class="muted center">Touche ou fais glisser une étiquette dans sa case. Touche une case pour la vider.</p>${banque(d)}
-          <div class="pills colle"><button class="big-btn" id="dtVerif">${picto("check")} Vérifier</button><button class="big-btn soft" id="dtEff">${picto("rotate-ccw")} Tout effacer</button></div>` : `<p class="muted center">Touchez une case pour la cacher ou la montrer.</p>`}
+        ${construire ? `<p class="muted center aide-outil">Touche ou fais glisser une étiquette dans sa case. Touche une case pour la vider.</p>${banque(d)}
+          <div class="pills colle"><button class="big-btn" id="dtVerif">${picto("check")} Vérifier</button><button class="big-btn soft" id="dtEff">${picto("rotate-ccw")} Tout effacer</button></div>` : `<p class="muted center aide-outil">Touchez une case pour la cacher ou la montrer.</p>`}
         ${construire && verifie ? (juste ? `<p class="dt-bravo">${picto("party-popper")} Bravo, la date est juste !</p>` : `<p class="dt-encore">${cases().some(([k]) => choix[k] == null) ? "Il manque des étiquettes. " : ""}${cases().some(([k]) => choix[k] != null && choix[k] !== v[k]) ? "Les cases rouges sont à corriger." : ""}</p>`) : ""}
         <div class="dt-phrases">${!construire || juste ? phrasesDate(d) : ""}</div>
         <div class="dt-heure" id="dtH">${p2(new Date().getHours())}:${p2(new Date().getMinutes())}</div>
@@ -728,7 +728,7 @@ export function rituels(el) {
         <button class="pill" id="gefface">Tout cacher</button></div>
       <div class="rit-phrase rc-board">${html}</div>
       <div class="tool-top wrap center-row"><label class="inline grow">Ou écris ta phrase <input id="gperso" value="${escO(phrasePerso)}" placeholder="Ta phrase (on souligne à la main)"></label>${perso ? `<button class="pill" id="gcorpus">Revenir aux phrases prêtes</button>` : ""}</div>
-      <p class="muted center">Touche un mot pour le colorier (rouge, bleu, vert, puis rien). Les boutons montrent la correction.</p>`;
+      <p class="muted center aide-outil">Touche un mot pour le colorier (rouge, bleu, vert, puis rien). Les boutons montrent la correction.</p>`;
   };
   const vueTransfo = () => {
     const [p, cons] = listeT()[ti % listeT().length];

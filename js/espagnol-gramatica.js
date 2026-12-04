@@ -275,7 +275,7 @@ function gramatica(el) {
         <div class="etq-banque">${oSol ? "" : oBanque.filter((b) => !oPlace.includes(b.k)).map((b) => `<button class="etq ${oSel === b.k ? "on" : ""}" data-k="${b.k}">${esc(b.txt)}</button>`).join("")}</div>
         ${oVerif && !oSol ? `<p class="etq-res ${juste ? "good" : "bad"}">${juste ? "¡Muy bien! La phrase est juste." : oPlace.includes(null) ? "Il reste des mots à placer." : "Pas encore : essaie un autre ordre."}</p>` : ""}
         ${oSol || (oVerif && juste) ? `<div class="pills rc-keep"><button class="pill" id="ecoute">${picto("volume-2")} Escuchar</button></div>` : ""}
-        <p class="hint">Touche un mot puis une case, ou fais-le glisser.</p>
+        <p class="hint aide-outil">Touche un mot puis une case, ou fais-le glisser.</p>
       </div>`;
   };
 
@@ -301,7 +301,7 @@ function gramatica(el) {
             <span class="etq-col-in">${cBanque.filter((b) => cPlace[b.k] === ci).map((b) => `<span class="etq mini-etq ${cVerif ? (b.ci === ci ? "good" : "bad") : ""}" data-k="${b.k}" data-pris="1">${esc(b.txt)}</span>`).join("")}</span></button>`).join("")}</div>
         <div class="etq-banque">${cBanque.filter((b) => cPlace[b.k] == null).map((b) => `<button class="etq ${cSel === b.k ? "on" : ""}" data-k="${b.k}">${esc(b.txt)}</button>`).join("")}</div>
         ${cVerif ? `<p class="etq-res ${juste ? "good" : "bad"}">${juste ? "¡Muy bien! Tout est bien rangé " + picto("party-popper") + "" : "Il reste des erreurs ou des étiquettes à placer."}</p>` : ""}
-        <p class="hint">Touche une étiquette puis une colonne, ou fais-la glisser.</p>
+        <p class="hint aide-outil">Touche une étiquette puis une colonne, ou fais-la glisser.</p>
       </div>`;
   };
 

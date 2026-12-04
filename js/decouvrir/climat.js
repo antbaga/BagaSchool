@@ -235,7 +235,6 @@ export function mountClimat(el) {
         const max = Math.max(...SECTEURS_FR.map((s) => s.p));
         h = `<h3>${picto("chart-column")} En France, d'où viennent les gaz ?</h3><p class="muted">Devine d'abord, puis touche chaque ligne pour voir sa part.</p>
           <div class="cl-barres rc-board">${SECTEURS_FR.map((s, i) => `<button class="cl-barre ${reveles.has(i) ? "vue" : ""}" data-barre="${i}"><span class="cl-b-n">${illu(s.ico)} ${esc(s.nom)}</span><span class="cl-b-t"><i style="width:${reveles.has(i) ? (s.p / max) * 100 : 0}%"></i></span><b>${reveles.has(i) ? `${s.p} %` : "?"}</b></button>`).join("")}</div>
-          <p class="dk-source">Émissions 2025, estimation provisoire (SDES, d'après le Citepa).</p>
           <div class="tool-top"><button class="pill" data-act="tout">${picto("eye")} Tout montrer</button><button class="pill" data-act="graphe">← Le paysage</button></div>`;
       } else h = `<h3>${picto("search")} Qu'est-ce qui réchauffe la Terre ?</h3><p>${esc(CAUSES_INTRO[t])}</p>`;
       if (!graphe) h += `<p class="cl-compte">${n === liste.length ? "" + picto("party-popper") + " Tout est découvert !" : `Découvert : <b>${n}</b> / ${liste.length}`}</p>${t === 2 ? `<button class="pill" data-act="graphe">${picto("chart-column")} Qui émet le plus en France ?</button>` : ""}`;
@@ -300,7 +299,7 @@ export function mountClimat(el) {
             <text x="${long ? X0 + 20 : X0 + w + 16}" y="${l.y + 72}" class="cl-v-val ${long ? "dedans" : l.coul}">${esc(P(l.val, t))}</text></g>`; }).join("")}
         <line x1="${X0}" x2="${X0 + L}" y1="404" y2="404" class="cl-v-axe"/>
         ${(t ? [0, 2500, 5000, 7500, 10000] : [0, 10000]).map((a) => `<line x1="${X0 + (a / 10000) * L}" x2="${X0 + (a / 10000) * L}" y1="398" y2="410" class="cl-v-axe"/><text x="${X0 + (a / 10000) * L}" y="430" class="cl-ax ${a === 0 ? "" : a === 10000 ? "e" : "c"}">${t ? (a ? `${a.toLocaleString("fr-FR")} ans` : "0") : a ? "très long" : "départ"}</text>`).join("")}
-        <text x="400" y="452" class="cl-zone c fin">${t ? "Longueur de la barre = durée · moyenne mondiale par rapport à 1850-1900 (GIEC)" : "Plus la barre est courte, plus ça va vite"}</text></svg>`;
+        <text x="400" y="452" class="cl-zone c fin">${t ? "Longueur de la barre = durée · moyenne mondiale par rapport à 1850-1900" : "Plus la barre est courte, plus ça va vite"}</text></svg>`;
       carteH = `<h3>${picto("snail")} → ${picto("rocket")} Trop vite</h3><p>${esc(DEG_POINTS.find((p) => p.id === "vite").txt[t])}</p><p class="muted">${picto("pointer")} Touche une barre pour en savoir plus.</p>`;
     } else {
       // Diagramme en barres : combien de fois en 50 ans revient une chaleur extrême (GIEC, SPM.6).
@@ -316,7 +315,7 @@ export function mountClimat(el) {
             <rect x="${cx - 46}" y="${(B - h).toFixed(1)}" width="92" height="${h.toFixed(1)}" rx="8" class="cl-c-rect"/>
             <text x="${cx}" y="${(B - h - 14).toFixed(1)}" class="cl-c-n">${x.n}<tspan class="cl-c-fois"> fois</tspan></text>
             <text x="${cx}" y="${B + 30}" class="cl-c-nom">${esc(x.nom)}</text>${sous[i][t] ? `<text x="${cx}" y="${B + 50}" class="cl-c-sous">${esc(sous[i][t])}</text>` : ""}</g>`; }).join("")}
-        <text x="400" y="452" class="cl-zone c fin">${t ? "Chaleur extrême = celle qui arrivait 1 fois en 50 ans avant 1900 · GIEC" : ""}</text></svg>`;
+        <text x="400" y="452" class="cl-zone c fin">${t ? "Chaleur extrême = celle qui arrivait 1 fois en 50 ans avant 1900" : ""}</text></svg>`;
       carteH = `<h3>${picto("flame")} Les canicules</h3>${t ? `<p class="cl-gros">${c.nom} : ${c.n} fois en 50 ans</p>` : ""}<p>${illuTexte(esc(CANICULES_TXT[t]))}</p><p class="muted">${picto("pointer")} Touche une barre pour la comparer.</p>`;
     }
     remplacer(`<div class="explore cl-explore"><div class="cl-gauche">

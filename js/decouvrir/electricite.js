@@ -719,7 +719,7 @@ function mountSymboles(el) {
     corps.innerHTML = `<div class="el-trou-zone rc-board"><div class="el-q-head"><span>Schéma ${(tIdx % l.length) + 1} / ${l.length}</span><span>Score : <b>${tScore}</b> / ${tFait}</span></div>
       <p class="el-q-t">${esc(t.consigne)}</p>${svgCircuit(st, s, "schema", rep ? (rep === bon ? "ok" : "ko") : "")}
       <div class="el-q-choix syms">${trou.ordre.map((k) => `<button class="dk-etq el-q-b ${rep ? (k === bon ? "good" : k === rep ? "bad" : "") : ""}" data-etq="${k}" data-rep="${k}" ${rep ? "disabled" : ""} aria-label="symbole">${dessinChoix(k, "schema")}</button>`).join("")}</div>
-      ${rep ? `<p class="el-retour ${rep === bon ? "ok" : "ko"}">${rep === bon ? "" + picto("circle-check") + " Bravo, le schéma est complet !" : "" + picto("circle-x") + " Ce n'est pas ce symbole. La bonne réponse est entourée en vert."}</p><div class="center"><button class="big-btn" data-act="tsuivant">Schéma suivant →</button></div>` : `<p class="muted center">Glisse le bon symbole dans la case « ? », ou touche-le.</p>`}</div>`;
+      ${rep ? `<p class="el-retour ${rep === bon ? "ok" : "ko"}">${rep === bon ? "" + picto("circle-check") + " Bravo, le schéma est complet !" : "" + picto("circle-x") + " Ce n'est pas ce symbole. La bonne réponse est entourée en vert."}</p><div class="center"><button class="big-btn" data-act="tsuivant">Schéma suivant →</button></div>` : `<p class="muted center aide-outil">Glisse le bon symbole dans la case « ? », ou touche-le.</p>`}</div>`;
     if (!rep) dragFin = dragEtiquettes(corps, { onPose: (b) => repondreTrou(b.dataset.etq) });
   };
   const repondreTrou = (k) => { if (trou.rep) return; trou.rep = k; tFait++; if (k === trou.bon) tScore++; renduTrou(); };
