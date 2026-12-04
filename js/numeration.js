@@ -4,7 +4,7 @@
 // Même format que outils.js : { id, nom, icone, couleur, desc, niveaux, mount(el, ctx) -> cleanup }.
 import { picto } from "./pictos.js";
 import { glisser } from "./glisser.js";
-import { moinsAnim, EASE } from "./anim.js";
+import { moinsAnim, EASE, zoomDe } from "./anim.js";
 import { niveauJeux, segNiveau, surNiveau } from "./niveau.js";
 
 const hasard = (n) => Math.floor(Math.random() * n);
@@ -179,7 +179,7 @@ function materiel(el) {
     let fini = 0;
     const centre = { x: 0, y: 0 };
     els.forEach((p, i) => {
-      const r = p.getBoundingClientRect(), dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
+      const r = p.getBoundingClientRect(), z = zoomDe(p), dx = (cx - (r.left + r.width / 2)) / z, dy = (cy - (r.top + r.height / 2)) / z;
       centre.x += r.left + r.width / 2; centre.y += r.top + r.height / 2;
       p.style.zIndex = 5;
       const a = p.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${dx}px, ${dy}px) scale(.35)`, opacity: 0.1 }], { duration: 430, delay: i * 18, easing: EASE.doux, fill: "forwards" });
@@ -193,7 +193,8 @@ function materiel(el) {
     const col = el.querySelector(`.num-col[data-col="${k}"] .num-pieces`);
     if (!col) return null;
     const r = col.getBoundingClientRect();
-    return { [k]: { x: pt.x - (r.left + r.width / 2), y: pt.y - (r.bottom - r.height * 0.3) } };
+    const z = zoomDe(col);
+    return { [k]: { x: (pt.x - (r.left + r.width / 2)) / z, y: (pt.y - (r.bottom - r.height * 0.3)) / z } };
   };
 
   const ajouter = (k, n = 1) => {

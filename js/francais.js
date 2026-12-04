@@ -151,7 +151,7 @@ function mots(el) {
           ${perso.length ? `<optgroup label="Mes activités">${perso.map((p) => `<option value="p${p.id}" ${cle === "p" + p.id ? "selected" : ""}>${escF(p.nom)}</option>`).join("")}</optgroup>` : ""}
         </select>
       </div>
-      <div class="tool-top wrap">
+      <div class="tool-top wrap outil-actions">
         <span class="colle"><button class="pill" id="verif">Vérifier</button><button class="pill" id="sol">Solution</button><button class="pill" id="raz">Recommencer</button></span>
         <span class="grow"></span><span class="colle"><button class="pill" id="edit">${estPerso() ? "" + picto("pencil") + " Modifier" : "" + picto("pencil") + " Copier et modifier"}</button><button class="pill" id="nouv">+ Nouvelle activité</button></span>
       </div>
@@ -513,7 +513,7 @@ function accords(el) {
     const vars = parts.map((p, k) => [p, k]).filter(([p]) => p.var);
     const juste = vars.every(([p, k]) => etat[k] === p.var.bonne);
     el.innerHTML = tete + `
-      <div class="tool-top wrap"><span class="colle"><button class="pill" id="verif">Vérifier</button><button class="pill" id="sol">Solution</button><button class="pill" id="suiv">Suivant ${picto("arrow-right")}</button></span><span class="hint">${(i % liste.length) + 1} / ${liste.length} · ${picto("star")} ${score}</span></div>
+      <div class="tool-top wrap outil-actions"><span class="colle"><button class="pill" id="verif">Vérifier</button><button class="pill" id="sol">Solution</button><button class="pill" id="suiv">Suivant ${picto("arrow-right")}</button></span><span class="hint">${(i % liste.length) + 1} / ${liste.length} · ${picto("star")} ${score}</span></div>
       <div class="tool-center rc-board">
         <p class="hint aide-outil">Touche les mots en couleur pour choisir la bonne forme.</p>
         <p class="acc-phrase">${parts.map((p, k) => p.var ? motHTML(p, k) : escF(p.txt)).join("")}</p>

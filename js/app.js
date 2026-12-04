@@ -56,7 +56,7 @@ import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.j
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.96";
+export const VERSION = "0.97";
 
 // ---------- état ----------
 let state = {};
@@ -2613,7 +2613,7 @@ function modePlein(board, tool) {
     const on = board.isConnected && (document.fullscreenElement === board || document.webkitFullscreenElement === board || document.body.classList.contains("projection"));
     if (on === !!fin) return;
     board.classList.toggle("plein", on);
-    if (on) fin = ajusterZone(board, tool, { echelle: "--echelle", max: 3 });
+    if (on) fin = ajusterZone(board, tool, { echelle: "--echelle", max: () => Math.min(3, board.clientWidth / 1100) }); // au moins 1100 px CSS de large après zoom : pas de mise en page « étroite »
     else { fin(); fin = null; }
   };
   document.addEventListener("fullscreenchange", maj); document.addEventListener("webkitfullscreenchange", maj);

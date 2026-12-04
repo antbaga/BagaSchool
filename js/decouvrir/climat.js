@@ -21,22 +21,32 @@ const alea = (s) => { let x = s; return () => { x = (x * 16807) % 2147483647; re
 // Bulle d'info posée dans la scène, à côté du point (x, y) de l'image (viewBox 800 × 460). r = rayon de l'élément visé.
 function bulle(scene, x, y, html, r = 36) {
   scene.querySelector(".cl-bulle")?.remove();
-  const svg = scene.querySelector("svg"), rs = scene.getBoundingClientRect(), rv = svg.getBoundingClientRect(), k = rv.width / 800;
-  const px = rv.left - rs.left + x * k, py = rv.top - rs.top + y * k, d = r * k + 12;
   const b = document.createElement("div");
   b.className = "cl-bulle"; b.setAttribute("role", "dialog");
   b.innerHTML = `<button class="cl-bulle-x" data-act="bulle-x" aria-label="Fermer">✕</button>${html}`;
   scene.appendChild(b);
-  // Au-dessus si ça tient, sinon en dessous, sinon à côté : la bulle reste dans la scène et ne cache pas l'élément.
-  const w = b.offsetWidth, h = b.offsetHeight, H = rs.height, W = rs.width;
-  const haut = py - d - h >= 4, bas = !haut && py + d + h <= H - 4;
-  let left, top, cote;
-  if (haut || bas) { cote = haut ? "haut" : "bas"; left = Math.max(6, Math.min(W - w - 6, px - w / 2)); top = haut ? py - d - h : py + d; }
-  else { cote = px > W / 2 ? "gauche" : "droite"; left = cote === "gauche" ? Math.max(4, px - d - w) : Math.min(W - w - 4, px + d); top = Math.max(4, Math.min(H - h - 4, py - h / 2)); }
-  b.classList.add(cote);
-  b.style.left = `${left}px`; b.style.top = `${top}px`;
-  b.style.setProperty("--fx", `${Math.max(18, Math.min(w - 18, px - left))}px`);
-  b.style.setProperty("--fy", `${Math.max(18, Math.min(h - 18, py - top))}px`);
+  // Rectangles mesurés à l'écran, positions posées en px CSS de la scène : sous un zoom (plein écran, zone de Mon tableau,
+  // taille de l'outil), les deux diffèrent du facteur z. On ramène tout dans les unités de la scène.
+  // Le zoom et la taille de la scène peuvent changer après le clic (ajustement du plein écran) : on replace alors la bulle.
+  const placer = () => {
+    if (!b.isConnected) return ro.disconnect();
+    const svg = scene.querySelector("svg"), rs = scene.getBoundingClientRect(), rv = svg.getBoundingClientRect();
+    const z = scene.offsetWidth ? rs.width / scene.offsetWidth : 1, k = rv.width / z / 800;
+    const px = (rv.left - rs.left) / z + x * k, py = (rv.top - rs.top) / z + y * k, d = r * k + 12;
+    // Au-dessus si ça tient, sinon en dessous, sinon à côté : la bulle reste dans la scène et ne cache pas l'élément.
+    const w = b.offsetWidth, h = b.offsetHeight, H = scene.offsetHeight, W = scene.offsetWidth;
+    const haut = py - d - h >= 4, bas = !haut && py + d + h <= H - 4;
+    let left, top, cote;
+    if (haut || bas) { cote = haut ? "haut" : "bas"; left = Math.max(6, Math.min(W - w - 6, px - w / 2)); top = haut ? py - d - h : py + d; }
+    else { cote = px > W / 2 ? "gauche" : "droite"; left = cote === "gauche" ? Math.max(4, px - d - w) : Math.min(W - w - 4, px + d); top = Math.max(4, Math.min(H - h - 4, py - h / 2)); }
+    b.classList.remove("haut", "bas", "gauche", "droite"); b.classList.add(cote);
+    b.style.left = `${left}px`; b.style.top = `${top}px`;
+    b.style.setProperty("--fx", `${Math.max(18, Math.min(w - 18, px - left))}px`);
+    b.style.setProperty("--fy", `${Math.max(18, Math.min(h - 18, py - top))}px`);
+  };
+  const ro = new ResizeObserver(placer);
+  ro.observe(scene);
+  placer();
 }
 const bulleHTML = (ico, titre, txt, plus = "") => `<h4>${illu(ico)} ${esc(titre)}</h4><p>${esc(txt)}</p>${plus}`;
 // Point de l'image (viewBox) sous un clic.
@@ -236,7 +246,7 @@ export function mountClimat(el) {
         h = `<h3>${picto("chart-column")} En France, d'où viennent les gaz ?</h3><p class="muted">Devine d'abord, puis touche chaque ligne pour voir sa part.</p>
           <div class="cl-barres rc-board">${SECTEURS_FR.map((s, i) => `<button class="cl-barre ${reveles.has(i) ? "vue" : ""}" data-barre="${i}"><span class="cl-b-n">${illu(s.ico)} ${esc(s.nom)}</span><span class="cl-b-t"><i style="width:${reveles.has(i) ? (s.p / max) * 100 : 0}%"></i></span><b>${reveles.has(i) ? `${s.p} %` : "?"}</b></button>`).join("")}</div>
           <div class="tool-top"><button class="pill" data-act="tout">${picto("eye")} Tout montrer</button><button class="pill" data-act="graphe">← Le paysage</button></div>`;
-      } else h = `<h3>${picto("search")} Qu'est-ce qui réchauffe la Terre ?</h3><p>${esc(CAUSES_INTRO[t])}</p>`;
+      } else h = `<h3>${picto("search")} Qu'est-ce qui réchauffe la Terre ?</h3><p>${esc(CAUSES_INTRO[t])}</p>`;
       if (!graphe) h += `<p class="cl-compte">${n === liste.length ? "" + picto("party-popper") + " Tout est découvert !" : `Découvert : <b>${n}</b> / ${liste.length}`}</p>${t === 2 ? `<button class="pill" data-act="graphe">${picto("chart-column")} Qui émet le plus en France ?</button>` : ""}`;
       corps.querySelector("#clCard").innerHTML = h;
     };
@@ -334,7 +344,7 @@ export function mountClimat(el) {
       if (s) {
         degSel = s.dataset.spot; const p = ptsVitesse.find((x) => x.id === degSel);
         corps.querySelectorAll(".cl-v-ligne").forEach((x) => x.classList.toggle("on", x === s));
-        return bulle(corps.querySelector(".cl-scene"), p.x, p.y, bulleHTML(p.ico, P(p.nom, t), P(p.txt, t)));
+        return bulle(corps.querySelector(".cl-scene"), p.x, p.y, bulleHTML(p.ico, P(p.nom, t), P(p.txt, t)), 24); // barre de 46 de haut
       }
     };
   }

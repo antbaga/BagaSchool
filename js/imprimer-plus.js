@@ -1,4 +1,4 @@
-// Modèles « À imprimer » ajoutés en v0.96 : numération, fractions, mesures et conversions, feuilles lignées et quadrillées,
+// Modèles « À imprimer » ajoutés en v0.97 : numération, fractions, mesures et conversions, feuilles lignées et quadrillées,
 // liste de classe à cocher, « J'ai… qui a ? », carte muette.
 // Même contrat que les autres générateurs (imprimer.js) : { id, nom, couleur, desc, cat, niveaux, aleatoire, params, render(p, ctx) -> [pages] }.
 // Un réglage peut porter si(p) : il n'est montré que quand il sert (viewGenerateur, app.js).

@@ -2136,13 +2136,22 @@ body.projection .board.plein{height:calc(100vh - 24px);max-height:calc(100vh - 2
 .board.plein .board-head{padding:8px 12px}
 .board.plein .board-head .round-btn{width:40px;height:40px}
 .board.plein .board-head h2{font-size:20px}
-.board.plein #tool{container:outil/size;min-height:0;overflow:auto;justify-content:safe center;padding:clamp(12px,2vmin,28px) clamp(16px,3vw,56px);zoom:calc(var(--mt-fit,1) * var(--echelle,1))}
+.board.plein #tool{container:outil/size;min-height:0;overflow:auto;scrollbar-gutter:stable;justify-content:safe center;padding:clamp(12px,2vmin,28px) clamp(16px,3vw,56px);zoom:calc(var(--mt-fit,1) * var(--echelle,1))}
 .board.plein #tool>.rc-board{justify-content:safe center}
 .board.plein #tool .explore-main{min-height:0}
 .board.plein #tool .explore-card{min-height:0;overflow:auto}
 /* Réglages d'un outil (niveau, période, options) : présents mais discrets en plein écran, l'activité passe devant. */
-.board.plein #tool .outil-reglages{zoom:.8;opacity:.8;transition:opacity .2s}
-.board.plein #tool .outil-reglages:is(:hover,:focus-within){opacity:1}
+/* v0.96, règle de Kiara (2026-12-04) : « dans tous les tools, les divers boutons destinés à la prof doivent rester discrets,
+   plus petits, et collés au haut/bas de la fenêtre », pour que les élèves regardent le contenu.
+   Boutons de la prof = .outil-reglages, toute rangée .tool-top qui contient le choix du niveau (data-niv), et les rangées
+   .tool-top placées en tête de l'outil. Exception : .outil-actions (boutons de l'activité ou outils de dessin en tête).
+   Partout (page de l'outil, plein écran, zones de Mon tableau) : 0,9 fois leur taille normale ; quand l'outil est agrandi,
+   ils grandissent moins que lui (60 % de son zoom) pour rester faciles à toucher au TBI ; ils restent en haut, et le contenu se centre dans la place qui reste. Les boutons de l'activité (réponses, Vérifier…) suivent le contenu. */
+:is(#tool,.mt .mt-corps) :is(.outil-reglages,.tool-top:has([data-niv])),:is(#tool,.mt .mt-corps,#tool>:only-child,.mt .mt-corps>:only-child)>.tool-top:not(.outil-actions,:not(.tool-top)~*){zoom:min(.9,max(.6,calc(.9 / var(--mt-fit,1))));opacity:.8;transition:opacity .2s}
+:is(:is(#tool,.mt .mt-corps) :is(.outil-reglages,.tool-top:has([data-niv])),:is(#tool,.mt .mt-corps,#tool>:only-child,.mt .mt-corps>:only-child)>.tool-top:not(.outil-actions,:not(.tool-top)~*)):is(:hover,:focus-within){opacity:1}
+:is(#tool,.mt .mt-corps):not(.aj-mesure)>:is(.outil-reglages,.tool-top:has([data-niv]),.tool-top:not(.outil-actions,:not(.tool-top)~*)):not(:has(+ :is(.outil-reglages,.tool-top:has([data-niv]),.tool-top:not(.outil-actions,:not(.tool-top)~*)))){margin-bottom:auto}
+:is(#tool,.mt .mt-corps):not(.aj-mesure):has(>:is(.outil-reglages,.tool-top:has([data-niv]),.tool-top:not(.outil-actions,:not(.tool-top)~*)))>:last-child{margin-bottom:auto}
+.board.plein #tool .thermo{height:min(60cqh,520px)}
 /* Aide d'utilisation (geste, mode d'emploi) : utile à la prof sur son écran, masquée en plein écran et en projection. */
 p.aide-outil{font-size:13px;color:var(--muted);text-align:center;margin:6px 0 0}
 .board.plein #tool .aide-outil{display:none}
@@ -2156,3 +2165,7 @@ p.aide-outil{font-size:13px;color:var(--muted);text-align:center;margin:6px 0 0}
 .cr-photos li{break-inside:avoid;margin-bottom:4px}
 .moi-pied{text-align:center;margin:18px 0 0}
 .moi-pied a{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-weight:700}
+/* États de l'eau (v0.96) : le canvas est posé en absolu dans la scène, il ne pèse plus sur la hauteur. Avant, sa hauteur
+   suivait le rapport de ses attributs width/height et la scène pouvait dépasser l'écran en plein écran. */
+.states{justify-content:flex-start}
+.states .particles{position:absolute;top:16px;bottom:16px;left:112px;right:16px;width:auto;min-height:0}

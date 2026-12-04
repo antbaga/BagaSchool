@@ -11,6 +11,7 @@
 //   Reconnaissance : celle du navigateur si elle existe (hors ligne, Chromebook), sinon le service
 //   de reconnaissance d'écriture de Google (en ligne ; seuls les traits sont envoyés).
 import { creerEncre, nettoyerHTML, POLICES, COULEURS, SURLIGNEURS } from "./encre.js";
+import { zoomDe } from "./anim.js";
 
 // Pictos Lucide v1.85 (licence ISC, https://lucide.dev), trait, couleur du texte.
 const ICONES = {
@@ -198,9 +199,9 @@ export function cahier(el, ctx) {
     panneau.className = "ch-panneau"; panneau.dataset.type = type;
     panneau.innerHTML = panneauHTML(type);
     const menu = el.querySelector(".ch-menu"); menu.appendChild(panneau);
-    const rm = menu.getBoundingClientRect(), rd = depuis.getBoundingClientRect();
-    panneau.style.left = Math.max(4, Math.min(rd.left - rm.left, rm.width - panneau.offsetWidth - 4)) + "px";
-    if (bas) panneau.style.bottom = rm.bottom - rd.top + 6 + "px"; else panneau.style.top = rd.bottom - rm.top + 6 + "px";
+    const rm = menu.getBoundingClientRect(), rd = depuis.getBoundingClientRect(), z = zoomDe(menu); // écran → px CSS
+    panneau.style.left = Math.max(4, Math.min((rd.left - rm.left) / z, rm.width / z - panneau.offsetWidth - 4)) + "px";
+    if (bas) panneau.style.bottom = (rm.bottom - rd.top) / z + 6 + "px"; else panneau.style.top = (rd.bottom - rm.top) / z + 6 + "px";
   };
   const majMenu = () => {
     const menu = el.querySelector(".ch-menu"); if (!menu) return;
