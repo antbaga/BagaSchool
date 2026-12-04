@@ -11,6 +11,7 @@ import { FRANCAIS } from "./francais.js";
 import { FLUENCE } from "./fluence.js";
 import { MESURES } from "./mesures.js";
 import { GEO } from "./geo.js";
+import { NUMERATION } from "./numeration.js";
 import { ESPAGNOL as ES_CONJUGAISON, NIVEAUX_ES, CLE_NIV_ES } from "./espagnol.js";
 import { GRAMATICA } from "./espagnol-gramatica.js";
 const ESPAGNOL = [...ES_CONJUGAISON, ...GRAMATICA];
@@ -18,7 +19,7 @@ import { choisirNiveau, niveauJeux } from "./niveau.js";
 import { projeterDocument, visionneuse, vignettePdf } from "./documents.js";
 // Projeter un document de Mes documents (icône img/ico/documents.webp, comme la page Mes documents).
 const DOCUMENTS = [{ id: "documents", nom: "Projeter un document", couleur: "#e8e3ff", desc: "Tes PDF et images, on écrit par-dessus", mount: projeterDocument, encre: true }];
-const OUTILS = [...OUTILS_CLASSE, ...DOCUMENTS, ...OUTILS2, ...FRANCAIS, ...FLUENCE, ...MESURES, ...GEO, ...ANGLAIS, ...ESPAGNOL, ...DECOUVRIR, ...DECOUVRIR_PLUS, ...JEUX];
+const OUTILS = [...OUTILS_CLASSE, ...DOCUMENTS, ...OUTILS2, ...FRANCAIS, ...FLUENCE, ...MESURES, ...NUMERATION, ...GEO, ...ANGLAIS, ...ESPAGNOL, ...DECOUVRIR, ...DECOUVRIR_PLUS, ...JEUX];
 import { GENERATEURS, seeded } from "./imprimer.js";
 import { ico, appliquerIcones } from "./icones.js";
 appliquerIcones(OUTILS, GENERATEURS);
@@ -51,7 +52,7 @@ import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.j
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.86";
+export const VERSION = "0.87";
 
 // ---------- état ----------
 let state = {};
@@ -2381,7 +2382,7 @@ const CAT_PAR_ID = {
 };
 const catOutil = (() => {
   const parListe = new Map();
-  for (const [liste, cat] of [[FRANCAIS, "francais"], [FLUENCE, "francais"], [MESURES, "maths"], [GEO, "maths"], [ANGLAIS, "anglais"], [ESPAGNOL, "espagnol"], [JEUX, "jeux"], [DECOUVRIR, "decouvrir"], [DECOUVRIR_PLUS, "decouvrir"]])
+  for (const [liste, cat] of [[FRANCAIS, "francais"], [FLUENCE, "francais"], [MESURES, "maths"], [NUMERATION, "maths"], [GEO, "maths"], [ANGLAIS, "anglais"], [ESPAGNOL, "espagnol"], [JEUX, "jeux"], [DECOUVRIR, "decouvrir"], [DECOUVRIR_PLUS, "decouvrir"]])
     for (const o of liste) parListe.set(o.id, cat);
   return (o) => CAT_PAR_ID[o.id] ?? parListe.get(o.id) ?? "autres";
 })();
@@ -2504,7 +2505,7 @@ const toolTile = (o, desc = false, etoile = false) => {
 // Outils utiles quel que soit le niveau (affichés aussi à un prof de collège).
 const OUTILS_GENERAUX = new Set(["minuteur", "tirage", "groupes", "voix", "feu", "ardoise", "cahier", "documents"]);
 // Outils qui conviennent aussi en maternelle (en plus des outils généraux).
-const OUTILS_MATERNELLE = new Set(["date", "des", "cadre", "memory", "flashcards", "anglais"]);
+const OUTILS_MATERNELLE = new Set(["date", "des", "cadre", "tableau-nombres", "memory", "flashcards", "anglais"]);
 function viewOutils() {
   retourOutil = null;
   const pourNiveau = (o, { niv, profil, es, ecole }) => {
@@ -2524,7 +2525,7 @@ function viewOutils() {
     filtre: filtreOutils, items: OUTILS, catDe: catOutil, favs: favOutils, pourNiveau,
     tuile: (o) => toolTile(o, true, true),
     sous: (c) => (c === "decouvrir" ? SOUS_DECOUVRIR : null),
-    note: ({ niv, profil, seuleMat }) => seuleMat() ? "En maternelle : les outils pour gérer la classe, la date, les dés, le cadre de dix, Memory, les flashcards et les jeux d'anglais. Le bouton filtres permet de montrer aussi les outils de l'élémentaire."
+    note: ({ niv, profil, seuleMat }) => seuleMat() ? "En maternelle : les outils pour gérer la classe, la date, les dés, le cadre de dix, le tableau des nombres, Memory, les flashcards et les jeux d'anglais. Le bouton filtres permet de montrer aussi les outils de l'élémentaire."
       : niv() && niv() !== "*" ? "Les outils sans niveau précisé (jeux de français, de maths…) restent affichés : on choisit le niveau dans chaque outil."
       : profil && !niv() ? "Tu vois les outils de tes niveaux. Le bouton filtres permet de voir ceux des autres niveaux ; la recherche cherche partout." : "",
     avant: `<a class="mt-entree" href="#/montableau"><span class="ic">${ico("sec-tableau")}</span><span><b>Mon tableau</b><small>Ton espace de projection : tes outils côte à côte, tes raccourcis sur les bords, plusieurs tableaux.</small></span><span class="go">Ouvrir ${picto("arrow-right")}</span></a>`,

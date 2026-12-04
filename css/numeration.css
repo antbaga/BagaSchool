@@ -1,0 +1,119 @@
+/* Numération (js/numeration.js) : matériel de numération (num-), tableau des nombres et table de Pythagore (nb-, py-). */
+.pill.num-on{background:var(--primary);color:#fff}
+
+/* ----- matériel de numération ----- */
+.num-consigne{text-align:center;font-weight:800;font-size:clamp(20px,4.2cqmin,40px);line-height:1.2}
+.num-consigne b{color:var(--primary);font-size:1.25em;font-variant-numeric:tabular-nums}
+.num-plan{flex:1 1 auto;display:flex;gap:clamp(8px,1.6cqmin,16px);width:100%;align-items:stretch}
+.num-reserve{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(6px,1.4cqmin,14px);padding:8px;border-radius:18px;background:#faf8ff;border:2px dashed #e4def5;--u0:clamp(16px,3.4cqmin,30px);--u1:clamp(5px,.95cqmin,8.5px);--u2:clamp(5px,.95cqmin,8.5px);--u3:clamp(4px,.75cqmin,6.5px)}
+.num-reserve.survol{border-color:var(--primary);background:#f1eeff}
+.num-reserve-t{align-self:center;color:var(--muted);font-weight:800;font-size:clamp(13px,1.8cqmin,16px);display:inline-flex;align-items:center;gap:4px}
+.num-src{width:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;background:#fff;border-radius:14px;padding:6px 10px 4px;box-shadow:0 3px 0 #e6e0f5;cursor:grab;min-height:auto}
+.num-src span{font-size:clamp(12px,1.6cqmin,15px);font-weight:800;color:var(--muted)}
+.num-src:hover{background:#f7f5ff}
+.num-src,.num-p{touch-action:none!important;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.num-svg{display:block;overflow:visible;filter:drop-shadow(0 calc(var(--u) * .12) calc(var(--u) * .1) #3b335526)}
+.glisse-fantome .num-svg{width:100%!important;height:auto!important}
+.glisse-fantome.num-src{background:#fff}
+
+.num-tableau{flex:1 1 auto;min-width:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;width:100%;min-height:clamp(200px,42cqh,900px);border:3px solid #3b3355;border-radius:18px;overflow:hidden;background:#fff}
+.num-tetes,.num-pieds,.num-grille{display:grid;grid-template-columns:var(--cols)}
+.num-tete{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 4px;background:color-mix(in srgb,var(--c) 22%,#fff);border-bottom:3px solid #3b3355}
+.num-tete+.num-tete,.num-col+.num-col,.num-pied+.num-pied{border-left:2px solid #3b3355}
+.num-tete b{display:flex;align-items:baseline;gap:6px;color:var(--cf);font-size:clamp(15px,2.6cqmin,26px);font-weight:900;line-height:1.1}
+.num-lettre{font-size:1.3em}
+.num-tete .mini{min-height:30px;padding:2px 8px;font-size:clamp(12px,1.6cqmin,15px);background:#fff}
+.num-tete .mini:disabled{opacity:.4}
+.num-casser{color:var(--cf)}
+.num-zones{container-type:size;min-height:0;position:relative}
+.num-grille{position:absolute;inset:0;--u:min(calc(100cqw / var(--sw)),calc(100cqh / var(--sh)))}
+.num-col{position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:calc(var(--u) * .9);min-width:0;transition:background .2s}
+.num-col.survol{background:color-mix(in srgb,var(--c) 16%,#fff)}
+.num-pieces{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;align-content:flex-end;gap:calc(var(--u) * .9);width:100%}
+.num-p{display:block;cursor:grab;position:relative}
+.num-g10{display:grid;grid-template-columns:repeat(2,auto);grid-template-rows:repeat(5,auto);gap:0;column-gap:calc(var(--u) * .2);border-radius:calc(var(--u) * .3);padding:calc(var(--u) * .05)}
+.num-g10b{display:flex;align-items:flex-end;gap:calc(var(--u) * .4);border-radius:calc(var(--u) * .3);padding:calc(var(--u) * .05)}
+.num-g10.plein,.num-g10b.plein,.num-pile.plein{outline:calc(var(--u) * .14) dashed #e0556a;outline-offset:calc(var(--u) * .2)}
+.num-pile{position:relative;width:calc(var(--u) * (var(--larg,10.36) + (var(--m) - 1) * var(--pas)));height:calc(var(--u) * (var(--larg,10.36) + (var(--m) - 1) * var(--pas)))}
+.num-col[data-col="3"] .num-pile{--larg:13.6}
+.num-pile .num-p{position:absolute;left:calc(var(--u) * var(--i) * var(--pas));bottom:calc(var(--u) * var(--i) * var(--pas))}
+.num-grouper{position:absolute;top:calc(var(--u) * .6);left:50%;transform:translateX(-50%);z-index:3;background:#e0556a;color:#fff;font-weight:800;border-radius:999px;padding:6px 14px;font-size:clamp(12px,1.9cqmin,17px);white-space:nowrap;max-width:96%;overflow:hidden;text-overflow:ellipsis;box-shadow:0 3px 0 #b23d50;animation:num-appel 1.6s ease-in-out infinite}
+@keyframes num-appel{50%{transform:translateX(-50%) scale(1.06)}}
+html.anim-reduites .num-grouper{animation:none}
+.num-pied{text-align:center;font-weight:900;font-size:clamp(26px,6cqmin,60px);line-height:1.15;color:var(--c);border-top:3px solid #3b3355;font-variant-numeric:tabular-nums;padding:2px 0}
+.num-pied.trop{color:#e0556a;background:#fff0f3}
+.num-lecture{text-align:center;font-size:clamp(18px,3.4cqmin,34px);font-weight:800;line-height:1.3}
+.num-lecture b{font-size:1.35em;font-variant-numeric:tabular-nums}
+.num-cache{display:inline-block;min-width:2.2em;padding:0 .3em;border-radius:12px;background:#f4f1fb;color:var(--primary)}
+.num-decomp span{white-space:nowrap}
+.num-note,.num-aide{margin:0;text-align:center;font-size:clamp(13px,1.9cqmin,17px)}
+.num-note{font-weight:700}
+.num-aide:not(.muted){color:#c2364c;font-weight:700}
+#numSaisie{width:10.5em;text-align:center}
+@container outil (max-width:700px){
+  .num-plan{flex-direction:column}
+  .num-reserve{flex-direction:row;align-items:flex-end;align-self:center;--u0:16px;--u1:5px;--u2:5px;--u3:4px}
+  .num-src{width:auto}
+  .num-nom{display:none}
+  .num-lettre{font-size:1.5em;text-transform:uppercase}
+  .num-casser .num-t{display:none}
+  .num-tete .colle{flex-wrap:nowrap}
+  .num-reserve-t{display:none}
+  .num-tete .mini{padding:2px 5px;min-width:0}
+  .num-grouper{font-size:12px;padding:4px 10px}
+}
+
+/* ----- tableau des nombres et table de Pythagore ----- */
+.nb-plage select{min-height:42px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.nb-coul{width:44px;min-height:40px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:#f4f1fb}
+.nb-coul i{width:22px;height:22px;border-radius:50%;background:var(--cc);box-shadow:inset 0 0 0 2px #3b33551f}
+.nb-coul.on{background:#fff;box-shadow:inset 0 0 0 3px var(--primary)!important}
+.nb-corps{flex:1 1 auto;display:flex;gap:clamp(8px,2cqmin,20px);width:100%;min-height:clamp(200px,42cqh,1000px);align-items:stretch}
+.nb-zone{flex:1 1 auto;container-type:size;min-width:0;position:relative;touch-action:none}
+.nb-grille{--c:min(calc(100cqw / (var(--cols) + .3)),calc(100cqh / (var(--rows) + .3)));position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;grid-template-columns:repeat(var(--cols),var(--c));grid-auto-rows:var(--c);gap:0;font-size:calc(var(--c) * .4);font-weight:900;font-variant-numeric:tabular-nums;border:3px solid #3b3355;border-radius:14px;overflow:hidden;background:#fff;user-select:none;-webkit-user-select:none}
+.nb-c,.py-c,.py-t,.py-coin{display:flex;align-items:center;justify-content:center;border-right:1.5px solid #d9d2ea;border-bottom:1.5px solid #d9d2ea;color:var(--ink);cursor:pointer;line-height:1;transition:background .15s,color .15s}
+.nb-grille:not(.nb-morceau)>.nb-c:nth-child(10n){border-right:0}
+.nb-c.dix{color:#c8513f}
+.nb-c.c1,.py-c.c1{background:#ffd166}.nb-c.c2,.py-c.c2{background:#7ad3a0}.nb-c.c3,.py-c.c3{background:#8ab8ff}.nb-c.c4,.py-c.c4{background:#ff9db0}
+.nb-c.cache,.py-c.cache{background:repeating-linear-gradient(135deg,#efeaff 0 8%,#e6e0fb 8% 16%);color:var(--primary)}
+.nb-c.sel,.py-c.sel{background:#fff;box-shadow:inset 0 0 0 calc(var(--c) * .07) var(--primary);color:var(--primary)}
+.nb-c.good,.py-c.good{color:#1f8a4c;background:#d9f4e2}
+.nb-c.vu,.py-c.vu{color:var(--primary)}
+.nb-c.bad,.py-c.bad{box-shadow:inset 0 0 0 calc(var(--c) * .07) #e0556a}
+/* Morceau du tableau : seules les cases du morceau sont dessinées. */
+.nb-grille.nb-morceau{--c:min(calc(100cqw / (var(--cols) + .3)),calc(100cqh / (var(--rows) + .3)),22cqmin + 60px);border:0;background:none;overflow:visible;gap:0}
+.nb-morceau .nb-c{border:3px solid #3b3355;margin:-1.5px;background:#fff;border-radius:6px}
+.nb-morceau .nb-c.cache{background:#faf8ff}
+.nb-morceau .nb-c.donne{background:#ffe9b0}
+/* Table de Pythagore */
+.py-grille{font-size:calc(var(--c) * .38)}
+.py-coin{background:#3b3355;color:#fff;cursor:default;font-size:1.1em}
+.py-t{background:#e8f0ff;color:#2d5aa3;font:inherit;font-weight:900;border-radius:0;padding:0;min-height:0;min-width:0}
+.py-t:hover{background:#d6e5ff}
+.py-t.on{background:#4f8ff0;color:#fff}
+.py-c.bande{background:#fff4d6}
+.py-c.bande.c1,.py-c.bande.c2,.py-c.bande.c3,.py-c.bande.c4{filter:brightness(1.04)}
+.py-c.point{background:#ffd166;box-shadow:inset 0 0 0 calc(var(--c) * .06) #e0a400}
+.py-c.point.sym{background:#ffe9b0}
+.py-c.diag:not(.c1,.c2,.c3,.c4,.point,.bande,.cache){background:#f3efff}
+.py-c.diag{box-shadow:inset 0 0 0 calc(var(--c) * .03) #b9adf5}
+.py-c.cache.bande{background:repeating-linear-gradient(135deg,#fff1c7 0 8%,#ffe7a6 8% 16%)}
+.py-c.sel{background:#fff}.py-c.good.bande{background:#d9f4e2}
+.nb-aide{margin:0;text-align:center;font-size:clamp(14px,2.2cqmin,22px)}
+.nb-aide b{color:var(--ink);font-size:1.3em}
+
+/* Pavé numérique */
+.nb-pad{flex:0 0 auto;align-self:center;display:flex;flex-direction:column;gap:8px;width:clamp(200px,24cqw,300px);padding:10px;border-radius:18px;background:#faf8ff;box-shadow:var(--shadow)}
+.nb-pad-saisie{text-align:center;font-size:clamp(28px,5cqmin,46px);font-weight:900;min-height:1.3em;background:#fff;border-radius:12px;box-shadow:inset 0 0 0 2px #e4def5;color:var(--primary);font-variant-numeric:tabular-nums}
+.nb-pad-touches{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.nb-pad-touches button{min-height:clamp(44px,7cqmin,62px);font-size:clamp(20px,3.4cqmin,30px);font-weight:900;background:#fff;border-radius:12px;box-shadow:0 3px 0 #e6e0f5;padding:0}
+.nb-pad-ok{background:#5cc87a!important;color:#fff;box-shadow:0 3px 0 #3a9a5f!important}
+.nb-pad-eff{background:#fff3d6!important}
+@container outil (max-width:760px){
+  .nb-corps{flex-direction:column;min-height:0}
+  .nb-zone{flex:none;width:100%;aspect-ratio:var(--ar,1);max-height:62cqh}
+  .nb-pad{width:100%;max-width:420px}
+  .nb-pad-touches{grid-template-columns:repeat(6,1fr)}
+}
+@container outil (max-height:600px){.num-aide.muted,.nb-aide{display:none}.num-lecture{font-size:clamp(16px,3cqmin,28px)}}
