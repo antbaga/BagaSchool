@@ -11,7 +11,9 @@ const ICO_GEN = { droite: "droite", "mots-meles": "motsmeles", "calcul-pose": "p
   labyrinthe: "geo-legende", sudoku: "tableau-nombres", dominos: "des", loto: "tables", "anglais-bingo": "flashcards", "mots-croises": "motsmeles",
   "anglais-exos": "anglais", "anglais-lexique": "vocabulaire", frise: "hist-grande-frise", "histoire-exos": "hist-ordre", "pays-capitales": "monde-pays",
   "mot-parents": "evt-parents", diplomes: "fete", calendrier: "calendrier", "etiquettes-cahiers": "cahier" };
-const GEN_LOGOS = new Set(["prenom", "etiquettes-mots", "alphabet", "imagier", "compter", "nombres-cartes", "motifs", "trier", "puzzle"]);
+const GEN_LOGOS = new Set(["prenom", "etiquettes-mots", "alphabet", "imagier", "compter", "nombres-cartes", "motifs", "trier", "puzzle",
+  // v0.132 : logos propres des générateurs de v0.97 et v0.126-v0.131.
+  "labyrinthe", "sudoku", "dominos", "loto", "anglais-bingo", "mots-croises", "anglais-exos", "anglais-lexique", "frise", "histoire-exos", "pays-capitales", "mot-parents", "diplomes", "calendrier", "etiquettes-cahiers", "numeration", "fractions", "mesures", "papier", "liste-classe", "jai-qui-a", "carte-muette"]);
 export function appliquerIcones(outils, generateurs) {
   for (const o of outils) o.icone = ico(o.id);
   for (const g of generateurs) g.icone = ico(GEN_LOGOS.has(g.id) ? `gen-${g.id}` : ICO_GEN[g.id] ?? g.id);
