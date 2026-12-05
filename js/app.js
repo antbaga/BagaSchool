@@ -62,7 +62,7 @@ import { viewEditer } from "./editer.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.134";
+export const VERSION = "0.135";
 
 // ---------- état ----------
 let state = {};
@@ -6085,7 +6085,7 @@ function viewSuivi(disc) {
 function viewAide() {
   if (!state.reglages._aideVue) { state.reglages._aideVue = true; save("reglages"); }
   const standalone = estInstallee();
-  app.innerHTML = `<div class="sheet aide">
+  app.innerHTML = `<div class="sheet aide-page">
     <h2>${picto("monitor-smartphone")} Installer BagaSchool</h2>
     ${standalone ? `<p class="ok-box">${picto("circle-check")} BagaSchool est installée sur cet appareil.</p>` : `<div class="ok-box aide-ici"><h3>Sur cet appareil</h3>${contenuInstallation()}</div>`}
     <div class="aide-grid">
