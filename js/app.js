@@ -61,7 +61,7 @@ import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewEditer } from "./editer.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.114";
+export const VERSION = "0.115";
 
 // ---------- état ----------
 let state = {};
@@ -1013,23 +1013,28 @@ const vide = (ico, texte, action = "") => `<div class="empty"><span>${ico}</span
 const PERIODES = ["Période 1", "Période 2", "Période 3", "Période 4", "Période 5"];
 function viewProgList() {
   app.innerHTML = `
-    <p class="intro">Une programmation par discipline et par niveau : les séquences de chaque période sur l'année. Elle se transforme ensuite en progression, semaine par semaine, selon les vacances de ta zone.</p>
+    <p class="intro">Une programmation par discipline (ou domaine) et par niveau : les notions et objectifs de chaque période. Elle se transforme ensuite en progression, semaine par semaine, selon les vacances de ta zone.</p>
     <div class="toolbar"><span class="colle"><button class="primary" id="add">+ Nouvelle programmation</button><button id="imp">${picto("upload")} Importer<span class="pc-seul"> une progression</span></button></span></div>
     ${state.programmations.length ? `<div class="cards">${state.programmations.map((p) => `
-      <a class="card" href="#/programmations/${p.id}"><strong>${esc(p.discipline)}</strong><span>${esc(p.niveau)} · ${esc(p.annee)}</span>
-      <span class="hint">${p.periodes.flat().length} séquence(s)</span></a>`).join("")}</div>` : vide(ico("programmations"), "Pas encore de programmation. Commence par une discipline : tu y ranges les séquences de chaque période.")}`;
+      <a class="card" href="#/programmations/${p.id}"><strong>${esc(nomProg(p))}</strong><span>${esc(p.niveau)} · ${esc(p.annee)}</span>
+      <span class="hint">${nbObjectifs(p)}</span></a>`).join("")}</div>` : vide(ico("programmations"), "Pas encore de programmation. Commence par une discipline : tu y notes les notions et objectifs de chaque période.")}`;
   $("#imp").onclick = () => importerProgression();
   $("#add").onclick = () => openModal(`
     <h2>Nouvelle programmation</h2>
     <form id="f">
-      <label>Discipline<select name="discipline" required>${opts(disciplinesPour(), aElementaire() || !aMaternelle() ? "Français" : DISCIPLINES_MAT[0], null)}</select></label>
-      <label>Niveau(x)<input name="niveau" placeholder="ex. CM1-CM2" required></label>
+      <label>Discipline ou domaine<select name="discipline" id="pd" required>${optsDiscProg(aElementaire() || !aMaternelle() ? "Français" : DISCIPLINES_MAT[0])}</select></label>
+      <label id="ppL" hidden>Sous-domaine <span class="hint">· facultatif</span><select name="partie" id="pp"></select></label>
+      <label>Niveau(x)<input name="niveau" placeholder="${aMaternelle() && !aElementaire() ? "ex. GS" : "ex. CM1-CM2"}" value="${esc(niveauxClasse().join("-"))}" required></label>
       <label>Année scolaire<input name="annee" value="${anneeScolaire()}" required></label>
       <div class="actions"><button type="button" data-close class="ghost">Annuler</button><button class="primary">Créer</button></div>
     </form>`, (m) => {
+    const parties = () => { const d = domaineMat($("#pd", m).value); $("#ppL", m).hidden = !d;
+      $("#pp", m).innerHTML = d ? `<option value="">Tout le domaine</option>` + d.parties.map(([t]) => `<option>${esc(t)}</option>`).join("") : ""; };
+    $("#pd", m).onchange = parties; parties();
     $("#f", m).onsubmit = (e) => {
       e.preventDefault();
       const p = { id: uid(), ...formData(e.target), periodes: PERIODES.map(() => []) };
+      if (!p.partie) delete p.partie;
       state.programmations.push(p); save("programmations"); closeModal(); location.hash = `#/programmations/${p.id}`;
     };
   });
@@ -1053,7 +1058,7 @@ function viewProgressions() {
     const ici = L.filter((x) => x.p === p);
     const seances = ici.filter((x) => !x.note), note = ici.find((x) => x.note);
     return `<section class="pgs-carte" style="--c:${domaineMat(p.discipline)?.couleur ?? discCoul(p.discipline)}">
-      <div class="pgs-h"><b>${esc(p.discipline)}</b> <span class="hint">${esc(p.niveau)}</span><span class="grow"></span><a class="link small" href="#/programmations/${p.id}/progression" data-progper="${p.id}:${piDe(p)}">${picto("calendar-days")} Ouvrir</a></div>
+      <div class="pgs-h"><b>${esc(nomProg(p))}</b> <span class="hint">${esc(p.niveau)}</span><span class="grow"></span><a class="link small" href="#/programmations/${p.id}/progression" data-progper="${p.id}:${piDe(p)}">${picto("calendar-days")} Ouvrir</a></div>
       ${seances.length ? `<ul>${seances.map((x) => `<li><span class="hint">${esc(x.s.titre)}</span> ${esc(x.titre)}</li>`).join("")}</ul>` : ""}
       ${note ? `<p class="pgs-note">${esc(note.note)}</p>` : ""}
     </section>`;
@@ -1066,7 +1071,7 @@ function viewProgressions() {
       <span class="colle"><button class="ghost" id="pgsImp">${picto("upload")} Importer<span class="pc-seul"> une progression</span></button>${rep ? `<a class="btn ghost" href="#/journal/${rep.w.du}">${picto("notebook-pen")}<span class="pc-seul"> Cahier journal</span></a>` : ""}</span></div>
     ${!progs.length ? vide(ico("calendrier"), `Pas encore de progression pour ${esc(annee)}. Crée une programmation, ou importe la progression que tu as déjà faite.`, `<span class="colle"><a class="primary btn" href="#/programmations">${picto("clipboard-list")} Mes programmations</a><button id="pgsImp2">${picto("upload")} Importer</button></span>`)
       : `${avec.length ? `<div class="pgs-grille">${avec.map(carte).join("")}</div>` : `<p class="hint">${vac ? "Vacances : rien de prévu." : "Rien n'est placé cette semaine dans tes progressions."}</p>`}
-      ${sans.length ? `<p class="hint pgs-t">${avec.length ? "Rien de placé cette semaine :" : "Ouvrir une progression :"}</p><div class="pgs-liens">${sans.map((p) => `<a class="btn ghost small" href="#/programmations/${p.id}/progression" data-progper="${p.id}:${piDe(p)}">${esc(p.discipline)} <span class="hint">${esc(p.niveau)}</span></a>`).join("")}</div>` : ""}`}`;
+      ${sans.length ? `<p class="hint pgs-t">${avec.length ? "Rien de placé cette semaine :" : "Ouvrir une progression :"}</p><div class="pgs-liens">${sans.map((p) => `<a class="btn ghost small" href="#/programmations/${p.id}/progression" data-progper="${p.id}:${piDe(p)}">${esc(nomProg(p))} <span class="hint">${esc(p.niveau)}</span></a>`).join("")}</div>` : ""}`}`;
   app.onclick = (e) => {
     const t = e.target;
     if (t.closest("#pgsAv")) { progsLundi = addDays(lundi, -7); return viewProgressions(); }
@@ -1087,7 +1092,7 @@ async function importerProgression() {
   const disc = disciplinesPour();
   const nums = (await numLister().catch(() => [])).slice(0, 6);
   openModal(`<h2>Importer une progression</h2>
-    <p class="hint">Ta progression déjà faite devient des séances rangées par domaine et par semaine. Tout est lu sur cet appareil, rien n'est envoyé.</p>
+    <p class="hint">Ta programmation ou ta progression déjà faite devient des objectifs rangés par domaine, par période et par semaine. Tout est lu sur cet appareil, rien n'est envoyé.</p>
     <div class="pi-colle" contenteditable="true" id="piZone" data-vide="Colle ici ton tableau (copié depuis Word, Google Docs ou un tableur) ou ton texte"></div>
     <div class="pi-sources colle">
       <label class="btn ghost small">${picto("file-text")} Ouvrir un fichier<input type="file" id="piFich" accept=".docx,.odt,.pdf,.txt,.html,.htm,.csv,.tsv" hidden></label>
@@ -1097,7 +1102,7 @@ async function importerProgression() {
     <p class="err" id="piErr" hidden></p>
     <div class="actions"><button type="button" data-close class="ghost">Annuler</button><button class="primary" id="piLire">${picto("sparkles")} Lire ma progression</button></div>`, (m) => {
     const err = (t) => { const e = $("#piErr", m); e.textContent = t; e.hidden = !t; };
-    const suite = (items) => { if (!items.length) return err("Je n'ai trouvé aucune séance. Essaie de coller le tableau lui-même, avec ses titres de colonnes (semaines ou dates) et de lignes (domaines)."); verifierImport(items); };
+    const suite = (items) => { if (!items.length) return err("Je n'ai trouvé aucun objectif. Essaie de coller le tableau lui-même, avec ses titres de colonnes (périodes, semaines ou dates) et de lignes (domaines)."); verifierImport(items); };
     $("#piLire", m).onclick = () => {
       const z = $("#piZone", m);
       if (!z.textContent.trim()) return err("Colle d'abord ta progression dans le cadre, ou ouvre un fichier.");
@@ -1163,19 +1168,19 @@ function verifierImport(items) {
     const n = groupes.reduce((s, g) => s + g.items.filter((x) => x.ok && x.texte.trim()).length, 0);
     const sansDom = groupes.some((g) => g.items.some((x) => x.ok && !x.domaine));
     m.innerHTML = `<h2>Vérifier avant d'ajouter</h2>
-      <p class="hint">Chaque ligne devient une séance. Corrige le domaine, la séquence ou le texte si besoin, décoche ce qui n'est pas une séance.</p>
+      <p class="hint">Chaque ligne devient un objectif. Corrige le domaine, la notion ou le texte si besoin, décoche ce qui n'en est pas un.</p>
       <label>Niveau(x) <span class="hint">· année ${esc(annee)}</span><input id="piNiv" value="${esc(verifierImport.niv ?? nivDef)}" placeholder="ex. MS"></label>
       ${groupes.map((g, gi) => `<section class="pi-g">
         <div class="pi-gh"><b>${esc(g.cle || "Sans date")}</b><select data-gsem="${gi}" aria-label="Semaine">${optsSem(g.sem)}</select></div>
         ${g.items.map((x, i) => `<div class="pi-l${x.ok ? "" : " off"}">
           <input type="checkbox" data-ok="${gi}:${i}" ${x.ok ? "checked" : ""} aria-label="Garder">
           <select data-dom="${gi}:${i}" aria-label="Domaine" class="${x.domaine ? "" : "pi-manque"}">${optsDisc(x.domaine ?? "", "Domaine ?")}</select>
-          <input data-rub="${gi}:${i}" value="${esc(x.rubrique)}" placeholder="Séquence" aria-label="Séquence">
-          <input data-txt="${gi}:${i}" value="${esc(x.texte)}" aria-label="Séance" class="pi-txt">
+          <input data-rub="${gi}:${i}" value="${esc(x.rubrique)}" placeholder="Notion" aria-label="Notion">
+          <input data-txt="${gi}:${i}" value="${esc(x.texte)}" aria-label="Objectif" class="pi-txt">
         </div>`).join("")}
       </section>`).join("")}
-      ${sansDom ? `<p class="hint pi-warn">${picto("triangle-alert")} Choisis le domaine des lignes marquées « Domaine ? ».</p>` : ""}
-      <div class="actions"><button class="ghost" id="piRetour">${picto("arrow-left")} Autre source</button><button class="primary" id="piOk" ${n && !sansDom ? "" : "disabled"}>${picto("check")} Ajouter ${n} séance${n > 1 ? "s" : ""}</button></div>`;
+      ${sansDom ? `<p class="hint pi-warn">${picto("triangle-alert")} Choisis le domaine des lignes marquées « Domaine ? » <select id="piDomTous" aria-label="Domaine de toutes ces lignes">${optsDisc("", "pour toutes ces lignes…")}</select></p>` : ""}
+      <div class="actions"><button class="ghost" id="piRetour">${picto("arrow-left")} Autre source</button><button class="primary" id="piOk" ${n && !sansDom ? "" : "disabled"}>${picto("check")} Ajouter ${n} objectif${n > 1 ? "s" : ""}</button></div>`;
   };
   openModal("", (m) => {
     m.classList.add("modal-large");
@@ -1186,6 +1191,7 @@ function verifierImport(items) {
       if (d.gsem != null) groupes[+d.gsem].sem = e.target.value;
       else if (d.ok) { at(d.ok).ok = e.target.checked; draw(m); }
       else if (d.dom) { at(d.dom).domaine = e.target.value || null; draw(m); }
+      else if (e.target.id === "piDomTous" && e.target.value) { groupes.forEach((g) => g.items.forEach((x) => { if (x.ok && !x.domaine) x.domaine = e.target.value; })); draw(m); }
     };
     m.oninput = (e) => {
       const d = e.target.dataset;
@@ -1198,13 +1204,21 @@ function verifierImport(items) {
       const niveau = $("#piNiv", m).value.trim() || nivDef || "?";
       const avant = JSON.stringify(state.programmations);
       const touchees = new Map();
+      // maternelle : sous-domaine du titre du document (« … : Acquérir le langage oral »), ou celui de toutes ses notions
+      const parties = {};
+      const partieDe = (dom) => { if (dom in parties) return parties[dom]; const d = domaineMat(dom); if (!d) return (parties[dom] = undefined);
+        const t = sansAccents(items[0]?.titreDoc ?? ""), parT = d.parties.find(([nom]) => t.includes(sansAccents(nom)));
+        if (parT) return (parties[dom] = parT[0]);
+        const rubs = groupes.flatMap((g) => g.items).filter((x) => x.ok && x.domaine === dom).map((x) => sansAccents(x.rubrique.trim()));
+        const ps = new Set(rubs.map((r) => d.parties.find(([nom, , sous]) => sansAccents(nom) === r || (sous ?? []).some((ss) => sansAccents(ss) === r))?.[0]));
+        return (parties[dom] = ps.size === 1 ? [...ps][0] : undefined); };
       let n = 0;
       for (const g of groupes) {
         const [pi, wiTxt] = (g.sem || "0:").split(":"), wi = wiTxt === "" ? null : +wiTxt;
         for (const x of g.items) {
           if (!x.ok || !x.domaine || !x.texte.trim()) continue;
-          const p = programmationPour(x.domaine, niveau, annee);
-          const titreSeq = x.rubrique.trim() || "Séquence importée";
+          const p = programmationPour(x.domaine, niveau, annee, partieDe(x.domaine));
+          const titreSeq = x.rubrique.trim() || "Notion importée";
           let s = p.periodes[+pi].find((q) => sansAccents(q.titre) === sansAccents(titreSeq));
           if (!s) p.periodes[+pi].push((s = { id: uid(), titre: titreSeq, competences: [], seances: [] }));
           const t = x.texte.trim(), court = t.length > 90 ? t.slice(0, 90).replace(/\s+\S*$/, "") + "…" : t;
@@ -1215,9 +1229,9 @@ function verifierImport(items) {
       save("programmations");
       impAnnul = { avant, n };
       const L = [...touchees.values()];
-      m.innerHTML = `<h2>${picto("circle-check")} ${n} séance${n > 1 ? "s ajoutées" : " ajoutée"}</h2>
+      m.innerHTML = `<h2>${picto("circle-check")} ${n} objectif${n > 1 ? "s ajoutés" : " ajouté"}</h2>
         <p>Elles sont rangées dans ${L.length} programmation${L.length > 1 ? "s" : ""}, chacune à sa semaine :</p>
-        <div class="pi-nums">${L.map(({ p, pi }) => `<a class="btn ghost small" href="#/programmations/${p.id}/progression" data-progper="${p.id}:${pi}" data-close>${picto("calendar-days")} ${esc(p.discipline)} <span class="hint">${esc(p.niveau)}</span></a>`).join("")}</div>
+        <div class="pi-nums">${L.map(({ p, pi }) => `<a class="btn ghost small" href="#/programmations/${p.id}/progression" data-progper="${p.id}:${pi}" data-close>${picto("calendar-days")} ${esc(nomProg(p))} <span class="hint">${esc(p.niveau)}</span></a>`).join("")}</div>
         <div class="actions"><button class="ghost" id="piAnnul">${picto("undo-2")} Annuler l'import</button><button class="primary" data-close>Fermer</button></div>`;
       m.onclick = (ev) => {
         const a = ev.target.closest("[data-progper]"); if (a) { const [pid, ppi] = a.dataset.progper.split(":"); progPer[pid] = +ppi; }
@@ -1228,12 +1242,12 @@ function verifierImport(items) {
   }, () => { if ((location.hash || "#/").startsWith("#/programmations")) route(); });
 }
 // La programmation de ce domaine pour ce niveau et cette année ; créée vide si elle n'existe pas.
-function programmationPour(discipline, niveau, annee) {
+function programmationPour(discipline, niveau, annee, partie) {
   const nv = niveauxDe(niveau);
-  const meme = (q) => q.discipline === discipline && q.annee === annee
+  const meme = (q) => q.discipline === discipline && q.annee === annee && (q.partie || "") === (partie || "")
     && (sansAccents(q.niveau) === sansAccents(niveau) || (nv.length && niveauxDe(q.niveau).some((x) => nv.includes(x))));
   let p = state.programmations.find(meme);
-  if (!p) state.programmations.push((p = { id: uid(), discipline, niveau, annee, periodes: PERIODES.map(() => []) }));
+  if (!p) state.programmations.push((p = { id: uid(), discipline, niveau, annee, ...(partie ? { partie } : {}), periodes: PERIODES.map(() => []) }));
   return p;
 }
 function anneeScolaire() { const d = new Date(); const y = d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1; return `${y}-${y + 1}`; }
@@ -1253,10 +1267,16 @@ function semainesPeriode(annee, pi) {
   return { dates: true, liste, per };
 }
 const progTabs = (p, vue) => `<div class="seg prog-tabs"><a href="#/programmations/${p.id}" class="btn ${vue === "annee" ? "on" : ""}">${picto("clipboard-list")} Programmation <span class="hint">l'année</span></a><a href="#/programmations/${p.id}/progression" class="btn ${vue === "semaines" ? "on" : ""}">${picto("calendar-days")} Progression <span class="hint">semaine par semaine</span></a></div>`;
+// Nom affiché d'une programmation : en maternelle, le nom officiel du domaine, et le sous-domaine choisi (v0.115).
+const nomProg = (p) => { const d = domaineMat(p.discipline); return d ? d.nom + (p.partie ? ` : ${p.partie}` : "") : p.discipline; };
+const nbObjectifs = (p) => { const seqs = p.periodes.flat(), n = seqs.reduce((t, s) => t + s.seances.length, 0);
+  return `${seqs.length} notion${seqs.length > 1 ? "s" : ""} · ${n} objectif${n > 1 ? "s" : ""}`; };
+// Liste des disciplines d'une programmation : les domaines de maternelle sous leur nom officiel.
+const optsDiscProg = (sel) => disciplinesPour().map((d) => `<option value="${esc(d)}" ${d === sel ? "selected" : ""}>${esc(domaineMat(d)?.nom ?? d)}</option>`).join("");
 const progHead = (p) => `<div class="toolbar no-print"><a href="#/programmations" class="ghost btn">← Programmations</a>
-      <span class="grow"><strong>${esc(p.discipline)}</strong> · ${esc(p.niveau)} · ${esc(p.annee)}</span>
+      <span class="grow"><strong>${esc(nomProg(p))}</strong> · ${esc(p.niveau)} · ${esc(p.annee)}</span>
       <span class="colle"><button class="ghost" id="dupp">Dupliquer</button><button class="ghost" id="printp">${picto("printer")} Imprimer<span class="pc-seul"> ou PDF</span></button></span><button class="danger" id="delp" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}<span class="pc-seul"> Supprimer</span></button></div>
-    <h2 class="print-only prog-print-t">${esc(p.discipline)} · ${esc(p.niveau)} · ${esc(p.annee)}</h2>`;
+    <h2 class="print-only prog-print-t">${esc(nomProg(p))} · ${esc(p.niveau)} · ${esc(p.annee)}</h2>`;
 function progActionsCommunes(p, e) {
   if (e.target.id === "dupp") { dupliquerProgrammation(p); return true; }
   if (e.target.closest("#printp")) { imprimerProg(p, location.hash.includes("/progression") ? "semaines" : "annee"); return true; }
@@ -1269,21 +1289,21 @@ function progActionsCommunes(p, e) {
 function viewProg(id, sub) {
   const p = state.programmations.find((x) => x.id === id);
   if (!p) return notFound();
-  setTitle(`${p.discipline} · ${p.niveau}`);
+  setTitle(`${p.partie || p.discipline} · ${p.niveau}`);
   if (sub === "progression") return viewProgression(p);
   const cal = calendrierPour(p.annee);
   const placees = (seqs) => seqs.flatMap((s) => s.seances).filter((se) => Number.isInteger(se.semaine)).length;
   app.innerHTML = `${progHead(p)}${progTabs(p, "annee")}
-    <p class="hint no-print">Note ici les séquences de chaque période. Puis, dans l'onglet Progression, répartis-les semaine par semaine.</p>
+    <p class="hint no-print">Note ici les notions de chaque période et leurs objectifs. Puis, dans l'onglet Progression, répartis les objectifs semaine par semaine.</p>
     <div class="periods">${p.periodes.map((seqs, i) => `
       <section class="period"><h3>${PERIODES[i]}${cal?.periodes[i] ? `<span class="period-dates">${fmtCourt(cal.periodes[i].debut)} → ${fmtCourt(cal.periodes[i].fin)} · ${semainesPeriode(p.annee, i).liste.length} sem.</span>` : ""}</h3>
         ${seqs.map((s) => `<button class="seq" data-seq="${i}:${s.id}"><strong>${esc(s.titre)}</strong>
-          <span class="hint">${s.seances.length} séance(s) · ${s.competences.length} compétence(s)</span></button>`).join("")}
-        <button class="ghost small" data-addseq="${i}">+ Séquence</button>
+          ${s.seances.length ? `<ul class="seq-obj">${s.seances.map((se) => `<li>${esc(se.titre)}</li>`).join("")}</ul>` : `<span class="hint">Pas encore d'objectif</span>`}</button>`).join("")}
+        <button class="ghost small" data-addseq="${i}">+ Notion</button>
         ${seqs.length ? `<a class="link small no-print" href="#/programmations/${p.id}/progression" data-per="${i}">${picto("calendar-days")} Répartir en semaines${placees(seqs) ? ` · ${placees(seqs)}/${seqs.flatMap((s) => s.seances).length} placée(s)` : ""}</a>` : ""}</section>`).join("")}</div>`;
   app.onclick = (e) => {
     const a = e.target.closest("[data-addseq]");
-    if (a) { const s = { id: uid(), titre: "Nouvelle séquence", competences: [], seances: [] }; p.periodes[+a.dataset.addseq].push(s); save("programmations"); return editSeq(p, +a.dataset.addseq, s); }
+    if (a) { const s = { id: uid(), titre: "Nouvelle notion", competences: [], seances: [] }; p.periodes[+a.dataset.addseq].push(s); save("programmations"); return editSeq(p, +a.dataset.addseq, s); }
     const q = e.target.closest("[data-seq]");
     if (q) { const [i, sid] = q.dataset.seq.split(":"); return editSeq(p, +i, p.periodes[i].find((s) => s.id === sid)); }
     const per = e.target.closest("[data-per]");
@@ -1298,17 +1318,17 @@ function imprimerProg(p, quoi) {
   ouvrirImpression({
     kind: "prog", titre: "Imprimer la programmation", force: { quoi },
     defauts: { vue: "colonnes", periodes: ["0", "1", "2", "3", "4"], dates: true, seances: true, competences: false, notes: true, vides: true },
-    nom: (c) => `${c.quoi === "semaines" ? "Progression" : "Programmation"} ${p.discipline} ${p.niveau} ${p.annee}`,
+    nom: (c) => `${c.quoi === "semaines" ? "Progression" : "Programmation"} ${p.partie || p.discipline} ${p.niveau} ${p.annee}`,
     champs: [
       { t: "seg", k: "quoi", label: "Quoi ?", options: [["annee", picto("clipboard-list") + " Programmation de l'année"], ["semaines", picto("calendar-days") + " Progression semaine par semaine"]] },
-      { t: "texte", k: "titre", label: "Titre", placeholder: `${p.discipline} · ${p.niveau}` },
+      { t: "texte", k: "titre", label: "Titre", placeholder: `${nomProg(p)} · ${p.niveau}` },
       { t: "texte", k: "sous", label: "Sous-titre", placeholder: `ex. ${p.annee} · Mme Martin` },
       { t: "cases", k: "periodes", label: "Périodes", options: PERIODES.map((n, i) => [String(i), n.replace("Période ", "P")]) },
       { t: "seg", k: "vue", label: "Présentation", si: (c) => c.quoi !== "semaines", options: [["colonnes", picto("columns-3") + " Périodes en colonnes"], ["lignes", picto("rows-3") + " Périodes en lignes"]] },
-      { t: "bascules", label: "Afficher", items: [["dates", cal ? "Dates" : "Numéros de semaine"], ["seances", "Titres des séances", (c) => c.quoi !== "semaines"], ["competences", "Compétences", (c) => c.quoi !== "semaines"], ["notes", "Notes de semaine", (c) => c.quoi === "semaines"], ["vides", "Périodes sans séquence"]] },
+      { t: "bascules", label: "Afficher", items: [["dates", cal ? "Dates" : "Numéros de semaine"], ["seances", "Objectifs", (c) => c.quoi !== "semaines"], ["competences", "Compétences", (c) => c.quoi !== "semaines"], ["notes", "Notes de semaine", (c) => c.quoi === "semaines"], ["vides", "Périodes vides"]] },
     ],
     feuille: (c) => {
-      const tete = `<h1>${esc(c.titre || `${p.discipline} · ${p.niveau}`)}</h1><p>${esc(c.sous || `${c.quoi === "semaines" ? "Progression" : "Programmation"} · ${p.annee}`)}</p>`;
+      const tete = `<h1>${esc(c.titre || `${nomProg(p)} · ${p.niveau}`)}</h1><p>${esc(c.sous || `${c.quoi === "semaines" ? "Progression" : "Programmation"} · ${p.annee}`)}</p>`;
       const pers = (c.periodes ?? []).map(Number).sort().filter((i) => c.vides || p.periodes[i]?.length);
       if (!pers.length) return { tete, blocs: [`<p class="hint">Aucune période à imprimer.</p>`] };
       return { classe: "ep-prog", tete, blocs: c.quoi === "semaines" ? pers.map((i) => progSemainesImprimable(p, i, c)) : progAnneeImprimable(p, pers, c) };
@@ -1318,8 +1338,8 @@ function imprimerProg(p, quoi) {
 function progAnneeImprimable(p, pers, c) {
   const cal = calendrierPour(p.annee);
   const enTete = (i) => `<h2>${PERIODES[i]}${c.dates && cal?.periodes[i] ? `<small>${fmtCourt(cal.periodes[i].debut)} → ${fmtCourt(cal.periodes[i].fin)} · ${semainesPeriode(p.annee, i).liste.length} sem.</small>` : ""}</h2>`;
-  const seq = (s, k) => `<div class="ep-seq" style="--c:${SEQ_COUL[k % SEQ_COUL.length]}"><b>${esc(s.titre)}</b>${s.seances.length ? ` <span class="ep-t">${s.seances.length} séance${s.seances.length > 1 ? "s" : ""}</span>` : ""}
-    ${c.seances && s.seances.length ? `<ol>${s.seances.map((se, j) => `<li>${esc(se.titre || `Séance ${j + 1}`)}</li>`).join("")}</ol>` : ""}
+  const seq = (s, k) => `<div class="ep-seq" style="--c:${SEQ_COUL[k % SEQ_COUL.length]}"><b>${esc(s.titre)}</b>${!c.seances && s.seances.length ? ` <span class="ep-t">${s.seances.length} objectif${s.seances.length > 1 ? "s" : ""}</span>` : ""}
+    ${c.seances && s.seances.length ? `<ul>${s.seances.map((se, j) => `<li>${esc(se.titre || `Objectif ${j + 1}`)}</li>`).join("")}</ul>` : ""}
     ${c.competences && s.competences.length ? `<ul class="ep-comp">${s.competences.map((id) => `<li>${esc(compById[id]?.texte ?? id)}</li>`).join("")}</ul>` : ""}</div>`;
   const contenu = (i) => p.periodes[i].map(seq).join("") || `<p class="ep-vide">Rien de prévu.</p>`;
   if (c.vue === "lignes") return pers.map((i) => `<section class="ep-ligne ep-p${i}">${enTete(i)}<div class="ep-seqs">${contenu(i)}</div></section>`);
@@ -1331,11 +1351,11 @@ function progSemainesImprimable(p, i, c) {
   const items = seqs.flatMap((s, k) => s.seances.map((se, j) => ({ s, k, se, j })));
   const sem = (wi) => items.filter(({ se }) => Number.isInteger(se.semaine) && Math.min(se.semaine, W - 1) === wi);
   const reste = items.filter(({ se }) => !Number.isInteger(se.semaine));
-  const puce = ({ s, k, se, j }) => `<span class="ep-puce" style="--c:${SEQ_COUL[k % SEQ_COUL.length]}"><b>${esc(s.titre)}</b> · ${esc(se.titre || `Séance ${j + 1}`)}</span>`;
+  const puce = ({ s, k, se, j }) => `<span class="ep-puce" style="--c:${SEQ_COUL[k % SEQ_COUL.length]}"><b>${esc(s.titre)}</b> · ${esc(se.titre || `Objectif ${j + 1}`)}</span>`;
   return `<section class="ep-sem ep-p${i}"><h2>${PERIODES[i]}${c.dates && per ? `<small>${fmtCourt(per.debut)} → ${fmtCourt(per.fin)} · ${W} semaines</small>` : ""}</h2>
     ${seqs.length ? `<table><tbody>${liste.map((w, wi) => `<tr><th>S${wi + 1}${c.dates && dates ? `<small>${fmtCourt(w.du)} → ${fmtCourt(w.au)}</small>` : ""}${w.off?.length ? `<small class="ep-off">${w.off.map((f) => esc(f.nom)).join(", ")}</small>` : ""}</th>
       <td>${sem(wi).map(puce).join("") || `<span class="ep-vide">—</span>`}${c.notes && p.semNotes?.[`${i}:${wi}`]?.trim() ? `<div class="ep-note">${esc(p.semNotes[`${i}:${wi}`])}</div>` : ""}</td></tr>`).join("")}</tbody></table>
-    ${reste.length ? `<p class="ep-reste"><b>À répartir :</b> ${reste.map(puce).join("")}</p>` : ""}` : `<p class="ep-vide">Aucune séquence prévue.</p>`}</section>`;
+    ${reste.length ? `<p class="ep-reste"><b>À répartir :</b> ${reste.map(puce).join("")}</p>` : ""}` : `<p class="ep-vide">Rien de prévu.</p>`}</section>`;
 }
 
 // ---------- PROGRESSION : la programmation répartie semaine par semaine ----------
@@ -1360,7 +1380,8 @@ function viewProgression(p) {
   toutes.forEach(({ se }) => { if (Number.isInteger(se.semaine) && se.semaine >= W) se.semaine = W - 1; });
   const aRepartir = toutes.filter(({ se }) => !Number.isInteger(se.semaine));
   const sel = (x) => (progSel?.se === x || progSel?.seq === x ? " sel" : "");
-  const chip = ({ s, se, k }) => `<span class="pchip${sel(se.id)}" data-se="${se.id}" style="--c:${couleur(s)}"><button class="pchip-t" data-pick="${se.id}" title="Choisir pour la placer"><b>${esc(s.titre)}</b> · ${esc(se.titre || `Séance ${k + 1}`)}</button><button class="pchip-x no-print" data-open="${se.id}" title="Modifier">✎</button></span>`;
+  // dans « À répartir », l'objectif est déjà rangé sous sa notion : son nom n'est pas répété
+  const chip = ({ s, se, k }, sousNotion) => `<span class="pchip${sel(se.id)}" data-se="${se.id}" style="--c:${couleur(s)}"><button class="pchip-t" data-pick="${se.id}" title="Choisir pour la placer">${sousNotion ? "" : `<b>${esc(s.titre)}</b> · `}${esc(se.titre || `Objectif ${k + 1}`)}</button><button class="pchip-x no-print" data-open="${se.id}" title="Modifier">✎</button></span>`;
   const zoneManque = CALENDRIERS[p.annee] && !state.reglages.zone;
   const nomSem = (w) => (dates ? `${fmtCourt(w.du)} → ${fmtCourt(w.au)}` : "");
   app.innerHTML = `${progHead(p)}${progTabs(p, "semaines")}
@@ -1368,23 +1389,23 @@ function viewProgression(p) {
       : !dates ? `<p class="hint">Le calendrier ${esc(p.annee)} n'est pas dans l'application : 7 semaines par période, sans dates.</p>` : ""}
     <div class="seg prog-pers no-print">${PERIODES.map((n, i) => `<button data-p="${i}" class="${i === pi ? "on" : ""}">${n.replace("Période ", "P")}<span class="hint"> ${semainesPeriode(p.annee, i).liste.length} sem.</span></button>`).join("")}</div>
     <h2 class="prog-titre">${PERIODES[pi]}${per ? ` <span class="hint">${fmtCourt(per.debut)} → ${fmtCourt(per.fin)} · ${W} semaines · zone ${esc(state.reglages.zone)}</span>` : ""}</h2>
-    ${!seqs.length ? `<div class="empty"><span>${ico("programmations")}</span><p>Aucune séquence prévue en ${PERIODES[pi].toLowerCase()} dans la programmation.</p><span class="colle"><a class="primary btn" href="#/programmations/${p.id}">Compléter la programmation</a><button id="impProg">${picto("upload")} Importer ma progression</button></span></div>` : `
+    ${!seqs.length ? `<div class="empty"><span>${ico("programmations")}</span><p>Rien de prévu en ${PERIODES[pi].toLowerCase()} dans la programmation.</p><span class="colle"><a class="primary btn" href="#/programmations/${p.id}">Compléter la programmation</a><button id="impProg">${picto("upload")} Importer ma progression</button></span></div>` : `
     <div class="prog-grid">
       <aside class="prog-tray no-print" data-drop="tray">
-        <h3>À répartir <span class="hint">${aRepartir.length} séance(s)</span></h3>
-        <p class="hint">${progSel ? "Touche maintenant une semaine pour l'y placer." : "Glisse une séance sur une semaine (au doigt : appui long), ou touche-la puis touche la semaine. Touche une séquence pour ajouter une séance dans une semaine."}</p>
-        ${progAnnul?.pid === p.id && progAnnul.pi === pi ? `<div class="pa-annul"><span>${picto("circle-check")} ${progAnnul.n} séance${progAnnul.n > 1 ? "s réparties" : " répartie"}.</span><button class="link" id="paAnnul">${picto("undo-2")} Annuler</button></div>` : ""}
+        <h3>À répartir <span class="hint">${aRepartir.length} objectif${aRepartir.length > 1 ? "s" : ""}</span></h3>
+        <p class="hint">${progSel ? "Touche maintenant une semaine pour l'y placer." : "Glisse un objectif sur une semaine (au doigt : appui long), ou touche-le puis touche la semaine. Touche une notion pour lui ajouter un objectif dans une semaine."}</p>
+        ${progAnnul?.pid === p.id && progAnnul.pi === pi ? `<div class="pa-annul"><span>${picto("circle-check")} ${progAnnul.n} objectif${progAnnul.n > 1 ? "s répartis" : " réparti"}.</span><button class="link" id="paAnnul">${picto("undo-2")} Annuler</button></div>` : ""}
         <div class="colle v pa-boutons"><button class="small primary" id="auto" ${toutes.length ? "" : "disabled"}>${picto("sparkles")} Répartir automatiquement</button><button class="ghost small" id="vider">Tout remettre à répartir</button></div>
         ${seqs.map((s) => { const rest = aRepartir.filter((x) => x.s === s);
-          return `<div class="tray-seq" style="--c:${couleur(s)}"><button class="tray-seq-t${sel(s.id)}" data-pickseq="${s.id}" data-seqdrag="${s.id}" title="Choisir la séquence, puis touche une semaine pour y ajouter une séance">${esc(s.titre)} <span class="hint">${s.seances.length - rest.length}/${s.seances.length} placée(s)</span></button>
-            <div class="chips">${rest.map(chip).join("") || `<span class="hint">${s.seances.length ? "Tout est placé ✓" : "Pas encore de séance."}</span>`}</div></div>`; }).join("")}
+          return `<div class="tray-seq" style="--c:${couleur(s)}"><button class="tray-seq-t${sel(s.id)}" data-pickseq="${s.id}" data-seqdrag="${s.id}" title="Choisir la notion, puis touche une semaine pour y ajouter un objectif">${esc(s.titre)} <span class="hint">${s.seances.length - rest.length}/${s.seances.length} placée(s)</span></button>
+            <div class="chips">${rest.map((x) => chip(x, true)).join("") || `<span class="hint">${s.seances.length ? "Tout est placé" : "Pas encore d'objectif."}</span>`}</div></div>`; }).join("")}
       </aside>
       <ol class="prog-weeks">${semaines.map((w, wi) => {
         const ici = toutes.filter(({ se }) => se.semaine === wi);
         const cap = cours?.trouve ? cours.semaines[wi].cap : null, trop = cap != null && ici.length > cap;
         const enCours = dates && today >= w.lundi && today <= addDays(w.lundi, 6);
         return `<li class="pweek${enCours ? " now" : ""}${progSel ? " cible" : ""}" data-drop="${wi}">
-          <div class="pweek-h"><b>Semaine ${wi + 1}</b> <span class="hint">${nomSem(w)}${cap != null ? ` · ${cap} cours` : ""}</span>${trop ? `<span class="badge-trop" title="Plus de séances que de cours ${esc(deMatiere(p.discipline))} cette semaine dans ton emploi du temps">${ici.length} séances pour ${cap} cours</span>` : ""}
+          <div class="pweek-h"><b>Semaine ${wi + 1}</b> <span class="hint">${nomSem(w)}${cap != null ? ` · ${cap} cours` : ""}</span>${trop ? `<span class="badge-trop" title="Plus d'objectifs que de cours ${esc(deMatiere(p.discipline))} cette semaine dans ton emploi du temps">${ici.length} objectifs pour ${cap} cours</span>` : ""}
             ${w.off?.length ? `<span class="badge-off">${w.off.map((f) => `${esc(f.nom)} ${fmtCourt(f.date)}`).join(" · ")}</span>` : ""}
             <span class="grow"></span>${dates ? `<a class="link small no-print" href="#/journal/${w.du}">${picto("notebook-pen")} Cahier journal</a>` : ""}</div>
           <div class="chips">${ici.map(chip).join("") || `<span class="hint">Rien de prévu.</span>`}</div>
@@ -1397,7 +1418,7 @@ function viewProgression(p) {
   const placer = (cible) => {
     if (!progSel) return;
     if (progSel.se) { const x = trouve(progSel.se); if (x) { delete x.se.auto; if (cible === "tray") delete x.se.semaine; else x.se.semaine = +cible; } progSel = null; }
-    else if (progSel.seq && cible !== "tray") { const s = seqs.find((x) => x.id === progSel.seq); if (s) s.seances.push({ id: uid(), titre: `Séance ${s.seances.length + 1}`, objectif: "", semaine: +cible }); }
+    else if (progSel.seq && cible !== "tray") { const s = seqs.find((x) => x.id === progSel.seq); if (s) s.seances.push({ id: uid(), titre: `Objectif ${s.seances.length + 1}`, objectif: "", semaine: +cible }); }
     progAnnul = null; persist(); redraw();
   };
   app.onclick = (e) => {
@@ -1414,7 +1435,7 @@ function viewProgression(p) {
       for (const [id, sem, auto] of progAnnul.avant) { const x = trouve(id); if (!x) continue; if (sem == null) delete x.se.semaine; else x.se.semaine = sem; if (auto) x.se.auto = true; else delete x.se.auto; }
       progAnnul = null; persist(); return redraw();
     }
-    if (t.id === "vider" && confirm("Remettre toutes les séances de la période à répartir ?")) { toutes.forEach(({ se }) => { delete se.semaine; delete se.auto; }); progAnnul = null; persist(); return redraw(); }
+    if (t.id === "vider" && confirm("Remettre tous les objectifs de la période à répartir ?")) { toutes.forEach(({ se }) => { delete se.semaine; delete se.auto; }); progAnnul = null; persist(); return redraw(); }
     if (progSel && !t.closest("a, textarea, button")) { const d = t.closest("[data-drop]"); if (d) placer(d.dataset.drop); }
   };
   app.oninput = (e) => {
@@ -1491,7 +1512,7 @@ function repartirAuto(p, pi) {
   };
   const semaineDe = (id) => (fixes.has(id) ? fixes.get(id) : r.place[id]);
   const chip = ({ s, se, k }) => { const v = fixes.has(se.id);
-    return `<button type="button" class="pa-chip${v ? " verrou" : ""}" data-id="${se.id}" aria-pressed="${v}" style="--c:${couleur(s)}" title="${v ? "Verrouillée : touche pour la libérer" : "Touche pour la verrouiller à cette semaine"}"><i class="ae-cad">${picto("lock")}</i><b>${esc(s.titre)}</b> · ${esc(se.titre || `Séance ${k + 1}`)}</button>`; };
+    return `<button type="button" class="pa-chip${v ? " verrou" : ""}" data-id="${se.id}" aria-pressed="${v}" style="--c:${couleur(s)}" title="${v ? "Verrouillée : touche pour la libérer" : "Touche pour la verrouiller à cette semaine"}"><i class="ae-cad">${picto("lock")}</i><b>${esc(s.titre)}</b> · ${esc(se.titre || `Objectif ${k + 1}`)}</button>`; };
   const intro = () => {
     const nom = esc(p.discipline);
     if (!cours.trouve) return `Aucun cours ${deMatiere(nom)}${niveauxDe(p.niveau).length ? ` en ${esc(niveauxDe(p.niveau).join(", "))}` : ""} dans ton emploi du temps : indique combien tu en fais par semaine.`;
@@ -1507,17 +1528,17 @@ function repartirAuto(p, pi) {
   const coteHTML = () => {
     const sansPlace = toutes.filter(({ se }) => r.reste.includes(se.id));
     const etat = !sansPlace.length
-      ? `<p class="ae-etat ok">${picto("circle-check")} Tout rentre : ${toutes.length} séance${toutes.length > 1 ? "s" : ""} sur ${W} semaines.</p>`
-      : `<div class="ae-etat">${picto("info")}<div><b>${sansPlace.length} séance${sansPlace.length > 1 ? "s" : ""} sans place</b> : ${r.capTotale} cours dans la période pour ${toutes.length} séances. ${sansPlace.length > 1 ? "Elles restent" : "Elle reste"} à répartir.</div></div>`;
+      ? `<p class="ae-etat ok">${picto("circle-check")} Tout rentre : ${toutes.length} objectif${toutes.length > 1 ? "s" : ""} sur ${W} semaines.</p>`
+      : `<div class="ae-etat">${picto("info")}<div><b>${sansPlace.length} objectif${sansPlace.length > 1 ? "s" : ""} sans place</b> : ${r.capTotale} cours dans la période pour ${toutes.length} objectifs. ${sansPlace.length > 1 ? "Ils restent" : "Il reste"} à répartir.</div></div>`;
     const suggs = [];
-    if (sansPlace.length && opt.marge) suggs.push(["marge", "Utiliser aussi la dernière semaine", "La semaine gardée libre reçoit des séances."]);
-    if (sansPlace.length && opt.rythme === "suite") suggs.push(["etaler", "Étaler sur la période", "Les séances sont espacées régulièrement."]);
+    if (sansPlace.length && opt.marge) suggs.push(["marge", "Utiliser aussi la dernière semaine", "La semaine gardée libre reçoit des objectifs."]);
+    if (sansPlace.length && opt.rythme === "suite") suggs.push(["etaler", "Étaler sur la période", "Les objectifs sont espacés régulièrement."]);
     const nbV = fixes.size;
     return `${etat}
       ${suggs.length ? `<div class="ae-suggs">${suggs.map(([k, t, e]) => `<button type="button" class="ae-sugg" data-sugg="${k}">${picto("lightbulb")}<span><b>${t}</b><small>${e}</small></span>${picto("check")}</button>`).join("")}</div>` : ""}
       ${sansPlace.length ? `<div class="pa-chips pa-reste">${sansPlace.map(chip).join("")}</div>` : ""}
-      <p class="hint ae-astuce">${picto("lock")} ${nbV ? `${nbV} séance${nbV > 1 ? "s" : ""} verrouillée${nbV > 1 ? "s" : ""} : ${nbV > 1 ? "elles restent" : "elle reste"} dans ${nbV > 1 ? "leur" : "sa"} semaine. <button type="button" class="link" id="paLibre">Tout libérer</button>` : "Une séance est bien placée ? Touche-la pour la verrouiller : le reste se répartit autour."}</p>
-      <p class="hint">Chaque séquence reste d'un bloc, dans l'ordre de ta programmation.</p>`;
+      <p class="hint ae-astuce">${picto("lock")} ${nbV ? `${nbV} objectif${nbV > 1 ? "s" : ""} verrouillé${nbV > 1 ? "s" : ""} : ${nbV > 1 ? "ils restent" : "il reste"} dans ${nbV > 1 ? "leur" : "sa"} semaine. <button type="button" class="link" id="paLibre">Tout libérer</button>` : "Un objectif est bien placé ? Touche-le pour le verrouiller : le reste se répartit autour."}</p>
+      <p class="hint">Les objectifs d'une notion restent ensemble, dans l'ordre de ta programmation.</p>`;
   };
   openModal(`<h2>${picto("sparkles")} Répartir la ${PERIODES[pi].toLowerCase()} · ${esc(p.discipline)}</h2>
     <p class="hint" id="paIntro"></p>
@@ -1578,29 +1599,29 @@ function editSeq(p, pi, s, retour = () => viewProg(p.id)) {
   const semOpts = (v) => `<option value="">À répartir</option>` + Array.from({ length: W }, (_, w) => `<option value="${w}" ${v === w ? "selected" : ""}>Semaine ${w + 1}</option>`).join("");
   const draw = (m) => {
     m.innerHTML = `
-      <h2>Séquence · ${PERIODES[pi]}</h2>
-      <label>Titre<input id="st" value="${esc(s.titre)}"></label>
+      <h2>Notion · ${PERIODES[pi]}</h2>
+      <label>Notion<input id="st" value="${esc(s.titre)}" placeholder="ex. Étudier les rimes"></label>
       <label>Compétences visées</label>
       <div class="chips">${compChips(s.competences, true)}</div>
       ${s.competences.length ? "" : suggHTML(suggestionsPour(ctxSeq()))}
       <button class="ghost small" id="addc">+ Insérer depuis les programmes</button>
-      <h3>Séances</h3>
+      <h3>Objectifs</h3>
       <ol class="seances">${s.seances.map((se, k) => `
-        <li><div class="row"><input data-se="${k}" data-f="titre" value="${esc(se.titre)}" placeholder="Titre de la séance">
+        <li><div class="row"><input data-se="${k}" data-f="titre" value="${esc(se.titre)}" placeholder="Objectif">
           <select data-sem="${k}" title="Semaine dans la progression" style="width:auto">${semOpts(se.semaine)}</select>
           <button class="ghost small" data-up="${k}" ${k === 0 ? "disabled" : ""} aria-label="Monter">↑</button>
           <button class="ghost small" data-fiche="${k}" title="Créer la fiche de préparation">${se.ficheId ? "Ouvrir la fiche" : "Créer la fiche"}</button>
           <button class="ghost small" data-rmse="${k}" aria-label="Supprimer">×</button></div>
-          <input data-se="${k}" data-f="objectif" value="${esc(se.objectif)}" placeholder="Objectif de la séance"></li>`).join("")}</ol>
-      <button class="ghost small" id="addse">+ Séance</button>
-      <div class="actions"><button class="danger" id="dels">Supprimer la séquence</button><button class="primary" data-close>Fermer</button></div>`;
+          <input data-se="${k}" data-f="objectif" value="${esc(se.objectif)}" placeholder="Précisions (facultatif)"></li>`).join("")}</ol>
+      <button class="ghost small" id="addse">+ Objectif</button>
+      <div class="actions"><button class="danger" id="dels">Supprimer la notion</button><button class="primary" data-close>Fermer</button></div>`;
   };
   const persist = () => { save("programmations"); };
   // suite logique : séquences précédentes de la programmation d'abord, puis le reste
   const ctxSeq = () => { const avant = p.periodes.flat(); const k = avant.indexOf(s);
     const prec = avant.slice(0, k < 0 ? avant.length : k).reverse().flatMap((x) => [...(x.competences ?? [])].reverse());
     return { discipline: p.discipline, niveaux: niveauxDe(p.niveau), annee: p.annee, exclus: s.competences,
-      texte: [s.titre === "Nouvelle séquence" ? "" : s.titre, ...s.seances.map((se) => `${se.titre} ${se.objectif ?? ""}`)].join(" "),
+      texte: [/^Nouvelle (séquence|notion)$/.test(s.titre) ? "" : s.titre, ...s.seances.map((se) => `${se.titre} ${se.objectif ?? ""}`)].join(" "),
       recents: [...new Set([...prec, ...competencesRecentes()])] }; };
   openModal("", (m) => {
     draw(m);
@@ -1619,18 +1640,18 @@ function editSeq(p, pi, s, retour = () => viewProg(p.id)) {
       if (t.id === "addc" || t.dataset.suggtout !== undefined) { const x = ctxSeq(); return pickCompetences(s.competences, (ids) => { s.competences = ids; persist(); editSeq(p, pi, s, retour); }, { ...x, suggeres: suggestionsPour(x, 6) }); }
       if (t.dataset.sugg) { s.competences = [...s.competences, t.dataset.sugg]; persist(); return draw(m); }
       if (t.dataset.rmcomp) { s.competences = s.competences.filter((x) => x !== t.dataset.rmcomp); persist(); return draw(m); }
-      if (t.id === "addse") { s.seances.push({ id: uid(), titre: `Séance ${s.seances.length + 1}`, objectif: "" }); persist(); return draw(m); }
+      if (t.id === "addse") { s.seances.push({ id: uid(), titre: "", objectif: "" }); persist(); return draw(m); }
       if (t.dataset.rmse) { s.seances.splice(+t.dataset.rmse, 1); persist(); return draw(m); }
       if (t.dataset.up) { const k = +t.dataset.up; [s.seances[k - 1], s.seances[k]] = [s.seances[k], s.seances[k - 1]]; persist(); return draw(m); }
       if (t.dataset.fiche) {
         const se = s.seances[+t.dataset.fiche];
         if (!se.ficheId || !state.fiches.some((f) => f.id === se.ficheId)) {
-          const f = newFiche({ titre: `${s.titre} – ${se.titre}`, discipline: p.discipline, niveau: p.niveau, objectif: se.objectif, competences: [...s.competences] });
+          const f = newFiche({ titre: `${s.titre} – ${se.titre}`, discipline: p.discipline, niveau: p.niveau, objectif: se.objectif || se.titre, competences: [...s.competences] });
           se.ficheId = f.id; persist();
         }
         closeModal(true); location.hash = `#/fiches/${se.ficheId}`; return;
       }
-      if (t.id === "dels" && confirm("Supprimer cette séquence ?")) { p.periodes[pi] = p.periodes[pi].filter((x) => x !== s); persist(); closeModal(); }
+      if (t.id === "dels" && confirm("Supprimer cette notion et ses objectifs ?")) { p.periodes[pi] = p.periodes[pi].filter((x) => x !== s); persist(); closeModal(); }
     };
   }, retour);
 }
@@ -4189,7 +4210,7 @@ function dupliquerProgrammation(p) {
   openModal(`<h2>Dupliquer la programmation</h2><form id="f">
     <label>Année scolaire<input name="annee" value="${isNaN(y) ? anneeScolaire() : `${y + 1}-${y + 2}`}" required></label>
     <label>Niveau(x)<input name="niveau" value="${esc(p.niveau)}" required></label>
-    <p class="hint">Les séquences, séances et compétences sont copiées. Les liens vers les fiches et la répartition en semaines ne le sont pas.</p>
+    <p class="hint">Les notions, objectifs et compétences sont copiés. Les liens vers les fiches et la répartition en semaines ne le sont pas.</p>
     <div class="actions"><button type="button" data-close class="ghost">Annuler</button><button class="primary">Dupliquer</button></div></form>`, (m) => {
     $("#f", m).onsubmit = (e) => {
       e.preventDefault(); const d = formData(e.target);
