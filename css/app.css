@@ -2392,3 +2392,36 @@ button.aide-q:active{transform:none}
 .rf-marque.proche{background:var(--primary-soft);color:var(--primary-fort)}
 .rf-scrub-bulle{position:absolute;z-index:1;right:40px;top:0;max-width:min(70vw,420px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px;font-weight:800;padding:7px 14px;border-radius:99px;background:var(--ink);color:var(--bg);box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:opacity var(--mv-rapide)}
 .rf-scrub.glisse .rf-scrub-bulle:not(:empty){opacity:1}
+/* Liste des emplois du temps (v0.125) : menu déroulant ou cartes */
+.edt-sel-btn,.edt-sel-lib{font-weight:800;max-width:min(560px,72vw);min-width:0}
+.edt-sel-nom{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.edt-sel-lib{cursor:default}
+.edt-pop{position:absolute;z-index:9500;background:var(--panel);border-radius:16px;box-shadow:0 14px 40px #3b335533;padding:6px;width:min(480px,calc(100vw - 16px));max-height:min(70vh,560px);overflow:auto;animation:edt-pop .18s ease-out}
+.edt-pop-actions{width:auto;min-width:220px}
+@keyframes edt-pop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+html.anim-reduites .edt-pop{animation:none}
+.edt-it{display:flex;align-items:center;gap:4px;border-radius:12px}
+.edt-it.on{background:color-mix(in srgb,var(--primary) 10%,transparent)}
+.edt-it.var{margin-left:26px}
+.edt-it-choix{flex:1;min-width:0;display:flex;align-items:center;gap:10px;justify-content:flex-start;text-align:left;padding:8px 8px;min-height:0;border-radius:12px;font-weight:700}
+.edt-it-ico{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:color-mix(in srgb,var(--primary) 10%,transparent);color:var(--primary);flex:none}
+.edt-it-n{flex:1;min-width:0;display:flex;flex-direction:column}
+.edt-it-n b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.edt-it-n span{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.edt-it-plus{flex:none;width:36px;min-height:36px!important;padding:0!important}
+.edt-pop-sep{height:1px;background:var(--line);margin:5px 4px}
+.edt-pop-pied{display:flex;padding:4px}.edt-pop-pied>*{flex:1 1 0;min-width:0}
+.edt-pop-act{display:flex;width:100%;justify-content:flex-start;min-height:40px;padding:8px 12px;border-radius:10px;font-weight:700}
+.edt-pop-act:hover,.edt-it-choix:hover{background:color-mix(in srgb,var(--primary) 7%,transparent)}
+.edt-cartes{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:6px}
+.edt-carte{background:var(--panel);border-radius:18px;box-shadow:var(--shadow);padding:10px;display:flex;flex-direction:column;gap:4px}
+.edt-carte.on{outline:3px solid var(--primary)}
+.edt-carte-voir{padding:0;min-height:0;display:block;border-radius:12px;overflow:hidden;background:var(--bg)}
+.edt-apercu{display:block;width:100%;height:110px;padding:6px;box-sizing:border-box}
+.edt-apercu.vide{display:grid;place-items:center;color:var(--muted)}
+.edt-carte-t{display:flex;align-items:center;gap:6px}
+.edt-carte-nom{flex:1;min-width:0;justify-content:flex-start;text-align:left;padding:4px 2px;min-height:0;font-weight:800;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.edt-carte-s{font-size:13px;color:var(--muted);padding:0 2px}
+.edt-carte.var{background:color-mix(in srgb,var(--panel) 92%,var(--primary))}
+@media (max-width:600px){.edt-cartes{grid-template-columns:1fr 1fr;gap:10px}.edt-apercu{height:80px}.edt-carte-nom{font-size:14.5px}}
+.edt-carte-s .edt-encours{margin:0 6px 0 0}
