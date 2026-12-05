@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; frame-src 'self' blob:; worker-src 'self' blob:; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Éditer un document</title>
+<!-- Mes documents > Éditer. Outils repris de BagaPDF (même autrice), voir tools/sync-bagapdf.py.
+     Page ouverte dans un cadre par js/editer.js : styles, variables globales et routage (#outil) isolés de l'app.
+     Tout se passe dans le navigateur : aucun fichier n'est envoyé. -->
+<link rel="stylesheet" href="../css/polices.css">
+<link rel="stylesheet" href="vendor/polices/polices.css">
+<link rel="stylesheet" href="editer.css">
+</head>
+<body>
+<div id="app"><main class="band"><div class="wrap"><p class="msg">Chargement des outils…</p></div></main></div>
+<div id="dlg"></div>
+<script type="module" src="demarrage.js"></script>
+</body>
+</html>

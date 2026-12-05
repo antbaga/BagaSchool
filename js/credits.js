@@ -21,6 +21,8 @@ const IMAGES = [
   ["Illustrations des cartes d'anglais", "Créées pour BagaSchool (aucune image source)."],
   ["Petites icônes des boutons", `${lien("https://lucide.dev", "Lucide")}, licence ISC.`],
   ["Polices d'écriture", "Nunito, Andika, Atkinson Hyperlegible, Comic Neue, Fredoka, Lato, Lexend, Marelle (Ministère de l’Éducation nationale, L. Bourcellier, J. Fabreguettes, R. Wagner), Playwrite France Traditionnelle, Quicksand : SIL Open Font License 1.1."],
+  ["Polices des outils Éditer", "Caveat, Dancing Script, Anton : SIL Open Font License 1.1. Homemade Apple : licence Apache 2.0. DejaVu (PDF créés depuis un livre, du Markdown ou du HTML) : licence Bitstream Vera, libre."],
+  ["Icônes des outils Éditer", "Dessinées pour BagaPDF par l’autrice de BagaSchool."],
 ];
 
 // Programmes et données citées par les outils.
@@ -38,6 +40,17 @@ const LOGICIELS = [
   ["QR Code Generator, Kazuhiko Arase (afficher un QR code)", "MIT"],
   ["html-to-image (images des fiches)", "MIT"],
   ["supabase-js (compte)", "MIT"],
+  // Mes documents > Éditer (editer/, outils repris de BagaPDF) : licences complètes dans editer/vendor/licences.
+  ["pdf-lib, version Cantoo (outils Éditer : PDF)", "MIT"],
+  ["JSZip (outils Éditer : fichiers .zip)", "MIT"],
+  ["SheetJS Community Edition (outils Éditer : tableaux)", "Apache 2.0"],
+  ["docx (outils Éditer : PDF en Word)", "MIT"],
+  ["PptxGenJS (outils Éditer : PDF en PowerPoint)", "MIT"],
+  ["fontkit, version Cantoo (outils Éditer : polices des PDF)", "MIT"],
+  ["marked (outils Éditer : Markdown)", "MIT"],
+  ["gifenc (outils Éditer : GIF animés)", "MIT"],
+  ["SVGO (outils Éditer : optimiser un SVG)", "MIT"],
+  ["MediaPipe Tasks Vision, Google, et ses modèles BlazeFace et Selfie segmenter (outils Éditer : flouter les visages, détourer)", "Apache 2.0"],
 ];
 
 function lignesPhotos() {
