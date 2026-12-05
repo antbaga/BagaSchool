@@ -59,9 +59,10 @@ import { lancerVisite } from "./visite.js";
 import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.js";
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewEditer } from "./editer.js";
+import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.123";
+export const VERSION = "0.124";
 
 // ---------- état ----------
 let state = {};
@@ -147,7 +148,8 @@ function pickCompetences(selected, onDone, ctx = null) {
     const draw = () => {
       const q = $("#cq", m).value.toLowerCase();
       const n = (pickCompetences.niveau = $("#cn", m).value), d = (pickCompetences.disc = $("#cd", m).value);
-      const list = ALL_COMP.filter((c) => (!n || c.niveau === n) && (!d || c.discipline === d) && (!q || (c.texte + c.sousDomaine).toLowerCase().includes(q)));
+      const list = grouper(ALL_COMP.filter((c) => (!n || c.niveau === n) && (!d || c.discipline === d) && (!q || (c.texte + c.sousDomaine).toLowerCase().includes(q))), NIVEAUX)
+        .flatMap((N) => N.discs.flatMap((D) => D.doms.flatMap((M) => M.sous.flatMap(([, L]) => L)))); // un niveau à la suite, plus de CM1/CM2 alternés
       let last = "";
       const sug = !q && suggeres.length ? `<div class="comp-head comp-sugg">${picto("sparkles")} Proposées pour cette séance</div>${suggeres.map((c) =>
         `<label class="comp"><input type="checkbox" value="${c.id}" ${sel.has(c.id) ? "checked" : ""}> ${esc(c.texte)} <span class="hint">${esc(c.niveau)} · ${esc(c.sousDomaine || c.domaine)}</span></label>`).join("")}` : "";
@@ -3008,28 +3010,32 @@ function nommerClasse(c) {
 function viewCompetences() {
   const perso = compPerso();
   const parSource = Object.entries(SOURCES).map(([k, src]) => ({ ...src, n: COMPETENCES.filter((c) => c.source === k).length }));
+  const mes = niveauxClasse().filter((n) => ALL_COMP.some((c) => c.niveau === n));
+  const f = (viewCompetences.f ??= { n: mes.length ? "_mes" : "", d: "" });
+  if (f.n === "_mes" && !mes.length) f.n = "";
   app.innerHTML = `
-    <div class="notice"><strong>Ce qui est déjà dedans :</strong> ${COMPETENCES.length} objectifs recopiés mot pour mot depuis les programmes publiés sur education.gouv.fr. Le référentiel est <b>incomplet</b>.${aide("<p>Les objectifs que l'application n'a pas pu lire en entier ont été laissés de côté plutôt que réécrits.</p><p>Textes non encore vérifiés contre le Bulletin officiel. Pour le cycle 1, seuls les titres officiels des domaines et de leurs parties sont là. Rien encore pour les autres disciplines : ajoute-les avec le bouton ci-dessous.</p>")}
-      <ul class="src-list">${parSource.map((s) => `<li><a href="${s.url}" target="_blank" rel="noopener">${esc(s.label)}</a> · ${s.n} objectifs${s.couverture ? aide(esc(s.couverture), "Ce qui manque") : ""}</li>`).join("")}</ul></div>
+    <details class="notice rf-sources"><summary><span><strong>${COMPETENCES.length} objectifs officiels</strong><span class="pc-seul">, recopiés mot pour mot depuis les programmes publiés sur education.gouv.fr</span>. Le référentiel est <b>incomplet</b>.</span><span class="rf-sources-btn">Sources ${picto("chevron-down")}</span></summary>${aide("<p>Les objectifs que l'application n'a pas pu lire en entier ont été laissés de côté plutôt que réécrits.</p><p>Textes non encore vérifiés contre le Bulletin officiel. Rien encore pour les autres disciplines : ajoute-les avec le bouton Ajouter.</p>")}
+      <ul class="src-list">${parSource.map((s) => `<li><a href="${s.url}" target="_blank" rel="noopener">${esc(s.label)}</a> · ${s.n} objectifs${s.couverture ? aide(esc(s.couverture), "Ce qui manque") : ""}</li>`).join("")}</ul></details>
     <div class="barres">
       <div class="barre" role="search"><input type="search" id="q" placeholder="Rechercher…" aria-label="Rechercher une compétence"><button class="primary" id="addc">${picto("plus")} Ajouter<span class="pc-seul"> des compétences</span></button></div>
-      <div class="barre"><select id="fn" aria-label="Niveau"><option value="">Tous niveaux</option>${opts(NIVEAUX.filter((n) => ALL_COMP.some((c) => c.niveau === n)), "", null)}</select><select id="fd" aria-label="Discipline"><option value="">Toutes disciplines</option>${opts(disciplinesPour().filter((d) => ALL_COMP.some((c) => c.discipline === d)), "", null)}</select></div>
+      <div class="barre rf-barre"><select id="fn" aria-label="Niveau">${mes.length ? `<option value="_mes" ${f.n === "_mes" ? "selected" : ""} title="${esc(mes.join(", "))}">Mes niveaux</option>` : ""}<option value="" ${f.n === "" ? "selected" : ""}>Tous niveaux</option>${opts(NIVEAUX.filter((n) => ALL_COMP.some((c) => c.niveau === n)), f.n, null)}</select><select id="fd" aria-label="Discipline"><option value="">Toutes disciplines</option>${opts(disciplinesPour().filter((d) => ALL_COMP.some((c) => c.discipline === d)), f.d, null)}</select><button class="ghost" id="rfTout" aria-pressed="${toutEstOuvert()}" title="Tout ouvrir ou tout replier">${picto(toutEstOuvert() ? "chevrons-down-up" : "chevrons-up-down")}<span class="pc-seul"> ${toutEstOuvert() ? "Tout replier" : "Tout ouvrir"}</span></button></div>
     </div>
     ${perso.length ? `<p class="hint">${perso.length} ajoutée(s) par toi</p>` : ""}
-    <div id="l"></div>`;
+    <div class="rf"><div class="rf-liste" id="l"></div><nav class="rf-som" id="rfSom" aria-label="Sommaire du référentiel"></nav></div>`;
   const draw = () => {
-    const q = $("#q").value.toLowerCase(), n = $("#fn").value, d = $("#fd").value;
-    let last = "";
-    $("#l").innerHTML = ALL_COMP.filter((c) => (!n || c.niveau === n) && (!d || c.discipline === d) && (!q || c.texte.toLowerCase().includes(q))).map((c) => {
-      const head = `${c.niveau} · ${c.discipline} · ${c.domaine}${c.sousDomaine && c.sousDomaine !== c.domaine ? " · " + c.sousDomaine : ""}`;
-      const h = head !== last ? `<h3 class="comp-head">${esc(head)}</h3>` : ""; last = head;
-      return `${h}<p class="comp">${esc(c.texte)}${c.source === "perso" ? ` <span class="tag-perso" title="${esc(c.sourceLabel || "Ajoutée par toi")}">perso</span> <button class="ghost small" data-rmperso="${c.id}" aria-label="Supprimer">×</button>` : ""}</p>`;
-    }).join("") || `<p class="hint">Aucun résultat.</p>`;
+    const q = $("#q").value.toLowerCase(); f.n = $("#fn").value; f.d = $("#fd").value;
+    const okN = (c) => (f.n === "_mes" ? mes.includes(c.niveau) : !f.n || c.niveau === f.n);
+    afficherReferentiel({ liste: $("#l"), sommaire: $("#rfSom"), ordreNiveaux: NIVEAUX, q,
+      items: ALL_COMP.filter((c) => okN(c) && (!f.d || c.discipline === f.d) && (!q || (c.texte + " " + (c.sousDomaine ?? "")).toLowerCase().includes(q))),
+      extra: (c) => (c.source === "perso" ? ` <span class="tag-perso" title="${esc(c.sourceLabel || "Ajoutée par toi")}">perso</span> <button class="ghost small" data-rmperso="${c.id}" aria-label="Supprimer">×</button>` : ""),
+      vide: `<p class="hint">Aucun résultat.</p>` });
   };
   app.oninput = (e) => { if (["q", "fn", "fd"].includes(e.target.id)) draw(); };
   app.onchange = app.oninput;
   app.onclick = (e) => {
-    if (e.target.id === "addc") importerCompetences();
+    if (e.target.closest("#addc")) importerCompetences();
+    const t = e.target.closest("#rfTout");
+    if (t) { const v = basculerTout(); t.setAttribute("aria-pressed", v); t.innerHTML = `${picto(v ? "chevrons-down-up" : "chevrons-up-down")}<span class="pc-seul"> ${v ? "Tout replier" : "Tout ouvrir"}</span>`; draw(); }
     const r = e.target.dataset.rmperso;
     if (r && confirm("Supprimer cette compétence ? Elle disparaîtra aussi des fiches et évaluations qui l'utilisent.")) {
       state.reglages.compPerso = perso.filter((c) => c.id !== r); save("reglages"); rebuildComp(); draw();
