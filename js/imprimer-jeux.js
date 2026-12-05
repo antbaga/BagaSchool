@@ -219,8 +219,8 @@ function largeur(t, police) {
   catch { return t.length * 0.6; }
 }
 export function ajuste(t, w, h, max, police = "ui", lh = 1.15) {
-  // On ne coupe qu'entre deux mots écrits en lettres : « 5 × 8 », « 1 h 30 », « de 75 à 100 » restent d'un bloc.
-  const mots = String(t).trim().replace(/(\S) (?=\S)/g, (m, a, i, all) => (/\p{L}/u.test(a) && /\p{L}/u.test(all[i + 2]) ? a + "\n" : a + "\u00a0")).split("\n");
+  // On ne coupe qu'entre deux mots écrits en lettres (ou après une ponctuation) : « 5 × 8 », « 1 h 30 », « de 75 à 100 » restent d'un bloc.
+  const mots = String(t).trim().replace(/(\S) (?=\S)/g, (m, a, i, all) => (/[\p{L},;:.!?»)]/u.test(a) && /[\p{L}«(]/u.test(all[i + 2]) ? a + "\n" : a + "\u00a0")).split("\n");
   let best = { fs: 0, lignes: [String(t)] };
   for (let n = 1; n <= Math.min(3, mots.length); n++) {
     // coupe équilibrée en n lignes : on essaie toutes les coupures (peu de mots)
@@ -233,7 +233,9 @@ export function ajuste(t, w, h, max, police = "ui", lh = 1.15) {
     for (const lignes of coupes(mots, n)) {
       const lw = Math.max(...lignes.map((l) => largeur(l, police)));
       const fs = Math.min(max, w / lw, h / (n * lh));
-      if (fs > best.fs * 1.25) best = { fs, lignes }; // moins de lignes, sauf si le texte y gagne nettement en taille
+      // moins de lignes, sauf si le texte y gagne nettement en taille ; à nombre de lignes égal,
+      // la plus grande taille, puis les lignes les plus équilibrées (pas « Siège / d'Alésia : Vercingétorix / vaincu »).
+      if (best.n === n ? fs > best.fs + 1e-6 || (fs > best.fs - 1e-6 && lw < best.lw) : fs > best.fs * 1.25) best = { fs, lignes, n, lw };
     }
   }
   return best;

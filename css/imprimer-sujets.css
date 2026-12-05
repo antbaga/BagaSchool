@@ -1,0 +1,79 @@
+/* Anglais, Découvrir le monde et Autres à imprimer v0.127 (js/imprimer-anglais.js, js/imprimer-decouvrir.js, js/imprimer-autres.js). Dimensions en mm. */
+
+/* ----- images d'anglais ----- */
+.ax-pic{display:flex;align-items:center;justify-content:center;width:16mm;height:16mm;flex:none}
+.ax-pic.grand{width:28mm;height:24mm}
+.ax-pic .en-emo{display:flex;width:100%;height:100%;align-items:center;justify-content:center}
+.ax-pic .en-img{width:100%;height:100%;object-fit:contain}
+.ax-pic .en-sw{width:80%;height:80%;border-radius:2.5mm;border:.3mm solid #bbb}
+.ax-pic .en-num{font-size:15pt;font-weight:900;display:flex;flex-direction:column;align-items:center;line-height:1}
+.ax-pic .en-num .en-boites{display:none}
+.ax-pic.grand .en-num{font-size:24pt}
+.ax-pic .en-fr{font-size:11pt;font-weight:800;color:#2b2b45;text-align:center}
+.ax-pic.grand .en-fr{font-size:15pt}
+
+/* ----- relier (anglais, histoire, pays) ----- */
+.ax-relier{display:grid;grid-template-columns:1fr auto 1fr;align-items:start;margin:1mm 0 2mm}
+.ax-rg>div,.ax-rd>div{height:var(--h);display:flex;align-items:center;gap:3mm}
+.ax-rg>div{justify-content:flex-end}
+.ax-rd span,.ax-rg span{font-size:13pt;font-weight:800}
+.fx-relier .ax-rd span,.fx-relier .ax-rg span{font-size:11pt}
+.ax-pt{width:2.6mm;height:2.6mm;border-radius:50%;background:#2b2b45;flex:none}
+.ax-rl{display:block}
+.fx-date{font-size:12pt;font-weight:900;white-space:nowrap}
+
+/* ----- vignettes : écrire, entourer, lettres ----- */
+.ax-cartes{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm}
+.ax-cartes>div{border:.3mm solid #e0dcea;border-radius:3mm;padding:2.5mm 2mm 3mm;display:flex;flex-direction:column;align-items:center;gap:2.5mm;break-inside:avoid}
+.ax-ecr{display:block;width:100%;min-height:7mm;border-bottom:.35mm solid #9a93b3;text-align:center;font-size:13pt;font-weight:800;line-height:7mm}
+.ax-tirets{display:flex;gap:.8mm;justify-content:center;width:100%}
+.ax-tirets i{flex:1;max-width:4.6mm;min-width:2mm;height:6.5mm;border-bottom:.4mm solid #6b6585}.ax-tirets i.esp{border:0;width:3mm}
+.ax-choix{display:flex;flex-direction:column;align-items:center;gap:1.2mm;font-size:12pt;font-weight:800}
+.ax-choix span{padding:.4mm 3mm;border:.4mm solid transparent;border-radius:6mm}
+.ax-choix span.on{border-color:#e0475c;color:#e0475c}
+.ax-trous{display:flex;align-items:flex-end;gap:.6mm;font-size:15pt;font-weight:800;letter-spacing:.02em}
+.ax-trous i{display:inline-block;width:5mm;height:7mm;border-bottom:.4mm solid #6b6585;font-style:normal;text-align:center}
+.ax-melange{display:flex;gap:.6mm;justify-content:center;max-width:100%}
+.ax-melange span{flex:0 1 5.5mm;min-width:3.5mm;height:7mm;display:grid;place-items:center;border:.3mm solid #b9b3cc;border-radius:1.2mm;font-size:12pt;font-weight:800;background:#fff}
+
+/* ----- lexique ----- */
+.ax-lex-t{width:100%;border-collapse:collapse;table-layout:fixed}
+.ax-lex-t td,.ax-lex-t th{border:.3mm solid #c9c3da;height:22mm;padding:1mm 4mm;font-size:15pt;vertical-align:middle}
+.ax-lex-t.tete th{height:auto;padding:1.5mm 4mm;font-size:10pt;text-transform:uppercase;letter-spacing:.05em;color:#6b6585;background:#f4f1fb;text-align:left;border-bottom:0}
+.ax-lex-t td{border-top:0}
+.ax-lex-t td.img,.ax-lex-t th:first-child{width:30mm;text-align:center}
+.ax-lex-t td.img .ax-pic{margin:auto;width:22mm;height:19mm}
+.ax-lex-t td.lfr{color:#55506b;font-weight:600}
+.ax-lex-t td.completer{color:transparent}
+.ax-lex-rang{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm;margin-bottom:4mm}
+.ax-lex-c{border:.3mm solid #c9c3da;border-radius:3mm;padding:3mm;display:flex;flex-direction:column;align-items:center;gap:1.5mm;min-height:58mm}
+.ax-lex-c .ax-pic{width:40mm;height:32mm}
+.ax-lex-en{font-size:16pt;font-weight:900;min-height:8mm;width:100%;text-align:center}
+.ax-lex-fr{font-size:11.5pt;color:#55506b;font-weight:600;min-height:6.5mm;width:100%;text-align:center}
+.ax-lex-en.completer,.ax-lex-fr.completer{border-bottom:.35mm solid #9a93b3}
+
+/* ----- frise ----- */
+.page.fx-page{padding:10mm 14mm}
+.fx-box{display:flex;justify-content:center;margin:2mm 0 3mm}
+.fx-frise{display:block;overflow:visible}
+.fx-note{display:flex;align-items:center;gap:2mm;font-size:9.5pt;color:#6b6585;font-weight:700;margin:0 0 3mm}
+.fx-note .pi{width:4.5mm;height:4.5mm;flex:none}
+.fx-placer{columns:2;column-gap:10mm;font-size:11pt;margin:0;padding-left:7mm}
+.fx-placer li{break-inside:avoid;margin-bottom:1.6mm}.fx-placer li::marker{font-weight:900;color:#e0475c}
+.fx-placer b{margin-right:1.5mm}
+.fx-etqs{display:grid;grid-template-columns:repeat(6,1fr);border-top:.3mm dashed #9a94ad;border-left:.3mm dashed #9a94ad}
+.fx-etq{display:flex;gap:1.5mm;align-items:flex-start;padding:2mm;border-right:.3mm dashed #9a94ad;border-bottom:.3mm dashed #9a94ad;height:22mm;font-size:8.6pt;font-weight:700;line-height:1.15;overflow:hidden}
+.fx-etq b{font-size:8pt;color:#6b6585}
+.fx-etq em{display:block;font-style:normal;font-weight:900;color:#e0475c;margin-bottom:.6mm}
+
+/* ----- histoire, pays ----- */
+.fx-ordre{list-style:none;padding:0;margin:0 0 3mm;display:grid;grid-template-columns:1fr 1fr;gap:1.5mm 8mm;font-size:11.5pt;font-weight:700}
+.fx-ordre li{display:flex;gap:2mm;align-items:baseline}.fx-ordre b{color:#e0475c;font-size:12pt}
+.fx-ordre small{color:#6b6585;font-weight:600}
+.wx-case.court{min-width:12mm}
+.fx-ev{font-size:11.5pt}.fx-ev small{color:#6b6585;font-weight:600;margin-left:1mm}
+.fx-tab{width:100%;border-collapse:collapse;font-size:12pt}
+.fx-tab th{background:#f4f1fb;color:#55506b;font-size:10pt;text-transform:uppercase;letter-spacing:.04em;padding:1.5mm;border:.3mm solid #c9c3da}
+.fx-tab td{border:.3mm solid #c9c3da;height:10mm;padding:0 3mm;font-weight:700}
+.fx-nw{white-space:nowrap;flex:none}
+.wx-r.fx-rl{flex:1 1 auto;min-width:30mm}
