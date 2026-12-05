@@ -71,8 +71,10 @@
     $$('.cat h2, .tool').forEach(el => {
       const r = el.getBoundingClientRect(); if (r.bottom < 0 || r.top > h || !r.height) return;
       const carte = el.classList.contains('tool');
-      el.animate([{ opacity: 0, transform: carte ? 'translateY(18px) scale(.95)' : 'translateY(8px)' }, { opacity: 1, transform: 'none' }],
-        { duration: carte ? 520 : 420, easing: 'cubic-bezier(.2,.8,.2,1)', delay: Math.min(i++ * 32, 420), fill: 'backwards', composite: 'add' });
+      const o = { duration: carte ? 520 : 420, easing: 'cubic-bezier(.2,.8,.2,1)', delay: Math.min(i++ * 32, 420), fill: 'backwards' };
+      // Opacité à part : en composite add, 0 + 1 reste 1 et le fondu ne se voit pas.
+      el.animate([{ opacity: 0 }, { opacity: 1 }], o);
+      el.animate([{ transform: carte ? 'translateY(18px) scale(.95)' : 'translateY(8px)' }, { transform: 'none' }], Object.assign({ composite: 'add' }, o));
     });
   }
 

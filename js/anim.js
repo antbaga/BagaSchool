@@ -19,7 +19,15 @@ const anime = (el, kf, opts) => {
   try { return el.animate(kf, { duration: D.normal, easing: EASE.sortie, fill: "backwards", ...opts }); } catch { return null; }
 };
 // Transformations ajoutées à celle de l'élément (composite add) : rien ne saute sur un élément déjà centré/décalé.
-const animeT = (el, kf, opts) => anime(el, kf, { composite: "add", ...opts });
+// Seule transform s'additionne : en mode add, une opacité 0 s'ajoute au 1 de l'élément et reste à 1 (pas de fondu).
+// Les autres propriétés (opacity…) partent donc dans une seconde animation, en mode normal.
+const animeT = (el, kf, opts) => {
+  const t = kf.map(({ transform, offset }) => (offset == null ? { transform } : { transform, offset }));
+  const autres = kf.map(({ transform, ...r }) => r);
+  const aAutres = autres.some((r) => Object.keys(r).some((k) => k !== "offset"));
+  if (aAutres) anime(el, autres, opts);
+  return kf.some((k) => k.transform) ? anime(el, t, { composite: "add", ...opts }) : null;
+};
 
 // ---------- effets ----------
 export const FX = {
