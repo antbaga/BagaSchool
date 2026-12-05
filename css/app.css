@@ -2259,7 +2259,8 @@ button.aide-q:active{transform:none}
 .q-ph{padding:6px 10px;display:flex;flex-direction:column;gap:1px;border-radius:12px}.q-ph b{font-size:15px}.q-ph .hint{font-size:12px}
 .q-ph.now{background:var(--primary-soft)}.q-ph.now b{color:var(--primary)}
 .q-dom{background:var(--panel);border-radius:14px;padding:10px 12px;border-left:6px solid var(--c);display:flex;flex-direction:column;gap:4px;box-shadow:var(--shadow)}
-.q-dom a{font-weight:800;font-size:14px;line-height:1.25;color:var(--ink);text-decoration:none}.q-dom a:hover{color:var(--primary)}.q-dom .hint{font-size:12px}
+.q-dom-t{display:block;width:100%;justify-content:flex-start;background:none;border:0;box-shadow:none;min-height:0;padding:0;text-align:left;font-weight:800;font-size:14px;line-height:1.25;color:var(--ink)}.q-dom-t:hover{color:var(--primary)}
+.q-dom-m{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.q-dom-m .hint{flex:1}.q-dom-a{opacity:.55}.q-dom:hover .q-dom-a,.q-dom-a:focus-within{opacity:1}.q-dom-a .small{min-height:28px;padding:2px 6px}.q-dom-a svg{width:14px;height:14px}.q-dom .hint{font-size:12px}
 .q-cell{background:var(--panel);border-radius:14px;padding:7px;display:flex;flex-direction:column;gap:5px;box-shadow:var(--shadow);min-height:60px}
 .q-cell.now{box-shadow:0 0 0 2px var(--primary-soft),var(--shadow)}
 .q{display:flex;align-items:flex-start;border-radius:10px;background:color-mix(in srgb,var(--c) 14%,#fff)}
@@ -2299,7 +2300,7 @@ button.aide-q:active{transform:none}
 .q-le{font-size:12px;font-weight:700;color:#3c9a55;display:inline-flex;align-items:center;gap:3px}.q-le svg{width:13px;height:13px}.q-le.prevu{color:var(--primary);text-decoration:none}
 .q-pan-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px}
 .danger-txt{color:var(--danger)}
-@media (max-width:640px){.q-liste,.q-sem{grid-template-columns:1fr}.q-barre .q-vues{flex:1 1 100%;display:flex}.q-barre .q-vues button{flex:1;white-space:nowrap;padding-inline:6px}.q-filtre{flex:1;min-width:0}}
+@media (max-width:640px){.q-liste,.q-sem{grid-template-columns:1fr}.q-barre .q-vues,.q-barre .q-nivs{flex:1 1 100%;display:flex}.q-barre .q-nivs button{flex:1}.q-barre .q-vues button{flex:1;white-space:nowrap;padding-inline:6px}.q-filtre{flex:1;min-width:0}}
 @media print{.q-barre,.q-add,.q-ck,.q-panneau,.q-autres{display:none!important}.q-grid{overflow:visible}}
 .outil-aide{display:inline-flex;align-items:center;margin-right:auto;flex:none}
 .board-head:has(.outil-aide .aide) h2{flex:0 1 auto}
