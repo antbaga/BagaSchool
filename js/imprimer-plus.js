@@ -23,7 +23,7 @@ const fmtV = (v) => v.toLocaleString("fr-FR", { maximumFractionDigits: 6 });
 const NIV_ORDRE = ["CP", "CE1", "CE2", "CM1", "CM2"];
 
 // ---------- mise en page commune ----------
-const tete = (titre, esc, corrige = false, prenom = true) => `
+export const tete = (titre, esc, corrige = false, prenom = true) => `
   ${prenom ? `<div class="ws-head"><span>Prénom : <i class="ws-dots"></i></span><span>Date : <i class="ws-dots short"></i></span></div>` : ""}
   <h1 class="ws-title">${esc(titre)}${corrige ? ` <small class="ws-key">Corrigé</small>` : ""}</h1>`;
 const section = (num, consigne, corps, cls = "") => `<section class="wx-sec ${cls}"><p class="ws-consigne"><b class="ws-num">${num}</b> ${consigne}</p>${corps}</section>`;
@@ -55,10 +55,10 @@ export function paginer(blocs, { cls = "", debut = "", suite = "" } = {}) {
 const frac = (a, b, cls = "") => `<span class="fr ${cls}"><i>${a}</i><i>${b}</i></span>`;
 const fracVide = (b = "") => `<span class="fr vide"><i></i><i class="${b === "" ? "" : "plein"}">${b}</i></span>`;
 // Réponse : trait à compléter, ou la réponse en rouge (corrigé).
-const rep = (corrige, txt, cls = "") => `<b class="wx-r ${cls}">${corrige ? txt : ""}</b>`;
-const rond = (corrige, s) => `<b class="wx-rond">${corrige ? s : ""}</b>`;
+export const rep = (corrige, txt, cls = "") => `<b class="wx-r ${cls}">${corrige ? txt : ""}</b>`;
+export const rond = (corrige, s) => `<b class="wx-rond">${corrige ? s : ""}</b>`;
 const cmp = (a, b) => (Math.abs(a - b) < 1e-9 ? "=" : a < b ? "<" : ">");
-const liste = (items, cols = 2, cls = "") => `<ol class="wx-items wx-c${cols} ${cls}">${items.map((x) => `<li>${x}</li>`).join("")}</ol>`;
+export const liste = (items, cols = 2, cls = "") => `<ol class="wx-items wx-c${cols} ${cls}">${items.map((x) => `<li>${x}</li>`).join("")}</ol>`;
 
 // =====================================================================
 // NUMÉRATION
@@ -889,7 +889,7 @@ function tasserCarte(html) {
 }
 
 // Fiche d'exercices : un bloc par exercice choisi (dans l'ordre de la liste), puis le corrigé sur une nouvelle page.
-function ficheExos(p, rnd, esc, liste, gen, avant = "") {
+export function ficheExos(p, rnd, esc, liste, gen, avant = "") {
   const choisis = liste.map(([k]) => k).filter((k) => p.exos.includes(k));
   if (!choisis.length) return vide("Choisis au moins un exercice.");
   // Même graine pour la fiche et son corrigé : on tire les exercices une fois par version.
