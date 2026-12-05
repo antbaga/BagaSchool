@@ -10,6 +10,7 @@ import { illu } from "./illus.js";
 import { GEN_MAT, typoCursive } from "./imprimer-mat.js";
 import { GEN_PLUS } from "./imprimer-plus.js";
 import { GEN_PB } from "./imprimer-pb.js";
+import { GEN_JEUX } from "./imprimer-jeux.js";
 
 const ELEM = ["CP", "CE1", "CE2", "CM1", "CM2"];
 
@@ -520,6 +521,7 @@ export const GENERATEURS = [
   },
   ...GEN_MAT,
   ...GEN_PLUS,
+  ...GEN_JEUX,
 ];
 
 // Générateur pseudo-aléatoire à graine (même série tant qu'on ne demande pas « Nouvelle série »)

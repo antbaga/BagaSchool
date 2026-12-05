@@ -6,7 +6,9 @@ const ICO_GEN = { droite: "droite", "mots-meles": "motsmeles", "calcul-pose": "p
   // Maternelle : logos propres gen-<id> quand ils existent (GEN_LOGOS), sinon le logo de l'outil le plus proche.
   prenom: "ecriture", "etiquettes-mots": "mots-flash", alphabet: "sons", imagier: "vocabulaire", compter: "des", "nombres-cartes": "tables", motifs: "formes", trier: "figures", puzzle: "memory",
   // v0.97 : logo de l'outil le plus proche en attendant des logos propres.
-  numeration: "numeration", fractions: "fractions", mesures: "tableau-conversion", papier: "cahier", "liste-classe": "appel", "jai-qui-a": "calcul", "carte-muette": "regions" };
+  numeration: "numeration", fractions: "fractions", mesures: "tableau-conversion", papier: "cahier", "liste-classe": "appel", "jai-qui-a": "calcul", "carte-muette": "regions",
+  // v0.124 : jeux à imprimer, logo de l'outil le plus proche en attendant des logos propres.
+  labyrinthe: "geo-legende", sudoku: "tableau-nombres", dominos: "des", loto: "tables", "anglais-bingo": "flashcards", "mots-croises": "motsmeles" };
 const GEN_LOGOS = new Set(["prenom", "etiquettes-mots", "alphabet", "imagier", "compter", "nombres-cartes", "motifs", "trier", "puzzle"]);
 export function appliquerIcones(outils, generateurs) {
   for (const o of outils) o.icone = ico(o.id);

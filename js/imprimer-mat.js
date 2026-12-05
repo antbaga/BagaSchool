@@ -50,10 +50,10 @@ function largeurEm(texte, e) {
     return ctxMesure.measureText(texte).width / 100;
   } catch { return String(texte).length * (e === "cursive" ? 0.7 : 0.62); }
 }
-const ECRITURES = [["capitales", "Capitales"], ["script", "Script"], ["cursive", "Cursive"]];
+export const ECRITURES = [["capitales", "Capitales"], ["script", "Script"], ["cursive", "Cursive"]];
 const NOM_ECR = { capitales: "capitales", script: "script", cursive: "cursive" };
 // Texte HTML dans une écriture (étiquettes, cartes) : taille en pt.
-const txt = (t, e, pt, esc, cls = "") => `<span class="mt-ecr ${e} ${cls}" style="font-size:${pt}pt">${esc(enGraphie(t, e))}</span>`;
+export const txt = (t, e, pt, esc, cls = "") => `<span class="mt-ecr ${e} ${cls}" style="font-size:${pt}pt">${esc(enGraphie(t, e))}</span>`;
 
 // Une ligne d'écriture en SVG, avec ses lignes guides. ton : "modele" (foncé), "repasser" (gris clair), "vide" (lignes seules).
 // La zone contient les hampes, les accents des capitales et les jambages ; guides cursive à 1, 2 et 3 corps (comme le Seyès).
