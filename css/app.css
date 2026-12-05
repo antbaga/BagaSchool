@@ -65,6 +65,9 @@ main{margin-left:var(--nav);padding:8px 24px 40px;max-width:1240px}
 }
 /* ----- contrôles ----- */
 button,.btn{font:700 15px var(--font);border-radius:var(--r-sm);border:0;padding:10px 16px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;color:var(--ink);background:none;min-height:42px;transition:transform .08s,background .15s}
+/* Bouton sans style propre dans un groupe collé : même surface que .ghost (fond à peine teinté + liseré), sinon il flotte à côté de ses voisins (v0.128).
+   Spécificité volontairement basse (button = 0,0,1 ; a.btn = 0,1,0) et placée avant .primary/.ghost/... : toute classe qui pose un fond garde la main. */
+:where(.colle,.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill))))>button,:where(.colle,.pills:not(.separes,.en-q,.pl-bar):has(>:nth-child(2)):not(:has(>:nth-child(7),>:not(button,a.btn,a.pill))))>:where(a,label).btn{background:color-mix(in srgb,var(--primary) var(--btn-mix,7%),var(--panel));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--primary) 14%,transparent),var(--shadow)}
 button:active,.btn:active{transform:scale(.97)}
 button:disabled{opacity:.4;cursor:default;transform:none}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid color-mix(in srgb,var(--primary) 33%,transparent);outline-offset:2px}
