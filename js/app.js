@@ -61,7 +61,7 @@ import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewEditer } from "./editer.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.122";
+export const VERSION = "0.123";
 
 // ---------- état ----------
 let state = {};
@@ -235,7 +235,7 @@ const slotsEdt = (id = edtActif().id) => state.edt.filter((s) => edtDe(s) === id
 function listeEdts() { if (!state.reglages.edts?.length) state.reglages.edts = edts().map((e) => ({ ...e })); return state.reglages.edts; }
 let edtVu = null;
 const edtAffiche = () => edts().find((e) => e.id === edtVu) ?? edtActif();
-// ---------- semaines modifiées (v0.121) ----------
+// ---------- semaines modifiées (v0.123) ----------
 // Une variante datée d'un emploi du temps : { id, nom, base, du, au } dans reglages.edts. Ses créneaux sont des
 // copies de ceux de la base (s.src = id du créneau d'origine) et remplacent la base du « du » au « au » inclus.
 // Le contenu du cahier journal est rangé par id de créneau : il suit la variante quand elle commence et revient à
