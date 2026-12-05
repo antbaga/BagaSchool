@@ -62,7 +62,7 @@ import { viewEditer } from "./editer.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.125";
+export const VERSION = "0.126";
 
 // ---------- état ----------
 let state = {};
@@ -335,7 +335,7 @@ function modifierPeriode(lundi, apres) {
       const g = chevauche(actif.id, du, au); if (g) return alertInline(m, `Ces dates croisent « ${g.nom} » (${datesVariante(g)}). Change ses dates ou choisis-en d'autres.`);
       const v = creerVariante({ base: actif.id, nom: f.nom.value.trim() || "Semaines modifiées", du, au });
       closeModal(true); edtVu = v.id; edtDetail = false; localStorage.setItem("bagaschool-edt-detail", "0");
-      if (location.hash.startsWith("#/edt")) viewEdt(); else location.hash = "#/edt";
+      if (location.hash === "#/edt") viewEdt(); else location.hash = "#/edt";
     };
     maj();
   }, apres);
@@ -384,7 +384,7 @@ function nouvelEdt() {
       listeEdts().push(x);
       if (dep.startsWith("m:")) state.edt.push(...creneauxModele(dep.slice(2), jours, x.id));
       if (dep.startsWith("c:")) state.edt.push(...slotsEdt(dep.slice(2)).map((s) => { const c = { ...structuredClone(s), id: uid(), edt: x.id }; delete c.src; return c; }));
-      edtVu = x.id; save("reglages"); save("edt"); closeModal(true); viewEdt();
+      edtVu = x.id; save("reglages"); save("edt"); closeModal(true); if (location.hash === "#/edt") viewEdt(); else location.hash = "#/edt";
     };
   });
 }
@@ -406,7 +406,7 @@ function reglerEdt(e) {
       if (ev.target.hF.value <= ev.target.hD.value) return alertInline(m, "La fin de la journée doit être après son début.");
       x.horaires = { debut: ev.target.hD.value, fin: ev.target.hF.value };
       if (niveaux.length) x.niveaux = niveaux; else delete x.niveaux;
-      save("reglages"); closeModal(true); viewEdt();
+      save("reglages"); closeModal(true); rafraichirEdt();
     };
     $("#del", m)?.addEventListener("click", () => {
       const n = slotsEdt(e.id).length;
@@ -417,7 +417,7 @@ function reglerEdt(e) {
       if (premier) for (const s of state.edt) s.edt = edtDe(s);
       state.edt = state.edt.filter((s) => edtDe(s) !== e.id);
       state.reglages.edts = listeEdts().filter((y) => y.id !== e.id);
-      edtVu = null; save("edt"); save("reglages"); closeModal(true); viewEdt();
+      edtVu = null; save("edt"); save("reglages"); closeModal(true); rafraichirEdt();
     });
   });
 }
@@ -436,11 +436,11 @@ function reglerVariante(v) {
       if (!du || !au || au < du) return alertInline(m, "La fin doit être après le début.");
       const g = chevauche(v.base, du, au, v.id); if (g) return alertInline(m, `Ces dates croisent « ${g.nom} » (${datesVariante(g)}).`);
       v.nom = ev.target.nom.value.trim() || v.nom;
-      changerDatesVariante(v, du, au); closeModal(true); viewEdt();
+      changerDatesVariante(v, du, au); closeModal(true); rafraichirEdt();
     };
     $("#del", m).onclick = () => {
       if (!confirm(`Supprimer « ${v.nom} » ? À ces dates, ton emploi du temps « ${b?.nom ?? ""} » revient, avec ce que tu as écrit dans le cahier journal sur les créneaux communs.`)) return;
-      supprimerVariante(v); edtVu = v.base; closeModal(true); viewEdt();
+      supprimerVariante(v); edtVu = v.base; closeModal(true); rafraichirEdt();
     };
   });
 }
@@ -501,7 +501,114 @@ function toastAnnuler(texte, annuler) {
   document.body.append(d);
   edtAnnulMinuteur = setTimeout(() => d.remove(), 7000);
 }
+// ---------- liste des emplois du temps (v0.125) : menu déroulant ou page en cartes (réglage, menu par défaut) ----------
+const rafraichirEdt = () => (location.hash.startsWith("#/edt/liste") ? viewEdtListe() : viewEdt());
+const modeListeEdt = () => (state.reglages.listeEdt === "cartes" ? "cartes" : "menu");
+function nomUniqueEdt(nom) {
+  const pris = new Set(edts().map((e) => e.nom));
+  if (!pris.has(nom)) return nom;
+  for (let k = 2; ; k++) if (!pris.has(`${nom} (${k})`)) return `${nom} (${k})`;
+}
+// Les emplois du temps dans l'ordre de la liste : celui en cours d'abord, chacun suivi de ses semaines modifiées.
+const edtsOrdonnes = () => { const a = edtActif(); return [a, ...edts().filter((e) => !estVariante(e) && e.id !== a.id)].flatMap((e) => [e, ...variantesDe(e.id)]); };
+const sousTitreEdt = (e) => (estVariante(e) ? datesVariante(e) : [niveauxEdt(e).join("-"), `${slotsEdt(e.id).length} créneau${slotsEdt(e.id).length > 1 ? "x" : ""}`].filter(Boolean).join(" · "));
+const badgeEdt = (e) => (e.id === edtActif().id ? `<span class="edt-encours">En cours</span>` : "");
+// Rangée du haut de la page : le choix de l'emploi du temps, ses réglages, et « Utiliser celui-ci » s'il n'est pas en cours.
+function choixEdtHTML(vu, actif) {
+  const nom = `${estVariante(vu) ? picto("calendar-range") : picto("calendar")} <span class="edt-sel-nom">${esc(vu.nom)}</span>${badgeEdt(vu)}`;
+  const utiliser = !estVariante(vu) && vu.id !== actif.id ? `<button type="button" class="ghost small" id="edtUse" title="Ta journée et ton cahier journal suivent « ${esc(actif.nom)} »">${picto("circle-check")} Utiliser<span class="pc-seul"> celui-ci</span></button>` : "";
+  const reglages = `<button type="button" class="ghost small" id="edtReg" title="Nom, niveaux et horaires" aria-label="Réglages de cet emploi du temps">${picto("settings")}<span class="pc-seul"> Réglages</span></button>`;
+  if (modeListeEdt() === "cartes") return `<div class="edt-choix"><span class="colle"><a class="btn ghost small" href="#/edt/liste" title="Tous mes emplois du temps">${picto("layout-grid")}<span class="pc-seul"> Mes emplois du temps</span></a><span class="btn ghost small edt-sel-lib">${nom}</span>${reglages}${utiliser}</span></div>`;
+  return `<div class="edt-choix"><span class="colle edt-sel"><button type="button" class="ghost small edt-sel-btn" id="edtListe" aria-haspopup="true" aria-expanded="false" title="Mes emplois du temps">${nom} ${picto("chevron-down")}</button>${reglages}${utiliser}</span></div>`;
+}
+// Menu « ··· » d'un emploi du temps (liste déroulante et cartes).
+function actionsEdt(e) {
+  const actif = edtActif();
+  return [["reg", "settings", estVariante(e) ? "Nom et dates" : "Nom, niveaux et horaires"], ...(estVariante(e) ? [] : [["dup", "copy", "Dupliquer"]]), ...(!estVariante(e) && e.id !== actif.id ? [["use", "circle-check", "Utiliser pour ma journée"]] : []), ...(estVariante(e) || edts().filter((x) => !estVariante(x)).length > 1 ? [["del", "trash-2", "Supprimer"]] : [])];
+}
+function faireActionEdt(k, e, apres) {
+  if (k === "reg") { edtVu = e.id; return reglerEdt(e); }
+  if (k === "use") { utiliserEdt(e.id); return apres(); }
+  if (k === "dup") {
+    const x = { id: uid(), nom: nomUniqueEdt(`${e.nom} (copie)`), ...(e.niveaux ? { niveaux: [...e.niveaux] } : {}), ...(e.horaires ? { horaires: { ...e.horaires } } : {}) };
+    listeEdts().push(x); state.edt.push(...slotsEdt(e.id).map((s) => { const c = { ...structuredClone(s), id: uid(), edt: x.id }; delete c.src; return c; }));
+    save("reglages"); save("edt"); edtVu = x.id; return apres();
+  }
+  if (k === "del") {
+    if (estVariante(e)) { if (!confirm(`Supprimer « ${e.nom} » ? À ces dates, l'emploi du temps de l'année revient.`)) return; supprimerVariante(e); if (edtVu === e.id) edtVu = e.base; return apres(); }
+    const n = slotsEdt(e.id).length;
+    if (!confirm(`Supprimer « ${e.nom} »${n ? ` et ses ${n} créneaux` : ""} ? Les jours déjà remplis du cahier journal gardent leurs horaires.`)) return;
+    for (const v of variantesDe(e.id)) supprimerVariante(v);
+    if (edtActif().id === e.id) utiliserEdt(edts().find((y) => y.id !== e.id && !estVariante(y)).id);
+    if (edts()[0].id === e.id) for (const s of state.edt) s.edt = edtDe(s);
+    state.edt = state.edt.filter((s) => edtDe(s) !== e.id);
+    state.reglages.edts = listeEdts().filter((y) => y.id !== e.id);
+    if (edtVu === e.id) edtVu = null; save("edt"); save("reglages"); return apres();
+  }
+}
+// Petit menu flottant sous un bouton ; se ferme au clic dehors ou avec Échap.
+let finMenuEdt = null;
+function menuFlottant(ancre, html, surClic, cls = "") {
+  finMenuEdt?.();
+  const d = document.createElement("div");
+  d.className = `edt-pop ${cls}`; d.setAttribute("role", "menu"); d.innerHTML = html;
+  document.body.append(d);
+  const r = ancre.getBoundingClientRect(), w = Math.min(d.offsetWidth, innerWidth - 16);
+  d.style.left = `${Math.max(8, Math.min(r.left, innerWidth - w - 8))}px`;
+  d.style.top = `${r.bottom + 6 + scrollY}px`;
+  ancre.setAttribute("aria-expanded", "true");
+  const fermer = () => { d.remove(); ancre.setAttribute("aria-expanded", "false"); document.removeEventListener("pointerdown", dehors, true); document.removeEventListener("keydown", echap); finMenuEdt = null; };
+  const dehors = (e) => { if (!d.contains(e.target) && !ancre.contains(e.target)) fermer(); };
+  const echap = (e) => { if (e.key === "Escape") { fermer(); ancre.focus(); } };
+  setTimeout(() => document.addEventListener("pointerdown", dehors, true));
+  document.addEventListener("keydown", echap);
+  d.onclick = (e) => surClic(e, fermer);
+  finMenuEdt = fermer;
+  d.querySelector("button")?.focus({ preventScroll: true });
+  return d;
+}
+const menuActionsHTML = (e) => actionsEdt(e).map(([k, ic, t]) => `<button type="button" class="edt-pop-act${k === "del" ? " danger-txt" : ""}" data-act="${k}">${picto(ic)} ${t}</button>`).join("");
+function ouvrirMenuActions(ancre, e, apres) {
+  menuFlottant(ancre, menuActionsHTML(e), (ev, fermer) => { const b = ev.target.closest("[data-act]"); if (!b) return; fermer(); faireActionEdt(b.dataset.act, e, apres); }, "edt-pop-actions");
+}
+function ouvrirListeEdts(ancre) {
+  const vu = edtAffiche();
+  const ligne = (e) => `<div class="edt-it${e.id === vu.id ? " on" : ""}${estVariante(e) ? " var" : ""}"><button type="button" class="edt-it-choix" data-voir="${e.id}" role="menuitem"><span class="edt-it-ico">${e.id === vu.id ? picto("check") : estVariante(e) ? picto("calendar-range") : picto("calendar")}</span><span class="edt-it-n"><b>${esc(e.nom)}</b><span>${esc(sousTitreEdt(e))}</span></span>${badgeEdt(e)}</button><button type="button" class="ghost small edt-it-plus" data-plus="${e.id}" title="Actions" aria-label="Actions pour ${esc(e.nom)}">${picto("ellipsis")}</button></div>`;
+  const L = edtsOrdonnes(), k = L.findIndex((e, i) => i > 0 && !estVariante(e));
+  const html = `<div class="edt-pop-liste">${L.map((e, i) => (i === k ? `<div class="edt-pop-sep"></div>` : "") + ligne(e)).join("")}</div><div class="edt-pop-sep"></div><span class="colle edt-pop-pied"><button type="button" class="ghost small" data-pied="new">${picto("plus")} Nouv<span class="tel-seul">eau</span><span class="pc-seul">el emploi du temps</span></button><button type="button" class="ghost small" data-pied="var">${picto("calendar-range")} Semaines modifiées</button></span>`;
+  menuFlottant(ancre, html, (ev, fermer) => {
+    const v = ev.target.closest("[data-voir]"); if (v) { fermer(); edtVu = v.dataset.voir; edtSel = null; return viewEdt(); }
+    const pl = ev.target.closest("[data-plus]"); if (pl) { const e = edts().find((x) => x.id === pl.dataset.plus); fermer(); return ouvrirMenuActions(ancre, e, viewEdt); }
+    const pd = ev.target.closest("[data-pied]"); if (pd) { fermer(); return pd.dataset.pied === "new" ? nouvelEdt() : modifierPeriode(edtLundi ?? lundiDe(isoLocal(new Date())), null); }
+  }, "edt-pop-edts");
+}
+// Aperçu miniature d'un emploi du temps (page en cartes) : une colonne par jour, les créneaux à l'échelle du temps.
+function apercuEdt(e) {
+  const S = slotsEdt(e.id), jours = JOURS.filter((j) => S.some((s) => s.jour === j));
+  if (!S.length) return `<div class="edt-apercu vide">${picto("calendar")}</div>`;
+  const t0 = Math.min(...S.map((s) => hm2min(s.debut))), t1 = Math.max(...S.map((s) => hm2min(s.fin))), H = Math.max(1, t1 - t0);
+  const W = 100 / jours.length;
+  return `<svg class="edt-apercu" viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true">${S.filter((s) => jours.includes(s.jour)).map((s) => `<rect x="${(jours.indexOf(s.jour) * W + 0.8).toFixed(2)}" y="${((hm2min(s.debut) - t0) / H * 60).toFixed(2)}" width="${(W - 1.6).toFixed(2)}" height="${Math.max(0.8, (hm2min(s.fin) - hm2min(s.debut)) / H * 60 - 0.6).toFixed(2)}" rx="1.2" fill="${esc(s.couleur || COULEURS[0])}"/>`).join("")}</svg>`;
+}
+function viewEdtListe() {
+  finGrille?.(); finGrille = null; finMenuEdt?.();
+  const vu = edtAffiche();
+  const carte = (e) => `<article class="edt-carte${e.id === vu.id ? " on" : ""}${estVariante(e) ? " var" : ""}">
+      <button type="button" class="edt-carte-voir" data-voir="${e.id}" aria-label="Ouvrir ${esc(e.nom)}">${apercuEdt(e)}</button>
+      <div class="edt-carte-t"><button type="button" class="edt-carte-nom" data-voir="${e.id}">${estVariante(e) ? picto("calendar-range") + " " : ""}${esc(e.nom)}</button><button type="button" class="ghost small edt-it-plus" data-plus="${e.id}" title="Actions" aria-label="Actions pour ${esc(e.nom)}">${picto("ellipsis")}</button></div>
+      <span class="edt-carte-s">${badgeEdt(e)}${esc(sousTitreEdt(e))}${estVariante(e) ? ` · remplace « ${esc(edts().find((x) => x.id === e.base)?.nom ?? "")} »` : ""}</span>
+    </article>`;
+  app.innerHTML = `<div class="toolbar"><a class="btn ghost" href="#/edt">${picto("chevron-left")} Emploi du temps</a><span class="grow"></span><span class="colle"><button type="button" class="ghost" id="elNew">${picto("plus")} Nouveau<span class="pc-seul"> emploi du temps</span></button><button type="button" class="ghost" id="elVar">${picto("calendar-range")} Semaines modifiées</button></span></div>
+    <div class="edt-cartes">${edtsOrdonnes().map(carte).join("")}</div>`;
+  app.onclick = (ev) => {
+    const v = ev.target.closest("[data-voir]"); if (v) { edtVu = v.dataset.voir; edtSel = null; location.hash = "#/edt"; return; }
+    const pl = ev.target.closest("[data-plus]"); if (pl) return ouvrirMenuActions(pl, edts().find((x) => x.id === pl.dataset.plus), viewEdtListe);
+    if (ev.target.closest("#elNew")) return nouvelEdt();
+    if (ev.target.closest("#elVar")) return modifierPeriode(edtLundi ?? lundiDe(isoLocal(new Date())), null);
+  };
+}
 function viewEdt() {
+  finMenuEdt?.();
   if (edtDetail) return viewEdtDetail();
   const days = state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"];
   const vu = edtAffiche(), actif = edtActif(), liste = edts(), mat = edtMaternelle(vu), mesSlots = slotsEdt(vu.id);
@@ -514,13 +621,8 @@ function viewEdt() {
   if (edtSel && !mesSlots.some((s) => s.id === edtSel)) edtSel = null;
   const nivTxt = niveauxEdt(vu).join("-");
   app.innerHTML = `
-    <div class="edt-choix">
-      <div class="seg wrap" role="tablist" aria-label="Mes emplois du temps">${liste.filter((e) => !estVariante(e)).flatMap((e) => [e, ...variantesDe(e.id)]).map((e) => `<button type="button" data-edtvu="${e.id}" class="${e.id === vu.id ? "on" : ""}${estVariante(e) ? " edt-var" : ""}">${estVariante(e) ? picto("calendar-range") + " " : ""}${esc(e.nom)}${estVariante(e) ? ` <span class="edt-dates">${esc(datesVariante(e))}</span>` : liste.filter((x) => !estVariante(x)).length > 1 && e.id === actif.id ? ` <span class="edt-encours" title="C'est lui qui remplit ta journée et ton cahier journal">utilisé</span>` : ""}</button>`).join("")}</div>
-      <span class="colle"><button type="button" class="ghost small" id="edtReg" title="Nom et niveaux" aria-label="Nom et niveaux">${picto("settings")} ${nivTxt ? `${esc(nivTxt)}<span class="pc-seul"> · </span>` : ""}<span class="pc-seul">Nom et niveaux</span></button>
-      <button type="button" class="ghost small" id="edtNew" title="Autre emploi du temps">${picto("plus")} Autre<span class="pc-seul"> emploi du temps</span></button><button type="button" class="ghost small" id="edtVar" title="Un emploi du temps différent pour quelques semaines">${picto("calendar-range")}<span class="pc-seul"> Semaines modifiées</span></button></span>
-    </div>
+    ${choixEdtHTML(vu, actif)}
     ${estVariante(vu) ? `<div class="banner-soft edt-autre">${picto("calendar-range")} Utilisé ${esc(datesVariante(vu))} à la place de « ${esc(edts().find((e) => e.id === vu.base)?.nom ?? "")} ». <button type="button" class="link" id="edtReg2">Changer les dates</button></div>` : ""}
-    ${!estVariante(vu) && liste.length > 1 && vu.id !== actif.id ? `<div class="banner-soft edt-autre">${picto("info")} Ta journée et ton cahier journal suivent « ${esc(actif.nom)} ». <button type="button" class="primary small" id="edtUse">Utiliser celui-ci</button></div>` : ""}
     <p class="intro">Ton emploi du temps type, valable toute l'année : place chaque moment une seule fois${mat ? " (un créneau peut être créé pour plusieurs jours d'un coup)" : ""}. Il remplit chaque jour du <a href="#/journal">cahier journal</a>. Pour un jour particulier (sortie, piscine…), modifie les horaires directement dans le cahier journal.${multi ? " Classe à plusieurs niveaux : indique le niveau d'un créneau pour faire deux activités en parallèle." : ""}</p>
     <div class="toolbar edt-barre">
       ${choixVueEdt()}
@@ -565,6 +667,7 @@ function viewEdt() {
     const md = e.target.closest("[data-modele]");
     if (md) { state.edt.push(...creneauxModele(md.dataset.modele, days, vu.id)); save("edt"); return viewEdt(); }
     if (e.target.closest("#edtNew")) return nouvelEdt();
+    if (e.target.closest("#edtListe")) return document.querySelector(".edt-pop-edts") ? finMenuEdt?.() : ouvrirListeEdts(e.target.closest("#edtListe"));
     if (e.target.closest("#edtReg, #edtReg2")) return reglerEdt(vu);
     if (e.target.closest("#edtVar")) return modifierPeriode(edtLundi ?? lundiDe(isoLocal(new Date())), null);
     if (e.target.closest("#edtUse")) { utiliserEdt(vu.id); return viewEdt(); }
@@ -966,7 +1069,7 @@ function propositionsEdt(p, variante = 0, o = {}) {
     $("#aeDest", m)?.addEventListener("click", (e) => { const b = e.target.closest("[data-dest]"); if (!b) return; dest = b.dataset.dest; $$("#aeDest button", m).forEach((x) => x.classList.toggle("on", x === b)); });
     $("#aeValider", m).onclick = () => {
       let cible = vu.id;
-      if (!estVide && dest === "nouveau") { const x = { id: uid(), nom: o.nom ?? "Emploi du temps proposé", ...(vu.niveaux?.length ? { niveaux: [...vu.niveaux] } : {}) }; listeEdts().push(x); cible = x.id; }
+      if (!estVide && dest === "nouveau") { const x = { id: uid(), nom: nomUniqueEdt(o.nom ?? `Proposition du ${fmtDu(isoLocal(new Date()))}`), ...(vu.niveaux?.length ? { niveaux: [...vu.niveaux] } : {}) }; listeEdts().push(x); cible = x.id; }
       if (!estVide && dest === "remplacer") {
         // Comme un changement d'emploi du temps : les jours déjà remplis du cahier journal gardent leurs horaires.
         if (vu.id === edtActif().id) {
@@ -1028,7 +1131,7 @@ function equilibrerEdt() {
   }
   for (const [n, l] of parNom) if (!vus.has(n) && !disciplineDe({ discipline: n })) matieres.push({ nom: n, precision: "", minutes: duree(l), ...habitudes(l) });
   const p = { ...base, jours: B.days, demiJours, matin, aprem, recreMatin: rM ? { debut: rM.debut, fin: rM.fin } : null, recreAprem: rA ? { debut: rA.debut, fin: rA.fin } : null, matieres, dureeMin: false, verrous: [] };
-  propositionsEdt(p, 0, { titre: "Emploi du temps rééquilibré", nom: `${edtAffiche().nom} (équilibré)`, intro: `Mêmes horaires et mêmes habitudes que « ${esc(edtAffiche().nom)} », avec le temps de chaque matière ramené aux horaires officiels${B.niveau ? ` (${esc(B.niveau)})` : ""}.` });
+  propositionsEdt(p, 0, { titre: "Emploi du temps rééquilibré", nom: `${edtAffiche().nom} (rééquilibré)`, intro: `Mêmes horaires et mêmes habitudes que « ${esc(edtAffiche().nom)} », avec le temps de chaque matière ramené aux horaires officiels${B.niveau ? ` (${esc(B.niveau)})` : ""}.` });
 }
 // Impression de l'emploi du temps : tableau (lignes horaires, cases identiques fusionnées d'un jour à l'autre),
 // grille horaire (les heures alignées d'un jour à l'autre) ou colonnes.
@@ -3060,6 +3163,7 @@ async function viewReglages() {
       ${matchMedia("(prefers-reduced-motion: reduce)").matches ? `<p class="hint">Ton système demande déjà moins d'animations : elles sont coupées.</p>` : ""}
       <label class="check"><input type="checkbox" id="ecrR" ${ecritureActive() ? "checked" : ""}> <span>Écrire au stylo dans les cases${aide("<p>Calcul posé, tableau de conversion, conversions, défi des tables : on écrit le chiffre dans la case au stylet du TBI, au doigt ou à la souris.</p><p>Un trait penché barre, un gribouillis efface. Sur téléphone, le doigt fait défiler : écrire au stylet.</p><p>La reconnaissance se fait sur cet appareil, rien n'est envoyé.</p>")}</span></label>
       <h2>Préparation</h2>
+      <div class="field reg-listeedt"><span class="field-label">Liste des emplois du temps${aide("Menu déroulant : un bouton en haut de la page Emploi du temps ouvre la liste. Cartes : une page avec un aperçu de chaque emploi du temps.")}</span><div class="seg" id="listeEdtR">${[["menu", "Menu déroulant"], ["cartes", "Cartes"]].map(([v, n]) => `<button type="button" data-v="${v}" class="${modeListeEdt() === v ? "on" : ""}">${n}</button>`).join("")}</div></div>
       <label class="check"><input type="checkbox" id="suggR" ${suggOn() ? "checked" : ""}> <span>Proposer des compétences des programmes${aide("Dans les fiches, le cahier journal et les séquences, quand aucune compétence n'est choisie : quelques objectifs du programme adaptés à la discipline et au niveau, à ajouter d'un clic. Rien n'est ajouté tout seul.")}</span></label>
       <h2>Sauvegarde et transfert</h2>
       <p>Tes données restent <strong>sur cet appareil</strong> : rien n'est envoyé sur internet. Exporte régulièrement un fichier pour ne rien perdre.${aide(`<p>Élèves, préparations et réglages sont gardés dans ce navigateur, même si tu as un compte.</p>${persisted ? "<p>Stockage protégé par le navigateur : oui.</p>" : ""}`)}</p>
@@ -3090,6 +3194,7 @@ async function viewReglages() {
     const groupe = b.parentElement; groupe.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
   });
   $("#ecrR").onchange = (e) => setEcritureActive(e.target.checked);
+  $("#listeEdtR").onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; state.reglages.listeEdt = b.dataset.v; save("reglages"); $$("#listeEdtR button").forEach((x) => x.classList.toggle("on", x === b)); };
   $("#suggR").onchange = (e) => { if (e.target.checked) delete state.reglages.suggProg; else state.reglages.suggProg = false; save("reglages"); };
   $("#exp").onclick = () => fichierSauvegarde((texte) => {
     const blob = new Blob([texte], { type: "application/json" });
@@ -6697,7 +6802,7 @@ function route(doux = false) {
       });
     },
     imprimer: () => (id ? viewGenerateur(id) : viewImprimer()),
-    edt: viewEdt,
+    edt: () => (id === "liste" ? viewEdtListe() : viewEdt()),
     programmations: () => (id ? viewProg(id, sub) : viewProgList()),
     progressions: () => viewProgressions(),
     fiches: () => (id ? viewFiche(id) : viewFiches()),
