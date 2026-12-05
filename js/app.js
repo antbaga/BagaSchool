@@ -2586,6 +2586,8 @@ function viewClasse() {
       ${plusieurs ? `<button type="button" class="ghost small" id="clDel" title="Supprimer la classe" aria-label="Supprimer la classe">${picto("trash-2")}<span class="lbl">Supprimer</span></button>` : ""}
       <button type="button" class="ghost small" id="clAdd" title="Ajouter une classe" aria-label="Ajouter une classe">${picto("plus")}<span class="lbl">Ajouter une classe</span></button></span>
     </div>
+    <div class="profil-ligne"><span class="pf-resume">${picto("school")} ${resumeProfil()}${aide(`<p>Niveaux, jours de classe et zone de vacances : l'app n'affiche que les outils et programmes de tes niveaux, et calcule périodes et vacances avec ta zone.</p>${plusieurs ? "<p>Ces réglages valent pour toutes tes classes.</p>" : ""}`)}</span>
+      <span class="colle"><button type="button" class="ghost small" id="pfEdit" title="Modifier niveaux, jours et zone" aria-label="Modifier niveaux, jours et zone">${picto("sliders-horizontal")}<span class="lbl">Modifier</span></button><a class="btn ghost small" href="#/calendrier" title="Calendrier scolaire" aria-label="Calendrier scolaire">${picto("calendar-days")}<span class="lbl">Calendrier</span></a></span></div>
     <p class="intro garder">Prénoms seulement, évite les noms de famille. La liste reste sur cet appareil.</p>
     <div class="barre" role="search">${els.length ? `<input type="search" id="clCherche" placeholder="Rechercher un élève" aria-label="Rechercher un élève" autocomplete="off">` : ""}<button type="button" class="primary" id="clAjout">${picto("plus")} Ajouter</button></div>
     <ul class="pupils">${els.map((e) => `<li data-nom="${esc(e.prenom.toLowerCase())}"><input data-el="${e.id}" value="${esc(e.prenom)}" aria-label="Prénom">
@@ -2626,6 +2628,7 @@ function viewClasse() {
     const t = e.target.closest("button"); if (!t) return;
     if (t.dataset.classe) return choisirClasse(t.dataset.classe);
     if (t.id === "clAjout") return ajouter();
+    if (t.id === "pfEdit") return ouvrirProfil();
     if (t.dataset.rm) { const el = state.eleves.find((x) => x.id === t.dataset.rm); if (el && confirm(`Retirer ${el.prenom} ?`)) { state.eleves = state.eleves.filter((x) => x !== el); save("eleves"); viewClasse(); } return; }
     if (t.id === "clAdd") return nommerClasse(null);
     if (t.id === "clRen") return nommerClasse(cl);
@@ -2697,9 +2700,7 @@ async function viewReglages() {
   const dateLongue = (d) => new Date(d).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" });
   app.innerHTML = `
     <div class="sheet">
-      <h2>Ma classe</h2>
-      <p>${(() => { const r = state.reglages; const nivs = [...niveauxClasse(), ...(niveauxEspagnol().length ? [`espagnol ${niveauxEspagnol().join(", ")}`] : [])]; return [nivs.length ? nivs.join(", ") : "Niveaux non précisés", (r.jours ?? []).map((j) => j.slice(0, 3).toLowerCase()).join(" ") || "", r.zone ? `zone ${r.zone}` : "zone non choisie", r.remplacant ? "remplaçant·e" : ""].filter(Boolean).map(esc).join(" · "); })()}</p>
-      <div class="row"><button class="ghost" id="pfEdit">Modifier</button><a href="#/calendrier" class="link">Voir le calendrier scolaire</a></div>
+      <p class="reg-renvoi">${picto("school")} Niveaux, jours de classe et zone de vacances : dans <a href="#/classe">Mes élèves</a>.</p>
       <h2>Affichage</h2>
       <label class="check"><input type="checkbox" id="animR" ${animReduites() ? "checked" : ""}> <span>Réduire les animations${aide("Pour cet appareil seulement. Utile si le TBI ou l'ordinateur est lent, ou si un élève est gêné par ce qui bouge.")}</span></label>
       ${matchMedia("(prefers-reduced-motion: reduce)").matches ? `<p class="hint">Ton système demande déjà moins d'animations : elles sont coupées.</p>` : ""}
@@ -2739,7 +2740,6 @@ async function viewReglages() {
   });
   app.onclick = async (e) => {
     const t = e.target.closest("button"); if (!t) return;
-    if (t.id === "pfEdit") return ouvrirProfil();
     if (await actionCompte(t)) return;
     if (t.id === "bpick" && await choisirFichierBackup()) viewReglages();
     if (t.id === "bres") { await reprendreBackup(); viewReglages(); }
@@ -4815,7 +4815,7 @@ async function viewBienvenue(codePre) {
       <p class="hint">Tu pourras le faire plus tard : Moi › Lier un appareil.</p>
       ${nav()}`,
     classe: () => `<h2>Ta classe</h2>
-        <p class="bv-lead">Quelques réglages pour que l'app colle à ta classe. Tu pourras les changer dans Moi › Réglages.</p>
+        <p class="bv-lead">Quelques réglages pour que l'app colle à ta classe. Tu pourras les changer dans Mes élèves.</p>
         ${champsProfil()}
         ${!compteExistant && !state.edt.length && !state.fiches.length ? `<label class="check bv-ex"><input type="checkbox" id="bvDemo"> Ajouter des exemples pour découvrir (emploi du temps, fiches, élèves fictifs). Tu pourras tout effacer.</label>` : ""}
         ${nav()}`,
@@ -6190,8 +6190,13 @@ function lireProfil(root) {
   if (filtre && !r.niveaux.includes(filtre)) localStorage.setItem(CLE_NIV_OUTILS, "");
   if (r.niveaux.length && !r.niveaux.includes(niveauJeux())) choisirNiveau(r.niveaux[0]);
 }
+// Résumé du profil de classe (Mes élèves) : niveaux, jours, zone.
+function resumeProfil() {
+  const r = state.reglages, nivs = [...niveauxClasse(), ...(niveauxEspagnol().length ? [`espagnol ${niveauxEspagnol().join(", ")}`] : [])];
+  return [nivs.length ? nivs.join(", ") : "Niveaux non précisés", (r.jours ?? []).map((j) => j.slice(0, 3).toLowerCase()).join(" "), r.zone ? `zone ${r.zone}` : "zone non choisie", r.remplacant ? "remplaçant·e" : ""].filter(Boolean).map(esc).join(" · ");
+}
 function ouvrirProfil() {
-  openModal(`<h2>Ma classe</h2><p class="hint">Tu pourras tout changer plus tard dans Moi › Réglages.</p>${champsProfil()}
+  openModal(`<h2>Ma classe</h2><p class="hint">Tu pourras tout changer plus tard dans Mes élèves.</p>${champsProfil()}
     <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="ghost" data-close>Annuler</button><button class="primary" id="pfOk">Enregistrer</button></div>`, (m) => {
     m.onclick = async (e) => {
       const z = e.target.closest("[data-zone]");

@@ -416,9 +416,13 @@ th{background:#fbf8f4;font-size:14px}
 .classes-bar .cl-nom{font-size:17px;display:inline-flex;align-items:center;gap:6px}
 .classes-bar .cl-n{font-size:12px;background:#ece8fa;border-radius:10px;padding:0 7px;color:var(--muted)}
 .classes-bar .seg button.on .cl-n{background:#e9e4ff;color:var(--primary)}
+.profil-ligne{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:-2px 0 10px}
+.profil-ligne .pf-resume{flex:1;min-width:0;display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:14px}
+.profil-ligne .pf-resume>.pi{flex:none}
+.reg-renvoi .pi{vertical-align:-3px;margin-right:4px}
 .classe-sel{margin-left:auto;flex:none}.classe-sel[hidden]{display:none}
 .classe-sel select{width:auto;max-width:42vw;padding:6px 10px;font-weight:700;font-size:15px;background:#f4f1fb;border-color:transparent}
-@media (max-width:600px){.pupils li>select{max-width:104px}.pupils li .btn{padding:6px 8px}.classes-bar .lbl{display:none}.classes-bar button.small{min-width:38px;padding:6px 9px}}
+@media (max-width:600px){.pupils li>select{max-width:104px}.pupils li .btn{padding:6px 8px}.classes-bar .lbl,.profil-ligne .lbl{display:none}.classes-bar button.small,.profil-ligne .small{min-width:38px;padding:6px 9px}}
 /* ----- compétences ----- */
 .comp-list{max-height:55vh;overflow:auto;border:2px solid var(--line);border-radius:var(--r-sm);padding:4px 10px;margin-top:8px}
 .comp-head{font-size:13px;font-weight:800;color:var(--primary);margin:14px 0 4px}
