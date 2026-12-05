@@ -37,6 +37,7 @@ import { installerBarre } from "./barre.js";
 import { echelleHTML, brancherEchelle } from "./echelle.js";
 import { ajusterZone } from "./ajuster.js";
 import { viewCredits } from "./credits.js";
+import { coinsColles } from "./coins.js";
 import { initAnimations, animReduites, setAnimReduites, entree, FX, vague, fete, moinsAnim } from "./anim.js";
 import { ecritureActive, setEcritureActive } from "./ecriture.js";
 import * as res from "./ressources.js";
@@ -59,7 +60,7 @@ import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewEditer } from "./editer.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.111";
+export const VERSION = "0.112";
 
 // ---------- état ----------
 let state = {};
@@ -6099,6 +6100,7 @@ function route(doux = false) {
 }
 initInstallation();
 initAnimations();
+coinsColles();
 $("#navBackdrop").onclick = () => document.body.classList.remove("nav-open");
 
 (async () => {
