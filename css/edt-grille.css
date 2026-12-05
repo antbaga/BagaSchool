@@ -123,7 +123,7 @@
   .eg-lecture .eg-int{min-width:calc(var(--axe) + var(--n) * 150px)}
 }
 
-/* Passage Simplifié / Détaillé : la grille s'étire depuis sa hauteur d'avant (v0.127). */
+/* Passage Simplifié / Détaillé : la grille s'étire depuis sa hauteur d'avant (v0.129). */
 @property --ppm{syntax:"<number>";inherits:true;initial-value:1.55}
 .eg.eg-etire .eg-b{transition:none}
 .eg.eg-etire .eg-d{animation:eg-d-apparait .5s ease-out}
