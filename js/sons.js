@@ -10,6 +10,7 @@
 // Le mot à écrire n'est jamais affiché avant la correction : on l'entend (synthèse vocale ou voix de
 // l'enseignante, qui peut le voir discrètement), on l'écrit sur l'ardoise, puis on corrige ensemble.
 import { niveauJeux, segNiveau, surNiveau, rang } from "./niveau.js";
+import { aide } from "./aide.js";
 import { moinsAnim } from "./anim.js";
 import { picto } from "./pictos.js";
 import { CGP, ETUDIES_DEFAUT, FAMILLES_SON, MOTS, GRAPHIES, VOISINES, DIRE_VOISINES, MUETTES } from "./data/sons.js";
@@ -225,11 +226,10 @@ function sons(el) {
   const panneauEtudies = () => {
     if (!cp()) return "";
     const nb = [...etudies].filter((id) => PAR_ID[id]).length;
-    const resume = `<div class="sl-etudies-bar"><span><b>${nb}</b> sons étudiés</span>${btn("ouvrirEtudies", reglages ? "Fermer" : "Modifier", "pill")}</div>`;
+    const resume = `<div class="sl-etudies-bar"><span><b>${nb}</b> sons étudiés${aide("Coche les sons déjà étudiés en classe : l'outil ne proposera que des syllabes et des mots que les élèves peuvent déchiffrer. L'ordre affiché est une proposition (aucun ordre officiel) : suis celui de ton manuel.")}</span>${btn("ouvrirEtudies", reglages ? "Fermer" : "Modifier", "pill")}</div>`;
     if (!reglages) return "";
     const groupes = Object.entries(PERIODES).map(([p, nom]) => `<div class="sl-per"><b>${nom}</b><div class="sl-chips">${CGP.filter((c) => c.per === +p).map((c) => `<button class="sl-chip ${etudies.has(c.id) ? "on" : ""}" data-cgp="${c.id}">${esc(c.g)}</button>`).join("")}</div></div>`).join("");
     return `<div class="sl-etudies">
-      <p class="hint">Coche les sons déjà étudiés en classe : l'outil ne proposera que des syllabes et des mots que les élèves peuvent déchiffrer. L'ordre affiché est une proposition (aucun ordre officiel) : suis celui de ton manuel.</p>
       ${groupes}
       <div class="pills">${btn("etTous", "Tout cocher")}${btn("etAucun", "Tout décocher")}${btn("etDefaut", "Fin de période 1")}</div></div>`;
   };

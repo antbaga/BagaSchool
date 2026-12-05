@@ -10,6 +10,7 @@
 // Le modèle imprimé reprend la fiche « Descriptif des ateliers » : bandeau par moment de la journée avec ses domaines,
 // une carte par atelier (Domaine, Pré-requis, Compétences travaillées, Descriptif et matériel).
 import { TYPES_ATELIER, COULEURS_GROUPES, DISCIPLINES_MAT, domaineMat } from "./data/maternelle.js";
+import { aide } from "./aide.js";
 
 const typeAt = (id) => TYPES_ATELIER.find((t) => t.id === id) ?? TYPES_ATELIER[3];
 // Codes numérotés par type dans un moment : AD1, AA1, AA2…
@@ -190,8 +191,7 @@ export function viewAteliers(app, ctx, f) {
     const choix = Object.fromEntries(el.map((x) => [x.id, groupeDe(x.id)]));
     const ligne = (x) => `<div class="at-el"><span>${esc(x.prenom)}${x.nom ? ` ${esc(x.nom[0])}.` : ""}</span><span class="at-el-g">${f.groupes.map((g) => `<button type="button" data-el="${x.id}" data-gid="${g.id}" class="${choix[x.id] === g.id ? "on" : ""}" style="--g:${g.couleur}" title="${esc(g.nom)}" aria-label="${esc(x.prenom)} : ${esc(g.nom)}"></button>`).join("")}</span></div>`;
     const comptes = () => f.groupes.map((g) => `<span class="at-gchip" style="--g:${g.couleur}"><span class="at-g"></span>${esc(g.nom)} <small>${Object.values(choix).filter((v) => v === g.id).length}</small></span>`).join("");
-    openModal(`<h2>${picto("users")} Composer les groupes</h2>
-      <p class="hint">Touche la couleur du groupe de chaque élève. Les groupes suivent la fiche quand tu la recopies pour la semaine suivante.</p>
+    openModal(`<h2>${picto("users")} Composer les groupes${aide("Touche la couleur du groupe de chaque élève. Les groupes suivent la fiche quand tu la recopies pour la semaine suivante.")}</h2>
       <div class="at-comptes" id="gc">${comptes()}</div>
       <div class="at-els">${el.map(ligne).join("")}</div>
       <div class="actions"><button type="button" class="ghost" id="hasard">${picto("shuffle")} Répartir au hasard</button><button type="button" data-close class="ghost">Annuler</button><button type="button" class="primary" id="ok">Enregistrer</button></div>`, (m) => {

@@ -124,7 +124,7 @@ function materiel(el) {
       </div>
       ${lecture}
       ${verd}
-      ${aEchanger ? `<p class="num-aide">${picto("repeat")} 10 pièces dans une colonne : on peut les échanger contre 1 pièce de la colonne de gauche.</p>` : `<p class="num-aide muted">Glisse une pièce vers la colonne de droite pour la casser, hors du tableau pour l'enlever.</p>`}`;
+      ${aEchanger ? `<p class="num-aide">${picto("repeat")} 10 pièces dans une colonne : on peut les échanger contre 1 pièce de la colonne de gauche.</p>` : `<p class="num-aide muted aide-outil">Glisse une pièce vers la colonne de droite pour la casser, hors du tableau pour l'enlever.</p>`}`;
   };
   const colonne = (k) => {
     const ids = cols[k], n = ids.length, r = RANGS[k];
@@ -408,7 +408,7 @@ function tableauNombres(el) {
           </div></div>
           ${saisie.sel != null ? padHTML(saisie.saisie) : ""}
         </div>
-        <p class="nb-aide muted">Un morceau du tableau des nombres : touche une case vide pour écrire le nombre qui manque.</p>`;
+        <p class="nb-aide muted aide-outil">Un morceau du tableau des nombres : touche une case vide pour écrire le nombre qui manque.</p>`;
     }
     return `${barre1}
         ${segOutil(outil, [["col", "highlighter", "Colorier"], ["cache", "eye-off", "Cacher"], ["gomme", "eraser", "Gomme"]])}
@@ -422,7 +422,7 @@ function tableauNombres(el) {
         <div class="nb-zone" style="--ar:10/${rows}"><div class="nb-grille" style="--cols:10;--rows:${rows}" role="grid" aria-label="Tableau des nombres">${ns.map(cellule).join("")}</div></div>
         ${saisie.sel != null ? padHTML(saisie.saisie) : ""}
       </div>
-      <p class="nb-aide muted">${outil === "col" ? "Touche ou glisse sur les cases pour colorier. Une case cachée : touche-la pour écrire le nombre." : outil === "cache" ? "Touche ou glisse sur les cases pour les cacher ou les montrer." : "Touche ou glisse pour effacer les couleurs."}</p>`;
+      <p class="nb-aide muted aide-outil">${outil === "col" ? "Touche ou glisse sur les cases pour colorier. Une case cachée : touche-la pour écrire le nombre." : outil === "cache" ? "Touche ou glisse sur les cases pour les cacher ou les montrer." : "Touche ou glisse pour effacer les couleurs."}</p>`;
   };
   const nouveauMorceau = () => {
     const ns = nombres(), rows = Math.ceil(ns.length / 10), forme = MORCEAUX[hasard(MORCEAUX.length)];
