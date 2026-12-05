@@ -419,6 +419,12 @@ const M = [
 ];
 export const MODELES = M;
 
+// Contexte d'un tirage (personnages, objet, hasard) : aussi utilisé par l'outil « Problème du jour ».
+export function contexte(rnd, L) {
+  const ps = melange(PERS, rnd);
+  return { rnd, L, P: perso(ps[0]), Q: perso(ps[1]), O: pick(rnd, OBJ), pick: (a) => pick(rnd, a), R: (rs) => { const [a, b] = rs[L]; return ri(rnd, a, b); } };
+}
+
 // Tire une série : on alterne les types choisis, sans reprendre un modèle tant qu'il en reste d'autres du même type.
 export function tirer(rnd, L, types, n) {
   const dispo = TYPES.filter(([k, , min]) => types.includes(k) && L >= (min ?? 0)).map(([k]) => k)
@@ -429,9 +435,7 @@ export function tirer(rnd, L, types, n) {
     const [, pool] = ordre[i % ordre.length];
     const libres = pool.filter((m) => !vus.has(m));
     const m = pick(rnd, libres.length ? libres : pool);
-    const ps = melange(PERS, rnd);
-    const c = { rnd, L, P: perso(ps[0]), Q: perso(ps[1]), O: pick(rnd, OBJ), pick: (a) => pick(rnd, a), R: (rs) => { const [a, b] = rs[L]; return ri(rnd, a, b); } };
-    const r = m.f(c);
+    const r = m.f(contexte(rnd, L));
     if (!r) continue;
     vus.add(m); items.push(r); i++;
   }
