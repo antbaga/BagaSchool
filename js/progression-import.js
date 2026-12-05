@@ -14,7 +14,8 @@ const norm = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g,
 const LEXIQUE = {
   "Langage oral et écrit": ["mobiliser le langage dans toutes ses dimensions", "developpement et structuration du langage", "langage oral et ecrit", "langage oral", "langage ecrit",
     "langage", "oral", "vocabulaire", "lexique", "phonologie", "conscience phonologique", "graphisme", "graphisme decoratif", "geste graphique", "ecriture", "pre-ecriture",
-    "lecture", "lecture offerte", "albums?", "comprehension", "lettres", "principe alphabetique", "poesie", "comptines?", "dictee a l'adulte", "litterature", "ecrit"],
+    "lecture", "lecture offerte", "albums?", "comprehension", "lettres", "principe alphabetique", "poesie", "comptines?", "dictee a l'adulte", "litterature", "ecrit",
+    "phono", "phonemes?", "syllabes?", "rimes?", "syntaxe", "articuler distinctement", "articulation", "acquerir le langage oral", "acquerir le langage ecrit"],
   "Activités physiques": ["agir, s'exprimer, comprendre a travers l'activite physique", "agir, s'exprimer, comprendre a travers les activites physiques", "activites? physiques?",
     "motricite", "eps", "sport", "parcours", "jeux collectifs", "danse", "jeux d'opposition", "rondes?", "jeux danses"],
   "Activités artistiques": ["agir, s'exprimer, comprendre a travers les activites artistiques", "activites? artistiques?", "arts visuels", "arts plastiques", "arts", "musique",
@@ -89,12 +90,31 @@ export function isoDe(date, annee) {
 
 // ---------- grilles ----------
 // Une grille = lignes de cellules { t: texte (sauts de ligne gardés), dup: cellule fusionnée recopiée }.
+// Marque d'une ligne entièrement en gras (titre de séquence dans une case : « Étudier les RIMES »).
+const GRAS = "\u0001";
+const BLOCS = "p, div, li, h1, h2, h3, h4, h5, h6";
+// Gras d'un nœud texte : le style explicite le plus proche décide (Google Docs entoure tout d'un <b style="font-weight:normal">).
+function enGras(n, el) {
+  for (let e = n.parentElement; e; e = e.parentElement) {
+    const fw = e.style?.fontWeight;
+    if (fw) return fw === "bold" || fw === "bolder" || +fw >= 600;
+    if (/^(B|STRONG|H[1-6]|TH)$/.test(e.tagName)) return true;
+    if (e === el) break;
+  }
+  return false;
+}
 const texteCellule = (el) => {
   const c = el.cloneNode(true);
+  // blocs dont tout le texte est en gras (et seulement les plus profonds, pour ne pas marquer un conteneur)
+  [...c.querySelectorAll(BLOCS)].filter((b) => !b.querySelector(BLOCS)).forEach((b) => {
+    const w = c.ownerDocument.createTreeWalker(b, NodeFilter.SHOW_TEXT), t = [];
+    for (let n; (n = w.nextNode());) if (n.nodeValue.replace(/[\s•◦·*–-]/g, "")) t.push(n);
+    if (t.length && t.every((n) => enGras(n, c))) b.prepend(GRAS);
+  });
   c.querySelectorAll("br").forEach((b) => b.replaceWith("\n"));
   c.querySelectorAll("p, div, li, h1, h2, h3, h4, tr").forEach((b) => b.append("\n"));
   c.querySelectorAll("li").forEach((b) => b.prepend("- "));
-  return c.textContent.replace(/\u00a0/g, " ").replace(/[ \t]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{2,}/g, "\n").trim();
+  return c.textContent.replace(/\u00a0/g, " ").replace(/\u0001\s+/g, GRAS).replace(/[ \t]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{2,}/g, "\n").trim();
 };
 export function grillesDeHTML(html) {
   const doc = new DOMParser().parseFromString(html, "text/html");
@@ -127,16 +147,24 @@ export function grilleDeTSV(texte) {
 }
 
 // Lignes d'une cellule ou d'un texte : puces enlevées, une ligne qui commence par une minuscule continue la précédente.
+// Une ligne qui finit par « : » suivie de sous-puces (autre puce) les reprend : « Comprendre des mots : École et classe, Automne ».
+// Les lignes en gras gardent la marque GRAS au début.
 function lignesDe(t) {
   const out = [];
-  for (const brut of String(t).split(/\n/)) {
+  for (const brut0 of String(t).split(/\n/)) {
+    const gras = brut0.includes(GRAS), brut = brut0.replaceAll(GRAS, "");
+    const puce = brut.match(/^\s*([-–•·*▪◦>]|\d{1,2}[.)])/)?.[1].replace(/\d+/, "1") ?? "";
     const l = brut.replace(/^\s*(?:[-–•·*▪◦>]|\d{1,2}[.)])\s*/, "").trim();
     if (!l) continue;
-    if (out.length && /^[a-zà-ÿ(]/.test(l) && !/[.:;!?]$/.test(out.at(-1)) && !/^\s*[-–•·*▪◦]/.test(brut)) out[out.length - 1] += " " + l;
-    else out.push(l);
+    const der = out.at(-1);
+    if (der?.sous && puce && puce !== der.puce && !gras) { der.l += (der.l.endsWith(":") ? " " : ", ") + l; continue; }
+    if (der && /^[a-zà-ÿ(]/.test(l) && !/[.:;!?]$/.test(der.l) && !puce && gras === der.gras) { der.l += " " + l; continue; }
+    out.push({ l, puce, gras, sous: /:$/.test(l) && !gras });
+    if (der) der.sous = false;
   }
-  return out;
+  return out.map((x) => (x.gras ? GRAS : "") + x.l);
 }
+const sansGras = (l) => l.replaceAll(GRAS, "");
 // « Graphisme : les ponts » → { rubrique: "Graphisme", domaine, reste }
 function prefixe(l, disciplines) {
   const m = l.match(/^([^:–\-]{2,40}?)\s*(?::|\s[–-]\s)\s*(.*)$/);
@@ -163,19 +191,34 @@ function reperer(g, disciplines) {
     if (n >= 1 && n >= cells.length / 2) hr = r;
   }
   for (let c = 0; c < Math.min(2, g[0].length) && hc < 0; c++) {
+    if (hr >= 0 && tempsDe(g[hr][c].t)) continue; // une colonne de moment (« Période 2 ») n'est pas la colonne des domaines
     const cells = g.slice(hr + 1).map((l) => l[c]).filter((x) => x?.t);
-    const n = cells.filter((x) => domaineDe(x.t.split("\n")[0], disciplines)).length;
+    const n = cells.filter((x) => domaineDe(sansGras(x.t.split("\n")[0]), disciplines)).length;
     if (n >= 1 && n >= cells.length * 0.4) hc = c;
+  }
+  // en-têtes de lignes qui ne nomment pas un domaine (« Enrichir son vocabulaire », « Articuler distinctement ») :
+  // la première colonne, si sa case d'en-tête n'est pas un moment et que ses cases ne sont pas des moments
+  if (hc < 0 && hr >= 0 && g[0].length > 2 && !tempsDe(g[hr][0].t)) {
+    const cells = g.slice(hr + 1).map((l) => l[0]);
+    if (cells.filter((x) => x.t && !x.dup).length >= Math.max(1, cells.length / 2) && !cells.some((x) => x.t && tempsDe(x.t.split("\n")[0]))) hc = 0;
   }
   return { hr, hc, score: (hr >= 0 ? 2 : 0) + (hc >= 0 ? 1 : 0) };
 }
-export function lireGrille(g0, disciplines) {
+// Domaine d'un titre (« Vers la phono GS », « Développement et structuration du langage oral et écrit ») : le premier trouvé.
+export function domaineDuTitre(texte, disciplines) {
+  for (const l of sansGras(texte).split(/\n/).map((x) => x.trim()).filter(Boolean).slice(0, 6)) { const d = domaineDe(l, disciplines); if (d) return d; }
+  return null;
+}
+// defaut : domaine des lignes qui n'en nomment aucun (titre du document au-dessus du tableau).
+export function lireGrille(g0, disciplines, defaut = null) {
   const a = reperer(g0, disciplines), tg = transposer(g0), b = reperer(tg, disciplines);
   const [g, { hr, hc }] = b.score > a.score ? [tg, b] : [g0, a];
+  // titre dans le tableau lui-même (ligne fusionnée au-dessus des moments)
+  for (let r = 0; r < hr && !defaut; r++) defaut = domaineDuTitre(g[r].find((x) => x.t)?.t ?? "", disciplines);
   const items = [];
   for (let r = hr + 1; r < g.length; r++) {
-    const tete = hc >= 0 ? g[r][hc].t : "";
-    const dom = hc >= 0 ? domaineDe(tete.split("\n")[0], disciplines) : null;
+    const tete = hc >= 0 ? sansGras(g[r][hc].t).split("\n")[0].trim() : "";
+    const domTete = hc >= 0 ? domaineDe(tete, disciplines) : null, dom = domTete ?? defaut;
     // une ligne entière fusionnée (« Semaine 2 », « Période 3 ») change le moment des lignes suivantes : rare, ignorée ici
     for (let c = 0; c < g[r].length; c++) {
       if (c === hc || c < hc) continue;
@@ -183,11 +226,19 @@ export function lireGrille(g0, disciplines) {
       const cell = g[r][c]; if (!cell.t || (cell.dup && !(c - 1 > hc && g[r][c - 1]?.t === cell.t))) continue;
       const temps = hr >= 0 ? tempsDe(g[hr][c].t) ?? { label: g[hr][c].t } : null;
       if (hr >= 0 && !g[hr][c].t) continue;
-      for (const l of lignesDe(cell.t)) {
+      const lignes = lignesDe(cell.t);
+      // titres en gras dans la case (« Étudier les RIMES ») : séquence des lignes qui suivent, si la case mêle gras et normal
+      const titres = lignes.some((l) => l.startsWith(GRAS)) && lignes.some((l) => !l.startsWith(GRAS));
+      const rubTete = tete && (domTete ? rubriqueUtile(tete, domTete) : tete);
+      let rubCase = "", domCase = null;
+      lignes.forEach((l0, i) => {
+        const l = sansGras(l0);
+        if (titres && l0.startsWith(GRAS) && i < lignes.length - 1) { rubCase = l.replace(/\s*:$/, ""); domCase = domaineDe(rubCase, disciplines) ?? domCase; return; }
         const p = prefixe(l, disciplines);
-        if (p && !p.reste) continue;
-        items.push({ domaine: p?.domaine ?? dom, rubrique: p ? rubriqueUtile(p.rubrique, p.domaine) : dom ? rubriqueUtile(tete.split("\n")[0], dom) : "", texte: p ? p.reste : l, temps });
-      }
+        if (p && !p.reste) return;
+        const d = p?.domaine ?? domCase ?? dom;
+        items.push({ domaine: d, rubrique: p ? rubriqueUtile(p.rubrique, p.domaine) : (domCase ? rubriqueUtile(rubCase, domCase) : rubCase) || rubTete || "", texte: p ? p.reste : l, temps });
+      });
     }
   }
   return items;
@@ -198,13 +249,16 @@ export function lireGrille(g0, disciplines) {
 export function lireTexte(texte, disciplines) {
   const items = [];
   let temps = null, dom = null, rub = "";
-  for (const l of lignesDe(texte)) {
+  const L = lignesDe(texte), titres = L.some((l) => l.startsWith(GRAS)) && L.some((l) => !l.startsWith(GRAS));
+  for (const l0 of L) {
+    const l = sansGras(l0);
     const tp = l.length <= 60 ? tempsDe(l) : null;
     const p = prefixe(l, disciplines);
     if (tp && !p && (tp.periode != null || tp.rel != null || /^(semaine|sem|periode|du|lundi|mardi|mercredi|jeudi|vendredi|\d)/.test(norm(l)))) { temps = tp; continue; }
     if (p) { dom = p.domaine; rub = rubriqueUtile(p.rubrique, p.domaine); if (p.reste) items.push({ domaine: dom, rubrique: rub, texte: p.reste, temps }); continue; }
     const d = l.length <= 50 ? domaineDe(l, disciplines) : null;
     if (d && !/[.!?]$/.test(l)) { dom = d; rub = rubriqueUtile(l, d); continue; }
+    if (titres && l0.startsWith(GRAS) && l.length <= 80) { rub = l.replace(/\s*:$/, ""); continue; }
     items.push({ domaine: dom, rubrique: rub, texte: l, temps });
   }
   return items;
@@ -213,8 +267,11 @@ export function lireTexte(texte, disciplines) {
 // HTML (collé, numérisation, .docx converti) → éléments. Les tableaux d'abord ; sinon le texte.
 export function lireHTML(html, disciplines) {
   const { grilles, texte } = grillesDeHTML(html);
-  const items = grilles.flatMap((g) => lireGrille(g, disciplines));
-  if (items.length) return items;
+  const defaut = domaineDuTitre(texte, disciplines);
+  const items = grilles.flatMap((g) => lireGrille(g, disciplines, defaut));
+  // titre du document (au-dessus du tableau) : l'app y cherche le sous-domaine de maternelle
+  const titreDoc = sansGras(texte).split(/\n/).map((x) => x.trim()).filter(Boolean).slice(0, 4).join(" · ");
+  if (items.length) return items.map((i) => ({ ...i, titreDoc }));
   return lireDuTexte(texte, disciplines);
 }
 export function lireDuTexte(texte, disciplines) {
@@ -263,7 +320,19 @@ function docxVersHTML(xml) {
     let h = "";
     for (const c of n.childNodes) {
       if (c.namespaceURI !== W) continue;
-      if (c.localName === "p") h += `<p>${esc(texteP(c)).replace(/\n/g, "<br>")}</p>`;
+      if (c.localName === "p") {
+        // puces Word (numérotation) : niveau 0 « • », sous-niveaux « ◦ » ; paragraphe tout en gras : <b>
+        const kid = (n, nom) => n && [...n.childNodes].find((x) => x.localName === nom && x.namespaceURI === W);
+        const pPr = kid(c, "pPr"), style = kid(pPr, "pStyle")?.getAttributeNS(W, "val") || "";
+        // puce directe (numPr) ou style de liste (« ListBullet2 », « Listepuces2 »)
+        const sty = !kid(pPr, "numPr") && /list|liste|puce/i.test(style) && !/paragraph|paragraphe/i.test(style);
+        const num = kid(pPr, "numPr") || sty, niv = sty ? +(style.match(/(\d)$/)?.[1] > 1) : +(kid(kid(pPr, "numPr"), "ilvl")?.getAttributeNS(W, "val") || 0);
+        const oui = (n) => n && !/^(0|false|off)$/.test(n.getAttributeNS(W, "val") || "");
+        const runs = [...c.getElementsByTagNameNS(W, "r")].filter((r) => [...r.childNodes].some((x) => x.localName === "t" && x.textContent.trim()));
+        const gras = runs.length && runs.every((r) => oui(kid(kid(r, "rPr"), "b")));
+        const t = esc(texteP(c)).replace(/\n/g, "<br>");
+        h += `<p>${num ? (niv ? "◦ " : "• ") : ""}${gras ? `<b>${t}</b>` : t}</p>`;
+      }
       else if (c.localName === "tbl") {
         // fusion verticale (vMerge) : la cellule de départ reçoit rowspan
         const rows = [...c.childNodes].filter((x) => x.localName === "tr").map((tr) => [...tr.childNodes].filter((x) => x.localName === "tc").map((tc) => {
