@@ -30,7 +30,7 @@ const page = (inner, cls = "") => `<div class="page ${cls}">${inner}</div>`;
 // Largeur d'un texte en cursive, en em (police chargée avant le rendu par cursiveRatio).
 let ctxCursive = null;
 // Cursive : Marelle (majuscules cursives) ou Marelle Baton (majuscules bâton, maternelle et CP), SIL OFL 1.1.
-const MAJ_CURSIVE = { key: "maj", label: "Majuscules en cursive", type: "seg", options: [["baton", "Bâton (maternelle, CP)"], ["cursives", "Cursives (CE1 et après)"]] };
+const MAJ_CURSIVE = { key: "maj", label: "Majuscules en cursive (bâton : maternelle et CP ; cursives : CE1 et après)", type: "seg", options: [["baton", "Bâton"], ["cursives", "Cursives"]] };
 const policeCursive = (maj) => (maj === "baton" ? "Marelle Baton" : "Marelle");
 function largeurCursive(t, famille = "Marelle") {
   try { ctxCursive ??= document.createElement("canvas").getContext("2d"); ctxCursive.font = `100px "${famille}"`; return ctxCursive.measureText(t).width / 100; }
