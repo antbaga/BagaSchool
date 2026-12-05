@@ -13,6 +13,7 @@ import { GEN_PB } from "./imprimer-pb.js";
 import { GEN_JEUX } from "./imprimer-jeux.js";
 import { GEN_ANGLAIS } from "./imprimer-anglais.js";
 import { GEN_DECOUVRIR } from "./imprimer-decouvrir.js";
+import { GEN_AUTRES } from "./imprimer-autres.js";
 
 const ELEM = ["CP", "CE1", "CE2", "CM1", "CM2"];
 
@@ -526,6 +527,7 @@ export const GENERATEURS = [
   ...GEN_JEUX,
   ...GEN_ANGLAIS,
   ...GEN_DECOUVRIR,
+  ...GEN_AUTRES,
 ];
 
 // Générateur pseudo-aléatoire à graine (même série tant qu'on ne demande pas « Nouvelle série »)
