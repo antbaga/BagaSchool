@@ -110,7 +110,7 @@ function memory(el, ctx) {
           <label>Paires<select id="np">${[6, 8, 10, 12].map((n) => `<option ${n === paires ? "selected" : ""}>${n}</option>`).join("")}</select></label>
           <div class="seg"><button data-eq="1" class="${equipes === 1 ? "on" : ""}">1 joueur</button><button data-eq="2" class="${equipes === 2 ? "on" : ""}">2 équipes</button></div>
         </div>
-        <p class="muted">Retrouve chaque carte et sa réponse. Pour tes propres paires, crée un paquet dans « Flashcards ».</p>
+        <p class="muted aide-outil">Retrouve chaque carte et sa réponse. Pour tes propres paires, crée un paquet dans « Flashcards ».</p>
         <button class="big-btn" id="go">Jouer</button>
       </div>`;
   };

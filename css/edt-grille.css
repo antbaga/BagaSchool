@@ -92,7 +92,7 @@
 }
 @media print{.eg-b .eg-poignee,.eg-barre{display:none}}
 
-/* Vue détaillée (v0.119) : une semaine datée, chaque créneau montre son contenu du cahier journal. Plus haute que
+/* Vue détaillée (v0.120) : une semaine datée, chaque créneau montre son contenu du cahier journal. Plus haute que
    la vue simplifiée pour qu'un créneau de 15 min tienne sur deux lignes. */
 .eg-lecture{--ppm:2.6}
 .eg-lecture .eg-col{cursor:default}

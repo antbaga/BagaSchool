@@ -2235,7 +2235,7 @@ button.aide-q .pi{width:18px;height:18px}
 button.aide-q:hover,button.aide-q:focus-visible,button.aide-q[aria-expanded="true"]{opacity:1;color:var(--primary);background:var(--primary-soft)}
 button.aide-q:active{transform:none}
 .aide template{display:none}
-.aide-bulle{position:fixed;z-index:10050;left:0;top:0;width:max-content;max-width:360px;padding:10px 13px;border-radius:var(--r-sm);background:var(--panel);color:var(--ink);border:1px solid var(--line);box-shadow:0 10px 30px #3b335524,0 2px 0 #00000008;font:500 14px/1.45 var(--font);text-align:left;animation:aide-entree .14s ease-out}
+.aide-bulle{position:fixed;z-index:10050;left:0;top:0;width:max-content;max-width:360px;padding:10px 13px;border-radius:var(--r-sm);background:var(--panel);color:var(--ink);border:1px solid var(--line);box-shadow:0 10px 30px color-mix(in srgb,var(--ink) 16%,transparent),0 2px 0 color-mix(in srgb,var(--ink) 4%,transparent);font:500 14px/1.45 var(--font);text-align:left;animation:aide-entree .14s ease-out}
 .aide-bulle[hidden]{display:none}
 .aide-bulle::before{content:"";position:absolute;top:-6px;left:var(--fl,50%);width:10px;height:10px;margin-left:-5px;background:inherit;border-left:1px solid var(--line);border-top:1px solid var(--line);transform:rotate(45deg)}
 .aide-bulle.dessus::before{top:auto;bottom:-6px;transform:rotate(225deg)}
@@ -2252,7 +2252,7 @@ button.aide-q:active{transform:none}
 .appel-sum>.aide{background:none;padding:0;box-shadow:none;align-self:center}
 .aide-mot{white-space:nowrap}
 
-/* Emploi du temps détaillé (v0.119) */
+/* Emploi du temps détaillé (v0.120) */
 .edt-sem{display:inline-flex;align-items:center;gap:4px}
 .edt-sem-txt{font-weight:800;padding:0 8px;white-space:nowrap}
 .cj-titre{display:flex;align-items:center;gap:8px;margin-bottom:2px}
@@ -2310,8 +2310,10 @@ button.aide-q:active{transform:none}
 .danger-txt{color:var(--danger)}
 @media (max-width:640px){.q-liste,.q-sem{grid-template-columns:1fr}.q-barre .q-vues{flex:1 1 100%;display:flex}.q-barre .q-vues button{flex:1;white-space:nowrap;padding-inline:6px}.q-filtre{flex:1;min-width:0}}
 @media print{.q-barre,.q-add,.q-ck,.q-panneau,.q-autres{display:none!important}.q-grid{overflow:visible}}
-/* Dupliquer un créneau (v0.119) */
+/* Dupliquer un créneau (v0.120) */
 .eg-jlien{color:inherit;text-decoration:none}.eg-jlien:hover{text-decoration:underline}
 .jt-dup{margin-top:6px;min-height:32px!important;padding:4px 10px!important;font-size:13.5px}
 .dc-res{min-height:2.6em;margin:4px 0 0}.dc-alerte{color:#b4570a;font-weight:700}
 @media (max-width:600px){.toolbar>.jt-nav{order:-1}}
+.outil-aide{display:inline-flex;align-items:center;margin-right:auto;flex:none}
+.board-head:has(.outil-aide .aide) h2{flex:0 1 auto}
