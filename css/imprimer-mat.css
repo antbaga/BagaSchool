@@ -75,7 +75,8 @@
 .mt-puz-sup i{position:absolute;border:.25mm dashed #b8b2cc;box-sizing:border-box}
 .mt-puz-mini{position:absolute;right:0;bottom:-36mm;width:32mm;height:32mm;border:.3mm solid #c9c2dd;border-radius:2mm;padding:1mm;background:#fff}
 .mt-puz-mini img{width:100%;height:100%;object-fit:contain}
-.mt-puz-pieces{display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-start}
+.mt-puz-pieces{display:grid;justify-content:center;align-content:start}
+.mt-puz-msg{margin:30mm 10mm;text-align:center;color:#6b6585;font-size:12pt}
 .mt-puz-p{position:relative;overflow:hidden;border:.3mm dashed #9a94ad;box-sizing:content-box}
 .mt-puz-p img{position:absolute;max-width:none;object-fit:fill}
 

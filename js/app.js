@@ -58,7 +58,7 @@ import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.j
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.108.1";
+export const VERSION = "0.109";
 
 // ---------- état ----------
 let state = {};
@@ -2954,6 +2954,8 @@ async function viewGenerateur(id) {
     if (x.type === "toggle") return `<label class="switch"><input type="checkbox" data-k="${x.key}" ${v ? "checked" : ""}><span class="switch-ui"></span>${esc(x.label)}</label>`;
     if (x.type === "select") return `<label>${esc(x.label)}<select data-k="${x.key}">${opts.map(([val, lab]) => `<option value="${esc(val)}" ${String(v) === val ? "selected" : ""}>${esc(lab)}</option>`).join("")}</select></label>`;
     if (x.type === "textarea") return `<label>${esc(x.label)}<textarea data-k="${x.key}" rows="4">${esc(v)}</textarea></label>`;
+    // Image de la prof : choisie dans Mes documents ou importée (rangée alors dans Mes documents). Reste sur l'appareil.
+    if (x.type === "image") return `<div class="field"><span class="field-label">${esc(x.label)}</span><span class="colle"><button type="button" class="ghost" data-img-docs="${x.key}">${picto("folder-open")} Mes documents</button><label class="btn ghost">${picto("upload")} Importer<input type="file" accept="image/*" hidden data-img-import="${x.key}"></label></span>${v ? `<span class="hint gen-img-nom">${picto("image")} ${esc(p[x.key + "_nom"] || "Image choisie")}</span>` : ""}</div>`;
     return `<label>${esc(x.label)}<input data-k="${x.key}" value="${esc(v)}"></label>`;
   };
   app.innerHTML = `
@@ -2973,9 +2975,16 @@ async function viewGenerateur(id) {
   const ratio = g.cursive ? await cursiveRatio() : 0.42;
   if (!$("#preview")) return; // la vue a changé pendant le chargement de la police
   const prev = $("#preview");
-  const draw = () => {
-    let pages;
-    try { pages = g.render(p, { rnd: seeded(seed), esc, eleves: elevesClasse(), xRatio: ratio, statutJour }); }
+  // g.prepare(p) (facultatif, asynchrone) : travail préalable au rendu (ex. image du puzzle), passé au rendu dans ctx.prep.
+  let tour = 0;
+  const draw = async () => {
+    const moi = ++tour;
+    let pages, prep = null;
+    if (g.prepare) {
+      try { prep = await g.prepare(p); } catch (err) { prep = { erreur: err.message || String(err) }; }
+      if (moi !== tour || !prev.isConnected) return; // un réglage a changé entre-temps
+    }
+    try { pages = g.render(p, { rnd: seeded(seed), esc, eleves: elevesClasse(), xRatio: ratio, statutJour, prep }); }
     catch (err) { pages = [`<div class="page"><p>Impossible de générer cette fiche (${esc(err.message)}).</p></div>`]; }
     prev.innerHTML = pages.map((h) => `<div class="page-wrap${/^<div class="page [^"]*\bpaysage\b/.test(h.trim()) ? " paysage" : ""}">${h}</div>`).join("") + (pages.length > 1 ? `<p class="hint center">${pages.length} pages</p>` : "");
     fit();
@@ -2995,9 +3004,19 @@ async function viewGenerateur(id) {
     if (g.change?.(p, k)) drawFields();
     persist(); draw();
   };
-  app.oninput = onField; app.onchange = onField;
+  const choisirImage = (k, f) => { p[k] = f.id; p[k + "_nom"] = f.nom; persist(); drawFields(); draw(); };
+  app.oninput = onField;
+  app.onchange = async (e) => {
+    const inp = e.target.closest("[data-img-import]");
+    if (!inp) return onField(e);
+    const file = inp.files[0], x = g.params.find((y) => y.key === inp.dataset.imgImport); if (!file || !x) return;
+    const f = { id: uid(), nom: file.name, type: file.type || "image/*", taille: file.size, dossier: x.dossier || "", cats: ["cours"], ajoute: new Date().toISOString(), blob: file };
+    try { await res.enregistrer(f); choisirImage(x.key, f); }
+    catch (err) { $(".gen-etat").textContent = `Image non enregistrée (${/quota/i.test(err?.name + err?.message) ? "plus assez de place sur l'appareil" : err?.message || err}).`; }
+  };
   app.onclick = (e) => {
     const t = e.target.closest("button"); if (!t) return;
+    if (t.dataset.imgDocs) choisirImageDocs((f) => choisirImage(t.dataset.imgDocs, f));
     if (t.dataset.k) { p[t.dataset.k] = t.dataset.v; g.change?.(p, t.dataset.k); persist(); drawFields(); draw(); }
     if (t.dataset.tout) { const x = g.params.find((y) => y.key === t.dataset.tout); p[x.key] = (typeof x.options === "function" ? x.options(p) : x.options).map(([v]) => v); persist(); drawFields(); draw(); }
     if (t.dataset.rien) { p[t.dataset.rien] = []; persist(); drawFields(); draw(); }
@@ -3011,6 +3030,19 @@ async function viewGenerateur(id) {
         .finally(() => { t.disabled = false; });
     }
   };
+}
+
+// Choisir une image parmi Mes documents (vignettes, la plus récente d'abord).
+async function choisirImageDocs(ok) {
+  const imgs = (await res.lister().catch(() => [])).filter((f) => res.genre(f) === "image" && f.blob);
+  const urls = imgs.map((f) => URL.createObjectURL(f.blob));
+  openModal(`<h2>${picto("image")} Choisir une image</h2>
+    ${imgs.length ? `<div class="gen-img-grille">${imgs.map((f, i) => `<button type="button" data-img="${i}" title="${esc(f.nom)}"><img src="${urls[i]}" alt=""><span>${esc(f.nom)}</span></button>`).join("")}</div>`
+    : `<p class="hint">Aucune image dans Mes documents pour l'instant. Utilise « Importer » pour en prendre une sur l'appareil.</p>`}
+    <div class="actions"><button type="button" data-close class="ghost">Annuler</button></div>`, (m) => {
+    m.classList.add("modal-large");
+    m.onclick = (e) => { const b = e.target.closest("[data-img]"); if (!b) return; const f = imgs[+b.dataset.img]; closeModal(); ok(f); };
+  }, () => urls.forEach((u) => URL.revokeObjectURL(u)));
 }
 
 // ---------- CALENDRIER SCOLAIRE ----------
