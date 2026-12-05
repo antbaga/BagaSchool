@@ -1,6 +1,6 @@
 /* À découvrir : module monde (planisphères Equal Earth) */
 .mo-top{margin-bottom:12px}
-.mo-serie select{font:inherit;font-weight:800;border-radius:12px;border:2px solid var(--line);padding:6px 10px;background:#fff;color:var(--ink);max-width:62cqw}
+.mo-serie select{font:inherit;font-weight:800;border-radius:12px;border:2px solid var(--line);padding:6px 10px;background:var(--panel);color:var(--ink);max-width:62cqw}
 .mo-explore{grid-template-columns:minmax(0,1fr) minmax(230px,300px);align-items:start;user-select:none;-webkit-user-select:none}
 .mo-top{user-select:none;-webkit-user-select:none}
 .mo-main{background:#eef6fd;min-height:0;padding:6px}
@@ -17,14 +17,14 @@
 .mo-cadre{--cadre-bg:#cfeaff}
 .mo-autres{fill:#e4e0d8;stroke:none;pointer-events:none}
 .mo-cont:hover,.mo-pays:not(.fixe):hover{filter:brightness(.96)}
-.mo-fr{fill:#7a6cf0;fill-opacity:.85;stroke:#fff;stroke-width:1px;vector-effect:non-scaling-stroke;cursor:pointer}
+.mo-fr{fill:var(--primary);fill-opacity:.85;stroke:#fff;stroke-width:1px;vector-effect:non-scaling-stroke;cursor:pointer}
 .mo-limite{fill:none;stroke:#6b5aa6;stroke-width:2px;stroke-dasharray:6 5;vector-effect:non-scaling-stroke;pointer-events:none;opacity:.7}
-.mo-svg .on{fill:#7a6cf0!important}
+.mo-svg .on{fill:var(--primary)!important}
 .mo-svg .good:not(.mo-bande){fill:#4cc38a!important}
 .mo-svg .bad:not(.mo-bande){fill:#ef6461!important}
 .mo-svg .indice{animation:moIndice .7s ease-in-out infinite alternate}
 @keyframes moIndice{from{fill:#ffd166}to{fill:#ff9f1c}}
-.mo-svg g.on .v,.mo-svg g.on .t{stroke:#7a6cf0!important}
+.mo-svg g.on .v,.mo-svg g.on .t{stroke:var(--primary)!important}
 .mo-svg g.good .v,.mo-svg g.good .t{stroke:#2fa36b!important}
 .mo-svg g.bad .v,.mo-svg g.bad .t{stroke:#ef6461!important}
 .mo-svg g.indice .v,.mo-svg g.indice .t{stroke:#ff9f1c!important}
@@ -35,7 +35,7 @@
 .l-cancer .v,.l-capricorne .v{stroke:#f08c2e;stroke-dasharray:10 6}
 .l-arctique .v,.l-antarctique .v{stroke:#2e7bd6;stroke-dasharray:4 5}
 .l-greenwich .v{stroke:#7a3fd0;stroke-dasharray:12 5 3 5}
-.mo-ligne.on .v{stroke:#7a6cf0;stroke-width:5px}
+.mo-ligne.on .v{stroke:var(--primary);stroke-width:5px}
 .mo-ligne.good .v{stroke:#2fa36b;stroke-width:5px}.mo-ligne.bad .v{stroke:#ef6461;stroke-width:5px}
 /* monde physique : fond en relief, zones et tracés par-dessus */
 .mo-relief{pointer-events:none}
@@ -53,7 +53,7 @@
 .mo-massif .z{fill:#7a4f2c;fill-opacity:0;stroke:#3b1f0c;stroke-opacity:.95;stroke-width:2.2px;stroke-dasharray:7 4;vector-effect:non-scaling-stroke;stroke-linejoin:round;pointer-events:all;cursor:pointer;transition:fill-opacity .15s}
 .mo-massif .zc{fill:none;stroke:#fff;stroke-opacity:.7;stroke-width:4.5px;vector-effect:non-scaling-stroke;stroke-linejoin:round;pointer-events:none}
 .mo-massif:hover .z{fill:#fff;fill-opacity:.22;stroke-opacity:1;stroke-dasharray:none;stroke-width:2.5px}
-.mo-svg .mo-massif.on .z{fill:#7a6cf0;fill-opacity:.38;stroke:#4b3bc4;stroke-opacity:1;stroke-dasharray:none;stroke-width:3px}
+.mo-svg .mo-massif.on .z{fill:var(--primary);fill-opacity:.38;stroke:#4b3bc4;stroke-opacity:1;stroke-dasharray:none;stroke-width:3px}
 .mo-svg .mo-massif.good .z{fill:#4cc38a;fill-opacity:.5;stroke:#1f8a4c;stroke-opacity:1;stroke-dasharray:none;stroke-width:3px}
 .mo-svg .mo-massif.bad .z{fill:#ef6461;fill-opacity:.5;stroke:#b3243a;stroke-opacity:1;stroke-dasharray:none;stroke-width:3px}
 .mo-svg .mo-massif.indice .z{fill-opacity:.55;stroke:#ff9f1c;stroke-opacity:1;stroke-dasharray:none;stroke-width:3px}
@@ -81,7 +81,7 @@
 .mo-legende i.mo-li-ma{background:#fff0;box-shadow:none;border:2px dashed #4a2e17}
 .mo-legende i.mo-li-de{background:repeating-linear-gradient(45deg,#d9822b 0 2px,#ffd36e55 2px 5px);border:1.5px dashed #c06a12;box-shadow:none}
 .mo-legende i.mo-li-fo{background:radial-gradient(circle,#14632a 1.6px,#1f8a3a2a 2px) 0 0/6px 6px;border:1.5px dashed #14632a;box-shadow:none}
-.mo-lien-fr{text-decoration:none;font-weight:800;background:#fff;box-shadow:var(--shadow);white-space:nowrap}
+.mo-lien-fr{text-decoration:none;font-weight:800;background:var(--panel);box-shadow:var(--shadow);white-space:nowrap}
 @container outil (max-width:700px){.mo-legende{font-size:10.5px;padding:4px 7px;left:4px;bottom:4px}.mo-legende summary{font-size:12px}.mo-legende i{width:13px;height:9px;margin-right:4px}.mo-leg-cols{gap:8px}}
 body.projection .mo-legende,.board:fullscreen .mo-legende{font-size:15px}
 .mo-par{fill:none;stroke:#3b3355;stroke-opacity:.55;stroke-width:1.5px;stroke-dasharray:6 5;vector-effect:non-scaling-stroke;pointer-events:none}
@@ -89,12 +89,12 @@ body.projection .mo-legende,.board:fullscreen .mo-legende{font-size:15px}
 /* points des petits pays et des villes */
 .mo-dot circle{fill:#fff;stroke:#3b3355;stroke-width:2px;vector-effect:non-scaling-stroke;cursor:pointer}
 .mo-dot .hit,.mo-ville .hit{fill:transparent;stroke:none}
-.mo-dot.on circle:not(.hit){fill:#7a6cf0}.mo-dot.good circle:not(.hit){fill:#4cc38a}.mo-dot.bad circle:not(.hit){fill:#ef6461}
+.mo-dot.on circle:not(.hit){fill:var(--primary)}.mo-dot.good circle:not(.hit){fill:#4cc38a}.mo-dot.bad circle:not(.hit){fill:#ef6461}
 .mo-svg .mo-dot.on,.mo-svg .mo-dot.good,.mo-svg .mo-dot.bad,.mo-svg .mo-ville.on,.mo-svg .mo-ville.good,.mo-svg .mo-ville.bad,.mo-svg .mo-ville.indice,.mo-svg .mo-dot.indice{fill:none!important;animation:none}
 .mo-dot.indice circle:not(.hit),.mo-ville.indice .pt{animation:moIndice .7s ease-in-out infinite alternate}
 .mo-ville{cursor:pointer}
 .mo-ville .pt{fill:#e0556a;stroke:#fff;stroke-width:2.5px;vector-effect:non-scaling-stroke}
-.mo-ville.on .pt{fill:#7a6cf0}.mo-ville.good .pt{fill:#4cc38a}.mo-ville.bad .pt{fill:#3b3355}
+.mo-ville.on .pt{fill:var(--primary)}.mo-ville.good .pt{fill:#4cc38a}.mo-ville.bad .pt{fill:#3b3355}
 .mo-star text{font:900 22px var(--font);fill:#e8a400;text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:#fff;stroke-width:4px;pointer-events:none}
 /* étiquettes posées sur la carte */
 .mo-pill rect{fill:#ffe3a3;stroke:#e0b85a;stroke-width:1.5px;vector-effect:non-scaling-stroke;filter:drop-shadow(0 2px 2px #0002)}
@@ -104,7 +104,7 @@ body.projection .mo-legende,.board:fullscreen .mo-legende{font-size:15px}
 .mo-pill.bad rect{fill:#ffd0d6;stroke:#e0556a}
 .mo-pill.nom{pointer-events:none}
 .mo-pill.nom rect{fill:#fff;fill-opacity:.88;stroke:#d8d2ec}
-.mo-pill.nom.sel rect{fill:#7a6cf0;stroke:#fff}.mo-pill.nom.sel text{fill:#fff}
+.mo-pill.nom.sel rect{fill:var(--primary);stroke:#fff}.mo-pill.nom.sel text{fill:#fff}
 .mo-pill.cible rect{stroke:var(--primary);stroke-width:2.5px}
 /* panneau */
 .mo-card{display:flex;flex-direction:column;gap:4px;max-height:80cqh;overflow:auto}
@@ -121,7 +121,7 @@ body.projection .mo-legende,.board:fullscreen .mo-legende{font-size:15px}
 .mo-fiche-tete h3{margin:0}
 .mo-drapeau{font-size:44px;line-height:1}
 .mo-pal{display:flex;flex-direction:column;gap:8px;margin:6px 0}
-.mo-pal button{justify-content:flex-start;background:#fff;box-shadow:var(--shadow);border-radius:14px;font-weight:800}
+.mo-pal button{justify-content:flex-start;background:var(--panel);box-shadow:var(--shadow);border-radius:14px;font-weight:800}
 .mo-pal button::before{content:"";width:26px;height:26px;border-radius:8px;background:var(--pc);flex:none;box-shadow:inset 0 0 0 2px #0001}
 .mo-pal button.on{outline:3px solid var(--primary)}
 .mo-explore .dk-zoom{right:12px;bottom:12px}

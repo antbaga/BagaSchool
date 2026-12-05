@@ -8,21 +8,21 @@
 .num-reserve{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(6px,1.4cqmin,14px);padding:8px;border-radius:18px;background:#faf8ff;border:2px dashed #e4def5;--u0:clamp(16px,3.4cqmin,30px);--u1:clamp(5px,.95cqmin,8.5px);--u2:clamp(5px,.95cqmin,8.5px);--u3:clamp(4px,.75cqmin,6.5px)}
 .num-reserve.survol{border-color:var(--primary);background:#f1eeff}
 .num-reserve-t{align-self:center;color:var(--muted);font-weight:800;font-size:clamp(13px,1.8cqmin,16px);display:inline-flex;align-items:center;gap:4px}
-.num-src{width:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;background:#fff;border-radius:14px;padding:6px 10px 4px;box-shadow:0 3px 0 #e6e0f5;cursor:grab;min-height:auto}
+.num-src{width:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;background:var(--panel);border-radius:14px;padding:6px 10px 4px;box-shadow:0 3px 0 #e6e0f5;cursor:grab;min-height:auto}
 .num-src span{font-size:clamp(12px,1.6cqmin,15px);font-weight:800;color:var(--muted)}
 .num-src:hover{background:#f7f5ff}
 .num-src,.num-p{touch-action:none!important;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .num-svg{display:block;overflow:visible;filter:drop-shadow(0 calc(var(--u) * .12) calc(var(--u) * .1) #3b335526)}
 .glisse-fantome .num-svg{width:100%!important;height:auto!important}
-.glisse-fantome.num-src{background:#fff}
+.glisse-fantome.num-src{background:var(--panel)}
 
-.num-tableau{flex:1 1 auto;min-width:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;width:100%;min-height:clamp(200px,42cqh,900px);border:3px solid #3b3355;border-radius:18px;overflow:hidden;background:#fff}
+.num-tableau{flex:1 1 auto;min-width:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;width:100%;min-height:clamp(200px,42cqh,900px);border:3px solid #3b3355;border-radius:18px;overflow:hidden;background:var(--panel)}
 .num-tetes,.num-pieds,.num-grille{display:grid;grid-template-columns:var(--cols)}
 .num-tete{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 4px;background:color-mix(in srgb,var(--c) 22%,#fff);border-bottom:3px solid #3b3355}
 .num-tete+.num-tete,.num-col+.num-col,.num-pied+.num-pied{border-left:2px solid #3b3355}
 .num-tete b{display:flex;align-items:baseline;gap:6px;color:var(--cf);font-size:clamp(15px,2.6cqmin,26px);font-weight:900;line-height:1.1}
 .num-lettre{font-size:1.3em}
-.num-tete .mini{min-height:30px;padding:2px 8px;font-size:clamp(12px,1.6cqmin,15px);background:#fff}
+.num-tete .mini{min-height:30px;padding:2px 8px;font-size:clamp(12px,1.6cqmin,15px);background:var(--panel)}
 .num-tete .mini:disabled{opacity:.4}
 .num-casser{color:var(--cf)}
 .num-zones{container-type:size;min-height:0;position:relative}
@@ -44,7 +44,7 @@ html.anim-reduites .num-grouper{animation:none}
 .num-pied.trop{color:#e0556a;background:#fff0f3}
 .num-lecture{text-align:center;font-size:clamp(18px,3.4cqmin,34px);font-weight:800;line-height:1.3}
 .num-lecture b{font-size:1.35em;font-variant-numeric:tabular-nums}
-.num-cache{display:inline-block;min-width:2.2em;padding:0 .3em;border-radius:12px;background:#f4f1fb;color:var(--primary)}
+.num-cache{display:inline-block;min-width:2.2em;padding:0 .3em;border-radius:12px;background:var(--doux);color:var(--primary)}
 .num-decomp span{white-space:nowrap}
 .num-note,.num-aide{margin:0;text-align:center;font-size:clamp(13px,1.9cqmin,17px)}
 .num-note{font-weight:700}
@@ -66,24 +66,24 @@ html.anim-reduites .num-grouper{animation:none}
 /* ----- tableau des nombres et table de Pythagore ----- */
 .nb-plage select{min-height:42px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-.nb-coul{width:44px;min-height:40px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:#f4f1fb}
+.nb-coul{width:44px;min-height:40px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:var(--doux)}
 .nb-coul i{width:22px;height:22px;border-radius:50%;background:var(--cc);box-shadow:inset 0 0 0 2px #3b33551f}
-.nb-coul.on{background:#fff;box-shadow:inset 0 0 0 3px var(--primary)!important}
+.nb-coul.on{background:var(--panel);box-shadow:inset 0 0 0 3px var(--primary)!important}
 .nb-corps{flex:1 1 auto;display:flex;gap:clamp(8px,2cqmin,20px);width:100%;min-height:clamp(200px,42cqh,1000px);align-items:stretch}
 .nb-zone{flex:1 1 auto;container-type:size;min-width:0;position:relative;touch-action:none}
-.nb-grille{--c:min(calc(100cqw / (var(--cols) + .3)),calc(100cqh / (var(--rows) + .3)));position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;grid-template-columns:repeat(var(--cols),var(--c));grid-auto-rows:var(--c);gap:0;font-size:calc(var(--c) * .4);font-weight:900;font-variant-numeric:tabular-nums;border:3px solid #3b3355;border-radius:14px;overflow:hidden;background:#fff;user-select:none;-webkit-user-select:none}
+.nb-grille{--c:min(calc(100cqw / (var(--cols) + .3)),calc(100cqh / (var(--rows) + .3)));position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;grid-template-columns:repeat(var(--cols),var(--c));grid-auto-rows:var(--c);gap:0;font-size:calc(var(--c) * .4);font-weight:900;font-variant-numeric:tabular-nums;border:3px solid #3b3355;border-radius:14px;overflow:hidden;background:var(--panel);user-select:none;-webkit-user-select:none}
 .nb-c,.py-c,.py-t,.py-coin{display:flex;align-items:center;justify-content:center;border-right:1.5px solid #d9d2ea;border-bottom:1.5px solid #d9d2ea;color:var(--ink);cursor:pointer;line-height:1;transition:background .15s,color .15s}
 .nb-grille:not(.nb-morceau)>.nb-c:nth-child(10n){border-right:0}
 .nb-c.dix{color:#c8513f}
 .nb-c.c1,.py-c.c1{background:#ffd166}.nb-c.c2,.py-c.c2{background:#7ad3a0}.nb-c.c3,.py-c.c3{background:#8ab8ff}.nb-c.c4,.py-c.c4{background:#ff9db0}
 .nb-c.cache,.py-c.cache{background:repeating-linear-gradient(135deg,#efeaff 0 8%,#e6e0fb 8% 16%);color:var(--primary)}
-.nb-c.sel,.py-c.sel{background:#fff;box-shadow:inset 0 0 0 calc(var(--c) * .07) var(--primary);color:var(--primary)}
+.nb-c.sel,.py-c.sel{background:var(--panel);box-shadow:inset 0 0 0 calc(var(--c) * .07) var(--primary);color:var(--primary)}
 .nb-c.good,.py-c.good{color:#1f8a4c;background:#d9f4e2}
 .nb-c.vu,.py-c.vu{color:var(--primary)}
 .nb-c.bad,.py-c.bad{box-shadow:inset 0 0 0 calc(var(--c) * .07) #e0556a}
 /* Morceau du tableau : seules les cases du morceau sont dessinées. */
 .nb-grille.nb-morceau{--c:min(calc(100cqw / (var(--cols) + .3)),calc(100cqh / (var(--rows) + .3)),22cqmin + 60px);border:0;background:none;overflow:visible;gap:0}
-.nb-morceau .nb-c{border:3px solid #3b3355;margin:-1.5px;background:#fff;border-radius:6px}
+.nb-morceau .nb-c{border:3px solid #3b3355;margin:-1.5px;background:var(--panel);border-radius:6px}
 .nb-morceau .nb-c.cache{background:#faf8ff}
 .nb-morceau .nb-c.donne{background:#ffe9b0}
 /* Table de Pythagore */
@@ -99,15 +99,15 @@ html.anim-reduites .num-grouper{animation:none}
 .py-c.diag:not(.c1,.c2,.c3,.c4,.point,.bande,.cache){background:#f3efff}
 .py-c.diag{box-shadow:inset 0 0 0 calc(var(--c) * .03) #b9adf5}
 .py-c.cache.bande{background:repeating-linear-gradient(135deg,#fff1c7 0 8%,#ffe7a6 8% 16%)}
-.py-c.sel{background:#fff}.py-c.good.bande{background:#d9f4e2}
+.py-c.sel{background:var(--panel)}.py-c.good.bande{background:#d9f4e2}
 .nb-aide{margin:0;text-align:center;font-size:clamp(14px,2.2cqmin,22px)}
 .nb-aide b{color:var(--ink);font-size:1.3em}
 
 /* Pavé numérique */
 .nb-pad{flex:0 0 auto;align-self:center;display:flex;flex-direction:column;gap:8px;width:clamp(200px,24cqw,300px);padding:10px;border-radius:18px;background:#faf8ff;box-shadow:var(--shadow)}
-.nb-pad-saisie{text-align:center;font-size:clamp(28px,5cqmin,46px);font-weight:900;min-height:1.3em;background:#fff;border-radius:12px;box-shadow:inset 0 0 0 2px #e4def5;color:var(--primary);font-variant-numeric:tabular-nums}
+.nb-pad-saisie{text-align:center;font-size:clamp(28px,5cqmin,46px);font-weight:900;min-height:1.3em;background:var(--panel);border-radius:12px;box-shadow:inset 0 0 0 2px #e4def5;color:var(--primary);font-variant-numeric:tabular-nums}
 .nb-pad-touches{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.nb-pad-touches button{min-height:clamp(44px,7cqmin,62px);font-size:clamp(20px,3.4cqmin,30px);font-weight:900;background:#fff;border-radius:12px;box-shadow:0 3px 0 #e6e0f5;padding:0}
+.nb-pad-touches button{min-height:clamp(44px,7cqmin,62px);font-size:clamp(20px,3.4cqmin,30px);font-weight:900;background:var(--panel);border-radius:12px;box-shadow:0 3px 0 #e6e0f5;padding:0}
 .nb-pad-ok{background:#5cc87a!important;color:#fff;box-shadow:0 3px 0 #3a9a5f!important}
 .nb-pad-eff{background:#fff3d6!important}
 @container outil (max-width:760px){

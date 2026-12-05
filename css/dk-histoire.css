@@ -41,7 +41,7 @@
 .hi-fper{border-left-color:var(--pf);background:color-mix(in srgb,var(--pc) 22%,#fff)}
 .hi-fper h3{color:var(--pf)}
 .hi-liste{list-style:none;padding:0;margin:4px 0 0;display:grid;gap:4px}
-.hi-liste li{display:flex;gap:8px;align-items:baseline;background:#fff;border-radius:10px;padding:5px 10px;border-left:4px solid var(--cf)}
+.hi-liste li{display:flex;gap:8px;align-items:baseline;background:var(--panel);border-radius:10px;padding:5px 10px;border-left:4px solid var(--cf)}
 .hi-liste li b{color:var(--cf);white-space:nowrap}
 
 /* ---- grande frise ---- */
@@ -76,7 +76,7 @@
 .hi-loupe .hi-gper{min-height:96px}
 .hi-loupe .hi-gper>b{font-size:clamp(14px,1.4cqw,20px)}
 .hi-legende{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:2px}
-.hi-legende button{min-height:34px;padding:4px 12px;border-radius:999px;background:#fff;box-shadow:var(--shadow);font-size:14px;color:var(--pf)}
+.hi-legende button{min-height:34px;padding:4px 12px;border-radius:999px;background:var(--panel);box-shadow:var(--shadow);font-size:14px;color:var(--pf)}
 .hi-legende i{display:inline-block;width:16px;height:16px;border-radius:5px;background:var(--pc);border:2px solid var(--pf)}
 
 /* placer les périodes */
@@ -104,14 +104,14 @@
 .hi-fsel button small{font-weight:600;font-size:12px;color:var(--muted)}
 .hi-cats{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 .hi-cats.colle{display:flex;width:fit-content;margin-inline:auto}
-.hi-chip{min-height:38px;padding:5px 12px;border-radius:999px;background:#f4f1fb;font-size:15px;color:var(--muted);border:2px solid transparent}
-.hi-chip span{font-size:12px;background:#fff;border-radius:999px;padding:0 7px;margin-left:2px}
+.hi-chip{min-height:38px;padding:5px 12px;border-radius:999px;background:var(--doux);font-size:15px;color:var(--muted);border:2px solid transparent}
+.hi-chip span{font-size:12px;background:var(--panel);border-radius:999px;padding:0 7px;margin-left:2px}
 .hi-chip.on{background:var(--cc,#fff);color:var(--cf,var(--primary));border-color:var(--cf,var(--primary));box-shadow:var(--shadow)}
 .hi-fbar{display:flex;align-items:center;gap:10px;justify-content:space-between}
 .hi-ftitre{font-size:20px}
 .hi-ftitre .muted{font-size:15px;font-weight:700}
 .hi-zoomb{display:flex;gap:0;border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
-.hi-zoomb button{width:46px;height:46px;min-height:0;padding:0;border-radius:0;background:#fff;box-shadow:none;font-size:24px;font-weight:900}.hi-zoomb button+button{box-shadow:inset 1px 0 0 var(--line)}
+.hi-zoomb button{width:46px;height:46px;min-height:0;padding:0;border-radius:0;background:var(--panel);box-shadow:none;font-size:24px;font-weight:900}.hi-zoomb button+button{box-shadow:inset 1px 0 0 var(--line)}
 .hi-scroll{isolation:isolate;overflow-x:auto;overflow-y:hidden;background:#fbf9ff;border-radius:20px;border:2px solid #f0ebfa;touch-action:pan-y;-webkit-overflow-scrolling:touch;cursor:grab}
 .hi-track{position:relative;--hup:120px;--hdown:8px;padding-top:6px}
 .hi-up{position:relative;height:var(--hup)}
@@ -149,7 +149,7 @@
 .hi-barre small{color:var(--cf);font-weight:800}
 .hi-barre.on i{box-shadow:0 0 0 3px var(--primary)}
 .hi-track.dk-survol{outline:none!important}
-.hi-track.dk-survol .hi-up{background:#7a6cf00f;border-radius:16px}
+.hi-track.dk-survol .hi-up{background:color-mix(in srgb,var(--primary) 6%,transparent);border-radius:16px}
 
 /* ---- remettre dans l'ordre ---- */
 .hi-sens{display:flex;justify-content:space-between;font-weight:800;color:var(--primary);background:linear-gradient(90deg,#ece9ff,#fff,#ece9ff);border-radius:999px;padding:4px 14px}

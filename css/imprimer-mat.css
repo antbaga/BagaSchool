@@ -15,7 +15,7 @@
 .mt-prenoms{display:flex;flex-direction:column;gap:4mm;height:100%}
 .mt-prenom{flex:1;border:.4mm solid #e6e1f0;border-radius:4mm;padding:3mm 4mm;display:flex;flex-direction:column;gap:2mm;overflow:hidden;min-height:0}
 .mt-prenom-tete{display:flex;justify-content:space-between;align-items:baseline;font-size:10pt;color:#8a829c}
-.mt-prenom-tete b{color:#3b3355;font-size:11pt}
+.mt-prenom-tete b{color:var(--ink);font-size:11pt}
 .mt-rows{display:flex;flex-direction:column;gap:1.5mm;flex:1;justify-content:space-evenly}
 .mt-mobiles{display:flex;flex-wrap:wrap;border-top:.3mm dashed #9a94ad;border-left:.3mm dashed #9a94ad;align-self:flex-start;margin-top:auto}
 .mt-mobiles>span{display:grid;place-items:center;min-width:15mm;height:17mm;padding:0 2mm;border-right:.3mm dashed #9a94ad;border-bottom:.3mm dashed #9a94ad}
@@ -52,7 +52,7 @@
 .mt-n-mot{font-family:"Andika","Nunito",sans-serif;color:#2b2b55}
 /* Alphabet */
 .mt-alpha-t{width:100%;border-collapse:collapse;margin-top:2mm}
-.mt-alpha-t th{font-size:10pt;text-transform:uppercase;color:#7a6cf0;padding:1mm;border-bottom:.5mm solid #3b3355}
+.mt-alpha-t th{font-size:10pt;text-transform:uppercase;color:var(--primary);padding:1mm;border-bottom:.5mm solid #3b3355}
 .mt-alpha-t td{text-align:center;height:18mm;overflow:hidden;border-bottom:.2mm solid #e6e1f0}
 .mt-alpha-t .mt-ecr.cursive{padding:.2em 0 .45em} /* minuscules seules : le reste du jambage (0,2 em) tient dans la marge de la case de 18 mm */
 .mt-frise{display:grid;grid-template-columns:repeat(9,20mm);border:.4mm solid #3b3355;width:max-content;margin-bottom:8mm}
@@ -62,7 +62,7 @@
 /* Loto */
 .page.loto{padding:10mm;display:flex;flex-direction:column;gap:6mm}
 .mt-loto{flex:1;display:flex;flex-direction:column;border:.6mm solid #3b3355;border-radius:4mm;overflow:hidden;min-height:0}
-.mt-loto-tete{background:#ece9ff;font-weight:900;font-size:11pt;padding:1.5mm 4mm;color:#3b3355}
+.mt-loto-tete{background:var(--primary-soft);font-weight:900;font-size:11pt;padding:1.5mm 4mm;color:var(--ink)}
 .mt-loto-g{flex:1;display:grid;grid-template-columns:repeat(var(--c),1fr);grid-template-rows:repeat(var(--r),1fr);min-height:0}
 .mt-loto-g>div{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1mm;padding:2mm;border-right:.3mm solid #d6d2e6;border-bottom:.3mm solid #d6d2e6;min-height:0;overflow:hidden}
 .mt-loto-g>div img{flex:1;min-height:0;width:100%;object-fit:contain}
@@ -73,7 +73,7 @@
 .mt-puz-zone{display:flex;justify-content:center;position:relative;margin-top:4mm}
 .mt-puz-sup{position:relative;border:.6mm solid #3b3355;border-radius:1mm}
 .mt-puz-sup i{position:absolute;border:.25mm dashed #b8b2cc;box-sizing:border-box}
-.mt-puz-mini{position:absolute;right:0;bottom:-36mm;width:32mm;height:32mm;border:.3mm solid #c9c2dd;border-radius:2mm;padding:1mm;background:#fff}
+.mt-puz-mini{position:absolute;right:0;bottom:-36mm;width:32mm;height:32mm;border:.3mm solid #c9c2dd;border-radius:2mm;padding:1mm;background:var(--panel)}
 .mt-puz-mini img{width:100%;height:100%;object-fit:contain}
 .mt-puz-pieces{display:grid;justify-content:center;align-content:start}
 .mt-puz-msg{margin:30mm 10mm;text-align:center;color:#6b6585;font-size:12pt}
@@ -81,7 +81,7 @@
 .mt-puz-p img{position:absolute;max-width:none;object-fit:fill}
 
 /* Étiquettes prénoms : script et cadre photo (maternelle) */
-.ws-label-scr{font-family:"Andika","Nunito",sans-serif;font-size:17pt;color:#3b3355;margin-top:.5mm}
+.ws-label-scr{font-family:"Andika","Nunito",sans-serif;font-size:17pt;color:var(--ink);margin-top:.5mm}
 .ws-labels.cols3 .ws-label-scr{font-size:12pt}
 .ws-label.trois .ws-label-name{font-size:20pt}.ws-label.trois .ws-label-cur{font-size:13pt}
 .ws-labels.cols3 .ws-label.trois .ws-label-name{font-size:14pt}

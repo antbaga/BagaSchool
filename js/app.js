@@ -61,7 +61,7 @@ import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewEditer } from "./editer.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.120";
+export const VERSION = "0.122";
 
 // ---------- état ----------
 let state = {};
@@ -1346,6 +1346,8 @@ const PERIODES = ["Période 1", "Période 2", "Période 3", "Période 4", "Péri
 let qVue = null;        // "annee" | "periode" | "semaine"
 let qDom = "";          // filtre : id de programmation, "" = toutes
 let qSel = null;        // compétence ouverte : { pid, pi, sid }
+let qNiv = "";          // filtre de niveau (« GS », « CM1 ») ; "" = tous : une remplaçante a souvent plusieurs niveaux
+const nivsProg = (p) => { const n = niveauxDe(p.niveau); return n.length ? n : [String(p.niveau || "").trim()].filter(Boolean); };
 function journalFaits() {
   const faits = new Map(), prevus = new Map();
   for (const [date, J] of Object.entries(state.journal ?? {})) for (const c of Object.values(J?.creneaux ?? {})) {
@@ -1371,9 +1373,13 @@ function qEtat(p, pi, si, se, k, J) {
 }
 function qCouleur(p) { return domaineMat(p.discipline)?.couleur ?? discCoul(p.discipline); }
 function viewProgList() {
-  const annee = anneeScolaire(), nivs = niveauxClasse(), J = journalFaits(), now = qMaintenant(annee);
-  const progs = state.programmations.filter((p) => p.annee === annee && (!nivs.length || !niveauxDe(p.niveau).length || niveauxDe(p.niveau).some((n) => nivs.includes(n))));
-  const autres = state.programmations.filter((p) => !progs.includes(p));
+  const annee = anneeScolaire(), J = journalFaits(), now = qMaintenant(annee);
+  const deLAnnee = state.programmations.filter((p) => p.annee === annee);
+  const ordreNiv = (n) => { const i = NIVEAUX.indexOf(n); return i < 0 ? 99 : i; };
+  const niveaux = [...new Set(deLAnnee.flatMap(nivsProg))].sort((a, b) => ordreNiv(a) - ordreNiv(b) || a.localeCompare(b));
+  if (qNiv && !niveaux.includes(qNiv)) qNiv = "";
+  const progs = deLAnnee.filter((p) => !qNiv || nivsProg(p).includes(qNiv));
+  const autres = state.programmations.filter((p) => p.annee !== annee);
   if (!progs.some((p) => p.id === qDom)) qDom = "";
   const large = matchMedia("(min-width: 1100px)").matches;
   qVue ??= large ? "annee" : "periode";
@@ -1397,8 +1403,8 @@ function viewProgList() {
   };
   const stats = (p) => { let n = 0, t = 0; p.periodes.forEach((seqs, pi) => seqs.forEach((s, si) => s.seances.forEach((se, k) => { t++; if (qEtat(p, pi, si, se, k, J).fait) n++; }))); return { n, t }; };
   const tete = (p) => { const { n, t } = stats(p);
-    return `<div class="q-dom" style="--c:${qCouleur(p)}"><a href="#/programmations/${p.id}" title="Ouvrir en détail">${esc(nomProg(p))}</a>
-      <span class="hint">${esc(p.niveau)} · ${n}/${t} fait${n > 1 ? "s" : ""}</span>${t ? `<span class="q-bar"><i style="width:${Math.round((n / t) * 100)}%"></i></span>` : ""}</div>`; };
+    return `<div class="q-dom" style="--c:${qCouleur(p)}"><button type="button" class="q-dom-t" data-qdomf="${p.id}" title="${qDom === p.id ? "Revoir tous les domaines" : "Voir seulement ce domaine"}">${esc(nomProg(p))}</button>
+      <span class="q-dom-m"><span class="hint">${esc(p.niveau)}${t ? ` · ${n}/${t} fait${n > 1 ? "s" : ""}` : ""}</span><span class="colle q-dom-a no-print"><button type="button" class="ghost small" data-qedit="${p.id}" title="Modifier le domaine, le niveau" aria-label="Modifier">${picto("pencil")}</button><button type="button" class="ghost small" data-qprint="${p.id}" title="Imprimer" aria-label="Imprimer">${picto("printer")}</button><button type="button" class="ghost small" data-qdup="${p.id}" title="Dupliquer pour une autre année ou un autre niveau" aria-label="Dupliquer">${picto("copy")}</button><button type="button" class="ghost small" data-qsuppr="${p.id}" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}</button></span></span>${t ? `<span class="q-bar"><i style="width:${Math.round((n / t) * 100)}%"></i></span>` : ""}</div>`; };
   const cellule = (p, pi) => `<div class="q-cell${pi === now.pi ? " now" : ""}" style="--c:${qCouleur(p)}">${p.periodes[pi].map((s, si) => comp(p, pi, s, si)).join("")}
     <button type="button" class="q-add" data-qadd="${p.id}:${pi}" title="Ajouter une compétence en ${PERIODES[pi].toLowerCase()}">${picto("plus")}<span> Compétence</span></button></div>`;
   const enTetePer = (pi) => { const per = cal?.periodes[pi], nb = semainesPeriode(annee, pi).liste.length;
@@ -1418,13 +1424,14 @@ function viewProgList() {
     : `<div class="q-grid" style="--n:${lignes.length}"><div></div>${PERIODES.map((_, i) => enTetePer(i)).join("")}${lignes.map((p) => tete(p) + PERIODES.map((_, pi) => cellule(p, pi)).join("")).join("")}</div>`;
   app.innerHTML = `<div class="q-wrap${qSel && large ? " avec-panneau" : ""}"><div class="q-main">
     <div class="toolbar q-barre">
+      ${niveaux.length > 1 ? `<span class="seg q-nivs">${["", ...niveaux].map((n) => `<button data-qniv="${esc(n)}" class="${qNiv === n ? "on" : ""}">${n ? esc(n) : "Tous"}</button>`).join("")}</span>` : ""}
       <span class="seg q-vues">${[["annee", "L'année"], ["periode", "Une période"], ["semaine", "Cette semaine"]].map(([k, l]) => `<button data-qvue="${k}" class="${qVue === k ? "on" : ""}">${l}</button>`).join("")}</span>
-      ${progs.length > 1 ? `<select id="qDom" aria-label="Domaine affiché" class="q-filtre"><option value="">Tous</option>${progs.map((p) => `<option value="${p.id}" ${qDom === p.id ? "selected" : ""}>${esc(p.partie || p.discipline)}</option>`).join("")}</select>` : ""}
+      ${progs.length > 1 ? `<select id="qDom" aria-label="Domaine affiché" class="q-filtre"><option value="">Tous les domaines</option>${progs.map((p) => `<option value="${p.id}" ${qDom === p.id ? "selected" : ""}>${esc(p.partie || p.discipline)}${!qNiv && niveaux.length > 1 ? ` · ${esc(p.niveau)}` : ""}</option>`).join("")}</select>` : ""}
       <span class="grow"></span>
       <span class="colle"><button id="add">${picto("plus")}<span class="pc-seul"> Domaine</span></button><button id="imp">${picto("upload")}<span class="pc-seul"> Importer</span></button><a class="btn" href="#/progressions">${picto("calendar-days")}<span class="pc-seul"> Progressions</span></a></span>
     </div>
     ${corps}
-    ${autres.length ? `<details class="q-autres"><summary>Autres programmations (autres années ou niveaux) · ${autres.length}</summary><div class="cards">${autres.map((p) => `<a class="card" href="#/programmations/${p.id}"><strong>${esc(nomProg(p))}</strong><span>${esc(p.niveau)} · ${esc(p.annee)}</span><span class="hint">${nbObjectifs(p)}</span></a>`).join("")}</div></details>` : ""}
+    ${autres.length ? `<details class="q-autres"><summary>Autres années · ${autres.length}</summary><div class="cards">${autres.map((p) => `<a class="card" href="#/programmations/${p.id}"><strong>${esc(nomProg(p))}</strong><span>${esc(p.niveau)} · ${esc(p.annee)}</span><span class="hint">${nbObjectifs(p)}</span></a>`).join("")}</div></details>` : ""}
     </div>${qSel && large ? `<aside class="q-panneau" id="qPan">${panneauComp()}</aside>` : ""}</div>`;
   const trouver = (v) => { const [pid, pi, sid] = v.split(":"); const p = state.programmations.find((x) => x.id === pid); const s = p?.periodes[+pi].find((x) => x.id === sid); return s ? { p, pi: +pi, s, si: p.periodes[+pi].indexOf(s) } : null; };
   const redraw = () => viewProgList();
@@ -1432,6 +1439,13 @@ function viewProgList() {
     const t = e.target;
     const v = t.closest("[data-qvue]"); if (v) { qVue = v.dataset.qvue; return redraw(); }
     const per = t.closest("[data-qper]"); if (per) { qViewPer = +per.dataset.qper; return redraw(); }
+    const nv = t.closest("[data-qniv]"); if (nv) { qNiv = nv.dataset.qniv; qDom = ""; return redraw(); }
+    const df = t.closest("[data-qdomf]"); if (df) { qDom = qDom === df.dataset.qdomf ? "" : df.dataset.qdomf; return redraw(); }
+    const prog = (el) => state.programmations.find((x) => x.id === el.dataset[Object.keys(el.dataset)[0]]);
+    const ed = t.closest("[data-qedit]"); if (ed) return nouvelleProg(prog(ed));
+    const pr = t.closest("[data-qprint]"); if (pr) return imprimerProg(prog(pr), "annee");
+    const du = t.closest("[data-qdup]"); if (du) return dupliquerProgrammation(prog(du));
+    const su = t.closest("[data-qsuppr]"); if (su) { const p = prog(su); if (p && confirm(`Supprimer la programmation « ${nomProg(p)} · ${p.niveau} » et tout son contenu ?`)) { state.programmations = state.programmations.filter((x) => x !== p); save("programmations"); qDom = ""; qSel = null; return redraw(); } return; }
     if (t.closest("#add, #add2")) return nouvelleProg();
     if (t.closest("#imp, #imp2")) return importerProgression();
     const ad = t.closest("[data-qadd]"); if (ad) { const [pid, pi] = ad.dataset.qadd.split(":"); const p = state.programmations.find((x) => x.id === pid);
@@ -1510,24 +1524,31 @@ function panneauClic(e, re) {
   if (t.closest("[data-pper]")) { progPer[p.id] = pi; qSel = null; if ($(".modal #qPan")) closeModal(true); return; }
   if (t.closest("[data-pdel]") && confirm("Supprimer cette compétence et ses objectifs ?")) { p.periodes[pi] = p.periodes[pi].filter((q) => q !== s); save("programmations"); qSel = null; if ($(".modal #qPan")) return closeModal(); return viewProgList(); }
 }
-function nouvelleProg() {
+function nouvelleProg(edit = null) {
+  const nivDef = edit?.niveau ?? (qNiv || niveauxClasse().join("-"));
+  const discsPour = (niv) => { const n = niveauxDe(niv); return n.length ? disciplinesPour(n) : disciplinesPour(); };
+  const optsPour = (niv, sel) => { const l = discsPour(niv); const v = sel && l.includes(sel) ? sel : l[0];
+    return (sel && !l.includes(sel) ? [sel, ...l] : l).map((d) => `<option value="${esc(d)}" ${d === (sel || v) ? "selected" : ""}>${esc(domaineMat(d)?.nom ?? d)}</option>`).join(""); };
   openModal(`
-    <h2>Nouvelle programmation</h2>
+    <h2>${edit ? "Modifier la programmation" : "Nouvelle programmation"}</h2>
     <form id="f">
-      <label>Discipline ou domaine<select name="discipline" id="pd" required>${optsDiscProg(aElementaire() || !aMaternelle() ? "Français" : DISCIPLINES_MAT[0])}</select></label>
+      <label>Niveau(x)<input name="niveau" id="pn" placeholder="ex. GS ou CM1-CM2" value="${esc(nivDef)}" required></label>
+      <label>Discipline ou domaine<select name="discipline" id="pd" required>${optsPour(nivDef, edit?.discipline)}</select></label>
       <label id="ppL" hidden>Sous-domaine <span class="hint">· facultatif</span><select name="partie" id="pp"></select></label>
-      <label>Niveau(x)<input name="niveau" placeholder="${aMaternelle() && !aElementaire() ? "ex. GS" : "ex. CM1-CM2"}" value="${esc(niveauxClasse().join("-"))}" required></label>
-      <label>Année scolaire<input name="annee" value="${anneeScolaire()}" required></label>
-      <div class="actions"><button type="button" data-close class="ghost">Annuler</button><button class="primary">Créer</button></div>
+      ${edit ? "" : `<label>Année scolaire<input name="annee" value="${anneeScolaire()}" required></label>`}
+      <div class="actions"><button type="button" data-close class="ghost">Annuler</button><button class="primary">${edit ? "Enregistrer" : "Créer"}</button></div>
     </form>`, (m) => {
-    const parties = () => { const d = domaineMat($("#pd", m).value); $("#ppL", m).hidden = !d;
-      $("#pp", m).innerHTML = d ? `<option value="">Tout le domaine</option>` + d.parties.map(([t]) => `<option>${esc(t)}</option>`).join("") : ""; };
-    $("#pd", m).onchange = parties; parties();
+    const parties = (sel) => { const d = domaineMat($("#pd", m).value); $("#ppL", m).hidden = !d;
+      $("#pp", m).innerHTML = d ? `<option value="">Tout le domaine</option>` + d.parties.map(([t]) => `<option ${t === sel ? "selected" : ""}>${esc(t)}</option>`).join("") : ""; };
+    $("#pd", m).onchange = () => parties(); parties(edit?.partie);
+    // les domaines de maternelle apparaissent dès qu'on tape PS, MS ou GS
+    $("#pn", m).oninput = () => { const v = $("#pd", m).value; $("#pd", m).innerHTML = optsPour($("#pn", m).value, discsPour($("#pn", m).value).includes(v) ? v : ""); parties(); };
     $("#f", m).onsubmit = (e) => {
       e.preventDefault();
-      const p = { id: uid(), ...formData(e.target), periodes: PERIODES.map(() => []) };
-      if (!p.partie) delete p.partie;
-      state.programmations.push(p); save("programmations"); closeModal(); qDom = "";
+      const d = formData(e.target);
+      if (edit) { edit.niveau = d.niveau; edit.discipline = d.discipline; if (d.partie) edit.partie = d.partie; else delete edit.partie; }
+      else { const p = { id: uid(), ...d, periodes: PERIODES.map(() => []) }; if (!p.partie) delete p.partie; state.programmations.push(p); }
+      save("programmations"); closeModal(); qDom = "";
       if ((location.hash || "").replace(/\/$/, "") === "#/programmations") viewProgList(); else location.hash = "#/programmations";
     };
   });
@@ -3026,6 +3047,9 @@ async function viewReglages() {
     <div class="sheet">
       <p class="reg-renvoi">${picto("school")} Niveaux, jours de classe et zone de vacances : dans <a href="#/classe">Mes élèves</a>.</p>
       <h2>Affichage</h2>
+      ${(() => { const t = window.bagaTheme?.lire() ?? { mode: "clair", teinte: "violet" }; const M = [["clair", "sun", "Clair"], ["sombre", "moon", "Sombre"], ["auto", "monitor-smartphone", `<span class="pc-seul">Comme l'appareil</span><span class="tel-seul">Auto</span>`]]; const T = [["violet", "#7a6cf0", "Violet"], ["bleu", "#3f7fe0", "Bleu"], ["vert", "#2e9a6a", "Vert"], ["rose", "#d9577a", "Rose"]];
+        return `<div class="theme-reg"><div class="seg" role="group" aria-label="Thème">${M.map(([v, p, n]) => `<button type="button" data-theme-mode="${v}" class="${t.mode === v ? "on" : ""}">${picto(p)} ${n}</button>`).join("")}</div>
+        <div class="theme-teintes" role="group" aria-label="Teinte">${T.map(([v, c, n]) => `<button type="button" data-theme-teinte="${v}" class="${t.teinte === v ? "on" : ""}" style="--c:${c}" title="${n}" aria-label="Teinte ${n}"></button>`).join("")}</div>${aide("<p>Pour cet appareil seulement. Les logos ne changent pas.</p><p>En mode sombre, les outils de classe restent clairs pour bien se lire au TBI, et tout ce qui s'imprime reste sur fond blanc.</p>")}</div>`; })()}
       <label class="check"><input type="checkbox" id="animR" ${animReduites() ? "checked" : ""}> <span>Réduire les animations${aide("Pour cet appareil seulement. Utile si le TBI ou l'ordinateur est lent, ou si un élève est gêné par ce qui bouge.")}</span></label>
       ${matchMedia("(prefers-reduced-motion: reduce)").matches ? `<p class="hint">Ton système demande déjà moins d'animations : elles sont coupées.</p>` : ""}
       <label class="check"><input type="checkbox" id="ecrR" ${ecritureActive() ? "checked" : ""}> <span>Écrire au stylo dans les cases${aide("<p>Calcul posé, tableau de conversion, conversions, défi des tables : on écrit le chiffre dans la case au stylet du TBI, au doigt ou à la souris.</p><p>Un trait penché barre, un gribouillis efface. Sur téléphone, le doigt fait défiler : écrire au stylet.</p><p>La reconnaissance se fait sur cet appareil, rien n'est envoyé.</p>")}</span></label>
@@ -3054,6 +3078,11 @@ async function viewReglages() {
       <p class="hint">BagaSchool version ${VERSION} · <a href="#/credits">Crédits et sources</a></p>
     </div>`;
   $("#animR").onchange = (e) => setAnimReduites(e.target.checked);
+  app.querySelector(".theme-reg")?.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-theme-mode],[data-theme-teinte]"); if (!b) return;
+    window.bagaTheme?.ecrire(b.dataset.themeMode ? { mode: b.dataset.themeMode } : { teinte: b.dataset.themeTeinte });
+    const groupe = b.parentElement; groupe.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+  });
   $("#ecrR").onchange = (e) => setEcritureActive(e.target.checked);
   $("#suggR").onchange = (e) => { if (e.target.checked) delete state.reglages.suggProg; else state.reglages.suggProg = false; save("reglages"); };
   $("#exp").onclick = () => fichierSauvegarde((texte) => {

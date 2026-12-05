@@ -61,7 +61,7 @@ svg .gf-cible.dk-survol{outline:none!important}
 .gf-dep{fill:var(--rc);stroke:#fff;stroke-width:1.1px;vector-effect:non-scaling-stroke;stroke-linejoin:round;cursor:pointer;transition:fill .15s,opacity .2s}
 .gf-dep:hover{filter:brightness(.94)}
 .gf-dep.hors{opacity:.28;pointer-events:none}
-.gf-dep.on{fill:#7a6cf0}
+.gf-dep.on{fill:var(--primary)}
 .gf-dep.ok{fill:#5cc87a}
 .gf-dep.bad{fill:#ef6461}
 .gf-dep.moi{fill:#ff9f1c}

@@ -46,7 +46,7 @@
 .mo-consigne{margin:0;color:var(--muted);text-align:center;font-size:clamp(14px,1.9cqmin,19px)}
 .mo-scene{flex:1;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px,2.2cqmin,24px)}
 .mo-tickets{display:flex;flex-wrap:wrap;gap:clamp(8px,2cqmin,20px);justify-content:center;align-items:stretch}
-.mo-ticket{display:flex;align-items:center;gap:calc(var(--mo-u) * 5);background:#fff;border-radius:calc(var(--mo-u) * 8);padding:calc(var(--mo-u) * 4) calc(var(--mo-u) * 9);
+.mo-ticket{display:flex;align-items:center;gap:calc(var(--mo-u) * 5);background:var(--panel);border-radius:calc(var(--mo-u) * 8);padding:calc(var(--mo-u) * 4) calc(var(--mo-u) * 9);
   box-shadow:0 6px 18px #3b335522,inset 0 0 0 2px #f1ecfb;position:relative}
 .mo-ticket::before{content:"";position:absolute;left:calc(var(--mo-u) * -3);top:50%;width:calc(var(--mo-u) * 6);height:calc(var(--mo-u) * 6);margin-top:calc(var(--mo-u) * -3);border-radius:50%;background:var(--panel);box-shadow:inset -2px 0 0 #f1ecfb}
 .mo-art .illu{width:calc(var(--mo-u) * 25);height:calc(var(--mo-u) * 25);object-fit:contain;display:block}
@@ -64,13 +64,13 @@
   background:radial-gradient(ellipse at 50% 30%,#4a9c76,#2e6c50 85%);box-shadow:inset 0 4px 14px #0004,inset 0 0 0 calc(var(--mo-u) * 2.5) #2a5f47,0 3px 0 #ffffff80;transition:box-shadow .15s}
 .mo-plateau::after{content:"";position:absolute;inset:calc(var(--mo-u) * 4);border:2px dashed #ffffff3a;border-radius:calc(var(--mo-u) * 7);pointer-events:none}
 .mo-plateau.survol{box-shadow:inset 0 4px 14px #0004,inset 0 0 0 calc(var(--mo-u) * 2.5) #2a5f47,0 0 0 4px var(--primary)}
-.mo-pt{position:absolute;left:calc(var(--mo-u) * 8);top:calc(var(--mo-u) * -5);background:#fff;color:#2e6c50;font-weight:900;font-size:calc(var(--mo-u) * 6.5);padding:2px 12px;border-radius:999px;box-shadow:var(--shadow);z-index:1}
+.mo-pt{position:absolute;left:calc(var(--mo-u) * 8);top:calc(var(--mo-u) * -5);background:var(--panel);color:#2e6c50;font-weight:900;font-size:calc(var(--mo-u) * 6.5);padding:2px 12px;border-radius:999px;box-shadow:var(--shadow);z-index:1}
 .mo-vide{color:#e6f4ec;font-weight:700;font-size:clamp(14px,2cqmin,20px);opacity:.85}
 .mo-plateau .mo-m{cursor:pointer}
 .mo-plateau .mo-m:hover{transform:translateY(-2px) scale(1.03)}
 .mo-tas .mo-m{cursor:default}
 .mo-tas .mo-m:nth-child(3n){transform:rotate(-9deg)}.mo-tas .mo-m:nth-child(3n+1){transform:rotate(6deg)}.mo-tas .mo-m:nth-child(5n){transform:rotate(14deg)}
-.mo-total{position:absolute;right:calc(var(--mo-u) * 8);bottom:0;background:#fff;color:var(--ink);border-radius:999px;padding:4px 16px;min-height:0;box-shadow:var(--shadow);font-size:clamp(17px,2.8cqmin,30px);font-weight:700;font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;gap:.3em}
+.mo-total{position:absolute;right:calc(var(--mo-u) * 8);bottom:0;background:var(--panel);color:var(--ink);border-radius:999px;padding:4px 16px;min-height:0;box-shadow:var(--shadow);font-size:clamp(17px,2.8cqmin,30px);font-weight:700;font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;gap:.3em}
 .mo-total .pi{color:var(--muted)}
 .mo-total b{font-weight:900}
 .mo-total.cache{color:var(--muted)}
@@ -83,7 +83,7 @@
 .mo-sol-r{font-size:clamp(17px,2.6cqmin,26px)}
 .mo-sol-m{display:flex;flex-wrap:wrap;gap:calc(var(--mo-u) * 3);justify-content:center;align-items:center;--mo-bn:.5}
 .mo-pas{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 4px;--mo-bn:.45}
-.mo-jalon{background:#fff;border-radius:12px;padding:3px 10px;font-weight:900;font-size:clamp(15px,2.3cqmin,24px);box-shadow:var(--shadow);font-variant-numeric:tabular-nums}
+.mo-jalon{background:var(--panel);border-radius:12px;padding:3px 10px;font-weight:900;font-size:clamp(15px,2.3cqmin,24px);box-shadow:var(--shadow);font-variant-numeric:tabular-nums}
 .mo-saut{display:inline-flex;flex-direction:column;align-items:center;gap:2px;padding:0 4px;position:relative}
 .mo-saut>span{display:flex}
 .mo-saut{flex-direction:row;flex-wrap:wrap;justify-content:center;max-width:40cqw}
