@@ -61,7 +61,7 @@ import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewEditer } from "./editer.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.117";
+export const VERSION = "0.119";
 
 // ---------- état ----------
 let state = {};
@@ -445,7 +445,7 @@ function viewEdt() {
     if (e.target.closest("#volEquil")) return equilibrerEdt();
   };
 }
-// ---------- emploi du temps détaillé (v0.117) ----------
+// ---------- emploi du temps détaillé (v0.119) ----------
 // Une semaine datée, sur la même grille que l'emploi du temps type, où chaque créneau montre ce qui est prévu ce
 // jour-là : fiche, contenu et objectif du cahier journal, ateliers de la semaine (maternelle), ou à défaut la séance
 // que les progressions prévoient. Rien n'est saisi deux fois : toucher un créneau modifie le cahier journal.
@@ -2784,6 +2784,8 @@ function viewClasse() {
       ${plusieurs ? `<button type="button" class="ghost small" id="clDel" title="Supprimer la classe" aria-label="Supprimer la classe">${picto("trash-2")}<span class="lbl">Supprimer</span></button>` : ""}
       <button type="button" class="ghost small" id="clAdd" title="Ajouter une classe" aria-label="Ajouter une classe">${picto("plus")}<span class="lbl">Ajouter une classe</span></button></span>
     </div>
+    <div class="profil-ligne"><span class="pf-resume">${picto("school")} ${resumeProfil()}${aide(`<p>Niveaux, jours de classe et zone de vacances : l'app n'affiche que les outils et programmes de tes niveaux, et calcule périodes et vacances avec ta zone.</p>${plusieurs ? "<p>Ces réglages valent pour toutes tes classes.</p>" : ""}`)}</span>
+      <span class="colle"><button type="button" class="ghost small" id="pfEdit" title="Modifier niveaux, jours et zone" aria-label="Modifier niveaux, jours et zone">${picto("sliders-horizontal")}<span class="lbl">Modifier</span></button><a class="btn ghost small" href="#/calendrier" title="Calendrier scolaire" aria-label="Calendrier scolaire">${picto("calendar-days")}<span class="lbl">Calendrier</span></a></span></div>
     <p class="intro garder">Prénoms seulement, évite les noms de famille. La liste reste sur cet appareil.</p>
     <div class="barre" role="search">${els.length ? `<input type="search" id="clCherche" placeholder="Rechercher un élève" aria-label="Rechercher un élève" autocomplete="off">` : ""}<button type="button" class="primary" id="clAjout">${picto("plus")} Ajouter</button></div>
     <ul class="pupils">${els.map((e) => `<li data-nom="${esc(e.prenom.toLowerCase())}"><input data-el="${e.id}" value="${esc(e.prenom)}" aria-label="Prénom">
@@ -2824,6 +2826,7 @@ function viewClasse() {
     const t = e.target.closest("button"); if (!t) return;
     if (t.dataset.classe) return choisirClasse(t.dataset.classe);
     if (t.id === "clAjout") return ajouter();
+    if (t.id === "pfEdit") return ouvrirProfil();
     if (t.dataset.rm) { const el = state.eleves.find((x) => x.id === t.dataset.rm); if (el && confirm(`Retirer ${el.prenom} ?`)) { state.eleves = state.eleves.filter((x) => x !== el); save("eleves"); viewClasse(); } return; }
     if (t.id === "clAdd") return nommerClasse(null);
     if (t.id === "clRen") return nommerClasse(cl);
@@ -2895,9 +2898,7 @@ async function viewReglages() {
   const dateLongue = (d) => new Date(d).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" });
   app.innerHTML = `
     <div class="sheet">
-      <h2>Ma classe</h2>
-      <p>${(() => { const r = state.reglages; const nivs = [...niveauxClasse(), ...(niveauxEspagnol().length ? [`espagnol ${niveauxEspagnol().join(", ")}`] : [])]; return [nivs.length ? nivs.join(", ") : "Niveaux non précisés", (r.jours ?? []).map((j) => j.slice(0, 3).toLowerCase()).join(" ") || "", r.zone ? `zone ${r.zone}` : "zone non choisie", r.remplacant ? "remplaçant·e" : ""].filter(Boolean).map(esc).join(" · "); })()}</p>
-      <div class="row"><button class="ghost" id="pfEdit">Modifier</button><a href="#/calendrier" class="link">Voir le calendrier scolaire</a></div>
+      <p class="reg-renvoi">${picto("school")} Niveaux, jours de classe et zone de vacances : dans <a href="#/classe">Mes élèves</a>.</p>
       <h2>Affichage</h2>
       <label class="check"><input type="checkbox" id="animR" ${animReduites() ? "checked" : ""}> <span>Réduire les animations${aide("Pour cet appareil seulement. Utile si le TBI ou l'ordinateur est lent, ou si un élève est gêné par ce qui bouge.")}</span></label>
       ${matchMedia("(prefers-reduced-motion: reduce)").matches ? `<p class="hint">Ton système demande déjà moins d'animations : elles sont coupées.</p>` : ""}
@@ -2937,7 +2938,6 @@ async function viewReglages() {
   });
   app.onclick = async (e) => {
     const t = e.target.closest("button"); if (!t) return;
-    if (t.id === "pfEdit") return ouvrirProfil();
     if (await actionCompte(t)) return;
     if (t.id === "bpick" && await choisirFichierBackup()) viewReglages();
     if (t.id === "bres") { await reprendreBackup(); viewReglages(); }
@@ -4784,9 +4784,8 @@ async function remplirCompte(box) {
   const admin = await compte.estAdmin();
   if (!box.isConnected) return;
   box.innerHTML = `<p>Connectée avec <b>${esc(u.email)}</b>.${aide("Le compte sert à la télécommande, au partage de ta journée et à « Donner mon avis ». Tes données ne sont pas envoyées sur le serveur : elles restent sur cet appareil. Pour les copier sur un autre appareil, utilise l'export ci-dessus.")}</p>
-    <div class="row"><button class="primary" id="cQR">${picto("monitor-smartphone")} Relier mon ${autreAppareil()} (QR code)</button><button class="ghost" id="cScan">${picto("camera")} Scanner un QR code</button><a class="btn ghost" href="#/telecommande">Télécommande</a></div>
-    <div class="row"><button class="ghost" id="cMdp">Changer de mot de passe</button><button class="ghost" id="cOut">Se déconnecter</button>${admin ? `<a class="btn ghost" href="#/admin">${picto("settings")} Administration</a>` : ""}</div>
-    <details class="hint"><summary>Supprimer mon compte</summary><p>Supprime ton compte et les anciennes copies de tes données qui seraient encore sur le serveur. Les données de cet appareil restent ici.</p><button class="danger" id="cDel">Supprimer définitivement mon compte</button></details>`;
+    <div class="row"><button class="primary" id="cQR">${picto("monitor-smartphone")} Relier mon ${autreAppareil()} (QR code)</button><button class="ghost" id="cScan">${picto("camera")} Scanner un QR code</button><button class="danger" id="cDel">${picto("trash-2")} Supprimer mon compte</button></div>
+    <div class="row"><button class="ghost" id="cMdp">Changer de mot de passe</button><button class="ghost" id="cOut">Se déconnecter</button>${admin ? `<a class="btn ghost" href="#/admin">${picto("settings")} Administration</a>` : ""}</div>`;
 }
 function texteEtatSync() {
   const e = sync.etat;
@@ -4810,9 +4809,13 @@ async function actionCompte(t) {
     return true;
   }
   if (t.id === "cDel") {
-    if (!confirm("Supprimer définitivement ton compte ? Les données de cet appareil restent ici.")) return true;
-    try { await oublier(); await compte.supprimerCompte(); alert("Compte supprimé. Les données de cet appareil sont toujours là."); route(); }
-    catch (err) { alert(compte.messageErreur(err)); }
+    openModal(`<h2>Supprimer mon compte</h2><p>Supprime ton compte et les anciennes copies de tes données qui seraient encore sur le serveur. Les données de cet appareil restent ici.</p><p class="hint" id="dErr"></p>
+      <div class="actions"><button data-close class="ghost">Annuler</button><button class="danger" id="d1">Supprimer définitivement</button></div>`, (m) => {
+      m.querySelector("#d1").onclick = async () => {
+        try { await oublier(); await compte.supprimerCompte(); closeModal(true); alert("Compte supprimé. Les données de cet appareil sont toujours là."); route(); }
+        catch (err) { m.querySelector("#dErr").textContent = compte.messageErreur(err); }
+      };
+    });
     return true;
   }
   return false;
@@ -5004,7 +5007,7 @@ async function viewBienvenue(codePre) {
       <p class="hint">Tu pourras le faire plus tard : Moi › Lier un appareil.</p>
       ${nav()}`,
     classe: () => `<h2>Ta classe</h2>
-        <p class="bv-lead">Quelques réglages pour que l'app colle à ta classe. Tu pourras les changer dans Moi › Réglages.</p>
+        <p class="bv-lead">Quelques réglages pour que l'app colle à ta classe. Tu pourras les changer dans Mes élèves.</p>
         ${champsProfil()}
         ${!compteExistant && !state.edt.length && !state.fiches.length ? `<label class="check bv-ex"><input type="checkbox" id="bvDemo"> Ajouter des exemples pour découvrir (emploi du temps, fiches, élèves fictifs). Tu pourras tout effacer.</label>` : ""}
         ${nav()}`,
@@ -6379,8 +6382,13 @@ function lireProfil(root) {
   if (filtre && !r.niveaux.includes(filtre)) localStorage.setItem(CLE_NIV_OUTILS, "");
   if (r.niveaux.length && !r.niveaux.includes(niveauJeux())) choisirNiveau(r.niveaux[0]);
 }
+// Résumé du profil de classe (Mes élèves) : niveaux, jours, zone.
+function resumeProfil() {
+  const r = state.reglages, nivs = [...niveauxClasse(), ...(niveauxEspagnol().length ? [`espagnol ${niveauxEspagnol().join(", ")}`] : [])];
+  return [nivs.length ? nivs.join(", ") : "Niveaux non précisés", (r.jours ?? []).map((j) => j.slice(0, 3).toLowerCase()).join(" "), r.zone ? `zone ${r.zone}` : "zone non choisie", r.remplacant ? "remplaçant·e" : ""].filter(Boolean).map(esc).join(" · ");
+}
 function ouvrirProfil() {
-  openModal(`<h2>Ma classe</h2><p class="hint">Tu pourras tout changer plus tard dans Moi › Réglages.</p>${champsProfil()}
+  openModal(`<h2>Ma classe</h2><p class="hint">Tu pourras tout changer plus tard dans Mes élèves.</p>${champsProfil()}
     <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="ghost" data-close>Annuler</button><button class="primary" id="pfOk">Enregistrer</button></div>`, (m) => {
     m.onclick = async (e) => {
       const z = e.target.closest("[data-zone]");
