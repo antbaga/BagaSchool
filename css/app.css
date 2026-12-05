@@ -2193,3 +2193,5 @@ p.aide-outil{font-size:13px;color:var(--muted);text-align:center;margin:6px 0 0}
 .pgs-note{margin:6px 0 0;font-style:italic;color:var(--muted);white-space:pre-wrap}
 .pgs-t{margin:14px 0 6px}.pgs-liens{display:flex;flex-wrap:wrap;gap:6px}
 .pgs-titre{margin:4px 0 8px;font-size:20px}
+/* Mes documents > Éditer (js/editer.js) : les outils sont dans un cadre qui défile seul, hauteur réglée en JS. */
+.editer-cadre{display:block;width:100%;height:calc(100dvh - var(--top) - 24px);border:0;border-radius:var(--r);background:var(--bg)}

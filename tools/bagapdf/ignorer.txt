@@ -1,0 +1,268 @@
+# Chaînes de BagaPDF qui ne sont pas du texte affiché (noms PDF, CSS, HTML) ou déjà en français : ignorées par la vérification.
+"Aacute"
+"Abreve"
+"Acircumflex"
+"Adieresis"
+"Agrave"
+"Alpha"
+"Alphatonos"
+"Amacron"
+"Aogonek"
+"Aring"
+"Aringacute"
+"Atilde"
+"Beta"
+"Cacute"
+"Ccaron"
+"Ccedilla"
+"Ccircumflex"
+"Cdotaccent"
+"Chi"
+"Dcaron"
+"Dcroat"
+"Delta"
+"Eacute"
+"Ebreve"
+"Ecaron"
+"Ecircumflex"
+"Edieresis"
+"Edotaccent"
+"Egrave"
+"Emacron"
+"Eng"
+"Eogonek"
+"Epsilon"
+"Epsilontonos"
+"Eta"
+"Etatonos"
+"Eth"
+"Euro"
+"Gamma"
+"Gbreve"
+"Gcaron"
+"Gcircumflex"
+"Gdotaccent"
+"Hbar"
+"Hcircumflex"
+"Iacute"
+"Ibreve"
+"Icircumflex"
+"Idieresis"
+"Idotaccent"
+"Ifraktur"
+"Igrave"
+"Imacron"
+"Iogonek"
+"Iota"
+"Iotadieresis"
+"Iotatonos"
+"Itilde"
+"Jcircumflex"
+"Kappa"
+"Lacute"
+"Lambda"
+"Lcaron"
+"Ldot"
+"Lslash"
+"Nacute"
+"Ncaron"
+"Ntilde"
+"Oacute"
+"Obreve"
+"Ocircumflex"
+"Odieresis"
+"Ograve"
+"Ohorn"
+"Ohungarumlaut"
+"Omacron"
+"Omega"
+"Omegatonos"
+"Omicron"
+"Omicrontonos"
+"Oslash"
+"Oslashacute"
+"Otilde"
+"Phi"
+"Psi"
+"Racute"
+"Rcaron"
+"Rfraktur"
+"Rho"
+"Sacute"
+"Scaron"
+"Scedilla"
+"Scircumflex"
+"Sigma"
+"Tau"
+"Tbar"
+"Tcaron"
+"Theta"
+"Thorn"
+"Uacute"
+"Ubreve"
+"Ucircumflex"
+"Udieresis"
+"Ugrave"
+"Uhorn"
+"Uhungarumlaut"
+"Umacron"
+"Uogonek"
+"Upsilon"
+"Upsilondieresis"
+"Upsilontonos"
+"Uring"
+"Utilde"
+"Wacute"
+"Wcircumflex"
+"Wdieresis"
+"Wgrave"
+"Yacute"
+"Ycircumflex"
+"Ydieresis"
+"Ygrave"
+"Zacute"
+"Zcaron"
+"Zdotaccent"
+"Zeta"
+'  --color-'
+' Bold'
+' autocomplete="new-password"'
+' blank'
+' checked'
+' des fichiers'
+' disabled'
+' hov'
+' image'
+' multiple'
+' page'
+' pages'
+' sel'
+' sur '
+' un fichier'
+'" alt="Page '
+'" aria-label="Page '
+'" aria-label="Page"></td><td><input data-ol="'
+'" data-k="page" type="number" min="1" max="'
+'" fill="none" stroke="#5b6b80" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+'" fill="none" stroke="'
+'" height="'
+'" stroke-width="'
+'" style="width:34px;height:28px;padding:0;border:0;background:none"></label>'
+'" style="width:34px;height:28px;padding:0;border:0;background:none"></label><small style="color:var(--mute);align-self:center" title="Police du fichi
+'" style="width:70px;min-height:36px;font-size:14px" aria-label="Taille du texte">'
+'" style="width:76px;min-height:36px;font-size:14px" aria-label="Taille du texte" title="Taille du texte"><label class="tb" title="Couleur du texte">C
+'" style="width:80px"></label>'
+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'
+'" width="'
+'"><figcaption>Page '
+'"Courier New",Courier,monospace'
+'"Times New Roman",Times,serif'
+'.</small><div class="scroll"><table class="tbl"><thead><tr><th>Titre</th><th style="width:64px">Page</th><th style="width:56px">Niveau</th><th style=
+';color:'
+'<!doctype html><meta charset="utf-8"><base target="_blank"><style>body{font:15px/1.5 system-ui,sans-serif;margin:16px;color:#10223a}img{max-width:100
+'</label><input type="color" id="'
+'</label><select class="inp" id="'
+'</pre><button class="btn sm" id="copy">Copier le texte</button></div>'
+'</span><label class="btn sm" style="justify-self:start">Choisir'
+'</title>\n<style>body{font-family:system-ui,sans-serif;margin:24px}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px 8px;text-al
+'<button class="btn sm" data-pb="all">Tout choisir</button>'
+'<button class="btn sm" data-pb="blank">+ Page blanche</button>'
+'<button class="btn sm" data-pb="clear">Effacer</button>'
+'<button class="btn sm" data-pb="even">Paires</button>'
+'<button class="btn sm" data-pb="odd">Impaires</button>'
+'<button class="btn sm" data-pb="rev">Inverser</button>'
+'<button class="btn" id="home">Tous les outils</button></div>'
+'<button class="tb" id="newsig">Nouvelle signature</button>'
+'<canvas class="sigpad" id="pad"></canvas><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span>Encre</span>'
+'<details><summary>Voir le texte du fichier</summary><pre class="pvtext">'
+'<div class="dlg" role="dialog" aria-modal="true" aria-label="Install BagaPDF"><div><h3 style="font-size:22px">Install BagaPDF</h3><ol style="margin:0
+'<div class="next"><button class="btn" id="again">Recommencer</button>'
+'<div class="pnav"><button class="btn sm" id="pprev" aria-label="Page précédente">‹</button><span>Page '
+'<div style="width:100%;height:100%;background:'
+'<h2>Ajoute '
+'<img alt="Page '
+'<input type="file" hidden data-file="'
+'<label class="btn" style="justify-self:start">Choisir une image<input type="file" hidden id="up" accept="image/*"></label>'
+'<label class="tb" title="Couleur">Couleur <input type="color" id="pc" value="'
+'<link rel="icon" href="/favicon.ico" sizes="48x48">\n<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">\n<link rel="icon" typ
+'<span style="color:#888;font-size:13px">Blanche</span>'
+'<span style="flex:1"></span><button class="btn sm" id="clr">Effacer</button></div>'
+'<svg width="'
+'Annots'
+'Ascent'
+'Author'
+'Backspace'
+'Caveat'
+'Contents'
+'Count'
+'Courier'
+'Creator'
+'Decode'
+'Delete'
+'Descent'
+'Differences'
+'Encoding'
+'Enter'
+'Escape'
+'Filter'
+'First'
+'Fit'
+'Flags'
+'Font'
+'Form'
+'Format'
+'Height'
+'Helvetica'
+'Image'
+'Intent'
+'Keywords'
+'Kids'
+'Last'
+'Letter'
+'Link'
+'Mask'
+'Matrix'
+'Metadata'
+'Names'
+'Next'
+'Outlines'
+'Page 1'
+'Page {n}'
+'Popup'
+'Position'
+'Predictor'
+'Prev'
+'Producer'
+'Rect'
+'Resources'
+'Sheet'
+'Subject'
+'Subtype'
+'Tape tes initiales'
+'Tape ton nom'
+'Times'
+'Title'
+'Unknown'
+'Widget'
+'Width'
+'Widths'
+'\',cursive;color:'
+'citem '
+'data:image/gif;base64,R0lGODlhAQABAAAAACw='
+'italic '
+'margin-top:16px;display:grid;gap:8px;justify-items:center'
+'margin-top:16px;display:grid;justify-items:center;gap:6px'
+'max-width:100%;max-height:560px;width:auto;height:auto;box-shadow:0 1px 8px rgba(0,0,0,.2);background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%)
+'no package file'
+'not a valid EPUB'
+'px;bottom:'
+'px;height:'
+'px;min-width:'
+'px;right:'
+'px;top:'
+'px;width:'
+'une ou plusieurs images'
+'use strict'
+'width:100%;height:100%;display:block;opacity:.9'
+'{file}'
+"Open with BagaPDF"

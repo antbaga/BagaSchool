@@ -1,0 +1,131 @@
+Points d'accroche BagaSchool, appliqués au code anglais de BagaPDF AVANT la traduction (.tsv).
+Format : ### fichier : description, puis <<<< ancien ==== nouveau >>>>. Chaque ancien bloc doit exister exactement une fois.
+
+### images.js : pas de heic2any (libheif/libde265 sous LGPL, HEVC breveté) : décodage natif du navigateur (Safari) seulement
+<<<<
+    heic: CDN + 'heic2any@0.0.4/dist/heic2any.min.js',
+
+====
+
+>>>>
+
+### images.js : HEIC sans heic2any
+<<<<
+    if (/heic|heif/i.test(f.mime) || /\.(heic|heif)$/i.test(f.name)) {
+      await BP.loadScript(LIB.heic);
+      const out = await window.heic2any({ blob: new Blob([f.bytes], { type: 'image/heic' }), toType: 'image/png' });
+      blob = Array.isArray(out) ? out[0] : out;
+    }
+    if (window.createImageBitmap) { try { return await createImageBitmap(blob, { imageOrientation: 'from-image' }); } catch (e) { } }
+    return BP.fileToImage(blob);
+====
+    const heic = /heic|heif/i.test(f.mime) || /\.(heic|heif)$/i.test(f.name);
+    if (window.createImageBitmap) { try { return await createImageBitmap(blob, { imageOrientation: 'from-image' }); } catch (e) { } }
+    try { return await BP.fileToImage(blob); } catch (e) { if (heic) throw new Error('Ce navigateur ne sait pas ouvrir les photos HEIC. Ouvre-la dans Safari, ou importe-la depuis la galerie de l’iPhone : elle est alors convertie en JPEG.'); throw e; }
+>>>>
+
+### tools.js : OCR avec le Tesseract déjà embarqué par l'app (js/vendor/tesseract, français, anglais, espagnol)
+<<<<
+    await BP.loadScript(BP.LIB.tess);
+    const list = langs.split('+');
+    try {
+      // no langPath: tesseract.js then downloads each language from its own @tesseract.js-data package on jsDelivr
+      tessWorker = await Promise.race([Tesseract.createWorker(list, 1, { workerPath: BP.LIB.tessWorker, corePath: BP.LIB.tessCore, gzip: true }), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 90000))]);
+    } catch (e) {
+      tessWorker = null;
+      throw new Error('OCR could not start here: this view blocks the download of the OCR engine and its language data. OCR works when BagaPDF is opened from its own website, where the browser is allowed to fetch them.');
+    }
+====
+    const list = langs.split('+');
+    try {
+      const Tesseract = (await import(new URL(BP.LIB.tess, location.href).href)).default;
+      const abs = u => new URL(u, location.href).href;
+      tessWorker = await Promise.race([Tesseract.createWorker(list, 1, { workerPath: abs(BP.LIB.tessWorker), corePath: abs(BP.LIB.tessCore) + '/', langPath: abs('../js/vendor/tesseract/lang'), gzip: true, workerBlobURL: false }), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 90000))]);
+    } catch (e) {
+      tessWorker = null;
+      throw new Error('Le moteur de reconnaissance du texte n’a pas pu démarrer (' + (e && e.message || e) + ').');
+    }
+>>>>
+
+### tools.js : langues disponibles dans l'app
+<<<<
+label: 'Document language', value: ['eng'], options: [['eng', 'English'], ['fra', 'French'], ['deu', 'German'], ['spa', 'Spanish'], ['ita', 'Italian'], ['por', 'Portuguese']] },
+====
+label: 'Document language', value: ['fra'], options: [['fra', 'French'], ['eng', 'English'], ['spa', 'Spanish']] },
+>>>>
+
+### ui.js : recherche sans accents
+<<<<
+    const match = t => (S.filter === 'all' || t.cat === S.filter) && (!q || (t.name + ' ' + t.desc).toLowerCase().includes(q));
+====
+    const plat = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const match = t => (S.filter === 'all' || t.cat === S.filter) && (!q || plat(t.name + ' ' + t.desc).includes(plat(q)));
+>>>>
+
+### ui.js : accueil compact : recherche et catégorie sur une ligne, pas de bandeau ni de pied de page
+<<<<
+    app.innerHTML = '<header class="top band"><div class="wrap">' +
+      '<div class="topbar"><a class="brand" href="#">' + logo() + '<b>BagaPDF</b></a><span class="topr"><span class="privacy">Your files are processed on your own device. Nothing is uploaded.</span>' + (canInstall() ? '<button class="btn sm inst" id="inst">Install app</button>' : '') + '</span></div>' +
+      '<div class="hero"><div><h1>Every file tool you need, in one place</h1><p>Edit, convert, sign and protect PDFs. Retouch images, cut videos, convert audio, ebooks, SVG and spreadsheets. ' + TOOLS.list.length + ' tools, free, right in your browser.</p></div>' +
+      '<label class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span class="sr">Search tools</span><input id="q" type="search" placeholder="Search a tool, e.g. compress" value="' + esc(S.q) + '" autocomplete="off"></label></div>' +
+      '<div class="chips" role="group" aria-label="Filter by category">' + [['all', 'All tools']].concat(CATS).map(([c, n]) => '<button class="chip" data-f="' + c + '" aria-pressed="' + (S.filter === c) + '">' + n + '</button>').join('') + '</div>' +
+      '</div></header><main class="band"><div class="wrap">' +
+      (S.pre && S.pre.length ? '<div class="openbar"><b>' + esc(S.pre.map(f => f.name).join(', ')) + '</b><span>is ready. Pick a tool below.</span><span style="flex:1"></span><button class="btn sm" id="dropopen">Cancel</button></div>' : '') +
+      (cats.length ? cats.map(([c, n]) => '<section class="cat"><h2><i style="background:' + catColor(c) + '"></i>' + n + '</h2><div class="grid">' +
+        TOOLS.list.filter(t => t.cat === c && match(t)).map(t => '<a class="tool" href="#' + t.id + '" style="--k:' + catColor(t.cat) + '"><span class="ic">' + icon(t.id) + '</span><b>' + esc(t.name) + '</b><span>' + esc(t.desc) + '</span></a>').join('') +
+        '</div></section>').join('') : '<p class="msg">No tool matches “' + esc(S.q) + '”.</p>') +
+      '</div></main><footer class="band"><div class="wrap">BagaPDF · Everything runs on your device, with open-source tools such as pdf-lib, PDF.js, Tesseract and ffmpeg. Large files depend on your device’s memory.</div></footer>';
+====
+    app.innerHTML = '<main class="band"><div class="wrap">' +
+      '<div class="homebar"><label class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span class="sr">Chercher un outil</span><input id="q" type="search" placeholder="Chercher un outil, par ex. fusionner" value="' + esc(S.q) + '" autocomplete="off"></label>' +
+      '<select class="inp catsel" id="catsel" aria-label="Catégorie">' + [['all', 'Toutes les catégories']].concat(CATS.filter(([c]) => TOOLS.list.some(t => t.cat === c))).map(([c, n]) => '<option value="' + c + '"' + (S.filter === c ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></div>' +
+      (S.pre && S.pre.length ? '<div class="openbar"><b>' + esc(S.pre.map(f => f.name).join(', ')) + '</b><span>est prêt. Choisis un outil ci-dessous.</span><span style="flex:1"></span><button class="btn sm" id="dropopen">Annuler</button></div>' : '') +
+      (cats.length ? cats.map(([c, n]) => '<section class="cat"><h2><i style="background:' + catColor(c) + '"></i>' + n + '</h2><div class="grid">' +
+        TOOLS.list.filter(t => t.cat === c && match(t)).map(t => '<a class="tool" href="#' + t.id + '" style="--k:' + catColor(t.cat) + '"><span class="ic">' + icon(t.id) + '</span><b>' + esc(t.name) + '</b><span>' + esc(t.desc) + '</span></a>').join('') +
+        '</div></section>').join('') : '<p class="msg">Aucun outil ne correspond à « ' + esc(S.q) + ' ».</p>') +
+      '</div></main>';
+>>>>
+
+### ui.js : catégorie : liste déroulante au lieu des pastilles
+<<<<
+    $$('.chip').forEach(b => b.onclick = () => { S.filter = b.dataset.f; renderHome(); });
+====
+    $('#catsel').onchange = e => { S.filter = e.target.value; renderHome(); };
+>>>>
+
+### ui.js : pas de service worker propre : celui de BagaSchool couvre editer/
+<<<<
+  if ('serviceWorker' in navigator && !BP.inClaude() && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    navigator.serviceWorker.register('sw.js').catch(() => { });
+  }
+====
+
+>>>>
+
+### ui.js : en-tête d'outil compact
+<<<<
+    app.innerHTML = '<header class="top band" style="padding-bottom:28px"><div class="wrap"><div class="tbar"><button class="back" id="back">' +
+      '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg>All tools</button><span class="sp" style="flex:1"></span><a class="brand" href="#">' + logo() + '<b>BagaPDF</b></a></div>' +
+      '<div class="thead"><span class="ic" style="background:' + catColor(t.cat) + '">' + icon(t.id, 30) + '</span><div><h1>' + esc(t.name) + '</h1><p>' + esc(t.desc) + '</p></div></div></div></header>' +
+====
+    app.innerHTML = '<header class="top band"><div class="wrap"><div class="thead"><button class="back" id="back" title="Tous les outils" aria-label="Tous les outils">' +
+      '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M15 18l-6-6 6-6"/></svg></button><span class="ic" style="background:' + catColor(t.cat) + '">' + icon(t.id, 24) + '</span><div><h1>' + esc(t.name) + '</h1><p>' + esc(t.desc) + '</p></div></div></div></header>' +
+>>>>
+
+### ui.js : zone d'import : textes et bouton « Mes documents »
+<<<<
+    const what = /image/.test(t.accept) ? 'images' : /xlsx/.test(t.accept) ? 'a spreadsheet' : /txt/.test(t.accept) ? 'text files' : (t.multi ? 'PDF files' : 'a PDF file');
+    d.innerHTML = compact ? '<button class="btn" id="pick">+ Add files</button>' : '<h2>Drop ' + what + ' here</h2><button class="btn main" id="pick">Select ' + (t.multi ? 'files' : 'file') + '</button><small>or drag and drop. Files stay on your device.</small>';
+====
+    const what = /image/.test(t.accept) ? 'une ou plusieurs images' : /xlsx/.test(t.accept) ? 'un tableau' : /txt/.test(t.accept) ? 'un fichier texte' : (t.multi ? 'des PDF' : 'un PDF');
+    d.innerHTML = compact ? '<div class="colle"><button class="btn" id="pick">+ Ajouter</button></div>' : '<h2>Ajoute ' + what + '</h2><div class="colle"><button class="btn main" id="pick">Importer</button></div><small>ou glisse ' + (t.multi ? 'les fichiers' : 'le fichier') + ' ici. Rien ne quitte l’appareil.</small>';
+    if (window.BS) BS.dropzone(d, t, addFiles);
+>>>>
+
+### ui.js : résultat : « Ajouter à Mes documents » à côté de Télécharger
+<<<<
+    const say = m => { $('#dlmsg', d).textContent = m || ''; };
+====
+    const say = m => { $('#dlmsg', d).textContent = m || ''; };
+    if (window.BS) BS.resultat(d, outs, r, say, S);
+>>>>

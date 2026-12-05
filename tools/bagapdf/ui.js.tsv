@@ -1,0 +1,199 @@
+' match' + (n > 1 ? 'es' : '') + ' marked. Check each page before applying.'	' résultat' + (n > 1 ? 's' : '') + ' marqué' + (n > 1 ? 's' : '') + '. Vérifie chaque page avant d’appliquer.'
+'Page ' + (i + 1) + ': ' + nd + ' word' + (nd > 1 ? 's' : '') + ' changed'	'Page ' + (i + 1) + ' : ' + nd + ' mot' + (nd > 1 ? 's' : '') + ' changé' + (nd > 1 ? 's' : '')
+' selected</small>'	' sélectionné</small>'
+['organize', 'Organize']	['organize', 'Organiser']
+['optimize', 'Optimize']	['optimize', 'Optimiser']
+['convert', 'Convert to PDF']	['convert', 'Convertir en PDF']
+['export', 'Convert from PDF']	['export', 'Convertir un PDF']
+['edit', 'Edit & sign']	['edit', 'Modifier et signer']
+['security', 'Security']	['security', 'Sécurité']
+['image', 'Images']	['image', 'Images']
+['media', 'Video & audio']	['media', 'Vidéo et son']
+['ebook', 'Ebooks & documents']	['ebook', 'Livres et documents']
+['svg', 'SVG & icons']	['svg', 'SVG et icônes']
+['data', 'Data']	['data', 'Tableaux']
+'That file type does not work with this tool.'	'Ce type de fichier ne marche pas avec cet outil.'
+'Could not open this PDF. Try Repair PDF.'	'Impossible d’ouvrir ce PDF. Essaie Réparer un PDF.'
+' · reading…'	' · lecture…'
+' · unlocked'	' · déverrouillé'
+placeholder="Password for this PDF" aria-label="Password"><button class="btn sm">Unlock</button>	placeholder="Mot de passe de ce PDF" aria-label="Mot de passe"><button class="btn sm">Déverrouiller</button>
+aria-label="Move up"	aria-label="Monter"
+aria-label="Move down"	aria-label="Descendre"
+aria-label="Remove file"	aria-label="Retirer le fichier"
+' page' + (f.pages > 1 ? 's' : '')	' page' + (f.pages > 1 ? 's' : '')
+'Unlock the protected PDF first.'	'Déverrouille d’abord le PDF protégé.'
+'Add at least ' + t.min + ' files.'	'Ajoute au moins ' + t.min + ' fichiers.'
+>Choose file' + (f.multi ? 's' : '') + '<	>Choisir' + (f.multi ? ' des fichiers' : ' un fichier') + '<
+<small>Level 0 is top level, 1 is nested under the row above, and so on. Pages go from 1 to 	<small>Niveau 0 = premier niveau, 1 = rangé sous la ligne du dessus, et ainsi de suite. Pages de 1 à 
+<th>Title</th><th style="width:64px">Page</th><th style="width:56px">Level</th>	<th>Titre</th><th style="width:64px">Page</th><th style="width:56px">Niveau</th>
+aria-label="Title"	aria-label="Titre"
+aria-label="Level"	aria-label="Niveau"
+aria-label="Delete">✕</button></td>	aria-label="Supprimer">✕</button></td>
+>+ Add bookmark</button>	>+ Ajouter un signet</button>
+'<small>First ' + R.length + ' of ' + rows.length + ' rows</small>'	'<small>' + R.length + ' premières lignes sur ' + rows.length + '</small>'
+' row' + (rows.length === 1 ? '' : 's') + '</small>'	' ligne' + (rows.length === 1 ? '' : 's') + '</small>'
+' more page' + (N - n > 1 ? 's' : '')	' page' + (N - n > 1 ? 's' : '') + ' de plus'
+' sheets: '	' feuilles : '
+'. Showing the first.</small>'	'. Seule la première est montrée.</small>'
+alt="Cover"	alt="Couverture"
+' chapters</small><ol>'	' chapitres</small><ol>'
+alt="Result"	alt="Résultat"
+<summary>Show the file text</summary>	<summary>Voir le texte du fichier</summary>
+' files: '	' fichiers : '
+' · and ' + (outs.length - 1) + ' more file' + (outs.length > 2 ? 's' : '')	' · et ' + (outs.length - 1) + ' autre' + (outs.length > 2 ? 's' : '') + ' fichier' + (outs.length > 2 ? 's' : '')
+'Preview: ' + f.name : 'Your file'	'Aperçu : ' + f.name : 'Ton fichier'
+'<small>No preview for this file ('	'<small>Pas d’aperçu pour ce fichier ('
+'Preview of the result (first page' + (cfg.pdfPages > 1 ? 's' : '') + ')' : 'Preview of the result'	'Aperçu du résultat (' + (cfg.pdfPages > 1 ? 'premières pages' : 'première page') + ')' : 'Aperçu du résultat'
+>Show a preview</button> <small>Lays out the whole book, which can take a few seconds.</small>	>Voir un aperçu</button> <small>Met en page tout le livre, ce qui peut prendre quelques secondes.</small>
+title="Start"	title="Début"
+title="End"	title="Fin"
+>Set start here</button>	>Début ici</button>
+>Set end here</button>	>Fin ici</button>
+>▶ Play the selection</button>	>Écouter la sélection</button>
+'Keeping '	'Gardé : '
+id="pvmsg">Preview</small>	id="pvmsg">Aperçu</small>
+'Analysing the preview…' : 'Preview'	'Analyse de l’aperçu…' : 'Aperçu'
+'Preview of ' + f.name	'Aperçu de ' + f.name
+' face' + (c.faceCount === 1 ? '' : 's') + ' found'	' visage' + (c.faceCount === 1 ? '' : 's') + ' trouvé' + (c.faceCount === 1 ? '' : 's')
+' · the same settings apply to all ' + S.files.length + ' images'	' · les mêmes réglages s’appliquent aux ' + S.files.length + ' images'
+alt="Image to crop"	alt="Image à recadrer"
+alt="Page 1 preview"	alt="Aperçu de la page 1"
+'Page 1 preview. The dark area is removed.'	'Aperçu de la page 1. La zone sombre est retirée.'
+'White borders will be detected on each page.'	'Les bords blancs seront détectés sur chaque page.'
+'<span>Click the pages to remove.</span>'	'<span>Clique sur les pages à supprimer.</span>'
+data-pb="clear">Clear</button>	data-pb="clear">Effacer</button>
+'<span>Click the pages to keep.</span>'	'<span>Clique sur les pages à garder.</span>'
+data-pb="all">Select all</button>	data-pb="all">Tout choisir</button>
+data-pb="odd">Odd</button>	data-pb="odd">Impaires</button>
+data-pb="even">Even</button>	data-pb="even">Paires</button>
+'<span>Click a page to turn it 90°.</span>'	'<span>Clique sur une page pour la tourner de 90°.</span>'
+>↺ Rotate all left</button>	>↺ Tout tourner à gauche</button>
+>↻ Rotate all right</button>	>↻ Tout tourner à droite</button>
+data-pb="reset">Reset</button>	data-pb="reset">Réinitialiser</button>
+'<span>Drag to reorder. Select pages to act on several at once.</span>'	'<span>Fais glisser pour réordonner. Sélectionne des pages pour agir sur plusieurs à la fois.</span>'
+>+ Blank page</button>	>+ Page blanche</button>
+data-pb="rev">Reverse</button>	data-pb="rev">Inverser</button>
+>↻ Selected</button>	>↻ Sélection</button>
+>Delete selected</button>	>Supprimer la sélection</button>
+' pages' + (t.pageClick === 'del' ? ' · ' + (S.pages.length - live) + ' to remove' : '')	' pages' + (t.pageClick === 'del' ? ' · ' + (S.pages.length - live) + ' à supprimer' : '')
+' selected' : '')	' choisie(s)' : '')
+font-size:13px">Blank</span>	font-size:13px">Blanche</span>
+aria-label="Move left"	aria-label="Vers la gauche"
+aria-label="Move right"	aria-label="Vers la droite"
+aria-label="Rotate"	aria-label="Tourner"
+aria-label="Duplicate"	aria-label="Dupliquer"
+aria-label="Delete">✕</button></div>	aria-label="Supprimer">✕</button></div>
+'Working…'	'En cours…'
+' files are ready' : 'Your file is ready'	' fichiers sont prêts' : 'Ton fichier est prêt'
+'Download all (.zip)' : 'Download '	'Tout télécharger (.zip)' : 'Télécharger en '
+'">Download</button>'	'">Télécharger</button>'
+alt="Result preview"	alt="Aperçu du résultat"
+<b>Preview</b>	<b>Aperçu</b>
+id="copy">Copy text</button>	id="copy">Copier le texte</button>
+id="again">Start over</button>	id="again">Recommencer</button>
+<span class="lab">Continue with</span>	<span class="lab">Continuer avec</span>
+<option value="">Choose a tool…</option>	<option value="">Choisir un outil…</option>
+id="home">All tools</button>	id="home">Tous les outils</button>
+'Saved ' + name + '.'	'Enregistré : ' + name + '.'
+'Zipping…'	'Compression en .zip…'
+'Copied'	'Copié'
+'Copy not allowed here'	'Copie impossible ici'
+content: 'Edit content'	content: 'Modifier le contenu'
+select: 'Select'	select: 'Sélection'
+text: 'Text'	text: 'Texte'
+image: 'Image'	image: 'Image'
+rect: 'Rectangle'	rect: 'Rectangle'
+ellipse: 'Ellipse'	ellipse: 'Ellipse'
+line: 'Line'	line: 'Trait'
+arrow: 'Arrow'	arrow: 'Flèche'
+pen: 'Draw'	pen: 'Dessin'
+highlight: 'Highlight'	highlight: 'Surligner'
+whiteout: 'White-out'	whiteout: 'Effacer en blanc'
+signature: 'Signature'	signature: 'Signature'
+initials: 'Initials'	initials: 'Initiales'
+date: 'Date'	date: 'Date'
+redact: 'Redact area'	redact: 'Zone à masquer'
+'<p class="msg">Opening…</p>'	'<p class="msg">Ouverture…</p>'
+aria-label="Editing tools"	aria-label="Outils de modification"
+title="Colour">Colour <input	title="Couleur">Couleur <input
+aria-label="Font size">' : '')	aria-label="Taille du texte">' : '')
+'<label class="tb">Width <input	'<label class="tb">Épaisseur <input
+'> Fill</label>'	'> Rempli</label>'
+'>Undo</button>	'>Annuler</button>
+'>Delete</button>'	'>Supprimer</button>'
+id="newsig">New signature</button>	id="newsig">Nouvelle signature</button>
+<option value="text">Find text</option><option value="email">Email addresses</option><option value="phone">Phone numbers</option><option value="digits">Long numbers (IDs, accounts)</option>	<option value="text">Chercher un texte</option><option value="email">Adresses e-mail</option><option value="phone">Numéros de téléphone</option><option value="digits">Longs numéros (identifiants, comptes)</option>
+placeholder="Word or phrase"	placeholder="Mot ou expression"
+id="fgo">Mark all matches</button>	id="fgo">Tout marquer</button>
+id="fpage">Redact whole page</button>	id="fpage">Masquer toute la page</button>
+aria-label="Previous page">‹ Prev</button><span>Page ' + (E.page + 1) + ' of '	aria-label="Page précédente">‹</button><span>Page ' + (E.page + 1) + ' sur '
+aria-label="Next page">Next ›</button>	aria-label="Page suivante">›</button>
+'Updating the page…'	'Mise à jour de la page…'
+'Click any text, image or line on the page to select it. Drag to move it, drag the dot to resize. Double-click text to change it.'	'Clique un texte, une image ou un trait de la page pour le sélectionner. Fais-le glisser pour le déplacer, tire le point pour le redimensionner. Double-clique un texte pour le changer.'
+'Click an item to select it, drag to move, drag the orange dot to resize. Delete removes it.'	'Clique un élément pour le sélectionner, fais-le glisser pour le déplacer, tire le point pour le redimensionner. Supprimer l’enlève.'
+'Click on the page where the text should go, then type.'	'Clique sur la page à l’endroit du texte, puis tape.'
+'Drag on the page to draw.'	'Fais glisser sur la page pour dessiner.'
+'Drag to draw a line.'	'Fais glisser pour tracer un trait.'
+'Drag to draw an arrow.'	'Fais glisser pour tracer une flèche.'
+'Draw freely with the mouse or your finger.'	'Dessine librement à la souris ou au doigt.'
+'Drag over the text to highlight it.'	'Fais glisser sur le texte pour le surligner.'
+'Drag over content to hide it under a white box.'	'Fais glisser sur une zone pour la cacher sous un rectangle blanc.'
+'Click where your signature should go.'	'Clique à l’endroit de la signature.'
+'Click where your initials should go.'	'Clique à l’endroit des initiales.'
+'Click to stamp today’s date.'	'Clique pour apposer la date du jour.'
+'Choose an image, then drag it into place.'	'Choisis une image, puis fais-la glisser à sa place.'
+'Drag over anything that must disappear.'	'Fais glisser sur tout ce qui doit disparaître.'
+'Could not read this page’s content: '	'Impossible de lire le contenu de cette page : '
+'This text can be moved or deleted, but not retyped.'	'Ce texte peut être déplacé ou supprimé, pas retapé.'
+'Type your change. Click outside the box or press Ctrl+Enter to apply it, Esc to cancel.'	'Tape ta modification. Clique en dehors du cadre ou appuie sur Ctrl+Entrée pour l’appliquer, Échap pour annuler.'
+'Graphic'	'Graphique'
+'Line or shape'	'Trait ou forme'
+id="cedit">Edit text</button>	id="cedit">Modifier le texte</button>
+aria-label="Font size" title="Font size"	aria-label="Taille du texte" title="Taille du texte"
+title="Text colour">Colour <input	title="Couleur du texte">Couleur <input
+title="Font in the file"	title="Police du fichier"
+'This change could not be applied: '	'Cette modification n’a pas pu être appliquée : '
+'Your initials' : 'Your signature'	'Tes initiales' : 'Ta signature'
+[['draw', 'Draw'], ['type', 'Type'], ['upload', 'Upload']]	[['draw', 'Dessiner'], ['type', 'Taper'], ['upload', 'Importer']]
+<span>Ink</span>	<span>Encre</span>
+aria-label="Ink colour"	aria-label="Couleur de l’encre"
+id="clr">Clear</button>	id="clr">Effacer</button>
+placeholder="Type your ' + (kind === 'initials' ? 'initials' : 'name') + '"	placeholder="' + (kind === 'initials' ? 'Tape tes initiales' : 'Tape ton nom') + '"
+typed || 'Your name'	typed || 'Ton nom'
+>Choose an image<input type="file" hidden id="up"	>Choisir une image<input type="file" hidden id="up"
+alt="Uploaded signature"	alt="Signature importée"
+>A photo or scan of your signature on white paper works best.</small>	>Une photo ou un scan de ta signature sur papier blanc donne le meilleur résultat.</small>
+> Remove white background</label>	> Enlever le fond blanc</label>
+id="cancel">Cancel</button>	id="cancel">Annuler</button>
+>Use this ' + (kind === 'initials' ? 'set of initials' : 'signature') + '</button>	>Utiliser ' + (kind === 'initials' ? 'ces initiales' : 'cette signature') + '</button>
+'Draw your signature first.'	'Dessine d’abord ta signature.'
+'Type your name first.'	'Tape d’abord ton nom.'
+'Choose an image first.'	'Choisis d’abord une image.'
+'The signature looks empty.'	'La signature semble vide.'
+'Type something to find.'	'Tape ce qu’il faut chercher.'
+'No matches. Scanned pages need OCR first.'	'Rien trouvé. Une page scannée doit d’abord passer par Reconnaître le texte.'
+'Now add the second version to compare against.'	'Ajoute maintenant la deuxième version à comparer.'
+'Add the two versions you want to compare.'	'Ajoute les deux versions à comparer.'
+'</b><span>vs</span><b>'	'</b><span>et</span><b>'
+id="swap">Swap</button><button class="btn sm" id="creset">Choose other files</button>	id="swap">Échanger</button><button class="btn sm" id="creset">Choisir d’autres fichiers</button>
+'<div id="csum" class="msg">Comparing text on every page…</div>'	'<div id="csum" class="msg">Comparaison du texte de chaque page…</div>'
+[['side', 'Side by side'], ['overlay', 'Highlight differences']]	[['side', 'Côte à côte'], ['overlay', 'Montrer les différences']]
+>Text changes on this page</h3>	>Changements de texte sur cette page</h3>
+id="crep">Download change report (.txt)</button>	id="crep">Télécharger le rapport (.txt)</button>
+'Saved.'	'Enregistré.'
+'BagaPDF comparison\n'	'Comparaison de PDF\n'
+'No text differences found.'	'Aucune différence de texte.'
+'Text differs on '	'Texte différent sur '
+' · Page count: '	' · Nombre de pages : '
+'No text differences found'	'Aucune différence de texte'
+', but the page count differs ('	', mais le nombre de pages diffère ('
+'. Use “Highlight differences” to check images and layout.'	'. Utilise « Montrer les différences » pour vérifier images et mise en page.'
+'<i>No text on this page.</i>'	'<i>Pas de texte sur cette page.</i>'
+'<div class="msg">No page '	'<div class="msg">Pas de page '
+' in this file.</div>'	' dans ce fichier.</div>'
+'<div class="msg">This page exists in only one of the files.</div>'	'<div class="msg">Cette page n’existe que dans un des deux fichiers.</div>'
+'Red: only in the first file. Green: only in the second file. Unchanged content is faded.'	'Rouge : seulement dans le premier fichier. Vert : seulement dans le second. Ce qui n’a pas changé est estompé.'
+'These pages look identical.'	'Ces pages semblent identiques.'
+<b style="font:700 26px Outfit,sans-serif">BagaPDF</b><p class="msg err" style="margin-top:16px">The PDF engine could not load. Check your connection and reload the page.</p>	<p class="msg err" style="margin-top:16px">Le moteur PDF n’a pas pu se charger. Recharge la page.</p>
+' (old)  vs  ' + ready[1].name + ' (new)\nPages: ' + a.numPages + ' vs '	' (ancien)  et  ' + ready[1].name + ' (nouveau)\nPages : ' + a.numPages + ' et '
+'<h3>Options</h3>'	'<h3>Réglages</h3>'

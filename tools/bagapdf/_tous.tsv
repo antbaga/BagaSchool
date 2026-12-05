@@ -1,0 +1,38 @@
+# Appliqué à tous les fichiers (noms des fichiers produits). Une clé absente d’un fichier est ignorée.
+pdfName(files[0], 'attachments')	pdfName(files[0], 'pj')
+pdfName(f, 'bates')	pdfName(f, 'bates')
+pdfName(files[0], 'bookmarks')	pdfName(files[0], 'signets')
+pdfName(files[0], 'clean')	pdfName(files[0], 'nettoye')
+pdfName(f, 'compressed')	pdfName(f, 'compresse')
+pdfName(files[0], 'cropped')	pdfName(files[0], 'rogne')
+pdfName(files[0], 'edited')	pdfName(files[0], 'modifie')
+pdfName(files[0], 'extract')	pdfName(files[0], 'extrait')
+pdfName(files[0], 'flat')	pdfName(files[0], 'aplati')
+pdfName(files[0], 'grayscale')	pdfName(files[0], 'gris')
+pdfName(f, 'header')	pdfName(f, 'entete')
+pdfName(f, 'numbered')	pdfName(f, 'numerote')
+pdfName(f, 'ocr')	pdfName(f, 'ocr')
+pdfName(files[0], 'organized')	pdfName(files[0], 'organise')
+pdfName(files[0], 'protected')	pdfName(files[0], 'protege')
+pdfName(files[0], 'redacted')	pdfName(files[0], 'caviarde')
+pdfName(f, 'repaired')	pdfName(f, 'repare')
+pdfName(files[0], 'resized')	pdfName(files[0], 'format')
+pdfName(files[f], 'rotated')	pdfName(files[f], 'tourne')
+pdfName(files[0], 'signed')	pdfName(files[0], 'signe')
+pdfName(f, 'unlocked')	pdfName(f, 'deverrouille')
+pdfName(f, 'watermarked')	pdfName(f, 'filigrane')
+'-blurred.'	'-floute.'
+'-cropped.'	'-recadre.'
+'-edited.'	'-retouche.'
+'-nobg.'	'-detoure.'
+'-rotated.'	'-tourne.'
+'-trimmed.'	'-coupe.'
+'-watermarked.'	'-filigrane.'
+'-attachments.zip'	'-pieces-jointes.zip'
+'-icons.zip'	'-icones.zip'
+'-images.zip'	'-images.zip'
+name: 'merged.'	name: 'fusion.'
+{ name: 'merged' }	{ name: 'fusion' }
+[{ name: 'merged', rows }]	[{ name: 'fusion', rows }]
+'merged.pdf'	'fusion.pdf'
+'mixed.pdf'	'melange.pdf'
