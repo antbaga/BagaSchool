@@ -46,7 +46,7 @@ import { viewPartager, viewVoir } from "./partage.js";
 import { grilleHoraire, fusionQLM, SOURCE_HORAIRES, LIEN_HORAIRES, TOTAL_HEBDO } from "./data/horaires.js";
 import { proposerEmploiDuTemps, matieresDepuisGrille, tempsDisponible, blocs, cout } from "./edt-auto.js";
 import { remplirSemaine } from "./journal-auto.js";
-import { grilleHTML, brancherGrille, appliquer as appliquerGrille, enMinutes, NOUVEAU as COPIE_GRILLE, PAS as PAS_GRILLE } from "./edt-grille.js";
+import { grilleHTML, brancherGrille, appliquer as appliquerGrille, enMinutes, NOUVEAU as COPIE_GRILLE, PAS as PAS_GRILLE, estAncre } from "./edt-grille.js";
 import { proposerGroupes, dejaEnApc } from "./besoins.js";
 import { repartir, compterCours } from "./progression-auto.js";
 import { lireHTML, lireDuTexte, lireFichier, isoDe } from "./progression-import.js";
@@ -319,6 +319,13 @@ function reglerEdt(e) {
 // Horaires de la journée d'un emploi du temps : fixés dans « Nom et niveaux », sinon déduits des créneaux
 // (premier début, dernière fin) et retenus au premier geste, pour que pousser un cours le fasse bien sortir.
 let edtSel = null, edtDefil = 0, finGrille = null, edtAnnulMinuteur = 0;
+// Vue simplifiée (l'emploi du temps type) ou détaillée (une semaine datée avec le contenu du cahier journal).
+// Le choix reste sur l'appareil : le TBI peut rester en détaillé pendant que le téléphone modifie le type.
+let edtDetail = localStorage.getItem("bagaschool-edt-detail") === "1", edtLundi = null;
+const choixVueEdt = () => `<div class="seg edt-mode" role="group" aria-label="Affichage"><button type="button" data-edtmode="0" class="${edtDetail ? "" : "on"}" aria-pressed="${!edtDetail}">Simplifié</button><button type="button" data-edtmode="1" class="${edtDetail ? "on" : ""}" aria-pressed="${edtDetail}">Détaillé</button></div>`;
+// Cahier journal : un jour (le tableau à remplir) ou la semaine (la vue détaillée de l'emploi du temps).
+const choixVueJournal = (date, semaine) => `<div class="seg edt-mode" role="group" aria-label="Affichage"><a class="seg-link ${semaine ? "" : "on"}" href="#/journal/${date}"${semaine ? "" : ' aria-current="page"'}>Jour</a><a class="seg-link ${semaine ? "on" : ""}" href="#/journal/semaine/${date}"${semaine ? ' aria-current="page"' : ""}>Semaine</a></div>`;
+function changerVueEdt(b) { edtDetail = b.dataset.edtmode === "1"; localStorage.setItem("bagaschool-edt-detail", edtDetail ? "1" : "0"); edtSel = null; viewEdt(); }
 function horairesEdt(e = edtAffiche(), slots = slotsEdt(e.id)) {
   if (e.horaires?.debut && e.horaires?.fin) return e.horaires;
   if (!slots.length) return { debut: "08:30", fin: "16:30" };
@@ -353,18 +360,20 @@ function validerGrille(res, op, opt = {}) {
   if (opt.focus) $(`.eg-b[data-id="${CSS.escape(opt.focus)}"]`, app)?.focus();
 }
 function annulerEdt(avant, texte) {
+  toastAnnuler(texte, () => { state.edt = avant; save("edt"); if (document.body.dataset.view === "edt") viewEdt(); });
+}
+// Bandeau « Annuler » en bas de l'écran pendant 7 s (gestes de la grille, duplication d'un créneau…).
+function toastAnnuler(texte, annuler) {
   document.querySelector(".eg-annul")?.remove(); clearTimeout(edtAnnulMinuteur);
   const d = document.createElement("div");
   d.className = "eg-annul no-print"; d.setAttribute("role", "status"); d.setAttribute("data-mv-ignore", "");
   d.innerHTML = `<span>${esc(texte)}</span><button type="button" class="link">${picto("undo-2")} Annuler</button>`;
-  d.querySelector("button").onclick = () => {
-    state.edt = avant; save("edt"); d.remove();
-    if (document.body.dataset.view === "edt") viewEdt();
-  };
+  d.querySelector("button").onclick = () => { d.remove(); annuler(); };
   document.body.append(d);
   edtAnnulMinuteur = setTimeout(() => d.remove(), 7000);
 }
 function viewEdt() {
+  if (edtDetail) return viewEdtDetail();
   const days = state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"];
   const vu = edtAffiche(), actif = edtActif(), liste = edts(), mat = edtMaternelle(vu), mesSlots = slotsEdt(vu.id);
   const multi = niveauxEdt(vu).length > 1;
@@ -384,6 +393,7 @@ function viewEdt() {
     ${liste.length > 1 && vu.id !== actif.id ? `<div class="banner-soft edt-autre">${picto("info")} Ta journée et ton cahier journal suivent « ${esc(actif.nom)} ». <button type="button" class="primary small" id="edtUse">Utiliser celui-ci</button></div>` : ""}
     <p class="intro">Ton emploi du temps type, valable toute l'année : place chaque moment une seule fois${mat ? " (un créneau peut être créé pour plusieurs jours d'un coup)" : ""}. Il remplit chaque jour du <a href="#/journal">cahier journal</a>. Pour un jour particulier (sortie, piscine…), modifie les horaires directement dans le cahier journal.${multi ? " Classe à plusieurs niveaux : indique le niveau d'un créneau pour faire deux activités en parallèle." : ""}</p>
     <div class="toolbar edt-barre">
+      ${choixVueEdt()}
       <div class="days-pick colle" role="group" aria-label="Jours de classe">${JOURS.map((d) => `<label title="${d}"><input type="checkbox" value="${d}" ${days.includes(d) ? "checked" : ""}> ${d.slice(0, 3)}</label>`).join("")}</div>
       <span class="no-print">${aide(`<span class="pc-seul">Glisse un créneau : sur un cours, il le remplace ; entre deux cours, il s'insère et pousse la suite. Alt ou Ctrl en lâchant : il est dupliqué. Tire son bas pour changer sa durée.</span><span class="tel-seul">Touche un créneau pour le choisir, garde le doigt appuyé pour le déplacer, tire son bas pour changer sa durée.</span>`, "Comment déplacer les créneaux")}</span>
       <span class="colle plein-tel"><button class="primary" id="edtAuto">${picto("sparkles")} Générer<span class="pc-seul"> un emploi du temps</span></button><button class="ghost" id="edtImp">${picto("printer")} Imprimer<span class="pc-seul"> ou PDF</span></button></span>
@@ -417,6 +427,7 @@ function viewEdt() {
     valider: (res, op, opt) => validerGrille(res, op, opt),
   });
   app.onclick = (e) => {
+    const mo = e.target.closest("[data-edtmode]"); if (mo) return changerVueEdt(mo);
     const a = e.target.closest("[data-add]"); if (a) return editSlot({ jour: a.dataset.add });
     if (e.target.closest("#edtHor")) return reglerEdt(vu);
     const nv = e.target.closest("[data-volniv]"); if (nv) { volNiveau = nv.dataset.volniv; return viewEdt(); }
@@ -431,6 +442,193 @@ function viewEdt() {
     if (e.target.closest("#edtAuto, #edtAuto2")) return assistantEdt();
     if (e.target.closest("#volEquil")) return equilibrerEdt();
   };
+}
+// ---------- emploi du temps détaillé (v0.120) ----------
+// Une semaine datée, sur la même grille que l'emploi du temps type, où chaque créneau montre ce qui est prévu ce
+// jour-là : fiche, contenu et objectif du cahier journal, ateliers de la semaine (maternelle), ou à défaut la séance
+// que les progressions prévoient. Rien n'est saisi deux fois : toucher un créneau modifie le cahier journal.
+// o.journal : la même vue, ouverte depuis le cahier journal (bascule Jour / Semaine, adresse #/journal/semaine/<date>).
+function viewEdtDetail(o = {}) {
+  finGrille?.(); finGrille = null;
+  const auj = isoLocal(new Date());
+  const parDefaut = () => addDays(lundiDe(auj), new Date().getDay() % 6 === 0 ? 7 : 0);
+  const lundi = o.journal ? (/^\d{4}-\d\d-\d\d$/.test(o.date ?? "") ? lundiDe(o.date) : parDefaut()) : (edtLundi ??= parDefaut());
+  const redessiner = () => viewEdtDetail(o);
+  const allerSemaine = (l) => { if (o.journal) location.hash = `#/journal/semaine/${l}`; else { edtLundi = l; viewEdtDetail(); } };
+  const actif = edtActif(), liste = edts();
+  const days = state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"];
+  const jours = JOURS.filter((d) => days.includes(d) || state.journal[addDays(lundi, JOURS.indexOf(d))]?.slots?.length);
+  const dateDe = (d) => addDays(lundi, JOURS.indexOf(d));
+  const prevues = progressionSemaine(lundi).filter((x) => x.se), utilisees = seancesUtilisees();
+  const fAt = ateliersDe(lundi);
+  const estAtelier = (s) => s.organisation === "ateliers" || /atelier/i.test(`${s.discipline} ${s.libelle ?? ""}`);
+  const slots = [], infos = new Map(), proposees = new Set(); // une séance prévue n'est proposée qu'une fois
+  for (const d of jours) {
+    const date = dateDe(d), J = state.journal[date], st = statutJour(date);
+    if (st && st.type !== "weekend" && !J?.slots) { slots.push({ id: "ferie-" + d, jour: d, ferie: true, discipline: st.nom, couleur: "#ececec" }); continue; }
+    for (const s of creneauxDuJour(date)) {
+      const id = `${date}|${s.id}`, c = J?.creneaux?.[s.id];
+      const sug = contenuVide(c) && !estAncre(s) ? prevues.find((x) => !utilisees.has(x.cle) && !proposees.has(x.cle) && progVaSur(x.p, s)) : null;
+      if (sug) proposees.add(sug.cle);
+      const at = fAt && estAtelier(s) ? rotationDuJour(fAt, d, hm2min(s.debut) < 720 ? "matin" : "aprem") : null;
+      const ip = J?.imprevu, touche = ip && (ip.journee || (s.debut < ip.fin && s.fin > ip.debut));
+      infos.set(id, { date, s, c, sug, at, touche });
+      slots.push({ ...s, id, jour: d });
+    }
+  }
+  // Un jour férié ou de vacances occupe toute la colonne.
+  const vrais = slots.filter((s) => !s.ferie), H = horairesEdt(actif);
+  const t0 = vrais.length ? vrais.map((s) => s.debut).sort()[0] : H.debut, t1 = vrais.length ? vrais.map((s) => s.fin).sort().pop() : H.fin;
+  for (const s of slots) if (s.ferie) Object.assign(s, { debut: t0 < H.debut ? t0 : H.debut, fin: t1 > H.fin ? t1 : H.fin });
+  const ligne = (cls, html) => `<span class="eg-d ${cls}">${html}</span>`;
+  const contenu = (x) => {
+    if (x.ferie) return `<strong>${esc(x.discipline)}</strong>`;
+    const { s, c, sug, at, touche } = infos.get(x.id), f = c?.ficheId && state.fiches.find((y) => y.id === c.ficheId);
+    const statut = c?.statut ?? (c?.fait ? "fait" : "");
+    const notes = (c?.notes ?? "").trim(), d = [];
+    if (f) d.push(ligne("eg-dt", esc(f.titre)));
+    if (notes && notes !== f?.titre) d.push(ligne("eg-dn", esc(notes)));
+    if (c?.objectif?.trim()) d.push(ligne("eg-do", `${picto("target")} ${esc(c.objectif.trim())}`));
+    if (at?.lignes.some((l) => l.a)) d.push(ligne("eg-dat", at.lignes.filter((l) => l.a).map((l) => `<span style="--g:${l.g.couleur}"><i></i>${esc(l.g.nom)} : <b>${esc(l.code)}</b> ${esc(l.a.titre || "")}</span>`).join("")));
+    if (!d.length && sug) d.push(ligne("eg-dsug", `${picto("calendar-days")} Prévu : ${esc(sug.titre)}`));
+    if (!d.length && s.libelle) d.push(ligne("eg-dlib", esc(s.libelle)));
+    const icone = touche ? picto("zap") : statut === "fait" ? picto("check") : statut === "reporter" ? picto("redo-2") : statut === "modifie" ? picto("pencil") : "";
+    return `<strong>${esc(s.discipline || "")}${badgeNiveau(s)}${icone ? `<span class="eg-st">${icone}</span>` : ""}</strong>${d.join("")}`;
+  };
+  const entete = (d, court) => { const n = new Date(dateDe(d) + "T12:00").getDate(); return `<a class="eg-jlien" href="#/journal/${dateDe(d)}" title="Ouvrir ce jour du cahier journal">${court ? d.slice(0, 3) : d} ${n === 1 ? "1er" : n}</a>${dateDe(d) === auj ? ` <span class="eg-auj">aujourd'hui</span>` : ""}`; };
+  const jourOuvert = auj >= lundi && auj <= addDays(lundi, 6) ? auj : lundi;
+  app.innerHTML = `
+    <div class="toolbar edt-barre edt-detail-barre">
+      ${o.journal ? choixVueJournal(jourOuvert, true) : choixVueEdt()}
+      <span class="no-print">${aide(`Chaque créneau montre ce que tu as prévu ce jour-là dans le <a href="#/journal/${lundi}">cahier journal</a>. Touche un créneau pour écrire ce que tu vas y faire. « Prévu » : ce que tes progressions placent cette semaine, pas encore repris. « Remplir ma semaine » le place dans les créneaux vides.${liste.length > 1 ? ` Semaine de ton emploi du temps « ${esc(actif.nom)} ».` : ""}`, "Emploi du temps détaillé")}</span>
+      <span class="edt-sem"><button type="button" class="ghost" data-sem="-7" aria-label="Semaine précédente">${picto("chevron-left")}</button><span class="edt-sem-txt">${esc(datesSemaine({ semaine: lundi, jours }))}</span><button type="button" class="ghost" data-sem="7" aria-label="Semaine suivante">${picto("chevron-right")}</button>${lundi !== lundiDe(auj) ? `<button type="button" class="ghost" data-sem="0">Cette semaine</button>` : ""}</span>
+      <span class="grow"></span>
+      <span class="colle plein-tel"><button class="primary" id="edtRemplir">${picto("sparkles")} Remplir<span class="pc-seul"> ma semaine</span></button><button class="ghost" id="edtImp">${picto("printer")} Imprimer<span class="pc-seul"> ou PDF</span></button></span>
+    </div>
+    ${!vrais.length && !slots.length ? `<div class="banner-soft">${picto("info")} Pas encore de créneau dans ton emploi du temps. <button type="button" class="primary small" data-edtmode="0">Faire mon emploi du temps</button></div>` : ""}
+    ${slots.length ? grilleHTML({ jours, slots, horaires: { debut: t0 < H.debut ? t0 : H.debut, fin: t1 > H.fin ? t1 : H.fin }, contenu, couleur: (x) => x.couleur || COULEURS[0], selection: null, picto, esc, lecture: true, entete }) : ""}`;
+  // Les jours fériés ne s'ouvrent pas.
+  $$(".eg-b", app).forEach((b) => { if (b.dataset.id.startsWith("ferie-")) { b.classList.add("eg-ferie"); b.removeAttribute("role"); b.removeAttribute("tabindex"); } else b.setAttribute("aria-label", `${b.getAttribute("aria-label")}, ${fmtLong(infos.get(b.dataset.id).date)}`); });
+  const defil = $(".eg-defil", app); if (defil) defil.scrollLeft = edtDefil;
+  defil?.addEventListener("scroll", () => (edtDefil = defil.scrollLeft), { passive: true });
+  const ouvrir = (b) => { const x = infos.get(b?.dataset.id); if (x) creneauDuJour(x.date, x.s, x.sug, x.at, redessiner); };
+  app.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".eg-b[data-id]")) { e.preventDefault(); ouvrir(e.target); } };
+  app.onclick = (e) => {
+    const mo = e.target.closest("[data-edtmode]"); if (mo) return changerVueEdt(mo);
+    const sm = e.target.closest("[data-sem]"); if (sm) return allerSemaine(+sm.dataset.sem ? addDays(lundi, +sm.dataset.sem) : lundiDe(auj));
+    if (e.target.closest("#edtImp")) return imprimerEdt({ quand: "semaine", semaine: lundi });
+    if (e.target.closest("#edtRemplir")) return remplirMaSemaine(lundi, redessiner);
+    const b = e.target.closest(".eg-b[data-id]"); if (b && !e.target.closest("a")) ouvrir(b);
+  };
+}
+// Dupliquer un créneau du cahier journal (accueil, rituels…) sur d'autres jours : cette semaine ou jusqu'aux vacances.
+// Le contenu va sur le créneau de même matière et même niveau de chaque jour, le plus proche en heure.
+// La fiche, le contenu, l'objectif, les compétences, la différenciation et les supports sont copiés ; pas le bilan.
+const CHAMPS_DUP = ["notes", "objectif", "ficheId", "competences", "differenciation", "supports"];
+function creneauPareil(date, s) {
+  const L = creneauxDuJour(date).filter((x) => x.discipline === s.discipline && (x.niveau || "") === (s.niveau || ""));
+  return L.sort((a, b) => Math.abs(hm2min(a.debut) - hm2min(s.debut)) - Math.abs(hm2min(b.debut) - hm2min(s.debut)))[0] ?? null;
+}
+function datesDuplication(date, jours, portee) {
+  const out = [];
+  if (portee === "semaine") {
+    const l = lundiDe(date);
+    for (const j of jours) { const d = addDays(l, JOURS.indexOf(j)); if (d !== date && !statutJour(d)) out.push(d); }
+    return out.sort();
+  }
+  // Jusqu'aux vacances : jours de classe cochés, du lendemain à la veille des prochaines vacances (au plus 20 semaines).
+  for (let d = addDays(date, 1), n = 0; n < 140; d = addDays(d, 1), n++) {
+    const st = statutJour(d);
+    if (st?.type === "vacances") break;
+    if (!st && jours.includes(jourDe(d))) out.push(d);
+  }
+  return out;
+}
+function dupliquerCreneau(date, s, apres) {
+  if (!s) return;
+  const src = state.journal[date]?.creneaux?.[s.id];
+  if (contenuVide(src)) return alert("Ce créneau est vide : écris d'abord ce que tu y fais.");
+  const classe = state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"];
+  let jours = classe.filter((j) => j !== jourDe(date)), portee = "semaine";
+  const fmtJ = (d) => new Date(d + "T12:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" });
+  const plan = () => datesDuplication(date, jours, portee).map((d) => ({ d, c: creneauPareil(d, s) }));
+  openModal(`<h2 class="cj-titre"><span class="cj-pastille" style="--c:${s.couleur || COULEURS[0]}"></span>Dupliquer « ${esc(s.discipline || "Créneau")} »</h2>
+    <p class="cj-quand">${capit(fmtLong(date))} · ${esc(s.debut)}–${esc(s.fin)}</p>
+    <div class="field"><span class="field-label">Sur quels jours ?</span><div class="days-pick colle" id="dcJours">${classe.map((j) => `<label><input type="checkbox" value="${j}" ${jours.includes(j) ? "checked" : ""}> ${j.slice(0, 3)}</label>`).join("")}</div></div>
+    <div class="field"><span class="field-label">Jusqu'à quand ?</span><div class="seg" id="dcPortee"><button type="button" data-p="semaine" class="on">Cette semaine</button><button type="button" data-p="vacances">Jusqu'aux vacances</button></div></div>
+    <p class="dc-res" id="dcRes"></p>
+    <div class="actions"><button type="button" class="ghost" data-close>Annuler</button><button type="button" class="primary" id="dcOk">${picto("copy")} Dupliquer</button></div>`, (m) => {
+    const maj = () => {
+      const P = plan(), ok = P.filter((x) => x.c), sans = P.filter((x) => !x.c);
+      const remplace = ok.filter((x) => !contenuVide(state.journal[x.d]?.creneaux?.[x.c.id])).length;
+      $("#dcRes", m).innerHTML = !P.length ? "Aucun jour de classe à ces dates."
+        : `${ok.length ? `Copié sur <b>${ok.length} jour${ok.length > 1 ? "s" : ""}</b>${ok.length <= 6 ? ` : ${ok.map((x) => fmtJ(x.d)).join(", ")}` : ` (${fmtJ(ok[0].d)} au ${fmtJ(ok[ok.length - 1].d)})`}.` : ""}`
+          + (remplace ? ` <span class="dc-alerte">${remplace} déjà rempli${remplace > 1 ? "s" : ""} : remplacé${remplace > 1 ? "s" : ""}.</span>` : "")
+          + (sans.length ? ` Pas de créneau « ${esc(s.discipline)} » le ${sans.slice(0, 4).map((x) => fmtJ(x.d)).join(", ")}${sans.length > 4 ? "…" : ""}.` : "");
+      $("#dcOk", m).disabled = !ok.length;
+      $$("#dcPortee button", m).forEach((b) => b.classList.toggle("on", b.dataset.p === portee));
+    };
+    $("#dcJours", m).onchange = () => { jours = $$("#dcJours input:checked", m).map((i) => i.value); maj(); };
+    $("#dcPortee", m).onclick = (e) => { const b = e.target.closest("[data-p]"); if (b) { portee = b.dataset.p; maj(); } };
+    $("#dcOk", m).onclick = () => {
+      const ok = plan().filter((x) => x.c), avant = [];
+      for (const { d, c } of ok) {
+        const J = (state.journal[d] ??= { creneaux: {}, notes: "" });
+        avant.push([d, c.id, J.creneaux[c.id] ? structuredClone(J.creneaux[c.id]) : null]);
+        const k = (J.creneaux[c.id] = { ...(J.creneaux[c.id] ?? {}) });
+        for (const f of CHAMPS_DUP) { if (src[f] === undefined) delete k[f]; else k[f] = structuredClone(src[f]); }
+        if (k.supports) k.supports = k.supports.map((x) => ({ ...x, id: uid() }));
+        delete k.seance;
+      }
+      save("journal"); closeModal(true); apres?.();
+      toastAnnuler(`« ${s.discipline} » copié sur ${ok.length} jour${ok.length > 1 ? "s" : ""}`, () => {
+        for (const [d, id, k] of avant) { const J = state.journal[d]; if (k) J.creneaux[id] = k; else delete J.creneaux[id]; }
+        save("journal"); apres?.();
+      });
+    };
+    maj();
+  }, apres);
+}
+// Ce qu'une fiche précise déjà passe dans le créneau du cahier journal, sans écraser ce qui y est saisi.
+function lierFiche(c, ficheId) {
+  c.ficheId = ficheId || null;
+  const f = state.fiches.find((x) => x.id === c.ficheId);
+  if (!f) return;
+  if (!c.objectif?.trim() && f.objectif) c.objectif = f.objectif;
+  if (!c.competences?.length && f.competences?.length) c.competences = [...f.competences];
+  if (!c.differenciation?.trim() && f.differenciation) c.differenciation = f.differenciation;
+}
+// Petite fenêtre pour un créneau d'un jour : elle écrit dans le cahier journal de ce jour.
+function creneauDuJour(date, s, sug, at, apres) {
+  const J = (state.journal[date] ??= { creneaux: {}, notes: "" });
+  const c = () => (J.creneaux[s.id] ??= {});
+  const k = J.creneaux[s.id] ?? {};
+  const fiches = [...state.fiches].filter((f) => f.genre !== "ateliers").sort((a, b) => (b.discipline === s.discipline) - (a.discipline === s.discipline));
+  const lienFiche = (id) => (id ? `<a class="btn ghost" href="#/fiches/${esc(id)}" data-close>${picto("file-text")} Ouvrir</a>` : "");
+  openModal(`<h2 class="cj-titre"><span class="cj-pastille" style="--c:${s.couleur || COULEURS[0]}"></span>${esc(s.discipline || "Créneau")}${badgeNiveau(s)}</h2>
+    <p class="cj-quand">${capit(fmtLong(date))} · ${esc(s.debut)}–${esc(s.fin)}${s.libelle ? ` · ${esc(s.libelle)}` : ""}</p>
+    ${sug ? `<div class="jt-sugg cj-sugg">${picto("calendar-days")} Prévu : <b>${esc(sug.s.titre || "Séquence")}</b> · ${esc(sug.titre)} <button type="button" class="pill" id="cjUtil">Utiliser</button></div>` : ""}
+    <label>Ce que tu vas faire<textarea id="cjNotes" rows="4" placeholder="Contenu, déroulement, matériel…">${esc(k.notes ?? "")}</textarea></label>
+    <label>Objectif<textarea id="cjObj" rows="2" placeholder="À la fin de la séance, les élèves sauront…">${esc(k.objectif ?? "")}</textarea></label>
+    <div class="field"><span class="field-label">Fiche de préparation</span><span class="colle cj-fiche"><select id="cjFiche" aria-label="Fiche de préparation"><option value="">Aucune fiche</option>${fiches.map((f) => `<option value="${f.id}" ${f.id === k.ficheId ? "selected" : ""}>${esc(f.titre)}${f.discipline ? ` (${esc(f.discipline)})` : ""}</option>`).join("")}</select><span id="cjOuv">${lienFiche(k.ficheId)}</span></span></div>
+    ${at?.lignes.some((l) => l.a) ? `<div class="jt-at"><a href="#/fiches/${esc(ateliersDe(lundiDe(date))?.id ?? "")}" data-close>${picto("layout-grid")} ${esc(at.t.nom)}</a>${at.lignes.map((l) => `<span class="jt-atg" style="--g:${l.g.couleur}"><i></i>${esc(l.g.nom)} : ${l.a ? `<b>${esc(l.code)}</b> ${esc(l.a.titre || "")}` : "—"}</span>`).join("")}</div>` : ""}
+    <div class="actions"><span class="colle"><button type="button" class="ghost" id="cjDup">${picto("copy")} Dupliquer<span class="pc-seul"> sur d'autres jours</span></button><a class="btn ghost" href="#/journal/${date}" data-close>${picto("notebook-pen")} <span class="pc-seul">Tout le </span>cahier journal</a></span><button type="button" class="primary" data-close>OK</button></div>`, (m) => {
+    $("#cjDup", m).onclick = () => dupliquerCreneau(date, s, apres);
+    m.oninput = (e) => {
+      if (e.target.id === "cjNotes") { c().notes = e.target.value; save("journal"); }
+      if (e.target.id === "cjObj") { c().objectif = e.target.value; save("journal"); }
+    };
+    $("#cjFiche", m).onchange = (e) => {
+      lierFiche(c(), e.target.value); save("journal");
+      $("#cjOuv", m).innerHTML = lienFiche(c().ficheId);
+      if (!$("#cjObj", m).value.trim()) $("#cjObj", m).value = c().objectif ?? "";
+    };
+    $("#cjUtil", m)?.addEventListener("click", () => {
+      appliquerSeance(c(), sug); save("journal");
+      $("#cjNotes", m).value = c().notes ?? ""; $("#cjObj", m).value = c().objectif ?? "";
+      $(".cj-sugg", m).remove();
+    });
+  }, apres);
 }
 // ---------- assistant : proposer un emploi du temps (v0.72, revu en v0.73) ----------
 // La prof donne ses matières et le temps voulu par semaine ; js/edt-auto.js calcule UNE répartition, localement,
@@ -699,7 +897,7 @@ function equilibrerEdt() {
 }
 // Impression de l'emploi du temps : tableau (lignes horaires, cases identiques fusionnées d'un jour à l'autre),
 // grille horaire (les heures alignées d'un jour à l'autre) ou colonnes.
-function imprimerEdt() {
+function imprimerEdt(sem = null) {
   const vu = edtAffiche(), slots = slotsEdt(vu.id), mat = edtMaternelle(vu);
   const affiches = state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"];
   const avecCours = JOURS.filter((d) => affiches.includes(d) || slots.some((s) => s.jour === d));
@@ -709,7 +907,7 @@ function imprimerEdt() {
   ouvrirImpression({
     kind: mat ? "edtMat" : "edt", titre: "Imprimer l'emploi du temps",
     defauts: { vue: mat ? "tableau" : "grille", titre: mat ? `Emploi du temps ${nivs.join("-")}`.trim() : "Emploi du temps", sous: [mat ? "" : nivs.join("-"), anneeScolaire()].filter(Boolean).join(" · "), horaires: true, duree: mat, precision: true, niveau: true, pauses: true, atsem: mat, orga: mat, journal: true, note: "" },
-    force: { jours: affiches.filter((d) => avecCours.includes(d)), quand: "type", semaine: lundi },
+    force: { jours: affiches.filter((d) => avecCours.includes(d)), quand: "type", semaine: lundi, ...(sem ?? {}) },
     nom: (c) => [c.titre || "Emploi du temps", c.quand === "semaine" ? datesSemaine(c) : c.sous].filter(Boolean).join(" - "),
     champs: [
       { t: "seg", k: "quand", label: "Quelle semaine ?", options: [["type", "Toute l'année"], ["semaine", picto("calendar-days") + " Une semaine précise"]] },
@@ -3624,9 +3822,10 @@ function viewJournal(dateISO) {
   const cellule = (s, html) => (perso ? `<button class="jt-edit" data-slot="${s.id}" title="Modifier ce créneau pour ce jour">${html}</button>` : html);
   app.innerHTML = `
     <div class="toolbar no-print">
+      ${choixVueJournal(date, false)}
       <span class="colle jt-nav"><a class="btn ghost" href="#/journal/${addDays(date, -1)}" aria-label="Jour précédent">${picto("chevron-left")}</a><input type="date" id="dp" value="${date}"><a class="btn ghost" href="#/journal/${addDays(date, 1)}" aria-label="Jour suivant">${picto("chevron-right")}</a><a class="btn ghost" href="#/journal/${isoLocal(new Date())}">Aujourd'hui</a></span>
       <span class="grow"></span>
-      <button class="primary" id="jtRemplir">${picto("sparkles")} Remplir ma semaine</button>
+      <button class="primary" id="jtRemplir">${picto("sparkles")} Remplir<span class="pc-seul"> ma semaine</span></button>
       <span class="colle jt-actions"><a class="btn ghost" href="#/partager/${date}">${picto("users")} Partager la journée</a><button class="ghost" id="imprevu">${picto("zap")} Imprévu</button><button class="ghost" id="dup">${picto("clipboard-list")} Dupliquer</button><button class="ghost" id="pmenu">${picto("printer")} Imprimer ou PDF</button></span>
     </div>
     <div class="sheet journal">
@@ -3658,7 +3857,8 @@ function viewJournal(dateISO) {
               ${peda(c, s)}
               ${statut === "reporter" ? `<div class="jt-report no-print">${c.reporteVers ? `${picto("redo-2")} Reportée au <a href="#/journal/${c.reporteVers}">${fmtLong(c.reporteVers)}</a>` : contenuVide(c) ? "" + picto("redo-2") + " À reporter" : `${picto("redo-2")} À reporter <button class="pill" data-decaler="${s.id}">Décaler au prochain cours de ${esc(s.discipline)}</button>`}</div>` : ""}
               ${c.reporteDe ? `<div class="hint jt-report">${picto("undo-2")} Reportée du <a href="#/journal/${c.reporteDe}">${fmtLong(c.reporteDe)}</a></div>` : ""}</td>
-            <td class="no-print jt-done"><div class="jt-statut">${STATUTS.map(([k, ico, t]) => `<button type="button" data-st="${k}" class="${statut === k ? "on" : ""}" title="${t}" aria-label="${t}" aria-pressed="${statut === k}">${ico}</button>`).join("")}</div></td></tr>`; }).join("")}
+            <td class="no-print jt-done"><div class="jt-statut">${STATUTS.map(([k, ico, t]) => `<button type="button" data-st="${k}" class="${statut === k ? "on" : ""}" title="${t}" aria-label="${t}" aria-pressed="${statut === k}">${ico}</button>`).join("")}</div>
+              ${contenuVide(c) ? "" : `<button type="button" class="ghost small jt-dup" data-dupc="${s.id}" title="Dupliquer ce créneau sur d'autres jours">${picto("copy")}<span class="pc-seul"> Dupliquer</span></button>`}</td></tr>`; }).join("")}
         </tbody></table>` : `<div class="empty"><span>${ico("calendrier")}</span><p>${st?.type === "weekend" && !perso ? "C'est le week-end !" : `Aucun créneau ${perso ? "pour ce jour" : `le ${jour.toLowerCase()} dans ton emploi du temps`}.`}</p>${st?.type === "weekend" || perso ? "" : `<a class="primary btn" href="#/edt">Compléter l'emploi du temps</a>`}</div>`}
       ${perso || (!slots.length && st?.type !== "weekend") ? `<button class="ghost small no-print" id="addslot">+ Créneau pour ce jour seulement</button>` : ""}
       ${fichesDuJour.length ? `<p class="hint">Fiches datées de ce jour : ${fichesDuJour.map((f) => `<a href="#/fiches/${f.id}">${esc(f.titre)}</a>`).join(", ")}</p>` : ""}
@@ -3701,16 +3901,7 @@ function viewJournal(dateISO) {
   };
   app.onchange = (e) => {
     const t = e.target;
-    if (t.dataset.fiche) {
-      const c = C(t.dataset.fiche); c.ficheId = t.value || null;
-      const f = state.fiches.find((x) => x.id === c.ficheId);
-      if (f) { // reprend ce que la fiche précise déjà, sans écraser ce qui est saisi ici
-        if (!c.objectif?.trim() && f.objectif) c.objectif = f.objectif;
-        if (!c.competences?.length && f.competences?.length) c.competences = [...f.competences];
-        if (!c.differenciation?.trim() && f.differenciation) c.differenciation = f.differenciation;
-      }
-      persist(); redraw();
-    }
+    if (t.dataset.fiche) { lierFiche(C(t.dataset.fiche), t.value); persist(); redraw(); }
   };
   app.onclick = (e) => {
     const pp = e.target.closest("[data-progper]"); if (pp) { const [pid, pi] = pp.dataset.progper.split(":"); progPer[pid] = +pi; return; }
@@ -3738,6 +3929,7 @@ function viewJournal(dateISO) {
     if (t.dataset.slot) editSlot(J.slots.find((s) => s.id === t.dataset.slot), cibleJour);
     if (t.id === "addslot") editSlot({ jour }, cibleJour);
     if (t.id === "dup") dupliquerJournal(date);
+    if (t.dataset.dupc) dupliquerCreneau(date, slots.find((x) => x.id === t.dataset.dupc), redraw);
     if (t.id === "imprevu") modeImprevu(date, slots, redraw);
     if (t.id === "ipRm") { delete J.imprevu; persist(); redraw(); }
     if (t.dataset.st) { const c = C(sid), k = t.dataset.st; c.statut = c.statut === k || (!c.statut && c.fait && k === "fait") ? undefined : k; if (!c.statut) delete c.statut; c.fait = c.statut === "fait"; if (c.statut !== "reporter") delete c.reporteVers; persist(); redraw(); }
@@ -6368,7 +6560,7 @@ function route(doux = false) {
     lier: () => viewLier(app, ctxLiaison(), id),
     connexion: () => viewConnexion(id), inscription: () => viewInscription(id), bienvenue: () => viewBienvenue(id), admin: viewAdmin,
     devoirs: () => viewDevoirs(id), suivi: () => viewSuivi(id), apc: () => (id ? viewApc(id) : viewApcList()), comportement: () => viewComportement(id), aide: viewAide, credits: () => viewCredits(app),
-    journal: () => viewJournal(id), appel: () => (id === "bilan" ? viewAppelBilan() : viewAppel(id)), calendrier: viewCalendrier, remplacements: viewRemplacements, partager: () => viewPartager(ctxPartage(), id), voir: () => viewVoir(ctxPartage(), location.hash.slice("#/voir/".length)), ressources: () => (id ? viewRessource(id) : viewRessources()),
+    journal: () => (id === "semaine" ? viewEdtDetail({ journal: true, date: sub }) : viewJournal(id)), appel: () => (id === "bilan" ? viewAppelBilan() : viewAppel(id)), calendrier: viewCalendrier, remplacements: viewRemplacements, partager: () => viewPartager(ctxPartage(), id), voir: () => viewVoir(ctxPartage(), location.hash.slice("#/voir/".length)), ressources: () => (id ? viewRessource(id) : viewRessources()),
     numeriser: () => { toolCleanup = viewNumeriser(app, id, { openModal, closeModal }); },
     editer: () => { toolCleanup = viewEditer(app, id); },
   };
