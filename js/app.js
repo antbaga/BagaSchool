@@ -61,7 +61,7 @@ import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewEditer } from "./editer.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.115";
+export const VERSION = "0.116";
 
 // ---------- état ----------
 let state = {};
@@ -1011,15 +1011,180 @@ function alertInline(root, msg) {
 // État vide commun : une icône, une phrase, au plus une action.
 const vide = (ico, texte, action = "") => `<div class="empty"><span>${ico}</span><p>${texte}</p>${action}</div>`;
 const PERIODES = ["Période 1", "Période 2", "Période 3", "Période 4", "Période 5"];
+// ---------- PROGRAMMATION : tableau de l'année (v0.116) ----------
+// Une ligne par programmation (domaine ou discipline, nom officiel en maternelle), une colonne par période.
+// Chaque compétence (gros titre, objet « séquence ») a ses objectifs (objets « séance ») répartis en semaines.
+// Un objectif est fait quand son créneau du cahier journal est marqué « fait » (lien c.seance), ou coché ici (se.fait).
+// se.fait : true = coché à la main, false = décoché à la main (même si le journal dit fait), absent = suit le journal.
+let qVue = null;        // "annee" | "periode" | "semaine"
+let qDom = "";          // filtre : id de programmation, "" = toutes
+let qSel = null;        // compétence ouverte : { pid, pi, sid }
+function journalFaits() {
+  const faits = new Map(), prevus = new Map();
+  for (const [date, J] of Object.entries(state.journal ?? {})) for (const c of Object.values(J?.creneaux ?? {})) {
+    if (!c?.seance) continue;
+    if (c.statut === "fait" || (c.fait && !c.statut)) { if (!faits.has(c.seance) || faits.get(c.seance) > date) faits.set(c.seance, date); }
+    else if (c.statut !== "reporter") prevus.set(c.seance, date);
+  }
+  return { faits, prevus };
+}
+// Période et semaine en cours de l'année affichée : { pi, wi } (wi = -1 hors période, pi = -1 hors année)
+function qMaintenant(annee) {
+  const today = isoLocal(new Date()), cal = calendrierPour(annee);
+  if (!cal) return { pi: -1, wi: -1 };
+  let pi = cal.periodes.findIndex((x) => today >= x.debut && today <= x.fin);
+  if (pi < 0) { const k = cal.periodes.findIndex((x) => today < x.debut); return { pi: k, wi: -1, avant: true }; }
+  const wi = semainesPeriode(annee, pi).liste.findIndex((w) => today >= w.lundi && today <= addDays(w.lundi, 6));
+  return { pi, wi };
+}
+function qEtat(p, pi, si, se, k, J) {
+  const cle = `${p.id}:${pi}:${si}:${k}`;
+  const jf = J.faits.get(cle), fait = se.fait === true || (se.fait !== false && !!jf);
+  return { cle, fait, le: se.fait === true ? se.faitLe : jf, prevu: J.prevus.get(cle) };
+}
+function qCouleur(p) { return domaineMat(p.discipline)?.couleur ?? discCoul(p.discipline); }
 function viewProgList() {
-  app.innerHTML = `
-    <p class="intro">Une programmation par discipline (ou domaine) et par niveau : les notions et objectifs de chaque période. Elle se transforme ensuite en progression, semaine par semaine, selon les vacances de ta zone.</p>
-    <div class="toolbar"><span class="colle"><button class="primary" id="add">+ Nouvelle programmation</button><button id="imp">${picto("upload")} Importer<span class="pc-seul"> une progression</span></button></span></div>
-    ${state.programmations.length ? `<div class="cards">${state.programmations.map((p) => `
-      <a class="card" href="#/programmations/${p.id}"><strong>${esc(nomProg(p))}</strong><span>${esc(p.niveau)} · ${esc(p.annee)}</span>
-      <span class="hint">${nbObjectifs(p)}</span></a>`).join("")}</div>` : vide(ico("programmations"), "Pas encore de programmation. Commence par une discipline : tu y notes les notions et objectifs de chaque période.")}`;
-  $("#imp").onclick = () => importerProgression();
-  $("#add").onclick = () => openModal(`
+  const annee = anneeScolaire(), nivs = niveauxClasse(), J = journalFaits(), now = qMaintenant(annee);
+  const progs = state.programmations.filter((p) => p.annee === annee && (!nivs.length || !niveauxDe(p.niveau).length || niveauxDe(p.niveau).some((n) => nivs.includes(n))));
+  const autres = state.programmations.filter((p) => !progs.includes(p));
+  if (!progs.some((p) => p.id === qDom)) qDom = "";
+  const large = matchMedia("(min-width: 1100px)").matches;
+  qVue ??= large ? "annee" : "periode";
+  const piVue = now.pi >= 0 ? now.pi : 0;
+  const lignes = progs.filter((p) => !qDom || p.id === qDom);
+  const cal = calendrierPour(annee);
+  // une compétence : barre, état, ce qui est prévu
+  const comp = (p, pi, s, si) => {
+    const et = s.seances.map((se, k) => ({ se, k, ...qEtat(p, pi, si, se, k, J) }));
+    const n = et.filter((x) => x.fait).length, tot = et.length, fini = tot > 0 && n === tot;
+    const ici = pi === now.pi && now.wi >= 0;
+    const enCours = ici ? et.find((x) => x.se.semaine === now.wi && !x.fait) : null;
+    const retard = ici ? et.filter((x) => Number.isInteger(x.se.semaine) && x.se.semaine < now.wi && !x.fait).length : 0;
+    const sems = et.map((x) => x.se.semaine).filter(Number.isInteger);
+    const info = fini ? `fait · ${n}/${tot}` : !tot ? "Pas encore d'objectif" : retard ? `${n}/${tot} · ${retard} en retard` : enCours ? `${n}/${tot} · cette semaine : ${enCours.se.titre}` : n ? `${n}/${tot}` : sems.length ? `${tot} objectif${tot > 1 ? "s" : ""} · sem. ${Math.min(...sems) + 1}${Math.max(...sems) > Math.min(...sems) ? `-${Math.max(...sems) + 1}` : ""}` : `${tot} objectif${tot > 1 ? "s" : ""}`;
+    const sel = qSel?.sid === s.id;
+    return `<div class="q${fini ? " fait" : ""}${sel ? " sel" : ""}" data-q="${p.id}:${pi}:${s.id}">
+      <button type="button" class="q-ck" data-qck="${p.id}:${pi}:${s.id}" aria-pressed="${fini}" title="${fini ? "Fait : toucher pour décocher" : "Marquer toute la compétence comme faite"}" aria-label="Fait">${picto(fini ? "circle-check" : "circle")}</button>
+      <button type="button" class="q-t" data-qopen="${p.id}:${pi}:${s.id}"><b>${esc(s.titre)}</b><span class="q-info${retard && !fini ? " retard" : ""}">${esc(info)}</span>
+      ${tot && !fini && n ? `<span class="q-bar"><i style="width:${Math.round((n / tot) * 100)}%"></i></span>` : ""}</button></div>`;
+  };
+  const stats = (p) => { let n = 0, t = 0; p.periodes.forEach((seqs, pi) => seqs.forEach((s, si) => s.seances.forEach((se, k) => { t++; if (qEtat(p, pi, si, se, k, J).fait) n++; }))); return { n, t }; };
+  const tete = (p) => { const { n, t } = stats(p);
+    return `<div class="q-dom" style="--c:${qCouleur(p)}"><a href="#/programmations/${p.id}" title="Ouvrir en détail">${esc(nomProg(p))}</a>
+      <span class="hint">${esc(p.niveau)} · ${n}/${t} fait${n > 1 ? "s" : ""}</span>${t ? `<span class="q-bar"><i style="width:${Math.round((n / t) * 100)}%"></i></span>` : ""}</div>`; };
+  const cellule = (p, pi) => `<div class="q-cell${pi === now.pi ? " now" : ""}" style="--c:${qCouleur(p)}">${p.periodes[pi].map((s, si) => comp(p, pi, s, si)).join("")}
+    <button type="button" class="q-add" data-qadd="${p.id}:${pi}" title="Ajouter une compétence en ${PERIODES[pi].toLowerCase()}">${picto("plus")}<span> Compétence</span></button></div>`;
+  const enTetePer = (pi) => { const per = cal?.periodes[pi], nb = semainesPeriode(annee, pi).liste.length;
+    return `<div class="q-ph${pi === now.pi ? " now" : ""}"><b>${PERIODES[pi]}</b><span class="hint">${per ? `${fmtCourt(per.debut)} → ${fmtCourt(per.fin)} · ` : ""}${nb} sem.${pi === now.pi ? " · en cours" : now.pi > pi ? " · terminée" : ""}</span></div>`; };
+  // « Cette semaine » : les objectifs de la semaine en cours, toutes programmations
+  const semaine = () => {
+    if (now.pi < 0 || now.wi < 0) return `<p class="hint">Pas de semaine de classe en cours${now.pi >= 0 ? "" : " (vacances)"}.</p>`;
+    const L = lignes.map((p) => ({ p, it: p.periodes[now.pi].flatMap((s, si) => s.seances.map((se, k) => ({ s, se, k, ...qEtat(p, now.pi, si, se, k, J) })).filter((x) => x.se.semaine === now.wi || (Number.isInteger(x.se.semaine) && x.se.semaine < now.wi && !x.fait))) })).filter((x) => x.it.length);
+    return L.length ? `<div class="q-sem">${L.map(({ p, it }) => `<section class="q-carte" style="--c:${qCouleur(p)}"><b>${esc(nomProg(p))}</b>${it.map((x) => `<div class="q-et${x.fait ? " fait" : ""}"><button type="button" class="q-ck" data-qet="${p.id}:${now.pi}:${x.s.id}:${x.se.id}" aria-pressed="${x.fait}" aria-label="Fait">${picto(x.fait ? "circle-check" : "circle")}</button><span><span class="hint">${esc(x.s.titre)}</span><br>${esc(x.se.titre)}${x.se.semaine < now.wi && !x.fait ? ` <span class="q-retard">en retard</span>` : ""}</span></div>`).join("")}</section>`).join("")}</div>`
+      : `<p class="hint">Rien n'est placé cette semaine. Ouvre une compétence et choisis la semaine de ses objectifs.</p>`;
+  };
+  const corps = !progs.length ? vide(ico("programmations"), `Pas encore de programmation pour ${esc(annee)}. Ajoute un domaine ou une discipline, ou importe ta programmation déjà faite.`,
+      `<span class="colle"><button class="primary" id="add2">${picto("plus")} Domaine ou discipline</button><button id="imp2">${picto("upload")} Importer</button></span>`)
+    : qVue === "semaine" ? semaine()
+    : qVue === "periode" ? `<div class="seg q-pers">${PERIODES.map((n, i) => `<button data-qper="${i}" class="${i === (qViewPer ?? piVue) ? "on" : ""}">${n.replace("Période ", "P")}</button>`).join("")}</div>
+      <div class="q-liste">${lignes.map((p) => { const pi = qViewPer ?? piVue; return `<section class="q-carte" style="--c:${qCouleur(p)}">${tete(p)}${cellule(p, pi)}</section>`; }).join("")}</div>`
+    : `<div class="q-grid" style="--n:${lignes.length}"><div></div>${PERIODES.map((_, i) => enTetePer(i)).join("")}${lignes.map((p) => tete(p) + PERIODES.map((_, pi) => cellule(p, pi)).join("")).join("")}</div>`;
+  app.innerHTML = `<div class="q-wrap${qSel && large ? " avec-panneau" : ""}"><div class="q-main">
+    <div class="toolbar q-barre">
+      <span class="seg q-vues">${[["annee", "L'année"], ["periode", "Une période"], ["semaine", "Cette semaine"]].map(([k, l]) => `<button data-qvue="${k}" class="${qVue === k ? "on" : ""}">${l}</button>`).join("")}</span>
+      ${progs.length > 1 ? `<select id="qDom" aria-label="Domaine affiché" class="q-filtre"><option value="">Tous</option>${progs.map((p) => `<option value="${p.id}" ${qDom === p.id ? "selected" : ""}>${esc(p.partie || p.discipline)}</option>`).join("")}</select>` : ""}
+      <span class="grow"></span>
+      <span class="colle"><button id="add">${picto("plus")}<span class="pc-seul"> Domaine</span></button><button id="imp">${picto("upload")}<span class="pc-seul"> Importer</span></button><a class="btn" href="#/progressions">${picto("calendar-days")}<span class="pc-seul"> Progressions</span></a></span>
+    </div>
+    ${corps}
+    ${autres.length ? `<details class="q-autres"><summary>Autres programmations (autres années ou niveaux) · ${autres.length}</summary><div class="cards">${autres.map((p) => `<a class="card" href="#/programmations/${p.id}"><strong>${esc(nomProg(p))}</strong><span>${esc(p.niveau)} · ${esc(p.annee)}</span><span class="hint">${nbObjectifs(p)}</span></a>`).join("")}</div></details>` : ""}
+    </div>${qSel && large ? `<aside class="q-panneau" id="qPan">${panneauComp()}</aside>` : ""}</div>`;
+  const trouver = (v) => { const [pid, pi, sid] = v.split(":"); const p = state.programmations.find((x) => x.id === pid); const s = p?.periodes[+pi].find((x) => x.id === sid); return s ? { p, pi: +pi, s, si: p.periodes[+pi].indexOf(s) } : null; };
+  const redraw = () => viewProgList();
+  app.onclick = (e) => {
+    const t = e.target;
+    const v = t.closest("[data-qvue]"); if (v) { qVue = v.dataset.qvue; return redraw(); }
+    const per = t.closest("[data-qper]"); if (per) { qViewPer = +per.dataset.qper; return redraw(); }
+    if (t.closest("#add, #add2")) return nouvelleProg();
+    if (t.closest("#imp, #imp2")) return importerProgression();
+    const ad = t.closest("[data-qadd]"); if (ad) { const [pid, pi] = ad.dataset.qadd.split(":"); const p = state.programmations.find((x) => x.id === pid);
+      const s = { id: uid(), titre: "", competences: [], seances: [] }; p.periodes[+pi].push(s); save("programmations"); qSel = { pid, pi: +pi, sid: s.id, nouveau: true }; return ouvrirComp(); }
+    const op = t.closest("[data-qopen]"); if (op) { const [pid, pi, sid] = op.dataset.qopen.split(":"); qSel = qSel?.sid === sid && large ? null : { pid, pi: +pi, sid }; return ouvrirComp(); }
+    const ck = t.closest("[data-qck]"); if (ck) { const x = trouver(ck.dataset.qck); if (!x) return;
+      if (!x.s.seances.length) { qSel = { pid: x.p.id, pi: x.pi, sid: x.s.id }; return ouvrirComp(); }
+      const tous = x.s.seances.every((se, k) => qEtat(x.p, x.pi, x.si, se, k, J).fait);
+      x.s.seances.forEach((se, k) => cocherObjectif(se, !tous, qEtat(x.p, x.pi, x.si, se, k, J))); save("programmations"); return redraw(); }
+    const et = t.closest("[data-qet]"); if (et) { const [pid, pi, sid, seid] = et.dataset.qet.split(":"); const x = trouver(`${pid}:${pi}:${sid}`); const k = x?.s.seances.findIndex((q) => q.id === seid);
+      if (k >= 0) { cocherObjectif(x.s.seances[k], !qEtat(x.p, x.pi, x.si, x.s.seances[k], k, J).fait, qEtat(x.p, x.pi, x.si, x.s.seances[k], k, J)); save("programmations"); } return redraw(); }
+    if (t.closest("#qPan")) return panneauClic(e, redraw);
+  };
+  app.onchange = (e) => { if (e.target.id === "qDom") { qDom = e.target.value; return redraw(); } if (e.target.closest("#qPan")) panneauChange(e, redraw); };
+  app.oninput = (e) => { if (e.target.closest("#qPan")) panneauSaisie(e); };
+  function ouvrirComp() { if (large) return redraw(); redraw(); openModal(`<div id="qPan" class="q-panneau modal-pan">${panneauComp()}</div>`, (m) => {
+    const re = () => { const c = $("#qPan", m); if (c) c.innerHTML = panneauComp(); };
+    m.onclick = (e) => { if (e.target.closest("[data-close]")) return; panneauClic(e, () => { re(); }); };
+    m.onchange = (e) => panneauChange(e, re); m.oninput = (e) => panneauSaisie(e); focusTitre(m); }, () => { qSel = null; redraw(); }); }
+  if (qSel?.nouveau && large) { delete qSel.nouveau; focusTitre(app); }
+}
+let qViewPer = null;
+const focusTitre = (root) => setTimeout(() => { const i = $("#qTitre", root); if (i && !i.value) i.focus(); }, 30);
+// coche / décoche un objectif : la coche manuelle n'est gardée que si elle diffère de ce que dit le journal
+function cocherObjectif(se, fait, etat) {
+  delete se.fait; delete se.faitLe;
+  const parJournal = !!journalFaits().faits.get(etat.cle);
+  if (fait && !parJournal) { se.fait = true; se.faitLe = isoLocal(new Date()); }
+  if (!fait && parJournal) se.fait = false;
+}
+function qCourant() {
+  if (!qSel) return null;
+  const p = state.programmations.find((x) => x.id === qSel.pid); const s = p?.periodes[qSel.pi]?.find((x) => x.id === qSel.sid);
+  return s ? { p, pi: qSel.pi, s, si: p.periodes[qSel.pi].indexOf(s) } : null;
+}
+function panneauComp() {
+  const x = qCourant(); if (!x) return "";
+  const { p, pi, s, si } = x, J = journalFaits(), now = qMaintenant(p.annee);
+  const W = semainesPeriode(p.annee, pi).liste.length;
+  const et = s.seances.map((se, k) => ({ se, k, ...qEtat(p, pi, si, se, k, J) }));
+  const n = et.filter((e) => e.fait).length;
+  const semOpts = (v) => `<option value="">Semaine ?</option>` + Array.from({ length: W }, (_, w) => `<option value="${w}" ${v === w ? "selected" : ""}>S${w + 1}</option>`).join("");
+  return `<div class="q-pan-h" style="--c:${qCouleur(p)}"><span class="q-pan-dom">${esc(p.partie || p.discipline)} · ${PERIODES[pi]}</span><button type="button" class="ghost small" data-qfermer aria-label="Fermer">${picto("x")}</button></div>
+    <input id="qTitre" class="q-pan-titre" value="${esc(s.titre)}" placeholder="Compétence (gros titre), ex. Étudier les rimes" aria-label="Compétence">
+    ${et.length ? `<span class="q-bar q-bar-l" style="--c:${qCouleur(p)}"><i style="width:${Math.round((n / et.length) * 100)}%"></i></span><span class="hint">${n} fait${n > 1 ? "s" : ""} sur ${et.length}${aide("Un objectif se coche tout seul quand son créneau est marqué « fait » dans le cahier journal. Tu peux aussi le cocher ici.")}</span>` : ""}
+    <ol class="q-etapes">${et.map((e) => `<li class="${e.fait ? "fait" : ""}${pi === now.pi && e.se.semaine === now.wi && !e.fait ? " now" : ""}">
+      <button type="button" class="q-ck" data-pck="${e.k}" aria-pressed="${e.fait}" aria-label="Fait">${picto(e.fait ? "circle-check" : "circle")}</button>
+      <div class="q-et-c"><textarea data-pt="${e.k}" rows="${Math.max(1, Math.ceil((e.se.titre || "").length / 40))}" placeholder="Objectif" aria-label="Objectif">${esc(e.se.titre)}</textarea>
+        <span class="q-et-m"><select data-psem="${e.k}" aria-label="Semaine">${semOpts(e.se.semaine)}</select>
+        ${e.fait && e.le ? `<span class="q-le">${picto("check")} fait ${fmtCourt(e.le)}</span>` : e.prevu ? `<a class="q-le prevu" href="#/journal/${e.prevu}">${picto("notebook-pen")} prévu ${fmtCourt(e.prevu)}</a>` : ""}
+        <span class="grow"></span><span class="colle"><button type="button" class="ghost small" data-pfiche="${e.k}" title="${e.se.ficheId ? "Ouvrir la fiche de prép" : "Créer la fiche de prép"}" aria-label="Fiche de prép">${picto("file-text")}</button><button type="button" class="ghost small" data-prm="${e.k}" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}</button></span></span></div></li>`).join("")}</ol>
+    <div class="q-pan-actions"><span class="colle"><button type="button" class="primary small" data-padd>${picto("plus")} Objectif</button>${et.length ? `<a class="btn small" href="#/programmations/${p.id}/progression" data-pper>${picto("calendar-days")} Semaine par semaine</a>` : ""}</span>
+      <span class="grow"></span><button type="button" class="ghost small danger-txt" data-pdel>${picto("trash-2")} Supprimer la compétence</button></div>`;
+}
+function panneauSaisie(e) {
+  const x = qCourant(); if (!x) return; const d = e.target.dataset;
+  if (e.target.id === "qTitre") x.s.titre = e.target.value; else if (d.pt != null) x.s.seances[+d.pt].titre = e.target.value; else return;
+  save("programmations");
+}
+function panneauChange(e, re) {
+  const x = qCourant(); if (!x) return; const d = e.target.dataset;
+  if (d.psem != null) { const se = x.s.seances[+d.psem]; delete se.auto; if (e.target.value === "") delete se.semaine; else se.semaine = +e.target.value; save("programmations"); re(); }
+  // titre : mis à jour sur place dans le tableau (redessiner ici ferait perdre le clic qui a fait quitter le champ)
+  else if (e.target.id === "qTitre") { const b = $(`[data-qopen="${x.p.id}:${x.pi}:${x.s.id}"] b`); if (b) b.textContent = x.s.titre; }
+}
+function panneauClic(e, re) {
+  const x = qCourant(); const t = e.target; if (!x) return;
+  const { p, pi, s, si } = x;
+  if (t.closest("[data-qfermer]")) { qSel = null; if ($(".modal #qPan")) return closeModal(); return viewProgList(); }
+  if (t.closest("[data-padd]")) { s.seances.push({ id: uid(), titre: "", objectif: "" }); save("programmations"); re(); const l = $$("[data-pt]", $("#qPan") ?? document); l.at(-1)?.focus(); return; }
+  const ck = t.closest("[data-pck]"); if (ck) { const k = +ck.dataset.pck; const J = journalFaits(); cocherObjectif(s.seances[k], !qEtat(p, pi, si, s.seances[k], k, J).fait, qEtat(p, pi, si, s.seances[k], k, J)); save("programmations"); return re(); }
+  const rm = t.closest("[data-prm]"); if (rm) { s.seances.splice(+rm.dataset.prm, 1); save("programmations"); return re(); }
+  const fi = t.closest("[data-pfiche]"); if (fi) { const se = s.seances[+fi.dataset.pfiche];
+    if (!se.ficheId || !state.fiches.some((f) => f.id === se.ficheId)) { const f = newFiche({ titre: `${s.titre} – ${se.titre}`, discipline: p.discipline, niveau: p.niveau, objectif: se.objectif || se.titre, competences: [...s.competences] }); se.ficheId = f.id; save("programmations"); }
+    if ($(".modal #qPan")) closeModal(true); qSel = null; location.hash = `#/fiches/${se.ficheId}`; return; }
+  if (t.closest("[data-pper]")) { progPer[p.id] = pi; qSel = null; if ($(".modal #qPan")) closeModal(true); return; }
+  if (t.closest("[data-pdel]") && confirm("Supprimer cette compétence et ses objectifs ?")) { p.periodes[pi] = p.periodes[pi].filter((q) => q !== s); save("programmations"); qSel = null; if ($(".modal #qPan")) return closeModal(); return viewProgList(); }
+}
+function nouvelleProg() {
+  openModal(`
     <h2>Nouvelle programmation</h2>
     <form id="f">
       <label>Discipline ou domaine<select name="discipline" id="pd" required>${optsDiscProg(aElementaire() || !aMaternelle() ? "Français" : DISCIPLINES_MAT[0])}</select></label>
@@ -1035,7 +1200,8 @@ function viewProgList() {
       e.preventDefault();
       const p = { id: uid(), ...formData(e.target), periodes: PERIODES.map(() => []) };
       if (!p.partie) delete p.partie;
-      state.programmations.push(p); save("programmations"); closeModal(); location.hash = `#/programmations/${p.id}`;
+      state.programmations.push(p); save("programmations"); closeModal(); qDom = "";
+      if ((location.hash || "").replace(/\/$/, "") === "#/programmations") viewProgList(); else location.hash = "#/programmations";
     };
   });
 }
@@ -1168,14 +1334,14 @@ function verifierImport(items) {
     const n = groupes.reduce((s, g) => s + g.items.filter((x) => x.ok && x.texte.trim()).length, 0);
     const sansDom = groupes.some((g) => g.items.some((x) => x.ok && !x.domaine));
     m.innerHTML = `<h2>Vérifier avant d'ajouter</h2>
-      <p class="hint">Chaque ligne devient un objectif. Corrige le domaine, la notion ou le texte si besoin, décoche ce qui n'en est pas un.</p>
+      <p class="hint">Chaque ligne devient un objectif. Corrige le domaine, la compétence ou le texte si besoin, décoche ce qui n'en est pas un.</p>
       <label>Niveau(x) <span class="hint">· année ${esc(annee)}</span><input id="piNiv" value="${esc(verifierImport.niv ?? nivDef)}" placeholder="ex. MS"></label>
       ${groupes.map((g, gi) => `<section class="pi-g">
         <div class="pi-gh"><b>${esc(g.cle || "Sans date")}</b><select data-gsem="${gi}" aria-label="Semaine">${optsSem(g.sem)}</select></div>
         ${g.items.map((x, i) => `<div class="pi-l${x.ok ? "" : " off"}">
           <input type="checkbox" data-ok="${gi}:${i}" ${x.ok ? "checked" : ""} aria-label="Garder">
           <select data-dom="${gi}:${i}" aria-label="Domaine" class="${x.domaine ? "" : "pi-manque"}">${optsDisc(x.domaine ?? "", "Domaine ?")}</select>
-          <input data-rub="${gi}:${i}" value="${esc(x.rubrique)}" placeholder="Notion" aria-label="Notion">
+          <input data-rub="${gi}:${i}" value="${esc(x.rubrique)}" placeholder="Compétence" aria-label="Compétence">
           <input data-txt="${gi}:${i}" value="${esc(x.texte)}" aria-label="Objectif" class="pi-txt">
         </div>`).join("")}
       </section>`).join("")}
@@ -1204,7 +1370,7 @@ function verifierImport(items) {
       const niveau = $("#piNiv", m).value.trim() || nivDef || "?";
       const avant = JSON.stringify(state.programmations);
       const touchees = new Map();
-      // maternelle : sous-domaine du titre du document (« … : Acquérir le langage oral »), ou celui de toutes ses notions
+      // maternelle : sous-domaine du titre du document (« … : Acquérir le langage oral »), ou celui de toutes ses compétences
       const parties = {};
       const partieDe = (dom) => { if (dom in parties) return parties[dom]; const d = domaineMat(dom); if (!d) return (parties[dom] = undefined);
         const t = sansAccents(items[0]?.titreDoc ?? ""), parT = d.parties.find(([nom]) => t.includes(sansAccents(nom)));
@@ -1218,7 +1384,7 @@ function verifierImport(items) {
         for (const x of g.items) {
           if (!x.ok || !x.domaine || !x.texte.trim()) continue;
           const p = programmationPour(x.domaine, niveau, annee, partieDe(x.domaine));
-          const titreSeq = x.rubrique.trim() || "Notion importée";
+          const titreSeq = x.rubrique.trim() || "Compétence importée";
           let s = p.periodes[+pi].find((q) => sansAccents(q.titre) === sansAccents(titreSeq));
           if (!s) p.periodes[+pi].push((s = { id: uid(), titre: titreSeq, competences: [], seances: [] }));
           const t = x.texte.trim(), court = t.length > 90 ? t.slice(0, 90).replace(/\s+\S*$/, "") + "…" : t;
@@ -1270,7 +1436,7 @@ const progTabs = (p, vue) => `<div class="seg prog-tabs"><a href="#/programmatio
 // Nom affiché d'une programmation : en maternelle, le nom officiel du domaine, et le sous-domaine choisi (v0.115).
 const nomProg = (p) => { const d = domaineMat(p.discipline); return d ? d.nom + (p.partie ? ` : ${p.partie}` : "") : p.discipline; };
 const nbObjectifs = (p) => { const seqs = p.periodes.flat(), n = seqs.reduce((t, s) => t + s.seances.length, 0);
-  return `${seqs.length} notion${seqs.length > 1 ? "s" : ""} · ${n} objectif${n > 1 ? "s" : ""}`; };
+  return `${seqs.length} compétence${seqs.length > 1 ? "s" : ""} · ${n} objectif${n > 1 ? "s" : ""}`; };
 // Liste des disciplines d'une programmation : les domaines de maternelle sous leur nom officiel.
 const optsDiscProg = (sel) => disciplinesPour().map((d) => `<option value="${esc(d)}" ${d === sel ? "selected" : ""}>${esc(domaineMat(d)?.nom ?? d)}</option>`).join("");
 const progHead = (p) => `<div class="toolbar no-print"><a href="#/programmations" class="ghost btn">← Programmations</a>
@@ -1294,16 +1460,16 @@ function viewProg(id, sub) {
   const cal = calendrierPour(p.annee);
   const placees = (seqs) => seqs.flatMap((s) => s.seances).filter((se) => Number.isInteger(se.semaine)).length;
   app.innerHTML = `${progHead(p)}${progTabs(p, "annee")}
-    <p class="hint no-print">Note ici les notions de chaque période et leurs objectifs. Puis, dans l'onglet Progression, répartis les objectifs semaine par semaine.</p>
+    <p class="hint no-print">Note ici les compétences de chaque période et leurs objectifs. Puis, dans l'onglet Progression, répartis les objectifs semaine par semaine.</p>
     <div class="periods">${p.periodes.map((seqs, i) => `
       <section class="period"><h3>${PERIODES[i]}${cal?.periodes[i] ? `<span class="period-dates">${fmtCourt(cal.periodes[i].debut)} → ${fmtCourt(cal.periodes[i].fin)} · ${semainesPeriode(p.annee, i).liste.length} sem.</span>` : ""}</h3>
         ${seqs.map((s) => `<button class="seq" data-seq="${i}:${s.id}"><strong>${esc(s.titre)}</strong>
           ${s.seances.length ? `<ul class="seq-obj">${s.seances.map((se) => `<li>${esc(se.titre)}</li>`).join("")}</ul>` : `<span class="hint">Pas encore d'objectif</span>`}</button>`).join("")}
-        <button class="ghost small" data-addseq="${i}">+ Notion</button>
+        <button class="ghost small" data-addseq="${i}">+ Compétence</button>
         ${seqs.length ? `<a class="link small no-print" href="#/programmations/${p.id}/progression" data-per="${i}">${picto("calendar-days")} Répartir en semaines${placees(seqs) ? ` · ${placees(seqs)}/${seqs.flatMap((s) => s.seances).length} placée(s)` : ""}</a>` : ""}</section>`).join("")}</div>`;
   app.onclick = (e) => {
     const a = e.target.closest("[data-addseq]");
-    if (a) { const s = { id: uid(), titre: "Nouvelle notion", competences: [], seances: [] }; p.periodes[+a.dataset.addseq].push(s); save("programmations"); return editSeq(p, +a.dataset.addseq, s); }
+    if (a) { const s = { id: uid(), titre: "Nouvelle compétence", competences: [], seances: [] }; p.periodes[+a.dataset.addseq].push(s); save("programmations"); return editSeq(p, +a.dataset.addseq, s); }
     const q = e.target.closest("[data-seq]");
     if (q) { const [i, sid] = q.dataset.seq.split(":"); return editSeq(p, +i, p.periodes[i].find((s) => s.id === sid)); }
     const per = e.target.closest("[data-per]");
@@ -1380,7 +1546,7 @@ function viewProgression(p) {
   toutes.forEach(({ se }) => { if (Number.isInteger(se.semaine) && se.semaine >= W) se.semaine = W - 1; });
   const aRepartir = toutes.filter(({ se }) => !Number.isInteger(se.semaine));
   const sel = (x) => (progSel?.se === x || progSel?.seq === x ? " sel" : "");
-  // dans « À répartir », l'objectif est déjà rangé sous sa notion : son nom n'est pas répété
+  // dans « À répartir », l'objectif est déjà rangé sous sa compétence : son nom n'est pas répété
   const chip = ({ s, se, k }, sousNotion) => `<span class="pchip${sel(se.id)}" data-se="${se.id}" style="--c:${couleur(s)}"><button class="pchip-t" data-pick="${se.id}" title="Choisir pour la placer">${sousNotion ? "" : `<b>${esc(s.titre)}</b> · `}${esc(se.titre || `Objectif ${k + 1}`)}</button><button class="pchip-x no-print" data-open="${se.id}" title="Modifier">✎</button></span>`;
   const zoneManque = CALENDRIERS[p.annee] && !state.reglages.zone;
   const nomSem = (w) => (dates ? `${fmtCourt(w.du)} → ${fmtCourt(w.au)}` : "");
@@ -1393,11 +1559,11 @@ function viewProgression(p) {
     <div class="prog-grid">
       <aside class="prog-tray no-print" data-drop="tray">
         <h3>À répartir <span class="hint">${aRepartir.length} objectif${aRepartir.length > 1 ? "s" : ""}</span></h3>
-        <p class="hint">${progSel ? "Touche maintenant une semaine pour l'y placer." : "Glisse un objectif sur une semaine (au doigt : appui long), ou touche-le puis touche la semaine. Touche une notion pour lui ajouter un objectif dans une semaine."}</p>
+        <p class="hint">${progSel ? "Touche maintenant une semaine pour l'y placer." : "Glisse un objectif sur une semaine (au doigt : appui long), ou touche-le puis touche la semaine. Touche une compétence pour lui ajouter un objectif dans une semaine."}</p>
         ${progAnnul?.pid === p.id && progAnnul.pi === pi ? `<div class="pa-annul"><span>${picto("circle-check")} ${progAnnul.n} objectif${progAnnul.n > 1 ? "s répartis" : " réparti"}.</span><button class="link" id="paAnnul">${picto("undo-2")} Annuler</button></div>` : ""}
         <div class="colle v pa-boutons"><button class="small primary" id="auto" ${toutes.length ? "" : "disabled"}>${picto("sparkles")} Répartir automatiquement</button><button class="ghost small" id="vider">Tout remettre à répartir</button></div>
         ${seqs.map((s) => { const rest = aRepartir.filter((x) => x.s === s);
-          return `<div class="tray-seq" style="--c:${couleur(s)}"><button class="tray-seq-t${sel(s.id)}" data-pickseq="${s.id}" data-seqdrag="${s.id}" title="Choisir la notion, puis touche une semaine pour y ajouter un objectif">${esc(s.titre)} <span class="hint">${s.seances.length - rest.length}/${s.seances.length} placée(s)</span></button>
+          return `<div class="tray-seq" style="--c:${couleur(s)}"><button class="tray-seq-t${sel(s.id)}" data-pickseq="${s.id}" data-seqdrag="${s.id}" title="Choisir la compétence, puis touche une semaine pour y ajouter un objectif">${esc(s.titre)} <span class="hint">${s.seances.length - rest.length}/${s.seances.length} placée(s)</span></button>
             <div class="chips">${rest.map((x) => chip(x, true)).join("") || `<span class="hint">${s.seances.length ? "Tout est placé" : "Pas encore d'objectif."}</span>`}</div></div>`; }).join("")}
       </aside>
       <ol class="prog-weeks">${semaines.map((w, wi) => {
@@ -1538,7 +1704,7 @@ function repartirAuto(p, pi) {
       ${suggs.length ? `<div class="ae-suggs">${suggs.map(([k, t, e]) => `<button type="button" class="ae-sugg" data-sugg="${k}">${picto("lightbulb")}<span><b>${t}</b><small>${e}</small></span>${picto("check")}</button>`).join("")}</div>` : ""}
       ${sansPlace.length ? `<div class="pa-chips pa-reste">${sansPlace.map(chip).join("")}</div>` : ""}
       <p class="hint ae-astuce">${picto("lock")} ${nbV ? `${nbV} objectif${nbV > 1 ? "s" : ""} verrouillé${nbV > 1 ? "s" : ""} : ${nbV > 1 ? "ils restent" : "il reste"} dans ${nbV > 1 ? "leur" : "sa"} semaine. <button type="button" class="link" id="paLibre">Tout libérer</button>` : "Un objectif est bien placé ? Touche-le pour le verrouiller : le reste se répartit autour."}</p>
-      <p class="hint">Les objectifs d'une notion restent ensemble, dans l'ordre de ta programmation.</p>`;
+      <p class="hint">Les objectifs d'une compétence restent ensemble, dans l'ordre de ta programmation.</p>`;
   };
   openModal(`<h2>${picto("sparkles")} Répartir la ${PERIODES[pi].toLowerCase()} · ${esc(p.discipline)}</h2>
     <p class="hint" id="paIntro"></p>
@@ -1599,9 +1765,9 @@ function editSeq(p, pi, s, retour = () => viewProg(p.id)) {
   const semOpts = (v) => `<option value="">À répartir</option>` + Array.from({ length: W }, (_, w) => `<option value="${w}" ${v === w ? "selected" : ""}>Semaine ${w + 1}</option>`).join("");
   const draw = (m) => {
     m.innerHTML = `
-      <h2>Notion · ${PERIODES[pi]}</h2>
-      <label>Notion<input id="st" value="${esc(s.titre)}" placeholder="ex. Étudier les rimes"></label>
-      <label>Compétences visées</label>
+      <h2>Compétence · ${PERIODES[pi]}</h2>
+      <label>Compétence<input id="st" value="${esc(s.titre)}" placeholder="ex. Étudier les rimes"></label>
+      <label>Lien avec le programme officiel</label>
       <div class="chips">${compChips(s.competences, true)}</div>
       ${s.competences.length ? "" : suggHTML(suggestionsPour(ctxSeq()))}
       <button class="ghost small" id="addc">+ Insérer depuis les programmes</button>
@@ -1614,14 +1780,14 @@ function editSeq(p, pi, s, retour = () => viewProg(p.id)) {
           <button class="ghost small" data-rmse="${k}" aria-label="Supprimer">×</button></div>
           <input data-se="${k}" data-f="objectif" value="${esc(se.objectif)}" placeholder="Précisions (facultatif)"></li>`).join("")}</ol>
       <button class="ghost small" id="addse">+ Objectif</button>
-      <div class="actions"><button class="danger" id="dels">Supprimer la notion</button><button class="primary" data-close>Fermer</button></div>`;
+      <div class="actions"><button class="danger" id="dels">Supprimer la compétence</button><button class="primary" data-close>Fermer</button></div>`;
   };
   const persist = () => { save("programmations"); };
   // suite logique : séquences précédentes de la programmation d'abord, puis le reste
   const ctxSeq = () => { const avant = p.periodes.flat(); const k = avant.indexOf(s);
     const prec = avant.slice(0, k < 0 ? avant.length : k).reverse().flatMap((x) => [...(x.competences ?? [])].reverse());
     return { discipline: p.discipline, niveaux: niveauxDe(p.niveau), annee: p.annee, exclus: s.competences,
-      texte: [/^Nouvelle (séquence|notion)$/.test(s.titre) ? "" : s.titre, ...s.seances.map((se) => `${se.titre} ${se.objectif ?? ""}`)].join(" "),
+      texte: [/^Nouvelle (séquence|notion|compétence)$/.test(s.titre) ? "" : s.titre, ...s.seances.map((se) => `${se.titre} ${se.objectif ?? ""}`)].join(" "),
       recents: [...new Set([...prec, ...competencesRecentes()])] }; };
   openModal("", (m) => {
     draw(m);
@@ -1651,7 +1817,7 @@ function editSeq(p, pi, s, retour = () => viewProg(p.id)) {
         }
         closeModal(true); location.hash = `#/fiches/${se.ficheId}`; return;
       }
-      if (t.id === "dels" && confirm("Supprimer cette notion et ses objectifs ?")) { p.periodes[pi] = p.periodes[pi].filter((x) => x !== s); persist(); closeModal(); }
+      if (t.id === "dels" && confirm("Supprimer cette compétence et ses objectifs ?")) { p.periodes[pi] = p.periodes[pi].filter((x) => x !== s); persist(); closeModal(); }
     };
   }, retour);
 }
@@ -4210,7 +4376,7 @@ function dupliquerProgrammation(p) {
   openModal(`<h2>Dupliquer la programmation</h2><form id="f">
     <label>Année scolaire<input name="annee" value="${isNaN(y) ? anneeScolaire() : `${y + 1}-${y + 2}`}" required></label>
     <label>Niveau(x)<input name="niveau" value="${esc(p.niveau)}" required></label>
-    <p class="hint">Les notions, objectifs et compétences sont copiés. Les liens vers les fiches et la répartition en semaines ne le sont pas.</p>
+    <p class="hint">Les compétences, leurs objectifs et les liens au programme sont copiés. Les liens vers les fiches et la répartition en semaines ne le sont pas.</p>
     <div class="actions"><button type="button" data-close class="ghost">Annuler</button><button class="primary">Dupliquer</button></div></form>`, (m) => {
     $("#f", m).onsubmit = (e) => {
       e.preventDefault(); const d = formData(e.target);
