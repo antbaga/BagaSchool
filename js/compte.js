@@ -32,10 +32,14 @@ export function messageErreur(e) {
   if (/invalid.*email|email.*invalid/i.test(m)) return "Adresse e-mail invalide.";
   if (/rate limit|too many/i.test(m)) return "Trop d'essais. Réessaie dans quelques minutes.";
   if (/failed to fetch|network|load failed/i.test(m)) return "Pas de connexion internet. Réessaie quand tu es en ligne.";
-  if (/LIAISON_utilise/.test(m)) return "Ce QR code a déjà servi. Affiche-en un nouveau sur l'autre appareil.";
-  if (/LIAISON_expire/.test(m)) return "Ce QR code a expiré (il dure 3 minutes) ou la connexion a été refusée. Affiche-en un nouveau sur l'autre appareil.";
+  if (/LIAISON_utilise/.test(m)) return "Ce QR code ou ce lien a déjà servi (il ne marche qu'une fois). Affiche un nouveau code sur l'autre appareil, ou demande un nouveau lien.";
+  if (/LIAISON_expire/.test(m)) return "Ce QR code ou ce lien a expiré, ou la connexion a été refusée. Affiche un nouveau code sur l'autre appareil, ou demande un nouveau lien.";
   if (/LIAISON_|appairage|appairer/i.test(m)) return "La liaison par QR code ne répond pas pour l'instant. Affiche un nouveau code pour réessayer, ou connecte-toi avec ton e-mail et ton mot de passe.";
   if (/ADMIN_SEULEMENT/.test(m)) return "Réservé à l'administratrice.";
+  if (/PAS_SOI_MEME/.test(m)) return "Impossible sur ton propre compte.";
+  if (/PAS_UN_ADMIN/.test(m)) return "Impossible sur un compte administrateur.";
+  if (/COMPTE_INTROUVABLE/.test(m)) return "Ce compte n'existe plus ou il est désactivé.";
+  if (/admin_(comptes|lien_connexion|deconnecter|desactiver|supprimer|prolonger)/.test(m)) return "Cette action n'est pas encore activée sur le serveur (script supabase/admin-comptes.sql à lancer).";
   if (/TROP_DE_PARTAGES/.test(m)) return "Tu as déjà 30 liens de partage actifs. Supprimes-en un pour en créer un nouveau.";
   if (/creer_partage|lire_partage|relation .*partages/i.test(m)) return "Le partage n'est pas encore activé sur le serveur (script supabase/partages.sql à lancer).";
   return m || "Erreur inconnue.";
@@ -170,6 +174,19 @@ export const admin = {
   async creerInvitations(nombre, note, max, jours) { const c = await client(); return verif(await c.rpc("creer_invitations", { p_nombre: nombre, p_note: note, p_max: max, p_jours: jours || null })); },
   async revoquer(code) { const c = await client(); verif(await c.rpc("revoquer_invitation", { p_code: code })); },
   async profils() { const c = await client(); return verif(await c.from("profils").select("*").order("cree_le", { ascending: false })); },
+  // Comptes avec état (supabase/admin-comptes.sql). Serveur pas encore à jour : simple liste des profils, avec complet = false.
+  async comptes() {
+    const c = await client();
+    const r = await c.rpc("admin_comptes");
+    if (!r.error) return { complet: true, liste: r.data };
+    if (!/admin_comptes|PGRST202|does not exist|schema cache/i.test(r.error.message + " " + r.error.code)) throw r.error;
+    return { complet: false, liste: await this.profils() };
+  },
+  async lienConnexion(userId, heures = 24) { const c = await client(); return verif(await c.rpc("admin_lien_connexion", { p_user: userId, p_heures: heures })); },
+  async deconnecterPartout(userId) { const c = await client(); return verif(await c.rpc("admin_deconnecter", { p_user: userId })); },
+  async desactiver(userId, oui) { const c = await client(); verif(await c.rpc("admin_desactiver", { p_user: userId, p_oui: !!oui })); },
+  async supprimer(userId) { const c = await client(); verif(await c.rpc("admin_supprimer", { p_user: userId })); },
+  async prolonger(code, jours) { const c = await client(); verif(await c.rpc("admin_prolonger_invitation", { p_code: code, p_jours: jours })); },
   async motDePasseProvisoire(userId) { const c = await client(); return verif(await c.rpc("reinitialiser_mot_de_passe", { p_user: userId })); },
   async avis() { const c = await client(); return verif(await c.from("avis").select("*").order("cree_le", { ascending: false }).limit(300)); },
   async marquerAvis(id, traite) { const c = await client(); verif(await c.from("avis").update({ traite }).eq("id", id)); },

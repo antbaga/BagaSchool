@@ -60,7 +60,7 @@ import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewEditer } from "./editer.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.112";
+export const VERSION = "0.113";
 
 // ---------- état ----------
 let state = {};
@@ -4506,7 +4506,7 @@ async function viewConnexion(emailPre) {
     <p class="hint">Tes données restent sur cet appareil : le compte sert à la télécommande et ne copie rien sur le serveur.</p>
     <p>Pas encore de compte ? <a href="#/inscription">J'ai un code d'invitation</a></p>
     <p>Déjà connectée sur ton ${autreAppareil()} ? <a href="#/lier">${picto("camera")} Relier cet appareil avec un QR code</a></p>
-    <p class="hint">Mot de passe oublié ? <button class="link" id="mdpOubli">Recevoir un lien par e-mail</button></p>
+    <p class="hint">Mot de passe oublié ? <button class="link" id="mdpOubli">Recevoir un lien par e-mail</button>, ou demande un lien de connexion à la personne qui t'a invitée.</p>
   </div>`;
   $("#mdpOubli").onclick = () => mdpOublie(app.querySelector("[name=email]").value);
   if (email) app.querySelector("[name=mdp]").focus();
@@ -4586,7 +4586,7 @@ async function viewBienvenue(codePre) {
       if (code && codeOk !== false) return ecrans.creer();
       return `<div class="bv-hero">${ico("pret")}</div><h2>Ton compte</h2>
         <p class="bv-lead">Le compte sert à utiliser ton téléphone comme télécommande du tableau et à partager ta journée. Il ne copie pas tes données : elles restent sur cet appareil.</p>
-        ${code && codeOk === false ? `<p class="err">Ce lien d'invitation n'est plus valable (déjà utilisé ou expiré). Demande un nouveau lien à la personne qui te l'a envoyé.</p>` : ""}
+        ${code && codeOk === false ? `<p class="err">Ce lien d'invitation a déjà servi à créer un compte (ou il a expiré). Il ne marche qu'une fois.</p><p>Tu as déjà ton compte ? Choisis <b>J'ai déjà un compte</b> (e-mail et mot de passe) ou <b>Mon compte est sur mon ${autre}</b> (QR code). Mot de passe oublié : demande un lien de connexion à la personne qui t'a invitée.</p>` : ""}
         <div class="bv-choix">
           <button class="bv-opt prim" data-bv="creer"><span>${picto("ticket")}</span><b>Créer mon compte</b><small>Avec le code d'invitation que tu as reçu.</small></button>
           <button class="bv-opt" data-bv="login"><span>${picto("key-round")}</span><b>J'ai déjà un compte</b><small>Je me connecte avec mon e-mail.</small></button>
@@ -4697,36 +4697,57 @@ async function viewBienvenue(codePre) {
 }
 
 // ---------- ADMINISTRATION (alpha) ----------
+// Comptes (aider à se connecter, déconnecter, désactiver, supprimer), invitations, avis.
+// Les droits sont vérifiés par le serveur (est_admin() dans chaque fonction) ; aucune donnée de classe n'est lue ici.
+const SCRIPT_ADMIN = "supabase/admin-comptes.sql";
+const LIEN_SQL = "https://supabase.com/dashboard/project/rvutzqjozduihiyvkhqr/sql/new";
+async function copier(t, texte, invite = "Copie ce texte :") {
+  try { await navigator.clipboard.writeText(texte); if (t) { const avant = t.innerHTML; t.innerHTML = `${picto("check")} Copié`; setTimeout(() => { if (t.isConnected) t.innerHTML = avant; }, 1600); } }
+  catch { prompt(invite, texte); }
+}
 async function viewAdmin() {
   if (!compte.configure()) return pasConfigure();
   if (!(await compte.estAdmin())) { app.innerHTML = `<div class="sheet"><h2>Administration</h2><p>Réservé à l'administratrice. <a href="#/reglages">Retour</a></p></div>`; return; }
   app.innerHTML = `<p class="hint">Chargement…</p>`;
-  let inv = [], profils = [], avis = [];
-  try { [inv, profils, avis] = await Promise.all([compte.admin.invitations(), compte.admin.profils(), compte.admin.avis()]); }
+  let inv = [], cpt = { complet: false, liste: [] }, avis = [];
+  try { [inv, cpt, avis] = await Promise.all([compte.admin.invitations(), compte.admin.comptes(), compte.admin.avis()]); }
   catch (e) { app.innerHTML = `<div class="sheet"><p class="err">${esc(compte.messageErreur(e))}</p></div>`; return; }
+  const moi = (await compte.utilisateur())?.id;
+  const comptes = cpt.liste;
   const base = `${location.origin}${location.pathname}`;
   const lienInv = (c) => `${base}#/bienvenue/${c}`;
   const messageInv = (c) => `Bonjour ! Je te propose de tester BagaSchool, une app pour préparer sa classe et projeter des outils au tableau (ordinateur, tablette, téléphone). C'est une version de test, ton avis compte beaucoup.\n\nOuvre ce lien, tout est guidé : ${lienInv(c)}`;
   const etatInv = (i) => i.revoquee ? "révoqué" : i.expire_le && new Date(i.expire_le) < new Date() ? "expiré" : i.utilisations >= i.max_utilisations ? "utilisé" : "disponible";
-  const date = (d) => d ? new Date(d).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "—";
+  const date = (d) => d ? new Date(d).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "jamais";
+  const jour = (d) => d ? new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "jamais";
+  const parCode = new Map(); comptes.forEach((p) => { if (p.invitation) parCode.set(p.invitation, [...(parCode.get(p.invitation) || []), p.email]); });
+  const dispo = inv.filter((i) => etatInv(i) === "disponible"), autres = inv.filter((i) => etatInv(i) !== "disponible");
+  const ligneInv = (i) => { const e = etatInv(i), qui = parCode.get(i.code) || [];
+    return `<tr class="${e === "disponible" ? "" : "off"}"><td><code>${esc(i.code)}</code></td><td>${esc(i.note)}${qui.length ? `<div class="hint">${qui.map(esc).join(", ")}</div>` : ""}</td><td>${e} (${i.utilisations}/${i.max_utilisations})${i.expire_le && e !== "révoqué" ? `<div class="hint">jusqu'au ${jour(i.expire_le)}</div>` : ""}</td>
+      <td class="nowrap">${e === "disponible" ? `<span class="colle"><button class="mini" data-copy="${esc(lienInv(i.code))}">${picto("link")} Lien</button><button class="mini" data-msg="${esc(i.code)}">${picto("share")} ${navigator.share ? "Partager" : "Message"}</button><button class="mini" data-revoke="${esc(i.code)}">Révoquer</button></span>`
+        : e === "expiré" || e === "révoqué" ? `<button class="mini" data-prolonger="${esc(i.code)}">${picto("refresh-cw")} Réactiver 30 jours</button>` : ""}</td></tr>`; };
+  const tableInv = (L) => `<table class="adm-t"><thead><tr><th>Code</th><th>Note · compte créé</th><th>État</th><th></th></tr></thead><tbody>${L.map(ligneInv).join("")}</tbody></table>`;
+  const etatCompte = (p) => p.desactive ? `<span class="badge-off">désactivé</span>` : p.admin ? `<span class="badge">admin</span>` : "";
   app.innerHTML = `<div class="admin">
+    ${cpt.complet ? "" : `<div class="sheet adm-maj"><p>${picto("triangle-alert")} <b>Une étape côté serveur</b> pour activer les liens de connexion, la déconnexion, la désactivation et la suppression de comptes : copie le script, colle-le dans l'éditeur SQL de Supabase, puis appuie sur Run. Il ajoute seulement des fonctions, il ne touche à aucune donnée.</p>
+      <span class="colle"><button class="primary" id="admScript">${picto("copy")} Copier le script</button><a class="btn ghost" href="${LIEN_SQL}" target="_blank" rel="noopener">Ouvrir l'éditeur SQL</a><button class="ghost" id="admRech">${picto("refresh-cw")} Recharger</button></span></div>`}
+    <div class="sheet"><h2>${picto("users")} Comptes (${comptes.length})</h2>
+      <p class="hint">Touche un compte pour l'aider à se connecter sur un autre appareil, le déconnecter, le désactiver ou le supprimer. Tu ne vois que l'e-mail et les dates : les données de classe restent sur les appareils de chacune.</p>
+      <div class="adm-liste">${comptes.map((p) => `<button class="adm-c${p.desactive ? " off" : ""}" data-compte="${p.user_id}">
+        <span class="adm-c-t"><b>${esc(p.email)}</b>${etatCompte(p)}</span>
+        <small>${p.note ? esc(p.note) + " · " : ""}inscrite le ${jour(p.cree_le)} · vue ${p.vu_le ? "le " + jour(p.vu_le) : "jamais"}${p.version_app ? " · v" + esc(p.version_app) : ""}${cpt.complet ? ` · ${p.sessions} appareil${p.sessions > 1 ? "s" : ""} connecté${p.sessions > 1 ? "s" : ""}` : ""}</small>
+        ${picto("chevron-right")}</button>`).join("")}</div></div>
     <div class="sheet"><h2>${picto("mail")} Invitations</h2>
       <form id="fInv" class="row wrap">
-        <label class="inline">Nombre <input name="n" type="number" min="1" max="100" value="5" style="width:70px"></label>
-        <label class="inline grow">Note <input name="note" placeholder="ex. collègues de l'école"></label>
+        <label class="inline">Nombre <input name="n" type="number" min="1" max="100" value="1" style="width:70px"></label>
+        <label class="inline grow">Note <input name="note" placeholder="ex. prénom, ou collègues de l'école"></label>
         <label class="inline">Utilisations par code <input name="max" type="number" min="1" value="1" style="width:70px"></label>
         <label class="inline">Valable <select name="j"><option value="">sans limite</option><option value="7">7 jours</option><option value="30" selected>30 jours</option><option value="90">90 jours</option></select></label>
-        <button class="primary">Créer</button>
+        <button class="primary">${picto("plus")} Créer</button>
       </form>
-      <p class="hint">Le lien ouvre un accueil pas à pas avec le code déjà rempli : présentation, création du compte, réglages, installation. « ${navigator.share ? "Partager" : "Copier le message"} » prépare un message prêt à envoyer (SMS, WhatsApp, e-mail). Pour un groupe, un seul code avec plusieurs utilisations suffit (ex. 20).</p>
-      <table class="adm-t"><thead><tr><th>Code</th><th>Note</th><th>État</th><th>Créé</th><th></th></tr></thead><tbody>
-        ${inv.map((i) => `<tr class="${etatInv(i) === "disponible" ? "" : "off"}"><td><code>${esc(i.code)}</code></td><td>${esc(i.note)}</td><td>${etatInv(i)} (${i.utilisations}/${i.max_utilisations})</td><td>${date(i.cree_le)}</td>
-          <td class="nowrap">${etatInv(i) === "disponible" ? `<button class="mini" data-copy="${esc(lienInv(i.code))}">Copier le lien</button> <button class="mini" data-msg="${esc(i.code)}">${navigator.share ? "Partager" : "Copier le message"}</button> <button class="mini" data-revoke="${esc(i.code)}">Révoquer</button>` : ""}</td></tr>`).join("")}
-      </tbody></table></div>
-    <div class="sheet"><h2>${picto("graduation-cap")} Comptes (${profils.length})</h2>
-      <table class="adm-t"><thead><tr><th>E-mail</th><th>Inscrit</th><th>Dernière visite</th><th>Version</th><th></th></tr></thead><tbody>
-        ${profils.map((p) => `<tr><td>${esc(p.email)}</td><td>${date(p.cree_le)}</td><td>${date(p.vu_le)}</td><td>${esc(p.version_app ?? "")}</td><td><button class="mini" data-mdp="${p.user_id}" data-email="${esc(p.email)}">Mot de passe provisoire</button></td></tr>`).join("")}
-      </tbody></table></div>
+      <p class="hint">Le lien d'invitation sert une seule fois, à créer le compte. Pour connecter ensuite un autre appareil, ouvre le compte ci-dessus et crée un lien de connexion.</p>
+      ${dispo.length ? tableInv(dispo) : `<p class="hint">Aucun code disponible.</p>`}
+      ${autres.length ? `<details class="adm-plus"><summary>Codes utilisés, expirés ou révoqués (${autres.length})</summary>${tableInv(autres)}</details>` : ""}</div>
     <div class="sheet"><h2>${picto("message-circle")} Avis (${avis.filter((a) => !a.traite).length} à lire)</h2>
       ${avis.map((a) => `<div class="avis ${a.traite ? "traite" : ""}"><div class="avis-tete"><b>${esc(a.email || "anonyme")}</b> · ${date(a.cree_le)} · ${esc(a.page ?? "")} · v${esc(a.version_app ?? "")}
         <label class="inline"><input type="checkbox" data-avis="${a.id}" ${a.traite ? "checked" : ""}> traité</label></div><p>${esc(a.message).replace(/\n/g, "<br>")}</p></div>`).join("") || `<p class="hint">Aucun avis pour l'instant.</p>`}
@@ -4738,19 +4759,88 @@ async function viewAdmin() {
   };
   app.onclick = async (e) => {
     const t = e.target.closest("button"); if (!t) return;
-    if (t.dataset.copy) { try { await navigator.clipboard.writeText(t.dataset.copy); t.textContent = "Copié ✓"; } catch { prompt("Copie ce lien :", t.dataset.copy); } }
+    if (t.id === "admScript") { try { const sql = await (await fetch(SCRIPT_ADMIN, { cache: "no-store" })).text(); await copier(t, sql, "Copie ce script :"); } catch (err) { alert(compte.messageErreur(err)); } return; }
+    if (t.id === "admRech") return viewAdmin();
+    if (t.dataset.compte) { const p = comptes.find((x) => x.user_id === t.dataset.compte); if (p) gererCompte(p, { complet: cpt.complet, moi }); return; }
+    if (t.dataset.copy) return copier(t, t.dataset.copy, "Copie ce lien :");
     if (t.dataset.msg) {
       const texte = messageInv(t.dataset.msg);
-      if (navigator.share) { navigator.share({ title: "Invitation BagaSchool", text: texte }).catch(() => {}); }
-      else { try { await navigator.clipboard.writeText(texte); t.textContent = "Copié ✓"; } catch { prompt("Copie ce message :", texte); } }
+      if (navigator.share) navigator.share({ title: "Invitation BagaSchool", text: texte }).catch(() => {});
+      else copier(t, texte, "Copie ce message :");
+      return;
     }
     if (t.dataset.revoke && confirm(`Révoquer le code ${t.dataset.revoke} ?`)) { await compte.admin.revoquer(t.dataset.revoke).catch((err) => alert(compte.messageErreur(err))); viewAdmin(); }
-    if (t.dataset.mdp && confirm(`Créer un mot de passe provisoire pour ${t.dataset.email} ? L'ancien ne marchera plus.`)) {
-      try { const m = await compte.admin.motDePasseProvisoire(t.dataset.mdp); prompt(`Mot de passe provisoire pour ${t.dataset.email} (à lui transmettre ; elle pourra le changer dans Réglages) :`, m); }
-      catch (err) { alert(compte.messageErreur(err)); }
-    }
+    if (t.dataset.prolonger) { try { await compte.admin.prolonger(t.dataset.prolonger, 30); viewAdmin(); } catch (err) { alert(compte.messageErreur(err)); } }
   };
   app.onchange = async (e) => { const id = e.target.dataset.avis; if (id) await compte.admin.marquerAvis(+id, e.target.checked).catch((err) => alert(compte.messageErreur(err))); };
+}
+// Fiche d'un compte : lien de connexion (un par appareil), mot de passe provisoire, déconnexion, désactivation, suppression.
+function gererCompte(p, { complet, moi }) {
+  const soi = p.user_id === moi, protege = soi || p.admin;
+  const date = (d) => d ? new Date(d).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" }) : "jamais";
+  const inactif = complet ? "" : " disabled title=\"Script serveur à lancer (voir en haut de la page)\"";
+  openModal(`<h2>${esc(p.email)}</h2>
+    <dl class="adm-dl">
+      <dt>Invitation</dt><dd>${esc(p.invitation || "aucune")}${p.note ? ` · ${esc(p.note)}` : ""}</dd>
+      <dt>Inscrite le</dt><dd>${date(p.cree_le)}</dd>
+      <dt>Dernière visite</dt><dd>${date(p.vu_le)}${p.version_app ? ` · version ${esc(p.version_app)}` : ""}</dd>
+      ${complet ? `<dt>Connexion</dt><dd>${p.desactive ? "compte désactivé" : `${p.sessions} appareil${p.sessions > 1 ? "s" : ""} connecté${p.sessions > 1 ? "s" : ""}`} · dernière connexion ${date(p.connexion_le)}</dd>` : ""}
+    </dl>
+    <h3>${picto("monitor-smartphone")} Connecter un appareil</h3>
+    <p class="hint">Un lien qui connecte un appareil à ce compte sans mot de passe. Il ne marche qu'une fois, pendant 24 heures : un lien par appareil. Le mot de passe ne change pas.</p>
+    <div id="admLien"><button class="primary" id="admLienGo"${inactif}${p.desactive ? " disabled" : ""}>${picto("link")} Créer un lien de connexion</button></div>
+    <h3>${picto("key-round")} Compte</h3>
+    <div class="row wrap">
+      <span class="colle"><button class="ghost" id="admMdp">${picto("key-round")} Mot de passe provisoire</button><button class="ghost" id="admOut"${inactif}>${picto("log-out")} Déconnecter ses appareils</button></span>
+      ${protege ? "" : `<span class="colle"><button class="ghost" id="admOff"${inactif}>${picto(p.desactive ? "circle-check" : "ban")} ${p.desactive ? "Réactiver" : "Désactiver"}</button><button class="danger" id="admDel"${inactif}>${picto("trash-2")} Supprimer</button></span>`}
+    </div>
+    <p class="err" id="admErr"></p>
+    <div class="actions"><button data-close class="primary">Fermer</button></div>`, (m) => {
+    const err = (e) => { $("#admErr", m).textContent = compte.messageErreur(e); };
+    const lienBox = $("#admLien", m);
+    const creerLien = async () => {
+      try {
+        const code = await compte.admin.lienConnexion(p.user_id, 24);
+        const lien = `${location.origin}${location.pathname}#/lier/d${code}`;
+        const texte = `Voici ton lien pour connecter BagaSchool sur ton appareil, sans mot de passe :\n${lien}\n\nOuvre-le sur l'appareil à connecter (téléphone ou ordinateur). Il ne marche qu'une fois, pendant 24 heures.`;
+        lienBox.innerHTML = `<div class="adm-lien"><div class="qr adm-qr">${(() => { const q = qrcode(0, "M"); q.addData(lien); q.make(); return q.createSvgTag({ cellSize: 5, margin: 2, scalable: true }); })()}</div>
+          <div><input readonly value="${esc(lien)}" aria-label="Lien de connexion">
+          <span class="colle"><button class="primary" id="admLienCp">${picto("copy")} Copier le lien</button><button class="ghost" id="admLienMsg">${picto("share")} ${navigator.share ? "Partager" : "Copier le message"}</button><button class="ghost" id="admLienGo">${picto("refresh-cw")} Nouveau lien</button></span>
+          <p class="hint">Si elle est à côté de toi : elle scanne le QR code avec l'appareil photo. Sur iPhone avec l'app installée, qu'elle ouvre plutôt l'app, puis Moi › Lier un appareil › Scanner.</p></div></div>`;
+        $("#admLienCp", m).onclick = (e) => copier(e.currentTarget, lien, "Copie ce lien :");
+        $("#admLienMsg", m).onclick = (e) => navigator.share ? navigator.share({ title: "Connexion BagaSchool", text: texte }).catch(() => {}) : copier(e.currentTarget, texte, "Copie ce message :");
+        $("#admLienGo", m).onclick = creerLien;
+      } catch (e) { err(e); }
+    };
+    $("#admLienGo", m).onclick = creerLien;
+    $("#admMdp", m).onclick = async () => {
+      if (!confirm(`Créer un mot de passe provisoire pour ${p.email} ? L'ancien ne marchera plus. Le lien de connexion est souvent plus simple.`)) return;
+      try { const mdp = await compte.admin.motDePasseProvisoire(p.user_id); prompt(`Mot de passe provisoire pour ${p.email} (à lui transmettre ; elle pourra le changer dans Réglages) :`, mdp); }
+      catch (e) { err(e); }
+    };
+    $("#admOut", m).onclick = async () => {
+      if (!confirm(`Déconnecter tous les appareils de ${p.email} ? Ses données restent sur ses appareils ; elle devra se reconnecter (dans l'heure qui vient au plus tard).`)) return;
+      try { const n = await compte.admin.deconnecterPartout(p.user_id); closeModal(true); alert(`${n} connexion${n > 1 ? "s" : ""} fermée${n > 1 ? "s" : ""}.`); viewAdmin(); } catch (e) { err(e); }
+    };
+    $("#admOff", m)?.addEventListener("click", async () => {
+      const oui = !p.desactive;
+      if (oui && !confirm(`Désactiver le compte ${p.email} ? Elle ne pourra plus se connecter et ses appareils seront déconnectés. Rien n'est supprimé, tu pourras le réactiver.`)) return;
+      try { await compte.admin.desactiver(p.user_id, oui); closeModal(true); viewAdmin(); } catch (e) { err(e); }
+    });
+    $("#admDel", m)?.addEventListener("click", () => {
+      openModal(`<h2>${picto("triangle-alert")} Supprimer ce compte</h2>
+        <p>Le compte <b>${esc(p.email)}</b> et tout ce qui lui est rattaché sur le serveur (profil, anciennes copies de données, liens de partage) seront supprimés. C'est définitif.</p>
+        <p class="hint">Les données restées sur ses appareils ne sont pas effacées, mais elle ne pourra plus se connecter. Pour bloquer sans rien perdre, préfère Désactiver.</p>
+        <form id="admDelF"><label>Pour confirmer, tape l'adresse e-mail du compte<input name="e" autocomplete="off" required></label><p class="err" id="admDelErr"></p>
+        <div class="actions"><button type="button" data-close class="ghost">Annuler</button><button class="danger">Supprimer définitivement</button></div></form>`, (m2) => {
+        $("#admDelF", m2).onsubmit = async (ev) => {
+          ev.preventDefault();
+          if (ev.target.e.value.trim().toLowerCase() !== p.email.toLowerCase()) { $("#admDelErr", m2).textContent = "L'adresse ne correspond pas."; return; }
+          try { await compte.admin.supprimer(p.user_id); closeModal(true); viewAdmin(); } catch (e) { $("#admDelErr", m2).textContent = compte.messageErreur(e); }
+        };
+      });
+    });
+  });
 }
 
 // ---------- AVIS ----------

@@ -1219,6 +1219,21 @@ label.check input{margin-top:4px;flex:none}
 .avis-tete label{margin-left:auto}
 .avis p{margin:.4em 0 0}
 @media (max-width:700px){.adm-t{display:block;overflow-x:auto}}
+.adm-liste{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.adm-c{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 10px;text-align:left;width:100%;background:var(--card,#fff);border:1px solid var(--line);border-radius:14px;padding:10px 14px;box-shadow:none;color:inherit;font:inherit}
+.adm-c:hover{border-color:var(--primary)}
+.adm-c.off{opacity:.6}
+.adm-c-t{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-width:0}.adm-c-t b{overflow-wrap:anywhere}
+.adm-c small{grid-column:1;color:var(--muted)}
+.adm-c>.pi{grid-column:2;grid-row:1/span 2;color:var(--muted)}
+.adm-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0 0 8px;font-size:14px}
+.adm-dl dt{color:var(--muted)}.adm-dl dd{margin:0}
+.adm-lien{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.adm-lien>div:last-child{flex:1 1 240px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.adm-lien input{width:100%;font-size:13px}
+.adm-qr{width:150px;margin:0;flex:none}.adm-qr svg{width:100%;height:auto;display:block}
+.adm-plus{margin-top:10px}.adm-plus summary{cursor:pointer;color:var(--muted);font-weight:700}
+.adm-maj{border:2px solid #f3c06b;background:#fff8ea}
 
 /* ===== v0.8.1 : accueil des alpha-testeurs ===== */
 body[data-view=bienvenue] .tabbar,body[data-view=bienvenue] .sidebar,body[data-view=bienvenue] .subnav{display:none!important}
@@ -2201,3 +2216,5 @@ p.aide-outil{font-size:13px;color:var(--muted);text-align:center;margin:6px 0 0}
 .pgs-titre{margin:4px 0 8px;font-size:20px}
 /* Mes documents > Éditer (js/editer.js) : les outils sont dans un cadre qui défile seul, hauteur réglée en JS. */
 .editer-cadre{display:block;width:100%;height:calc(100dvh - var(--top) - 24px);border:0;border-radius:var(--r);background:var(--bg)}
+#fInv .grow{flex:1 1 220px}#fInv .grow input{flex:1;min-width:0}
+@media (max-width:600px){.adm-qr{width:120px}.adm-lien input{font-size:12px}}
