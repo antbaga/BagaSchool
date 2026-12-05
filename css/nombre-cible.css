@@ -1,0 +1,27 @@
+/* Nombre cible (js/nombre-cible.js). Tailles en cq (zones de Mon tableau, plein écran). Minuteur : barre de css/probleme-jour.css. */
+.nc{flex:1;display:flex;flex-direction:column;align-items:center;gap:clamp(8px,1.8cqmin,20px);width:100%}
+.nc-scene{flex:1;width:100%;max-width:1200px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px,2.2cqmin,26px)}
+.nc-cible{display:flex;flex-direction:column;align-items:center;background:linear-gradient(180deg,#ffffff8c,#ffffff00 50%),#ffd0dc;border:4px solid #e06a8a;border-radius:28px;padding:.1em .8em .15em;box-shadow:0 6px 0 #e06a8a;font-variant-numeric:tabular-nums}
+.nc-cible small{font-size:clamp(13px,2.2cqmin,24px);font-weight:900;color:#a8385a;text-transform:uppercase;letter-spacing:.08em}
+.nc-cible b{font-size:clamp(48px,13cqmin,160px);font-weight:900;line-height:1;color:#7a1f3a}
+.nc-minut-z{width:100%;display:flex;justify-content:center;min-height:0}
+.nc-minut{display:flex;align-items:center;gap:14px;width:min(100%,620px);font-size:clamp(16px,3cqmin,34px)}
+.nc-minut b{min-width:4.5em;text-align:center;font-variant-numeric:tabular-nums;font-weight:900}
+.nc-minut.zero b{color:var(--danger)}
+.nc-tuiles{display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(8px,1.6cqmin,18px)}
+.nc-t{min-width:2.2em;height:1.6em;padding:0 .3em;border-radius:.3em;font-size:clamp(28px,7cqmin,84px);font-weight:900;font-variant-numeric:tabular-nums;color:#1d3f7a;background:linear-gradient(180deg,#ffffffa0,#ffffff00 55%),#cfe6ff;box-shadow:inset 0 0 0 .06em #4a8fe0,0 .08em 0 #4a8fe0;line-height:1;transition:opacity .2s,transform .15s}
+.nc-t.nouv{color:#1f5a33;background:linear-gradient(180deg,#ffffffa0,#ffffff00 55%),#c9ecd4;box-shadow:inset 0 0 0 .06em #3fa66a,0 .08em 0 #3fa66a}
+.nc-t.sel{transform:translateY(-.08em);box-shadow:inset 0 0 0 .08em var(--primary),0 .14em 0 var(--primary)}
+.nc-t.pris{opacity:.25;box-shadow:none;cursor:default}
+.nc-t.but{background:#ffe27a;box-shadow:inset 0 0 0 .07em #d9a21c,0 .08em 0 #d9a21c;color:#5a4200}
+.nc-ops{display:flex;gap:clamp(8px,1.4cqmin,16px)}
+.nc-op{width:1.6em;height:1.6em;border-radius:50%;font-size:clamp(24px,5cqmin,60px);font-weight:900;line-height:1;background:var(--panel);color:var(--primary);box-shadow:inset 0 0 0 .06em color-mix(in srgb,var(--primary) 45%,transparent),0 .06em 0 color-mix(in srgb,var(--primary) 45%,transparent);padding:0}
+.nc-op.on{background:var(--primary);color:#fff;box-shadow:0 .08em 0 var(--primary-fort)}
+.nc-etapes{display:flex;flex-wrap:wrap;justify-content:center;gap:.3em .9em;font-size:clamp(16px,3.2cqmin,38px);font-weight:800;font-variant-numeric:tabular-nums;color:#4b4466;min-height:1.3em}
+.nc-etapes .enc{color:var(--primary)}
+.nc-msg{margin:0;font-size:clamp(15px,2.6cqmin,28px);font-weight:800;color:#6d6488;text-align:center}
+.nc-msg.gagne{color:#1f7a45;font-size:clamp(18px,3.6cqmin,40px)}
+.nc-msg .pi{width:1.1em;height:1.1em;vertical-align:-.2em}
+.nc-sol{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.3em .9em;background:#fff4c9;border-radius:18px;padding:.4em 1em;font-size:clamp(15px,2.8cqmin,32px);font-weight:800;font-variant-numeric:tabular-nums;color:#5a4200}
+.nc-sol .pi{width:1.1em;height:1.1em;vertical-align:-.2em}
+.nc-actions{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px}

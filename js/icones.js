@@ -15,7 +15,7 @@ const GEN_LOGOS = new Set(["prenom", "etiquettes-mots", "alphabet", "imagier", "
   // v0.132 : logos propres des générateurs de v0.97 et v0.126-v0.131.
   "labyrinthe", "sudoku", "dominos", "loto", "anglais-bingo", "mots-croises", "anglais-exos", "anglais-lexique", "frise", "histoire-exos", "pays-capitales", "mot-parents", "diplomes", "calendrier", "etiquettes-cahiers", "numeration", "fractions", "mesures", "papier", "liste-classe", "jai-qui-a", "carte-muette"]);
 // Outils sans logo propre pour l'instant : logo de l'outil le plus proche.
-const ICO_OUTIL = { "phrase-jour": "accords", "probleme-jour": "problemes" };
+const ICO_OUTIL = { "phrase-jour": "accords", "probleme-jour": "problemes", "nombre-cible": "calcul", revisions: "flashcards" };
 export function appliquerIcones(outils, generateurs) {
   for (const o of outils) o.icone = ico(ICO_OUTIL[o.id] ?? o.id);
   for (const g of generateurs) g.icone = ico(GEN_LOGOS.has(g.id) ? `gen-${g.id}` : ICO_GEN[g.id] ?? g.id);
