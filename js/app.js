@@ -61,7 +61,7 @@ import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewEditer } from "./editer.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.116";
+export const VERSION = "0.117";
 
 // ---------- état ----------
 let state = {};
@@ -4592,9 +4592,8 @@ async function remplirCompte(box) {
   const admin = await compte.estAdmin();
   if (!box.isConnected) return;
   box.innerHTML = `<p>Connectée avec <b>${esc(u.email)}</b>.${aide("Le compte sert à la télécommande, au partage de ta journée et à « Donner mon avis ». Tes données ne sont pas envoyées sur le serveur : elles restent sur cet appareil. Pour les copier sur un autre appareil, utilise l'export ci-dessus.")}</p>
-    <div class="row"><button class="primary" id="cQR">${picto("monitor-smartphone")} Relier mon ${autreAppareil()} (QR code)</button><button class="ghost" id="cScan">${picto("camera")} Scanner un QR code</button><a class="btn ghost" href="#/telecommande">Télécommande</a></div>
-    <div class="row"><button class="ghost" id="cMdp">Changer de mot de passe</button><button class="ghost" id="cOut">Se déconnecter</button>${admin ? `<a class="btn ghost" href="#/admin">${picto("settings")} Administration</a>` : ""}</div>
-    <details class="hint"><summary>Supprimer mon compte</summary><p>Supprime ton compte et les anciennes copies de tes données qui seraient encore sur le serveur. Les données de cet appareil restent ici.</p><button class="danger" id="cDel">Supprimer définitivement mon compte</button></details>`;
+    <div class="row"><button class="primary" id="cQR">${picto("monitor-smartphone")} Relier mon ${autreAppareil()} (QR code)</button><button class="ghost" id="cScan">${picto("camera")} Scanner un QR code</button><button class="danger" id="cDel">${picto("trash-2")} Supprimer mon compte</button></div>
+    <div class="row"><button class="ghost" id="cMdp">Changer de mot de passe</button><button class="ghost" id="cOut">Se déconnecter</button>${admin ? `<a class="btn ghost" href="#/admin">${picto("settings")} Administration</a>` : ""}</div>`;
 }
 function texteEtatSync() {
   const e = sync.etat;
@@ -4618,9 +4617,13 @@ async function actionCompte(t) {
     return true;
   }
   if (t.id === "cDel") {
-    if (!confirm("Supprimer définitivement ton compte ? Les données de cet appareil restent ici.")) return true;
-    try { await oublier(); await compte.supprimerCompte(); alert("Compte supprimé. Les données de cet appareil sont toujours là."); route(); }
-    catch (err) { alert(compte.messageErreur(err)); }
+    openModal(`<h2>Supprimer mon compte</h2><p>Supprime ton compte et les anciennes copies de tes données qui seraient encore sur le serveur. Les données de cet appareil restent ici.</p><p class="hint" id="dErr"></p>
+      <div class="actions"><button data-close class="ghost">Annuler</button><button class="danger" id="d1">Supprimer définitivement</button></div>`, (m) => {
+      m.querySelector("#d1").onclick = async () => {
+        try { await oublier(); await compte.supprimerCompte(); closeModal(true); alert("Compte supprimé. Les données de cet appareil sont toujours là."); route(); }
+        catch (err) { m.querySelector("#dErr").textContent = compte.messageErreur(err); }
+      };
+    });
     return true;
   }
   return false;

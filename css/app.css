@@ -78,6 +78,8 @@ textarea{resize:vertical}
 label{display:block;font-size:14px;font-weight:700;color:var(--muted);margin:12px 0 0}
 label>input,label>select,label>textarea{margin-top:4px;color:var(--ink)}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:1 1 auto;width:auto}
+/* Deux rangées de boutons à la suite : même écart qu'entre les boutons, sinon l'ombre du bouton principal déborde sur la rangée du dessous (v0.117). */
+.row+.row{margin-top:8px}
 .grow{flex:1}
 .hint{color:var(--muted);font-size:14px}
 .intro{color:var(--muted);margin:4px 0 16px;font-size:17px}
