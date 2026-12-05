@@ -5,6 +5,7 @@
 // Les codes sont à usage unique et durent 3 minutes (supabase/appairage.sql, fonction Edge « appairer »).
 // Si le serveur n'a pas encore la liaison, on retombe sur l'ancien QR (adresse e-mail pré-remplie).
 import { picto } from "./pictos.js";
+import { aide } from "./aide.js";
 
 const DUREE = 3 * 60e3;
 const base = () => `${location.origin}${location.pathname}`;
@@ -231,7 +232,7 @@ export async function viewLier(app, ctx, arg) {
       <h2>${picto("monitor-smartphone")} Relier mon ${autre}</h2>
       <p class="bv-lead">${u ? `Connecte ton ${autre} au même compte : ton téléphone pourra servir de télécommande du tableau.` : `Ton compte est déjà sur ton ${autre} ? Connecte cet appareil sans taper de mot de passe.`}</p>
       <div id="liPanneau"></div>
-      <p class="hint">Tes données (élèves, préparations) ne passent pas d'un appareil à l'autre : pour les copier, <a href="#/reglages">exporte un fichier dans Réglages</a> et importe-le sur ton ${autre}.</p>
+      <p class="hint">Tes données ne passent pas d'un appareil à l'autre.${aide(`Élèves et préparations restent sur chaque appareil. Pour les copier, <a href="#/reglages">exporte un fichier dans Réglages</a> et importe-le sur ton ${autre}.`)}</p>
       ${u ? "" : `<p class="hint">Pas encore de compte ? <a href="#/bienvenue">Créer mon compte</a> · <a href="#/connexion">Me connecter avec mon e-mail</a></p>`}
     </div>`;
   panneauLiaison(app.querySelector("#liPanneau"), ctx, { connecte: !!u, surConnecte: () => setTimeout(apres, 1200) });

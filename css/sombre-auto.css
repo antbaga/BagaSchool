@@ -330,6 +330,17 @@
 :where(html.sombre) .pi-colle td:where(:not(:is(.board,.qt-calque,body[data-view="montableau"] #app) *)),:where(html.sombre) .pi-colle th:where(:not(:is(.board,.qt-calque,body[data-view="montableau"] #app) *)){border:1px solid color-mix(in srgb,#ddd 20%,var(--line))}
 :where(html.sombre) .pi-manque:where(:not(:is(.board,.qt-calque,body[data-view="montableau"] #app) *)){background:var(--doux)}
 :where(html.sombre) .pi-warn:where(:not(:is(.board,.qt-calque,body[data-view="montableau"] #app) *)){color:color-mix(in srgb,#a36a10 55%,#fff)}
+:where(html.sombre) .q:where(:not(:is(.board,.qt-calque,body[data-view="montableau"] #app) *)){background:color-mix(in srgb,var(--c) 14%,var(--doux))}
+:where(html.sombre) .q.fait:where(:not(:is(.board,.qt-calque,body[data-view="montableau"] #app) *)){background:var(--doux)}
+:where(html.sombre) .q.fait .q-ck:where(:not(:is(.board,.qt-calque,body[data-view="montableau"] #app) *)){color:color-mix(in srgb,#3c9a55 55%,#fff)}
+:where(html.sombre) .q-bar:where(:not(:is(.board,.qt-calque,body[data-view="montableau"] #app) *)){background:var(--doux)}
+:where(html.sombre) .q-add:where(:not(:is(.board,.qt-calque,body[data-view="montableau"] #app) *)){border:1px dashed color-mix(in srgb,#e2d9ee 20%,var(--line))}
+:where(html.sombre) .q-et:where(:not(:is(.board,.qt-calque,body[data-view="montableau"] #app) *)){background:color-mix(in srgb,var(--c) 10%,var(--doux))}
+:where(html.sombre) .q-et.fait:where(:not(:is(.board,.qt-calque,body[data-view="montableau"] #app) *)){background:var(--doux)}
+:where(html.sombre) .q-et.fait .q-ck:where(:not(:is(.board,.qt-calque,body[data-view="montableau"] #app) *)){color:color-mix(in srgb,#3c9a55 55%,#fff)}
+:where(html.sombre) .q-etapes li:where(:not(:is(.board,.qt-calque,body[data-view="montableau"] #app) *)){background:var(--doux)}
+:where(html.sombre) .q-etapes li.fait .q-ck:where(:not(:is(.board,.qt-calque,body[data-view="montableau"] #app) *)){color:color-mix(in srgb,#3c9a55 55%,#fff)}
+:where(html.sombre) .q-le:where(:not(:is(.board,.qt-calque,body[data-view="montableau"] #app) *)){color:color-mix(in srgb,#3c9a55 55%,#fff)}
 /* css/montableau.css */
 :where(html.sombre) .mt:where(:not(:is(.board,.qt-calque,body[data-view="montableau"] #app) *)){background:var(--doux)}
 :where(html.sombre) .mt-coin:where(:not(:is(.board,.qt-calque,body[data-view="montableau"] #app) *)){background:color-mix(in srgb,var(--tile) 70%,var(--doux))}

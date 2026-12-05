@@ -116,18 +116,32 @@ export function installerAides() {
 
 // Le paragraphe d'introduction d'une page (p.intro) passe dans un « ? » à côté du titre de la page, en haut.
 // p.intro.garder reste affiché (consigne utile avant d'agir, par exemple « prénoms seulement »).
+// Sur la page d'un outil, les consignes de geste (p.aide-outil, sans bouton dedans) passent dans un « ? » à côté du nom
+// de l'outil : l'outil projeté reste dégagé. Mon tableau n'est pas concerné (ses zones n'ont pas de .board-head).
 export function introsEnAide(app, titre) {
   if (!app || !titre) return;
   const zone = document.createElement("span");
   zone.className = "titre-aide no-print"; titre.after(zone);
-  let derniere = "";
+  let derniere = "", derniereOutil = "";
+  const visible = (x) => !x.closest(".modal, [hidden]");
   const maj = () => {
-    const p = [...app.querySelectorAll("p.intro:not(.garder)")].find((x) => !x.closest(".modal, [hidden]"));
+    const p = [...app.querySelectorAll("p.intro:not(.garder)")].find(visible);
     if (p && !p.classList.contains("intro-aide")) p.classList.add("intro-aide");
     const html = p ? p.innerHTML.trim() : "";
-    if (html === derniere) return;
-    derniere = html;
-    zone.innerHTML = html ? aide(html, "À quoi sert cette page").replace(/^&nbsp;&#8288;/, "") : "";
+    if (html !== derniere) {
+      derniere = html;
+      zone.innerHTML = html ? aide(html, "À quoi sert cette page").replace(/^&nbsp;&#8288;/, "") : "";
+    }
+    const tete = app.querySelector("#board > .board-head");
+    if (!tete) { derniereOutil = ""; return; }
+    const hints = [...app.querySelectorAll("#board > #tool p.aide-outil:not(.garder)")].filter((x) => visible(x) && !x.querySelector("button, a, input, select"));
+    hints.forEach((x) => x.classList.add("intro-aide"));
+    const h = hints.map((x) => `<p>${x.innerHTML.trim()}</p>`).filter((t) => t !== "<p></p>").join("");
+    let z = tete.querySelector(".outil-aide");
+    if (h === derniereOutil && (z || !h)) return;
+    derniereOutil = h;
+    if (!z) { z = document.createElement("span"); z.className = "outil-aide no-print"; tete.querySelector("h2")?.after(z); }
+    z.innerHTML = h ? aide(h, "Comment utiliser l'outil").replace(/^&nbsp;&#8288;/, "") : "";
   };
   new MutationObserver(maj).observe(app, { childList: true, subtree: true });
   maj();
