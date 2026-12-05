@@ -38,6 +38,7 @@ import { echelleHTML, brancherEchelle } from "./echelle.js";
 import { ajusterZone } from "./ajuster.js";
 import { viewCredits } from "./credits.js";
 import { coinsColles } from "./coins.js";
+import { aide, installerAides, introsEnAide } from "./aide.js";
 import { initAnimations, animReduites, setAnimReduites, entree, FX, vague, fete, moinsAnim } from "./anim.js";
 import { ecritureActive, setEcritureActive } from "./ecriture.js";
 import * as res from "./ressources.js";
@@ -60,7 +61,7 @@ import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewEditer } from "./editer.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.113";
+export const VERSION = "0.114";
 
 // ---------- état ----------
 let state = {};
@@ -386,11 +387,11 @@ function viewEdt() {
     <p class="intro">Ton emploi du temps type, valable toute l'année : place chaque moment une seule fois${mat ? " (un créneau peut être créé pour plusieurs jours d'un coup)" : ""}. Il remplit chaque jour du <a href="#/journal">cahier journal</a>. Pour un jour particulier (sortie, piscine…), modifie les horaires directement dans le cahier journal.${multi ? " Classe à plusieurs niveaux : indique le niveau d'un créneau pour faire deux activités en parallèle." : ""}</p>
     <div class="toolbar edt-barre">
       <div class="days-pick colle" role="group" aria-label="Jours de classe">${JOURS.map((d) => `<label title="${d}"><input type="checkbox" value="${d}" ${days.includes(d) ? "checked" : ""}> ${d.slice(0, 3)}</label>`).join("")}</div>
+      <span class="no-print">${aide(`<span class="pc-seul">Glisse un créneau : sur un cours, il le remplace ; entre deux cours, il s'insère et pousse la suite. Alt ou Ctrl en lâchant : il est dupliqué. Tire son bas pour changer sa durée.</span><span class="tel-seul">Touche un créneau pour le choisir, garde le doigt appuyé pour le déplacer, tire son bas pour changer sa durée.</span>`, "Comment déplacer les créneaux")}</span>
       <span class="colle plein-tel"><button class="primary" id="edtAuto">${picto("sparkles")} Générer<span class="pc-seul"> un emploi du temps</span></button><button class="ghost" id="edtImp">${picto("printer")} Imprimer<span class="pc-seul"> ou PDF</span></button></span>
     </div>
     ${!mesSlots.length && !mat ? `<div class="banner-soft edt-modeles">${picto("sparkles")} Pas encore de créneau. Donne tes matières et leur temps par semaine : l'app te propose des emplois du temps. <button type="button" class="primary small" id="edtAuto2">Générer un emploi du temps</button></div>` : ""}
     ${!mesSlots.length && mat ? `<div class="banner-soft edt-modeles">${picto("sparkles")} Pars d'une journée type de maternelle, puis adapte-la : ${NIVEAUX_MAT.map((n) => `<button type="button" class="pill" data-modele="${n}">Modèle ${n}</button>`).join("")}</div>` : ""}
-    <p class="hint eg-aide no-print">${picto("hand")} <span class="pc-seul">Glisse un créneau : sur un cours, il le remplace ; entre deux cours, il s'insère et pousse la suite. Alt ou Ctrl en lâchant : il est dupliqué. Tire son bas pour changer sa durée.</span><span class="tel-seul">Touche un créneau pour le choisir, garde le doigt appuyé pour le déplacer, tire son bas pour changer sa durée.</span></p>
     <div class="banner-soft eg-alerte" ${horsN ? "" : "hidden"}>${picto("triangle-alert")} <span>${horsN > 1 ? `${horsN} créneaux sortent` : "Un créneau sort"} de ta journée (${esc(H.debut)}–${esc(H.fin)}) : en rouge pointillé.</span> <button type="button" class="link" id="edtHor">Changer les horaires</button></div>
     ${grilleHTML({ jours: days, slots: mesSlots, horaires: H, contenu: contenuBulle, couleur: (s) => s.couleur || COULEURS[0], selection: edtSel, picto, esc })}
     ${mat ? reperesMatHTML(days) : ""}
@@ -2398,7 +2399,7 @@ function viewClasse() {
       ${plusieurs ? `<button type="button" class="ghost small" id="clDel" title="Supprimer la classe" aria-label="Supprimer la classe">${picto("trash-2")}<span class="lbl">Supprimer</span></button>` : ""}
       <button type="button" class="ghost small" id="clAdd" title="Ajouter une classe" aria-label="Ajouter une classe">${picto("plus")}<span class="lbl">Ajouter une classe</span></button></span>
     </div>
-    <p class="intro">Prénoms seulement, évite les noms de famille. La liste reste sur cet appareil.</p>
+    <p class="intro garder">Prénoms seulement, évite les noms de famille. La liste reste sur cet appareil.</p>
     <div class="barre" role="search">${els.length ? `<input type="search" id="clCherche" placeholder="Rechercher un élève" aria-label="Rechercher un élève" autocomplete="off">` : ""}<button type="button" class="primary" id="clAjout">${picto("plus")} Ajouter</button></div>
     <ul class="pupils">${els.map((e) => `<li data-nom="${esc(e.prenom.toLowerCase())}"><input data-el="${e.id}" value="${esc(e.prenom)}" aria-label="Prénom">
       ${plusieurs ? `<select data-dep="${e.id}" aria-label="Changer de classe" title="Changer de classe"><option value="">Déplacer</option>${liste.filter((c) => c.id !== cl.id).map((c) => `<option value="${c.id}">Vers ${esc(c.nom)}</option>`).join("")}</select>` : ""}
@@ -2473,10 +2474,8 @@ function viewCompetences() {
   const perso = compPerso();
   const parSource = Object.entries(SOURCES).map(([k, src]) => ({ ...src, n: COMPETENCES.filter((c) => c.source === k).length }));
   app.innerHTML = `
-    <div class="notice"><strong>Ce qui est déjà dedans :</strong> ${COMPETENCES.length} objectifs recopiés mot pour mot depuis les programmes publiés sur education.gouv.fr.
-      Le référentiel est <b>incomplet</b> : les objectifs que l'application n'a pas pu lire en entier ont été laissés de côté plutôt que réécrits.
-      <ul class="src-list">${parSource.map((s) => `<li><a href="${s.url}" target="_blank" rel="noopener">${esc(s.label)}</a> · ${s.n} objectifs${s.couverture ? `<br><span class="hint">${esc(s.couverture)}</span>` : ""}</li>`).join("")}</ul>
-      <span class="hint">Textes non encore vérifiés contre le Bulletin officiel. Pour le cycle 1, seuls les titres officiels des domaines et de leurs parties sont là. Rien encore pour les autres disciplines : ajoute-les avec le bouton ci-dessous.</span></div>
+    <div class="notice"><strong>Ce qui est déjà dedans :</strong> ${COMPETENCES.length} objectifs recopiés mot pour mot depuis les programmes publiés sur education.gouv.fr. Le référentiel est <b>incomplet</b>.${aide("<p>Les objectifs que l'application n'a pas pu lire en entier ont été laissés de côté plutôt que réécrits.</p><p>Textes non encore vérifiés contre le Bulletin officiel. Pour le cycle 1, seuls les titres officiels des domaines et de leurs parties sont là. Rien encore pour les autres disciplines : ajoute-les avec le bouton ci-dessous.</p>")}
+      <ul class="src-list">${parSource.map((s) => `<li><a href="${s.url}" target="_blank" rel="noopener">${esc(s.label)}</a> · ${s.n} objectifs${s.couverture ? aide(esc(s.couverture), "Ce qui manque") : ""}</li>`).join("")}</ul></div>
     <div class="barres">
       <div class="barre" role="search"><input type="search" id="q" placeholder="Rechercher…" aria-label="Rechercher une compétence"><button class="primary" id="addc">${picto("plus")} Ajouter<span class="pc-seul"> des compétences</span></button></div>
       <div class="barre"><select id="fn" aria-label="Niveau"><option value="">Tous niveaux</option>${opts(NIVEAUX.filter((n) => ALL_COMP.some((c) => c.niveau === n)), "", null)}</select><select id="fd" aria-label="Discipline"><option value="">Toutes disciplines</option>${opts(disciplinesPour().filter((d) => ALL_COMP.some((c) => c.discipline === d)), "", null)}</select></div>
@@ -2515,31 +2514,27 @@ async function viewReglages() {
       <p>${(() => { const r = state.reglages; const nivs = [...niveauxClasse(), ...(niveauxEspagnol().length ? [`espagnol ${niveauxEspagnol().join(", ")}`] : [])]; return [nivs.length ? nivs.join(", ") : "Niveaux non précisés", (r.jours ?? []).map((j) => j.slice(0, 3).toLowerCase()).join(" ") || "", r.zone ? `zone ${r.zone}` : "zone non choisie", r.remplacant ? "remplaçant·e" : ""].filter(Boolean).map(esc).join(" · "); })()}</p>
       <div class="row"><button class="ghost" id="pfEdit">Modifier</button><a href="#/calendrier" class="link">Voir le calendrier scolaire</a></div>
       <h2>Affichage</h2>
-      <label class="check"><input type="checkbox" id="animR" ${animReduites() ? "checked" : ""}> Réduire les animations</label>
-      <p class="hint">Pour cet appareil seulement. Utile si le TBI ou l'ordinateur est lent, ou si un élève est gêné par ce qui bouge.${matchMedia("(prefers-reduced-motion: reduce)").matches ? " Ton système demande déjà moins d'animations : elles sont coupées." : ""}</p>
-      <label class="check"><input type="checkbox" id="ecrR" ${ecritureActive() ? "checked" : ""}> Écrire au stylo dans les cases</label>
-      <p class="hint">Calcul posé, tableau de conversion, conversions, défi des tables : on écrit le chiffre dans la case au stylet du TBI, au doigt ou à la souris. Un trait penché barre, un gribouillis efface. La reconnaissance se fait sur cet appareil, rien n'est envoyé. Sur téléphone, le doigt fait défiler : écrire au stylet.</p>
+      <label class="check"><input type="checkbox" id="animR" ${animReduites() ? "checked" : ""}> <span>Réduire les animations${aide("Pour cet appareil seulement. Utile si le TBI ou l'ordinateur est lent, ou si un élève est gêné par ce qui bouge.")}</span></label>
+      ${matchMedia("(prefers-reduced-motion: reduce)").matches ? `<p class="hint">Ton système demande déjà moins d'animations : elles sont coupées.</p>` : ""}
+      <label class="check"><input type="checkbox" id="ecrR" ${ecritureActive() ? "checked" : ""}> <span>Écrire au stylo dans les cases${aide("<p>Calcul posé, tableau de conversion, conversions, défi des tables : on écrit le chiffre dans la case au stylet du TBI, au doigt ou à la souris.</p><p>Un trait penché barre, un gribouillis efface. Sur téléphone, le doigt fait défiler : écrire au stylet.</p><p>La reconnaissance se fait sur cet appareil, rien n'est envoyé.</p>")}</span></label>
       <h2>Préparation</h2>
-      <label class="check"><input type="checkbox" id="suggR" ${suggOn() ? "checked" : ""}> Proposer des compétences des programmes</label>
-      <p class="hint">Dans les fiches, le cahier journal et les séquences, quand aucune compétence n'est choisie : quelques objectifs du programme adaptés à la discipline et au niveau, à ajouter d'un clic. Rien n'est ajouté tout seul.</p>
+      <label class="check"><input type="checkbox" id="suggR" ${suggOn() ? "checked" : ""}> <span>Proposer des compétences des programmes${aide("Dans les fiches, le cahier journal et les séquences, quand aucune compétence n'est choisie : quelques objectifs du programme adaptés à la discipline et au niveau, à ajouter d'un clic. Rien n'est ajouté tout seul.")}</span></label>
       <h2>Sauvegarde et transfert</h2>
-      <p>Tes données (élèves, préparations, réglages) restent <strong>sur cet appareil</strong>, dans ce navigateur. Elles ne sont pas envoyées sur internet, même avec un compte. Pour ne rien perdre, exporte régulièrement un fichier.</p>
-      <p class="hint">Stockage protégé par le navigateur : ${persisted ? "oui" : "non (le navigateur peut effacer les données s'il manque de place)"}.</p>
+      <p>Tes données restent <strong>sur cet appareil</strong> : rien n'est envoyé sur internet. Exporte régulièrement un fichier pour ne rien perdre.${aide(`<p>Élèves, préparations et réglages sont gardés dans ce navigateur, même si tu as un compte.</p>${persisted ? "<p>Stockage protégé par le navigateur : oui.</p>" : ""}`)}</p>
+      ${persisted ? "" : `<p class="hint">Stockage non protégé : le navigateur peut effacer les données s'il manque de place.</p>`}
       <div class="colle plein-tel"><button class="primary" id="exp">${picto("download")} Exporter<span class="pc-seul"> mes données</span></button>${navigator.canShare ? `<button class="ghost" id="bshare">${picto("share")} Envoyer</button>` : ""}<label class="btn ghost">${picto("upload")} Importer<span class="pc-seul"> un fichier</span><input type="file" id="imp" accept="application/json,.json" hidden></label></div>
-      <p class="hint">Dernier export : ${state.reglages._lastBackup ? dateLongue(state.reglages._lastBackup) : "jamais"}. Le fichier contient aussi tes élèves et leurs fiches (difficultés, bilans) : garde-le en lieu sûr et ne le partage pas. Les fichiers de « Mes documents » n'y sont pas.</p>
+      <p class="hint">Dernier export : ${state.reglages._lastBackup ? dateLongue(state.reglages._lastBackup) : "jamais"}. Le fichier contient tes élèves : ne le partage pas.${aide("Il contient aussi leurs fiches (difficultés, bilans) : garde-le en lieu sûr. Les fichiers de « Mes documents » n'y sont pas.")}</p>
       ${avantImport?.date ? `<p class="hint">Import du ${dateLongue(avantImport.date)}. <button class="link" id="impAnnul">${picto("rotate-ccw")} Revenir aux données d'avant cet import</button></p>` : ""}
       <h3>Passer d'un appareil à l'autre</h3>
-      <ol class="etapes-transfert">
+      <p>Exporte ici, puis importe le fichier sur l'autre appareil.${aide(`<ol>
         <li>Sur l'appareil qui a tes données à jour : <b>Exporter</b>${navigator.canShare ? " (ou <b>Envoyer</b>, pour l'envoyer par mail, Drive, AirDrop…)" : ""}.</li>
         <li>Fais passer le fichier sur l'autre appareil : mail, Drive, clé USB…</li>
         <li>Sur l'autre appareil : Moi › Réglages › <b>Importer</b>, puis choisis de remplacer ou d'ajouter.</li>
-      </ol>
-      <p class="hint">Solution provisoire pendant le développement : les changements ne passent pas tout seuls d'un appareil à l'autre. Refais un export à chaque fois que tu changes d'appareil.</p>
-      <h3>Sauvegarde automatique</h3>
-      ${canAutoFile() ? `<p>Sur cet ordinateur, BagaSchool peut écrire tout seul une copie de tes données dans un fichier (par exemple dans ton dossier Google Drive, OneDrive ou Dropbox), à chaque modification.</p>
-        <p class="hint">État : ${backup.etat === "on" ? `${picto("circle-check")} activée${backup.handle?.name ? ` (fichier « ${esc(backup.handle.name)} »)` : ""}` : backup.etat === "pause" ? "" + picto("pause") + " en pause : le navigateur demande ton accord après un redémarrage" : "désactivée"}.</p>
-        <div class="row">${backup.etat === "pause" ? `<button class="primary" id="bres">Reprendre</button>` : ""}<button class="ghost" id="bpick">${backup.handle ? "Changer de fichier" : "Choisir le fichier de sauvegarde"}</button></div>`
-      : `<p class="hint">Sur ce navigateur, la sauvegarde ne peut pas être automatique. ${navigator.canShare ? "Le bouton « Envoyer » permet de mettre le fichier dans tes mails ou dans Drive en deux gestes." : "Exporte régulièrement un fichier."}</p>`}
+      </ol><p>Solution provisoire pendant le développement : les changements ne passent pas tout seuls d'un appareil à l'autre. Refais un export à chaque fois que tu changes d'appareil.</p>`, "Comment faire")}</p>
+      <h3>Sauvegarde automatique${canAutoFile() ? `${aide("Sur cet ordinateur, BagaSchool peut écrire tout seul une copie de tes données dans un fichier (par exemple dans ton dossier Google Drive, OneDrive ou Dropbox), à chaque modification.")}` : ""}</h3>
+      ${canAutoFile() ? `<div class="reg-ligne"><span class="hint">${backup.etat === "on" ? `${picto("circle-check")} Activée${backup.handle?.name ? ` (fichier « ${esc(backup.handle.name)} »)` : ""}` : backup.etat === "pause" ? "" + picto("pause") + " En pause : le navigateur demande ton accord après un redémarrage" : "Désactivée : une copie dans un fichier de ton choix, à chaque modification."}</span>
+        <span class="colle">${backup.etat === "pause" ? `<button class="primary" id="bres">Reprendre</button>` : ""}<button class="ghost" id="bpick">${backup.handle ? "Changer de fichier" : "Choisir le fichier de sauvegarde"}</button></span></div>`
+      : `<p class="hint">Pas possible sur ce navigateur. ${navigator.canShare ? "« Envoyer » met le fichier dans tes mails ou dans Drive en deux gestes." : "Exporte régulièrement un fichier."}</p>`}
       <h2>Mon compte</h2>
       <div id="compteBox"><p class="hint">…</p></div>
       <h2>Données d'exemple</h2>
@@ -3132,7 +3127,7 @@ function evenementsHTML() {
   let mois = "";
   return `<div class="sheet evts"><div class="label-row"><h3>Événements de la classe</h3><button class="primary small" id="evAdd">+ Événement</button></div>
     ${avenir.length ? avenir.map((e) => { const m = new Date(e.date + "T12:00").toLocaleDateString("fr-FR", { month: "long", year: "numeric" }); const h = m !== mois ? `<h4 class="evt-mois">${capit(m)}</h4>` : ""; mois = m; return h + ligne(e); }).join("")
-      : `<p class="hint">Sorties, photos de classe, spectacles, conseils, rencontres avec les parents, intervenants : ajoute-les ici, ils s'affichent aussi le jour même dans le cahier journal et sur l'accueil.</p>`}
+      : `<p class="hint">Aucun événement à venir.${aide("Sorties, photos de classe, spectacles, conseils, rencontres avec les parents, intervenants : ajoute-les ici, ils s'affichent aussi le jour même dans le cahier journal et sur l'accueil.")}</p>`}
     ${passes.length ? `<details class="evt-passes"><summary>Passés (${passes.length})</summary>${passes.map(ligne).join("")}</details>` : ""}</div>`;
 }
 function viewCalendrier() {
@@ -3790,8 +3785,7 @@ function viewAppel(dateISO) {
         <div class="seg"><button data-demi="matin" class="${demi === "matin" ? "on" : ""}">${picto("sun")} Matin</button><button data-demi="aprem" class="${demi === "aprem" ? "on" : ""}">${picto("cloud-sun")} Après-midi</button></div>
         <a class="pill" href="#/appel/bilan">Bilan du mois</a>
       </div>
-      <div class="appel-sum"><span class="ok">${picto("circle-check")} ${elevesClasse().length - abs} présent(s)</span><span class="ko">${picto("circle-x")} ${abs} absent(s)</span>${ret ? `<span class="late">${picto("alarm-clock")} ${ret} retard(s)</span>` : ""}<span class="cant">${picto("utensils")} ${cant} à la cantine</span></div>
-      <p class="hint">Touche un prénom pour passer de présent à absent, puis en retard. Touche ${picto("utensils")} pour la cantine.</p>
+      <div class="appel-sum"><span class="ok">${picto("circle-check")} ${elevesClasse().length - abs} présent(s)</span><span class="ko">${picto("circle-x")} ${abs} absent(s)</span>${ret ? `<span class="late">${picto("alarm-clock")} ${ret} retard(s)</span>` : ""}<span class="cant">${picto("utensils")} ${cant} à la cantine</span>${aide(`Touche un prénom pour passer de présent à absent, puis en retard. Touche ${picto("utensils")} pour la cantine.`, "Comment faire l'appel")}</div>
       <div class="appel-grid">${elevesClasse().map((e) => { const v = a[demi][e.id] ?? "P";
         return `<div class="appel-card s-${v}"><button class="appel-name" data-e="${e.id}"><span class="appel-ico">${v === "A" ? picto("circle-x") : v === "R" ? picto("alarm-clock") : picto("circle-check")}</span>${esc(e.prenom)}</button><button class="appel-cant ${a.cantine[e.id] ? "on" : ""}" data-c="${e.id}" aria-label="Cantine ${esc(e.prenom)}">${picto("utensils")}</button></div>`; }).join("")}</div>`;
     $("#dp").onchange = (ev) => { if (ev.target.value) location.hash = `#/appel/${ev.target.value}`; };
@@ -4404,16 +4398,15 @@ async function remplirCompte(box) {
   const u = await compte.utilisateur().catch(() => null);
   if (!box.isConnected) return;
   if (!u) {
-    box.innerHTML = `<p>Avec un compte, ton téléphone devient la télécommande du tableau. Tes données, elles, restent sur chaque appareil : pour les copier sur un autre, utilise l'export ci-dessus.</p>
+    box.innerHTML = `<p>Avec un compte, ton téléphone devient la télécommande du tableau.${aide("Tes données, elles, restent sur chaque appareil : pour les copier sur un autre, utilise l'export ci-dessus.")}</p>
       <div class="colle"><a class="btn primary" href="#/connexion">Se connecter</a><a class="btn ghost" href="#/inscription">J'ai un code d'invitation</a><a class="btn ghost" href="#/lier">${picto("camera")} Relier à mon ${autreAppareil()} (QR code)</a></div>`;
     return;
   }
   const admin = await compte.estAdmin();
   if (!box.isConnected) return;
-  box.innerHTML = `<p>Connectée avec <b>${esc(u.email)}</b>.</p>
+  box.innerHTML = `<p>Connectée avec <b>${esc(u.email)}</b>.${aide("Le compte sert à la télécommande, au partage de ta journée et à « Donner mon avis ». Tes données ne sont pas envoyées sur le serveur : elles restent sur cet appareil. Pour les copier sur un autre appareil, utilise l'export ci-dessus.")}</p>
     <div class="row"><button class="primary" id="cQR">${picto("monitor-smartphone")} Relier mon ${autreAppareil()} (QR code)</button><button class="ghost" id="cScan">${picto("camera")} Scanner un QR code</button><a class="btn ghost" href="#/telecommande">Télécommande</a></div>
     <div class="row"><button class="ghost" id="cMdp">Changer de mot de passe</button><button class="ghost" id="cOut">Se déconnecter</button>${admin ? `<a class="btn ghost" href="#/admin">${picto("settings")} Administration</a>` : ""}</div>
-    <p class="hint">Le compte sert à la télécommande, au partage de ta journée et à « Donner mon avis ». Tes données ne sont pas envoyées sur le serveur : elles restent sur cet appareil. Pour les copier sur un autre appareil, utilise l'export ci-dessus.</p>
     <details class="hint"><summary>Supprimer mon compte</summary><p>Supprime ton compte et les anciennes copies de tes données qui seraient encore sur le serveur. Les données de cet appareil restent ici.</p><button class="danger" id="cDel">Supprimer définitivement mon compte</button></details>`;
 }
 function texteEtatSync() {
@@ -5042,9 +5035,9 @@ function viewDevoirs(dateISO) {
         <a class="round-btn ghost" href="#/devoirs/${addDays(lundi, -7)}" aria-label="Semaine précédente">‹</a>
         <b>Semaine du ${fmtCourt(lundi)}</b>
         <a class="round-btn ghost" href="#/devoirs/${addDays(lundi, 7)}" aria-label="Semaine suivante">›</a>
+        <span class="no-print">${aide("Rangés par jour où ils sont à faire. Touche un devoir pour le modifier ou le déplacer. Tu peux aussi les saisir depuis le cahier journal.")}</span>
         <span class="grow"></span><span class="colle">${boutonImprimer("devoirs", lundi)}<button class="primary" id="proj">${picto("tv")} Afficher au tableau</button></span>
       </div>
-      <p class="hint no-print">Rangés par jour où ils sont à faire. Touche un devoir pour le modifier ou le déplacer. Tu peux aussi les saisir depuis le cahier journal.</p>
       <div class="dv-week">${dates.map((x) => { const st = statutJour(x), n = nb(x); return `<section class="sheet dv-day${x === prochain ? " prochain" : ""}">
         <div class="dv-tete"><h3><span class="pc-seul">Pour le ${fmtJourDv(x).toLowerCase()}</span><span class="tel-seul">${fmtJourDv(x)}</span></h3>${x === prochain ? `<span class="dv-badge">Prochain<span class="pc-seul"> jour de classe</span></span>` : ""}<span class="grow"></span>
           ${n ? `<span class="hint pc-seul">${nbDevoirs(n)}</span><button type="button" class="ghost small no-print" data-dvproj="${x}" title="Afficher au tableau" aria-label="Afficher au tableau les devoirs pour le ${fmtJourDv(x).toLowerCase()}">${picto("tv")}</button>` : ""}</div>
@@ -5497,10 +5490,9 @@ function viewRemplacements(partiel = false) {
   const html = `
     <div class="rp">
       <div class="sheet rp-ecoles">
-        <h2>${picto("school")} Mes écoles</h2>
+        <h2>${picto("school")} Mes écoles${aide(`Tape le nom de l'école ou sa commune et choisis-la dans la liste : l'adresse se remplit toute seule. Touche ensuite ${picto("map-pin")} pour calculer la distance (aller simple) depuis ton école de rattachement. Tu peux aussi taper l'adresse ou la distance à la main.`)}</h2>
         <label>École de rattachement <span class="adr-box"><input id="rpRatt" data-cherche="ratt" value="${esc(r.rattachement)}" placeholder="Nom de l'école ou commune" autocomplete="off"><span class="adr-sugg" hidden></span></span></label>
         <div class="adr-box"><input data-adr="ratt" value="${esc(r.rattAdr?.label ?? "")}" placeholder="Adresse de l'école de rattachement (pour calculer les distances)" autocomplete="off"><div class="adr-sugg" hidden></div></div>
-        <p class="hint">Tape le nom de l'école ou sa commune et choisis-la dans la liste : l'adresse se remplit toute seule. Touche ensuite ${picto("map-pin")} pour calculer la distance (aller simple) depuis ton école de rattachement. Tu peux aussi taper l'adresse ou la distance à la main.</p>
         <div class="rp-liste">${r.ecoles.map((e) => `
           <div class="rp-ecole" data-ecole="${e.id}">
             <button class="rp-coul" data-coul="${e.id}" style="background:${e.couleur}" aria-label="Changer la couleur"></button>
@@ -5519,9 +5511,8 @@ function viewRemplacements(partiel = false) {
         <div class="rp-nav"><button class="round-btn" id="rpPrev" aria-label="Mois précédent">‹</button><h2>${nomMois}</h2><button class="round-btn" id="rpNext" aria-label="Mois suivant">›</button>${moisRempl !== today.slice(0, 7) ? `<button class="pill" id="rpAuj">Aujourd'hui</button>` : ""}</div>
         <div class="rp-per">${periodeRempl
           ? `<p class="rp-per-msg">${periodeRempl.debut ? `Début : <b>${fmtLong(periodeRempl.debut)}</b>. Touche maintenant le <b>dernier jour</b> (change de mois avec ‹ › si besoin).` : "Touche le <b>premier jour</b> de la période."}</p><button class="pill" id="rpPerStop">Annuler</button>`
-          : `<button class="pill" id="rpPerGo">${picto("calendar")} Noter une période (plusieurs jours)</button>`}</div>
+          : `<button class="pill" id="rpPerGo">${picto("calendar")} Noter une période (plusieurs jours)</button>${aide("Touche un jour pour noter où tu remplaces. Pour plusieurs jours ou semaines d'affilée, touche « Noter une période », puis le premier et le dernier jour.")}`}</div>
         <div class="rp-grille">${["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"].map((d) => `<div class="rp-tete">${d}</div>`).join("")}${cases.join("")}</div>
-        <p class="hint">Touche un jour pour noter où tu remplaces. Pour plusieurs jours ou semaines d'affilée, touche « Noter une période », puis le premier et le dernier jour.</p>
       </div>
       <div class="sheet rp-recap">
         <h2>${picto("chart-column")} ${nomMois}</h2>
@@ -6190,6 +6181,8 @@ function route(doux = false) {
 }
 initInstallation();
 initAnimations();
+installerAides();
+introsEnAide(app, $("#viewTitle"));
 coinsColles();
 $("#navBackdrop").onclick = () => document.body.classList.remove("nav-open");
 

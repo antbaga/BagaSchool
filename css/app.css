@@ -2218,3 +2218,29 @@ p.aide-outil{font-size:13px;color:var(--muted);text-align:center;margin:6px 0 0}
 .editer-cadre{display:block;width:100%;height:calc(100dvh - var(--top) - 24px);border:0;border-radius:var(--r);background:var(--bg)}
 #fInv .grow{flex:1 1 220px}#fInv .grow input{flex:1;min-width:0}
 @media (max-width:600px){.adm-qr{width:120px}.adm-lien input{font-size:12px}}
+
+/* v0.114 : infobulles d'aide (js/aide.js). Un « ? » discret remplace les longs textes gris ; la bulle s'ouvre au toucher, au survol ou au clavier. */
+.aide{display:inline-flex;vertical-align:middle;margin-left:.1em;line-height:1}
+
+button.aide-q{position:relative;width:22px;height:22px;min-height:0;padding:0;border-radius:50%;color:var(--muted);opacity:.55;cursor:help;flex:none;transition:opacity .15s,background .15s,color .15s}
+button.aide-q::before{content:"";position:absolute;inset:-10px}
+button.aide-q .pi{width:18px;height:18px}
+button.aide-q:hover,button.aide-q:focus-visible,button.aide-q[aria-expanded="true"]{opacity:1;color:var(--primary);background:var(--primary-soft)}
+button.aide-q:active{transform:none}
+.aide template{display:none}
+.aide-bulle{position:fixed;z-index:10050;left:0;top:0;width:max-content;max-width:360px;padding:10px 13px;border-radius:var(--r-sm);background:var(--panel);color:var(--ink);border:1px solid var(--line);box-shadow:0 10px 30px #3b335524,0 2px 0 #00000008;font:500 14px/1.45 var(--font);text-align:left;animation:aide-entree .14s ease-out}
+.aide-bulle[hidden]{display:none}
+.aide-bulle::before{content:"";position:absolute;top:-6px;left:var(--fl,50%);width:10px;height:10px;margin-left:-5px;background:inherit;border-left:1px solid var(--line);border-top:1px solid var(--line);transform:rotate(45deg)}
+.aide-bulle.dessus::before{top:auto;bottom:-6px;transform:rotate(225deg)}
+.aide-bulle p{margin:0 0 6px}.aide-bulle p:last-child,.aide-bulle ol:last-child{margin-bottom:0}
+.aide-bulle ol,.aide-bulle ul{margin:4px 0 6px;padding-left:20px}.aide-bulle li{margin:2px 0}
+.aide-bulle a{color:var(--primary);font-weight:700}
+@keyframes aide-entree{from{opacity:0;transform:translateY(-3px)}}
+@media (prefers-reduced-motion:reduce){.aide-bulle{animation:none}}
+@media print{.aide,.aide-bulle{display:none!important}}
+.reg-ligne{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}.reg-ligne .hint{margin:0}
+.intro-aide{display:none}
+.intro.garder{font-size:14px;margin:4px 0 10px}
+.titre-aide{display:inline-flex;align-items:center;margin-left:-8px;flex:none}
+.appel-sum>.aide{background:none;padding:0;box-shadow:none;align-self:center}
+.aide-mot{white-space:nowrap}
