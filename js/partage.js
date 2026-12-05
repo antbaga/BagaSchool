@@ -8,6 +8,7 @@
 // - Les élèves : prénoms seulement, et seulement ceux que l'enseignant coche. Les besoins particuliers sont
 //   notés dans la collection « eleves » (sur l'appareil seulement depuis la v0.68).
 import { picto } from "./pictos.js";
+import { aide } from "./aide.js";
 
 // ---------- encodage ----------
 const b64u = (buf) => { let s = ""; for (const b of new Uint8Array(buf)) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
@@ -119,7 +120,7 @@ export function viewPartager(ctx, dateISO) {
 
       <div id="ptBesoinsBox" ${P.inclure.besoins ? "" : "hidden"}>
         <h3>Élèves à besoins particuliers</h3>
-        <p class="hint">Prénoms seulement. Repris de la fiche de chaque élève (dispositifs, aménagements) ; tu peux adapter le texte pour ce lien. Il est gardé avec la fiche de l'élève ; seuls les élèves cochés vont dans le lien.</p>
+        <p class="hint">Prénoms seulement. Seuls les élèves cochés vont dans le lien.${aide("Le texte est repris de la fiche de chaque élève (dispositifs, aménagements). Tu peux l'adapter pour ce lien : il est gardé avec la fiche de l'élève.")}</p>
         <div id="ptEleves">${rendreEleves()}</div>
       </div>
 

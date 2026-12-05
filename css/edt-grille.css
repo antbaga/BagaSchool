@@ -73,7 +73,6 @@
 .eg-copie-on .eg-b.eg-place:not(.eg-copie){opacity:1;outline:none}
 .eg-copie-on .eg-b.eg-place:not(.eg-copie)>*{opacity:1}
 
-.eg-aide{margin:8px 0 4px;display:flex;align-items:flex-start;gap:6px}
 .eg-alerte{border-left:4px solid #ef6461;background:#fff1f0;color:#8f2630}
 /* « Annuler » après un geste */
 .eg-annul{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9000;background:#3b3355;color:#fff;border-radius:14px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:10px;box-shadow:0 10px 30px #3b335555;font-weight:700;font-size:14.5px;max-width:calc(100vw - 24px);animation:eg-annul .3s var(--ressort,ease)}
