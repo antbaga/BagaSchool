@@ -202,13 +202,16 @@ const modesDe = (jeu, niv) => {
 };
 const PALETTE = ["#cfe8ff", "#ffe3a3", "#d6f2dc", "#ffd6e2", "#e4dcff", "#ffe0c7"];
 
+// « de » + article contracté : de le → du, de les → des.
+const deLe = (s) => (/^le /.test(s) ? "du " + s.slice(3) : /^les /.test(s) ? "des " + s.slice(4) : "de " + s);
+
 // Fabrique une série. Renvoie un plateau { kind, consigne, … }.
 function fabriquer(jeu, mode, niv) {
   const petit = niv === "CP";
   if (jeu === "familles" && mode === "ranger") {
     const fams = melange(FAMILLES.filter((f) => dans(niv, f.niv) && f.mots.length >= 2)).slice(0, petit ? 2 : 3);
     const n = petit ? 3 : 4;
-    const cols = fams.map((f) => ({ titre: f.tete, sous: "la famille de", aide: `Famille de « ${f.tete} » : ${f.mots.join(", ")}. Tous ces mots parlent de ${f.sens}.` }));
+    const cols = fams.map((f) => ({ titre: f.tete, sous: "la famille de", aide: `Famille de « ${f.tete} » : ${f.mots.join(", ")}. Tous ces mots parlent ${deLe(f.sens)}.` }));
     const items = fams.flatMap((f, ci) => melange(f.mots).slice(0, n).map((m) => ({ txt: m, ci })));
     return { kind: "tri", consigne: "Range chaque mot dans sa famille.", cols, items, regle: "Les mots d'une même famille ont une partie commune (le radical) et un sens proche." };
   }
@@ -310,12 +313,12 @@ function vocabulaire(el) {
         B.cols.forEach((c) => { if (c.aide) lignes.push(c.aide); });
         if (jeu === "genre") lignes.push(B.items.filter((it) => it.note).map((it) => it.note).join(" · "));
       } else fautes.forEach((it) => lignes.push(jeu === "genre" ? `On dit « ${it.note} ».` : `« ${it.txt} » va dans la colonne « ${B.cols[it.ci].titre} »${it.note ? ` (${it.txt} → ${it.note})` : ""}.`));
-      if (B.regle) lignes.push("" + picto("lightbulb") + " " + B.regle);
+      if (B.regle) lignes.push({ ico: "lightbulb", t: B.regle });
     } else {
       B.lignes.forEach((l, li) => { const ok = place[li] != null && B.banque[place[li]].txt === l.rep; if (sol || !ok || toutJuste()) lignes.push(l.note); });
-      if (B.affixes) lignes.push("" + picto("lightbulb") + " Le préfixe se place avant le radical, le suffixe après.");
+      if (B.affixes) lignes.push({ ico: "lightbulb", t: "Le préfixe se place avant le radical, le suffixe après." });
     }
-    return lignes.length ? `<div class="vo-aide">${lignes.map((t) => `<p>${esc(t)}</p>`).join("")}</div>` : "";
+    return lignes.length ? `<div class="vo-aide">${lignes.map((t) => `<p>${t.ico ? `${picto(t.ico)} ${esc(t.t)}` : esc(t)}</p>`).join("")}</div>` : "";
   };
   const plateauIntrus = () => {
     if (B.fini) return `<div class="vo-fin"><div class="vo-score-big">${picto("star")} ${B.score} / ${B.qs.length}</div>
@@ -340,7 +343,7 @@ function vocabulaire(el) {
       corps = (B.kind === "tri" ? plateauTri() : plateauCases())
         + (verif && !sol ? `<div class="banner ${juste ? "ok" : "ko"}" ${juste ? "data-fete" : ""}>${juste ? "Bravo, tout est juste ! " + picto("party-popper") + "" : `${nbJustes()} / ${total()} : regarde les étiquettes en rouge.`}</div>` : "")
         + correction();
-      boutons = `<button class="pill" id="verif">${picto("circle-check")} Vérifier</button><button class="pill" id="sol">${picto("eye")} Solution</button><button class="pill" id="raz">${picto("rotate-ccw")} Recommencer</button><button class="pill" id="nouv">${picto("shuffle")} Nouvelle série</button>`;
+      boutons = `<span class="colle"><button class="pill" id="verif">${picto("circle-check")} Vérifier</button><button class="pill" id="sol">${picto("eye")} Solution</button></span><span class="colle"><button class="pill" id="raz">${picto("rotate-ccw")} Recommencer</button><button class="pill" id="nouv">${picto("shuffle")} Nouvelle série</button></span>`;
     }
     el.innerHTML = `
       <div class="tool-top wrap">${segNiveau(niv)}${reussies ? `<span class="score vo-reussies">${picto("star")} <b>${reussies}</b> série${reussies > 1 ? "s" : ""} réussie${reussies > 1 ? "s" : ""}</span>` : ""}</div>
