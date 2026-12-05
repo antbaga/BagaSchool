@@ -9,7 +9,8 @@ const ICO_GEN = { droite: "droite", "mots-meles": "motsmeles", "calcul-pose": "p
   numeration: "numeration", fractions: "fractions", mesures: "tableau-conversion", papier: "cahier", "liste-classe": "appel", "jai-qui-a": "calcul", "carte-muette": "regions",
   // v0.124 : jeux à imprimer, logo de l'outil le plus proche en attendant des logos propres.
   labyrinthe: "geo-legende", sudoku: "tableau-nombres", dominos: "des", loto: "tables", "anglais-bingo": "flashcards", "mots-croises": "motsmeles",
-  "anglais-exos": "anglais", "anglais-lexique": "vocabulaire", frise: "hist-grande-frise", "histoire-exos": "hist-ordre", "pays-capitales": "monde-pays" };
+  "anglais-exos": "anglais", "anglais-lexique": "vocabulaire", frise: "hist-grande-frise", "histoire-exos": "hist-ordre", "pays-capitales": "monde-pays",
+  "mot-parents": "evt-parents", diplomes: "fete", calendrier: "calendrier", "etiquettes-cahiers": "cahier" };
 const GEN_LOGOS = new Set(["prenom", "etiquettes-mots", "alphabet", "imagier", "compter", "nombres-cartes", "motifs", "trier", "puzzle"]);
 export function appliquerIcones(outils, generateurs) {
   for (const o of outils) o.icone = ico(o.id);

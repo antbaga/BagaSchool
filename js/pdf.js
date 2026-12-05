@@ -17,12 +17,14 @@ function chargerHtmlToImage() {
 
 // Polices de l'app (css/polices.css, fichiers dans fonts/) : html-to-image ne sait pas les retrouver seul.
 // On garde Andika et Nunito (celles des fiches) et on intègre leurs fichiers en data: URL.
-let policesCSS = null;
-async function polices() {
-  return (policesCSS ??= (async () => {
+// cursive : ajoute aussi Marelle et Marelle Baton (600 Ko), seulement si une page les utilise.
+const policesCSS = {};
+async function polices(cursive = false) {
+  return (policesCSS[cursive] ??= (async () => {
     const url = new URL("../css/polices.css", import.meta.url);
     const css = await (await fetch(url)).text();
     const blocs = css.split(/(?=\/\* [a-z-]+-\d+-normal \*\/)/).filter((b) => /^\/\* (andika|nunito)-latin/.test(b));
+    if (cursive) blocs.push(...(css.match(/@font-face\s*{[^}]*font-family:\s*'Marelle( Baton)?'[^}]*}/g) ?? []));
     const enData = async (u) => {
       const b = await (await fetch(u)).blob();
       return new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); });
@@ -33,7 +35,7 @@ async function polices() {
       out.push(m ? b.replace(m[1], await enData(new URL(m[1], url))) : b);
     }
     return out.join("\n");
-  })().catch(() => { policesCSS = null; return null; }));
+  })().catch(() => { delete policesCSS[cursive]; return null; }));
 }
 
 const enc = new TextEncoder();
@@ -72,7 +74,8 @@ function figerSvg(racine) {
 }
 export async function pagesEnPDF(pages, nomFichier, progres = () => {}) {
   const lib = await chargerHtmlToImage();
-  const fontEmbedCSS = await polices(); // null : polices inaccessibles, police de secours
+  const cursive = [...pages].some((p) => [...p.querySelectorAll("*")].some((e) => /Marelle/.test(getComputedStyle(e).fontFamily)));
+  const fontEmbedCSS = await polices(cursive); // null : polices inaccessibles, police de secours
   const images = [];
   for (const [i, el] of [...pages].entries()) {
     progres(i, pages.length);
