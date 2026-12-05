@@ -61,7 +61,7 @@ import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewEditer } from "./editer.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.118";
+export const VERSION = "0.119";
 
 // ---------- état ----------
 let state = {};
@@ -262,8 +262,7 @@ const casesNiveaux = (coches, cls = "edt-niv") => `<div class="niv-groupe"><span
 function nouvelEdt() {
   const nivs = niveauxClasse(), mat = nivs.find((n) => NIVEAUX_MAT.includes(n));
   const jours = state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"];
-  openModal(`<h2>Nouvel emploi du temps</h2>
-    <p class="hint">Un emploi du temps par classe, par école ou par remplacement. Celui que tu choisis « en cours » remplit ta journée et le cahier journal.</p>
+  openModal(`<h2>Nouvel emploi du temps${aide(`Un emploi du temps par classe, par école ou par remplacement. Celui que tu choisis « en cours » remplit ta journée et le cahier journal.`)}</h2>
     <form id="f">
       <label>Nom<input name="nom" required placeholder="ex. GS école Jean Jaurès, Remplacement CP du lundi"></label>
       <div class="field"><span class="field-label">Niveaux</span>${casesNiveaux(nivs)}</div>
@@ -290,8 +289,7 @@ function reglerEdt(e) {
   openModal(`<h2>${picto("settings")} Emploi du temps</h2>
     <form id="f">
       <label>Nom<input name="nom" value="${esc(e.nom)}" required></label>
-      <div class="field"><span class="field-label">Niveaux</span>${casesNiveaux(niveauxEdt(e))}
-        <p class="hint">Les niveaux choisissent ce qui est proposé : moments de maternelle et ATSEM, ou horaires officiels de l'élémentaire.</p></div>
+      <div class="field"><span class="field-label">Niveaux${aide("Les niveaux choisissent ce qui est proposé : moments de maternelle et ATSEM, ou horaires officiels de l'élémentaire.")}</span>${casesNiveaux(niveauxEdt(e))}</div>
       <div class="field"><span class="field-label">Journée de classe</span><div class="row"><label>De<input type="time" name="hD" value="${esc(horairesEdt(e).debut)}" step="300" required></label><label>À<input type="time" name="hF" value="${esc(horairesEdt(e).fin)}" step="300" required></label></div>
         <p class="hint">Un créneau qui en sort est signalé en rouge pointillé.</p></div>
       <div class="actions">${plusieurs ? `<button type="button" class="danger" id="del">Supprimer</button>` : ""}<button type="button" data-close class="ghost">Annuler</button><button class="primary">Enregistrer</button></div>
@@ -478,8 +476,7 @@ function assistantEdt(p = parametresAssistant()) {
     </div>`;
   };
   const heure = (name, v) => `<input type="time" name="${name}" value="${esc(v ?? "")}" step="300">`;
-  openModal(`<h2>${picto("sparkles")} Générer un emploi du temps</h2>
-    <p class="hint">Indique tes matières et le temps de chacune par semaine : l'app te propose un emploi du temps, que tu peux affiner, puis modifier comme d'habitude.</p>
+  openModal(`<h2>${picto("sparkles")} Générer un emploi du temps${aide(`Indique tes matières et le temps de chacune par semaine : l'app te propose un emploi du temps, que tu peux affiner, puis modifier comme d'habitude.`)}</h2>
     <form id="f" class="ae">
       <section class="ae-bloc"><h3>Ta semaine</h3>
         <div class="days-pick ae-jours">${JOURS.map((d) => `<label><input type="checkbox" value="${d}" ${p.jours.includes(d) ? "checked" : ""}> ${d.slice(0, 3)}</label>`).join("")}</div>
@@ -852,8 +849,7 @@ function reperesMatHTML(days) {
     return `<tr><th>${esc(r.titre)} <span class="hint">${r.quand === "jour" ? "chaque jour" : "chaque semaine"} · p. ${r.page}</span>${r.cite ? `<span class="rep-cite">« ${esc(r.cite)} »</span>` : ""}</th>${cellules}</tr>`;
   }).join("");
   return `<section class="sheet vol reperes-mat">
-    <div class="label-row"><h3>Repères du programme de maternelle</h3></div>
-    <p class="hint">En maternelle, pas d'horaire par domaine : seule l'activité physique a une durée fixée. Voici ce que le programme demande, retrouvé d'après les noms et précisions de tes créneaux${nivs.length > 1 ? ` (${nivs.join(", ")})` : ""}. Pour l'activité physique, c'est la durée du créneau, habillage compris.</p>
+    <div class="label-row"><h3>Repères du programme de maternelle${aide(`En maternelle, pas d'horaire par domaine : seule l'activité physique a une durée fixée. Voici ce que le programme demande, retrouvé d'après les noms et précisions de tes créneaux${nivs.length > 1 ? ` (${nivs.join(", ")})` : ""}. Pour l'activité physique, c'est la durée du créneau, habillage compris.`)}</h3></div>
     <div class="rep-scroll"><table class="vol-table rep-table"><thead><tr><th></th>${days.map((d) => `<th>${d.slice(0, 3)}</th>`).join("")}</tr></thead><tbody>${lignes}</tbody></table></div>
     <p class="hint">À garder en tête aussi : ${AUTRES_REPERES_MAT.map(([t, , p]) => `${esc(t.charAt(0).toLowerCase() + t.slice(1))} (p. ${p})`).join(" ; ")}.
       Source : <a href="${SOURCE_MATERNELLE.url}" target="_blank" rel="noopener">${esc(SOURCE_MATERNELLE.label)}</a>, ${esc(SOURCE_MATERNELLE.ref)}.</p>
@@ -1257,8 +1253,7 @@ let impAnnul = null; // { avant: JSON des programmations, n } : pour « Annuler 
 async function importerProgression() {
   const disc = disciplinesPour();
   const nums = (await numLister().catch(() => [])).slice(0, 6);
-  openModal(`<h2>Importer une progression</h2>
-    <p class="hint">Ta programmation ou ta progression déjà faite devient des objectifs rangés par domaine, par période et par semaine. Tout est lu sur cet appareil, rien n'est envoyé.</p>
+  openModal(`<h2>Importer une progression${aide(`Ta programmation ou ta progression déjà faite devient des objectifs rangés par domaine, par période et par semaine. Tout est lu sur cet appareil, rien n'est envoyé.`)}</h2>
     <div class="pi-colle" contenteditable="true" id="piZone" data-vide="Colle ici ton tableau (copié depuis Word, Google Docs ou un tableur) ou ton texte"></div>
     <div class="pi-sources colle">
       <label class="btn ghost small">${picto("file-text")} Ouvrir un fichier<input type="file" id="piFich" accept=".docx,.odt,.pdf,.txt,.html,.htm,.csv,.tsv" hidden></label>
@@ -1333,8 +1328,7 @@ function verifierImport(items) {
   const draw = (m) => {
     const n = groupes.reduce((s, g) => s + g.items.filter((x) => x.ok && x.texte.trim()).length, 0);
     const sansDom = groupes.some((g) => g.items.some((x) => x.ok && !x.domaine));
-    m.innerHTML = `<h2>Vérifier avant d'ajouter</h2>
-      <p class="hint">Chaque ligne devient un objectif. Corrige le domaine, la compétence ou le texte si besoin, décoche ce qui n'en est pas un.</p>
+    m.innerHTML = `<h2>Vérifier avant d'ajouter${aide(`Chaque ligne devient un objectif. Corrige le domaine, la compétence ou le texte si besoin, décoche ce qui n'en est pas un.`)}</h2>
       <label>Niveau(x) <span class="hint">· année ${esc(annee)}</span><input id="piNiv" value="${esc(verifierImport.niv ?? nivDef)}" placeholder="ex. MS"></label>
       ${groupes.map((g, gi) => `<section class="pi-g">
         <div class="pi-gh"><b>${esc(g.cle || "Sans date")}</b><select data-gsem="${gi}" aria-label="Semaine">${optsSem(g.sem)}</select></div>
@@ -1460,7 +1454,7 @@ function viewProg(id, sub) {
   const cal = calendrierPour(p.annee);
   const placees = (seqs) => seqs.flatMap((s) => s.seances).filter((se) => Number.isInteger(se.semaine)).length;
   app.innerHTML = `${progHead(p)}${progTabs(p, "annee")}
-    <p class="hint no-print">Note ici les compétences de chaque période et leurs objectifs. Puis, dans l'onglet Progression, répartis les objectifs semaine par semaine.</p>
+    <p class="intro no-print">Note ici les compétences de chaque période et leurs objectifs. Puis, dans l'onglet Progression, répartis les objectifs semaine par semaine.</p>
     <div class="periods">${p.periodes.map((seqs, i) => `
       <section class="period"><h3>${PERIODES[i]}${cal?.periodes[i] ? `<span class="period-dates">${fmtCourt(cal.periodes[i].debut)} → ${fmtCourt(cal.periodes[i].fin)} · ${semainesPeriode(p.annee, i).liste.length} sem.</span>` : ""}</h3>
         ${seqs.map((s) => `<button class="seq" data-seq="${i}:${s.id}"><strong>${esc(s.titre)}</strong>
@@ -2646,8 +2640,7 @@ function viewClasse() {
 // Nouvelle classe (c = null) ou renommage.
 function nommerClasse(c) {
   openModal(`<form id="fc"><h2>${c ? "Renommer la classe" : "Nouvelle classe"}</h2>
-    <label>Nom de la classe<input name="nom" required maxlength="40" placeholder="Par exemple CM1 A, 5e B" value="${esc(c?.nom ?? "")}"></label>
-    ${c ? "" : `<p class="hint">Chaque classe a sa liste d'élèves. L'appel, les résultats, le comportement, le tirage au sort et les étiquettes suivent la classe choisie en haut de l'écran.</p>`}
+    <label>Nom de la classe${c ? "" : aide("Chaque classe a sa liste d'élèves. L'appel, les résultats, le comportement, le tirage au sort et les étiquettes suivent la classe choisie en haut de l'écran.")}<input name="nom" required maxlength="40" placeholder="Par exemple CM1 A, 5e B" value="${esc(c?.nom ?? "")}"></label>
     <div class="actions"><span class="grow"></span><button type="button" class="ghost" data-close>Annuler</button><button class="primary">${c ? "Enregistrer" : "Créer"}</button></div></form>`, (m) => {
     $("#fc", m).onsubmit = (e) => {
       e.preventDefault();
@@ -3335,9 +3328,8 @@ function viewCalendrier() {
           <div class="pcal-dates">${fmtCourt(p.debut)} → ${fmtCourt(p.fin)}</div>
           <div class="pcal-w">${p.semaines} semaines</div>
         </div>${c.vac[i] ? `<div class="vcal">${picto("palmtree")} ${NOMS_VAC[c.vac[i].nom] ?? c.vac[i].nom}<span>${fmtCourt(c.vac[i].debut)} → reprise ${fmtCourt(c.vac[i].reprise)}</span></div>` : `<div class="vcal">${picto("sun")} Été<span>à partir du ${fmtCourt(c.ete)}</span></div>`}`).join("")}</div>
-      <div class="sheet" style="margin-top:16px"><h3>Jours sans classe</h3>
-        <ul class="feries">${[...c.feries.filter((f) => f.date >= c.rentree && f.date < c.ete && ![0, 6].includes(new Date(f.date + "T12:00").getDay()) && !c.vac.some((v) => f.date >= v.debut && f.date < v.reprise)), ...c.pontsOfficiels].sort((a, b) => a.date.localeCompare(b.date)).map((f) => `<li><b>${capit(fmtLong(f.date))}</b> · ${esc(f.nom)}</li>`).join("")}</ul>
-        <p class="hint">Source : calendrier scolaire officiel (arrêté du 22 octobre 2025), service-public.gouv.fr. Les périodes sont calculées par l'application.</p></div>`;
+      <div class="sheet" style="margin-top:16px"><h3>Jours sans classe${aide(`Source : calendrier scolaire officiel (arrêté du 22 octobre 2025), service-public.gouv.fr. Les périodes sont calculées par l'application.`)}</h3>
+        <ul class="feries">${[...c.feries.filter((f) => f.date >= c.rentree && f.date < c.ete && ![0, 6].includes(new Date(f.date + "T12:00").getDay()) && !c.vac.some((v) => f.date >= v.debut && f.date < v.reprise)), ...c.pontsOfficiels].sort((a, b) => a.date.localeCompare(b.date)).map((f) => `<li><b>${capit(fmtLong(f.date))}</b> · ${esc(f.nom)}</li>`).join("")}</ul></div>`;
   }
   app.onclick = (e) => {
     const z = e.target.closest("[data-zone]"); if (z) { state.reglages.zone = z.dataset.zone; save("reglages"); viewCalendrier(); }
@@ -3374,10 +3366,9 @@ function dupliquerJournal(date) {
   let mode = "jour";
   const sources = () => (mode === "jour" ? [date] : [0, 1, 2, 3, 4, 5].map((i) => addDays(lundiDe(date), i))).filter((d) => jourRempli(state.journal[d]));
   openModal(`
-    <h2>Dupliquer le cahier journal</h2>
+    <h2>Dupliquer le cahier journal${aide(`Copie les horaires, les fiches, les objectifs, compétences et différenciation, et les remarques. Les cases « Fait » sont décochées. Les devoirs ne sont pas copiés.`)}</h2>
     <div class="seg" id="qui"><button type="button" data-q="jour" class="on">Ce jour</button><button type="button" data-q="semaine">Toute la semaine</button></div>
     <label><span id="lbl">Vers le</span><input type="date" id="cible" value="${addDays(date, 7)}"></label>
-    <p class="hint">Copie les horaires, les fiches, les objectifs, compétences et différenciation, et les remarques. Les cases « Fait » sont décochées. Les devoirs ne sont pas copiés.</p>
     <p class="err" id="warn"></p>
     <div class="actions"><button type="button" data-close class="ghost">Annuler</button><button type="button" class="primary" id="go">Dupliquer</button></div>`, (m) => {
     const cible = $("#cible", m), warn = $("#warn", m), go = $("#go", m);
@@ -3836,8 +3827,7 @@ function remplirMaSemaine(date, apres) {
       <p class="hint ae-astuce">${picto("lock")} ${nbV ? `${nbV} séance${nbV > 1 ? "s" : ""} verrouillée${nbV > 1 ? "s" : ""} : « Régénérer » ne ${nbV > 1 ? "les" : "la"} déplace pas. <button type="button" class="link" id="rsDeverr">Tout déverrouiller</button>` : "Une séance est bien placée ? Touche-la pour la verrouiller, puis « Régénérer » refait le reste. La croix laisse un cours vide."}</p>`;
   };
   neuf();
-  openModal(`<h2>${picto("sparkles")} Remplir ma semaine</h2>
-    <p class="hint">Les séances prévues dans tes progressions sont placées dans l'ordre sur les cours de la même matière, avec leur fiche. Ce qui est déjà écrit dans le cahier journal n'est pas touché.</p>
+  openModal(`<h2>${picto("sparkles")} Remplir ma semaine${aide(`Les séances prévues dans tes progressions sont placées dans l'ordre sur les cours de la même matière, avec leur fiche. Ce qui est déjà écrit dans le cahier journal n'est pas touché.`)}</h2>
     <div class="rs-nav"><span class="colle"><button type="button" class="ghost" id="rsPrev" aria-label="Semaine précédente">${picto("chevron-left")}</button><span class="rs-sem" id="rsSem"></span><button type="button" class="ghost" id="rsNext" aria-label="Semaine suivante">${picto("chevron-right")}</button></span></div>
     <div class="ae-vue"><div id="rsGrille"></div><aside class="ae-cote" id="rsCote"></aside></div>
     <div class="actions"><button type="button" data-close class="ghost">Annuler</button>
@@ -4330,7 +4320,7 @@ const depuisModele = (m) => newFiche({ ...structuredClone(m), id: uid(), date: "
 function choisirModele() {
   idsModeles();
   const perso = state.modeles;
-  openModal(`<h2>Nouvelle fiche</h2>
+  openModal(`<h2>Nouvelle fiche${aide(`Dans une fiche, « Enregistrer comme modèle » l'ajoute ici. L'onglet ${picto("star")} Modèles permet de les modifier.`)}</h2>
     <div class="model-list">
       ${aMaternelle() ? `<button class="model model-at" data-m="ateliers"><b>${picto("layout-grid")} Ateliers de la semaine</b><span class="hint">Maternelle : ateliers dirigés et en autonomie, groupes et rotation, à imprimer</span></button>` : ""}
       <button class="model" data-m="vide"><b>${picto("file-text")} Fiche vierge</b></button>
@@ -4338,7 +4328,6 @@ function choisirModele() {
       ${perso.map((m) => `<button class="model" data-perso="${m.id}"><b>${picto("star")} ${esc(m.titre)}</b><span class="hint">Mon modèle${m.discipline ? " · " + esc(m.discipline) : ""}</span></button>`).join("")}
       ${MODELES_BASE.map((m, i) => `<button class="model" data-base="${i}"><b>${esc(m.nom)}</b><span class="hint">${m.phases.map((p) => esc(phaseNom(p))).join(" → ")}</span></button>`).join("")}
     </div>
-    <p class="hint">Astuce : dans une fiche, « Enregistrer comme modèle » l'ajoute ici. L'onglet ${picto("star")} Modèles permet de les modifier.</p>
     <div class="actions"><button data-close class="ghost">Annuler</button></div>`, (m) => {
     m.onclick = (e) => {
       const t = e.target.closest("button"); if (!t) return;
@@ -4353,8 +4342,7 @@ function choisirModele() {
   });
 }
 function reprendreFiche() {
-  openModal(`<h2>${picto("recycle")} Reprendre une fiche</h2>
-    <p class="hint">Une copie est créée pour cette année, sans la date ni le bilan. L'originale ne change pas.</p>
+  openModal(`<h2>${picto("recycle")} Reprendre une fiche${aide(`Une copie est créée pour cette année, sans la date ni le bilan. L'originale ne change pas.`)}</h2>
     <input type="search" id="rq" placeholder="Rechercher : titre, matière, séquence…">
     <div class="model-list" id="rl"></div>
     <div class="actions"><button data-close class="ghost">Annuler</button></div>`, (m) => {
@@ -4373,10 +4361,9 @@ function enregistrerModele(f) {
 }
 function dupliquerProgrammation(p) {
   const y = +String(p.annee).slice(0, 4);
-  openModal(`<h2>Dupliquer la programmation</h2><form id="f">
+  openModal(`<h2>Dupliquer la programmation${aide(`Les compétences, leurs objectifs et les liens au programme sont copiés. Les liens vers les fiches et la répartition en semaines ne le sont pas.`)}</h2><form id="f">
     <label>Année scolaire<input name="annee" value="${isNaN(y) ? anneeScolaire() : `${y + 1}-${y + 2}`}" required></label>
     <label>Niveau(x)<input name="niveau" value="${esc(p.niveau)}" required></label>
-    <p class="hint">Les compétences, leurs objectifs et les liens au programme sont copiés. Les liens vers les fiches et la répartition en semaines ne le sont pas.</p>
     <div class="actions"><button type="button" data-close class="ghost">Annuler</button><button class="primary">Dupliquer</button></div></form>`, (m) => {
     $("#f", m).onsubmit = (e) => {
       e.preventDefault(); const d = formData(e.target);
@@ -4487,8 +4474,7 @@ function ouvrirSauvegardeProtegee(j) {
 // ---------- RÉFÉRENTIEL PERSONNEL ----------
 function compPerso() { return (state.reglages.compPerso ??= []); }
 function importerCompetences(apres = null) {
-  openModal(`<h2>Ajouter des compétences</h2>
-    <p class="hint">Copie un passage du programme officiel (PDF du Bulletin officiel ou Éduscol), colle-le ici : chaque ligne devient une compétence que tu pourras insérer dans tes fiches et évaluations.</p>
+  openModal(`<h2>Ajouter des compétences${aide(`Copie un passage du programme officiel (PDF du Bulletin officiel ou Éduscol), colle-le ici : chaque ligne devient une compétence que tu pourras insérer dans tes fiches et évaluations.`)}</h2>
     <form id="f">
       ${aMaternelle() ? `<p class="hint">Maternelle : le programme 2026 est sur Eduscol, <a href="${SOURCE_MATERNELLE.url}" target="_blank" rel="noopener">ouvrir le PDF</a>. Ses objectifs d'apprentissage sont déjà dans l'app (avant 4 ans en PS, à partir de 4 ans en MS, à partir de 5 ans en GS) ; ajoute ici ce qui te manque.</p>` : ""}
       <div class="grid4"><label>Niveau<select name="niveau">${opts(NIVEAUX, aMaternelle() && !aElementaire() ? niveauxMat()[0] : "", null)}</select></label>
@@ -4686,7 +4672,7 @@ async function viewConnexion(emailPre) {
       <p class="err" id="err"></p>
       <button class="primary big">Se connecter</button>
     </form>
-    <p class="hint">Tes données restent sur cet appareil : le compte sert à la télécommande et ne copie rien sur le serveur.</p>
+    <p class="hint">Tes données restent sur cet appareil.${aide("Le compte sert à la télécommande et ne copie rien sur le serveur.")}</p>
     <p>Pas encore de compte ? <a href="#/inscription">J'ai un code d'invitation</a></p>
     <p>Déjà connectée sur ton ${autreAppareil()} ? <a href="#/lier">${picto("camera")} Relier cet appareil avec un QR code</a></p>
     <p class="hint">Mot de passe oublié ? <button class="link" id="mdpOubli">Recevoir un lien par e-mail</button>, ou demande un lien de connexion à la personne qui t'a invitée.</p>
@@ -4914,13 +4900,12 @@ async function viewAdmin() {
   app.innerHTML = `<div class="admin">
     ${cpt.complet ? "" : `<div class="sheet adm-maj"><p>${picto("triangle-alert")} <b>Une étape côté serveur</b> pour activer les liens de connexion, la déconnexion, la désactivation et la suppression de comptes : copie le script, colle-le dans l'éditeur SQL de Supabase, puis appuie sur Run. Il ajoute seulement des fonctions, il ne touche à aucune donnée.</p>
       <span class="colle"><button class="primary" id="admScript">${picto("copy")} Copier le script</button><a class="btn ghost" href="${LIEN_SQL}" target="_blank" rel="noopener">Ouvrir l'éditeur SQL</a><button class="ghost" id="admRech">${picto("refresh-cw")} Recharger</button></span></div>`}
-    <div class="sheet"><h2>${picto("users")} Comptes (${comptes.length})</h2>
-      <p class="hint">Touche un compte pour l'aider à se connecter sur un autre appareil, le déconnecter, le désactiver ou le supprimer. Tu ne vois que l'e-mail et les dates : les données de classe restent sur les appareils de chacune.</p>
+    <div class="sheet"><h2>${picto("users")} Comptes (${comptes.length})${aide(`Touche un compte pour l'aider à se connecter sur un autre appareil, le déconnecter, le désactiver ou le supprimer. Tu ne vois que l'e-mail et les dates : les données de classe restent sur les appareils de chacune.`)}</h2>
       <div class="adm-liste">${comptes.map((p) => `<button class="adm-c${p.desactive ? " off" : ""}" data-compte="${p.user_id}">
         <span class="adm-c-t"><b>${esc(p.email)}</b>${etatCompte(p)}</span>
         <small>${p.note ? esc(p.note) + " · " : ""}inscrite le ${jour(p.cree_le)} · vue ${p.vu_le ? "le " + jour(p.vu_le) : "jamais"}${p.version_app ? " · v" + esc(p.version_app) : ""}${cpt.complet ? ` · ${p.sessions} appareil${p.sessions > 1 ? "s" : ""} connecté${p.sessions > 1 ? "s" : ""}` : ""}</small>
         ${picto("chevron-right")}</button>`).join("")}</div></div>
-    <div class="sheet"><h2>${picto("mail")} Invitations</h2>
+    <div class="sheet"><h2>${picto("mail")} Invitations${aide(`Le lien d'invitation sert une seule fois, à créer le compte. Pour connecter ensuite un autre appareil, ouvre le compte ci-dessus et crée un lien de connexion.`)}</h2>
       <form id="fInv" class="row wrap">
         <label class="inline">Nombre <input name="n" type="number" min="1" max="100" value="1" style="width:70px"></label>
         <label class="inline grow">Note <input name="note" placeholder="ex. prénom, ou collègues de l'école"></label>
@@ -4928,7 +4913,6 @@ async function viewAdmin() {
         <label class="inline">Valable <select name="j"><option value="">sans limite</option><option value="7">7 jours</option><option value="30" selected>30 jours</option><option value="90">90 jours</option></select></label>
         <button class="primary">${picto("plus")} Créer</button>
       </form>
-      <p class="hint">Le lien d'invitation sert une seule fois, à créer le compte. Pour connecter ensuite un autre appareil, ouvre le compte ci-dessus et crée un lien de connexion.</p>
       ${dispo.length ? tableInv(dispo) : `<p class="hint">Aucun code disponible.</p>`}
       ${autres.length ? `<details class="adm-plus"><summary>Codes utilisés, expirés ou révoqués (${autres.length})</summary>${tableInv(autres)}</details>` : ""}</div>
     <div class="sheet"><h2>${picto("message-circle")} Avis (${avis.filter((a) => !a.traite).length} à lire)</h2>
@@ -4969,8 +4953,7 @@ function gererCompte(p, { complet, moi }) {
       <dt>Dernière visite</dt><dd>${date(p.vu_le)}${p.version_app ? ` · version ${esc(p.version_app)}` : ""}</dd>
       ${complet ? `<dt>Connexion</dt><dd>${p.desactive ? "compte désactivé" : `${p.sessions} appareil${p.sessions > 1 ? "s" : ""} connecté${p.sessions > 1 ? "s" : ""}`} · dernière connexion ${date(p.connexion_le)}</dd>` : ""}
     </dl>
-    <h3>${picto("monitor-smartphone")} Connecter un appareil</h3>
-    <p class="hint">Un lien qui connecte un appareil à ce compte sans mot de passe. Il ne marche qu'une fois, pendant 24 heures : un lien par appareil. Le mot de passe ne change pas.</p>
+    <h3>${picto("monitor-smartphone")} Connecter un appareil${aide(`Un lien qui connecte un appareil à ce compte sans mot de passe. Il ne marche qu'une fois, pendant 24 heures : un lien par appareil. Le mot de passe ne change pas.`)}</h3>
     <div id="admLien"><button class="primary" id="admLienGo"${inactif}${p.desactive ? " disabled" : ""}>${picto("link")} Créer un lien de connexion</button></div>
     <h3>${picto("key-round")} Compte</h3>
     <div class="row wrap">
@@ -4989,7 +4972,7 @@ function gererCompte(p, { complet, moi }) {
         lienBox.innerHTML = `<div class="adm-lien"><div class="qr adm-qr">${(() => { const q = qrcode(0, "M"); q.addData(lien); q.make(); return q.createSvgTag({ cellSize: 5, margin: 2, scalable: true }); })()}</div>
           <div><input readonly value="${esc(lien)}" aria-label="Lien de connexion">
           <span class="colle"><button class="primary" id="admLienCp">${picto("copy")} Copier le lien</button><button class="ghost" id="admLienMsg">${picto("share")} ${navigator.share ? "Partager" : "Copier le message"}</button><button class="ghost" id="admLienGo">${picto("refresh-cw")} Nouveau lien</button></span>
-          <p class="hint">Si elle est à côté de toi : elle scanne le QR code avec l'appareil photo. Sur iPhone avec l'app installée, qu'elle ouvre plutôt l'app, puis Moi › Lier un appareil › Scanner.</p></div></div>`;
+          <p class="hint">À côté de toi : elle scanne le QR code avec l'appareil photo.${aide("Sur iPhone avec l'app installée, qu'elle ouvre plutôt l'app, puis Moi › Lier un appareil › Scanner.")}</p></div></div>`;
         $("#admLienCp", m).onclick = (e) => copier(e.currentTarget, lien, "Copie ce lien :");
         $("#admLienMsg", m).onclick = (e) => navigator.share ? navigator.share({ title: "Connexion BagaSchool", text: texte }).catch(() => {}) : copier(e.currentTarget, texte, "Copie ce message :");
         $("#admLienGo", m).onclick = creerLien;
@@ -5385,7 +5368,7 @@ function viewApc(id) {
         <input name="competence" value="${esc(a.competence)}" placeholder="Ou écris-la toi-même">
         <div class="label-row"><span>Supports utilisés</span>
           <span class="no-print"><label class="btn ghost small">＋ Fichier ou image<input type="file" id="apcFile" multiple hidden></label><button type="button" class="ghost small" id="addRes">Depuis Mes documents</button><button type="button" class="ghost small" id="addLien">＋ Lien</button></span></div>
-        ${a.supports.length ? `<ul class="apc-sups">${a.supports.map(support).join("")}</ul>` : `<p class="hint no-print">Tu peux aussi glisser des fichiers ou des images sur cette page. Ils sont rangés dans Mes documents (dossier APC), sur cet appareil.</p>`}
+        ${a.supports.length ? `<ul class="apc-sups">${a.supports.map(support).join("")}</ul>` : `<p class="hint no-print">Aucun support.${aide("Tu peux aussi glisser des fichiers ou des images sur cette page. Ils sont rangés dans Mes documents (dossier APC), sur cet appareil.")}</p>`}
         <label>Comment ça s'est passé (facultatif)<textarea name="bilan" rows="3">${esc(a.bilan)}</textarea></label>
       </div>`;
   };
@@ -5548,7 +5531,7 @@ function carteDomaines(disc) {
     <div class="suivi-wrap"><table class="heatmap"><thead><tr><th>Élève</th>${cols.map((k) => `<th>${esc(k)}</th>`).join("")}${cols.length > 1 ? "<th>Ensemble</th>" : ""}</tr></thead>
     <tbody>${rows.map(({ el, cs, tot }) => `<tr><th><a href="#/classe/${el.id}">${esc(el.prenom)}</a></th>${cs.map((c) => cell(c, `#/classe/${el.id}`)).join("")}${cols.length > 1 ? cell(tot) : ""}</tr>`).join("")}</tbody>
     <tfoot><tr><th>Classe</th>${clCols.map((c) => cell(c)).join("")}${cols.length > 1 ? cell(somme4(clCols)) : ""}</tr></tfoot></table></div>
-    <p class="hint">Pourcentage de compétences atteintes ou dépassées (dernier résultat), du rouge au vert. Touche un prénom pour voir ses graphiques.</p>`;
+    <p class="hint">Compétences atteintes ou dépassées, du rouge au vert.${aide("Pourcentage de compétences atteintes ou dépassées, d'après le dernier résultat de chaque compétence. Touche un prénom pour voir ses graphiques.")}</p>`;
 }
 const disciplinesSuivi = () => [...new Set(state.evaluations.filter((e) => e.items.length).map((e) => e.discipline || "Autre"))];
 // Impression des résultats de la classe : carte par domaine, détail par compétence, intitulés.
@@ -6163,8 +6146,7 @@ const collegeSeul = () => !niveauxClasse().length && niveauxEspagnol().length > 
 function champsProfil() {
   const r = state.reglages, jours = r.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"], niv = r.niveaux ?? [], es = niveauxEspagnol();
   const cases = (liste, coches) => liste.map((n) => `<label><input type="checkbox" value="${n}" ${coches.includes(n) ? "checked" : ""}> ${n}</label>`).join("");
-  return `<h4>Mes niveaux</h4>
-    <p class="hint niv-aide">Coche tout ce que tu enseignes : l'app n'affiche que ce qui te concerne. Tu peux changer quand tu veux.</p>
+  return `<h4>Mes niveaux${aide(`Coche tout ce que tu enseignes : l'app n'affiche que ce qui te concerne. Tu peux changer quand tu veux.`)}</h4>
     <div class="niv-groupe"><span class="niv-titre">Maternelle</span><div class="days-pick niv-pick">${cases(NIVEAUX_MAT, niv)}</div></div>
     <div class="niv-groupe"><span class="niv-titre">Élémentaire</span><div class="days-pick niv-pick">${cases(NIVEAUX_CLASSE, niv)}</div></div>
     <div class="niv-groupe"><span class="niv-titre">Collège · espagnol</span><div class="days-pick es-pick">${cases(NIVEAUX_ES, es)}</div></div>
