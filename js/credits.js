@@ -49,6 +49,7 @@ const LOGICIELS = [
   ["fontkit, version Cantoo (outils Éditer : polices des PDF)", "MIT"],
   ["marked (outils Éditer : Markdown)", "MIT"],
   ["gifenc (outils Éditer : GIF animés)", "MIT"],
+  ["Mediabunny, Vanilagy (outils Éditer : vidéo et son, avec WebCodecs)", "MPL 2.0"],
   ["SVGO (outils Éditer : optimiser un SVG)", "MIT"],
   ["MediaPipe Tasks Vision, Google, et ses modèles BlazeFace et Selfie segmenter (outils Éditer : flouter les visages, détourer)", "Apache 2.0"],
 ];
