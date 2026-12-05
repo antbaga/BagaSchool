@@ -11,7 +11,7 @@ const uidJ = () => Date.now().toString(36) + Math.random().toString(36).slice(2,
 
 // Paquets d'exemple (non modifiables), pour essayer sans rien saisir. c("recto=verso|…") fabrique les cartes.
 const c = (txt) => txt.split("|").map((x) => { const k = x.lastIndexOf("="); return { recto: x.slice(0, k), verso: x.slice(k + 1) }; });
-const EXEMPLES = [
+export const EXEMPLES = [
   { id: "ex-contraires", nom: "Les contraires", exemple: true, cartes: [["grand", "petit"], ["chaud", "froid"], ["rapide", "lent"], ["jour", "nuit"], ["ouvrir", "fermer"], ["monter", "descendre"], ["plein", "vide"], ["léger", "lourd"], ["propre", "sale"], ["gagner", "perdre"]].map(([recto, verso]) => ({ recto, verso })) },
   { id: "ex-capitales", nom: "Capitales d'Europe", exemple: true, cartes: [["France", "Paris"], ["Espagne", "Madrid"], ["Italie", "Rome"], ["Allemagne", "Berlin"], ["Portugal", "Lisbonne"], ["Belgique", "Bruxelles"], ["Royaume-Uni", "Londres"], ["Grèce", "Athènes"], ["Pays-Bas", "Amsterdam"], ["Suisse", "Berne"]].map(([recto, verso]) => ({ recto, verso })) },
   { id: "ex-table7", nom: "Table de 7", exemple: true, cartes: Array.from({ length: 10 }, (_, i) => ({ recto: `7 × ${i + 1}`, verso: String(7 * (i + 1)) })) },  { id: "ex-capitales-monde", nom: "Capitales du monde", exemple: true, cartes: c("Japon=Tokyo|Chine=Pékin|Inde=New Delhi|États-Unis=Washington|Canada=Ottawa|Brésil=Brasilia|Argentine=Buenos Aires|Mexique=Mexico|Égypte=Le Caire|Maroc=Rabat|Sénégal=Dakar|Kenya=Nairobi|Australie=Canberra|Russie=Moscou") },
