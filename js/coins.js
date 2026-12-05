@@ -43,6 +43,8 @@ function planifier() {
   prevu = true;
   requestAnimationFrame(() => {
     prevu = false;
+    // Mon tableau n'est jamais retouché (règle de Kiara : « Touche pas à mon tableau »).
+    if (document.body.classList.contains("mt-on")) return;
     document.querySelectorAll(GROUPES).forEach(traiterGroupe);
   });
 }
