@@ -59,10 +59,11 @@ import { lancerVisite } from "./visite.js";
 import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.js";
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewEditer } from "./editer.js";
+import { exempleComplet, DOCUMENTS_EXEMPLE } from "./demo.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.135";
+export const VERSION = "0.136";
 
 // ---------- état ----------
 let state = {};
@@ -3197,7 +3198,7 @@ async function viewReglages() {
       ${persisted ? "" : `<p class="hint">Stockage non protégé : le navigateur peut effacer les données s'il manque de place.</p>`}
       <div class="colle plein-tel"><button class="primary" id="exp">${picto("download")} Exporter<span class="pc-seul"> mes données</span></button>${navigator.canShare ? `<button class="ghost" id="bshare">${picto("share")} Envoyer</button>` : ""}<label class="btn ghost">${picto("upload")} Importer<span class="pc-seul"> un fichier</span><input type="file" id="imp" accept="application/json,.json" hidden></label></div>
       <p class="hint">Dernier export : ${state.reglages._lastBackup ? dateLongue(state.reglages._lastBackup) : "jamais"}. Le fichier contient tes élèves : ne le partage pas.${aide("Il contient aussi leurs fiches (difficultés, bilans) : garde-le en lieu sûr. Les fichiers de « Mes documents » n'y sont pas.")}</p>
-      ${avantImport?.date ? `<p class="hint">Import du ${dateLongue(avantImport.date)}. <button class="link" id="impAnnul">${picto("rotate-ccw")} Revenir aux données d'avant cet import</button></p>` : ""}
+      ${avantImport?.date ? `<p class="hint">${avantImport.exemple ? `Exemple chargé le ${dateLongue(avantImport.date)}.` : `Import du ${dateLongue(avantImport.date)}.`} <button class="link" id="impAnnul">${picto("rotate-ccw")} Revenir aux données d'avant ${avantImport.exemple ? "l'exemple" : "cet import"}</button></p>` : ""}
       <h3>Passer d'un appareil à l'autre</h3>
       <p>Exporte ici, puis importe le fichier sur l'autre appareil.${aide(`<ol>
         <li>Sur l'appareil qui a tes données à jour : <b>Exporter</b>${navigator.canShare ? " (ou <b>Envoyer</b>, pour l'envoyer par mail, Drive, AirDrop…)" : ""}.</li>
@@ -3211,7 +3212,8 @@ async function viewReglages() {
       <h2>Mon compte</h2>
       <div id="compteBox"><p class="hint">…</p></div>
       <h2>Données d'exemple</h2>
-      <div class="row"><button class="ghost" id="demo">Charger un exemple</button><button class="danger" id="wipe">Tout effacer</button></div>
+      <p>Une classe de CM1 fictive, remplie comme celle d'une vraie enseignante, pour découvrir toute l'app.${aide("<p>25 élèves aux prénoms inventés, emploi du temps avec une semaine modifiée, cahier journal depuis la rentrée et semaine prochaine préparée, programmations et progressions de toutes les matières, fiches de prép, évaluations et résultats, suivi des élèves, APC, appel, comportement, devoirs, lecture chronométrée, calendrier et quelques documents.</p><p>Les dates suivent le jour du chargement. Rien n'est envoyé sur internet.</p>")}</p>
+      <div class="row"><button class="ghost" id="demo">${picto("graduation-cap")} Charger l'exemple complet</button><button class="danger" id="wipe">Tout effacer</button></div>
       <p class="hint">BagaSchool version ${VERSION} · <a href="#/credits">Crédits et sources</a></p>
     </div>`;
   $("#animR").onchange = (e) => setAnimReduites(e.target.checked);
@@ -3247,11 +3249,13 @@ async function viewReglages() {
   };
   const annul = $("#impAnnul");
   if (annul) annul.onclick = async () => {
-    if (!confirm(`Revenir aux données qu'il y avait sur cet appareil avant l'import du ${dateLongue(avantImport.date)} ? Ce que tu as modifié depuis cet import sera perdu.`)) return;
+    const quoi = avantImport.exemple ? "le chargement de l'exemple" : "l'import";
+    if (!confirm(`Revenir aux données qu'il y avait sur cet appareil avant ${quoi} du ${dateLongue(avantImport.date)} ? Ce que tu as modifié depuis sera perdu.`)) return;
     await remplacerDonnees(avantImport.data); await db.set("_avantImport", null);
-    alert("Les données d'avant l'import sont revenues."); route();
+    if (avantImport.exemple) await retirerDocumentsExemple();
+    alert(`Les données d'avant ${quoi} sont revenues.`); route();
   };
-  $("#demo").onclick = async () => { if (confirm("Ajouter des données d'exemple ?")) { await loadDemo(); location.hash = "#/accueil"; } };
+  $("#demo").onclick = () => proposerExemple();
   $("#wipe").onclick = async () => {
     if (!confirm("Effacer toutes les données de cet appareil, y compris « Mes documents » ? Elles ne sont gardées nulle part ailleurs : exporte tes données avant si besoin.")) return;
     const connecte = syncActif();
@@ -3262,20 +3266,51 @@ async function viewReglages() {
   remplirCompte($("#compteBox"));
 }
 
-async function loadDemo() {
-  const add = (j, d, f, disc, lib, c) => state.edt.push({ id: uid(), jour: j, debut: d, fin: f, discipline: disc, libelle: lib, couleur: c });
-  for (const j of ["Lundi", "Mardi", "Jeudi", "Vendredi"]) {
-    add(j, "08:30", "09:30", "Français", "Lecture", COULEURS[0]);
-    add(j, "09:30", "10:15", "Mathématiques", "Calcul", COULEURS[1]);
-    add(j, "10:15", "10:30", "Récréation", "", COULEURS[7]);
-    add(j, "10:30", "11:30", "Français", "Écriture", COULEURS[0]);
+// ---------- EXEMPLE COMPLET (js/demo.js) ----------
+// L'exemple remplace les données de l'appareil, comme « Remplacer » à l'import : l'état d'avant est gardé dans
+// « _avantImport » (marqué exemple) et se restaure depuis Réglages. Les réglages de l'appareil (thème, outils,
+// impression…) sont gardés ; seuls la classe, les emplois du temps et le calendrier viennent de l'exemple.
+const CLES_EXEMPLE = ["niveaux", "jours", "classes", "edts", "edtActif", "evenements", "remplacant", "college"];
+const aDesDonnees = () => state.eleves.length || state.fiches.length || state.edt.length || state.evaluations.length || Object.keys(state.journal ?? {}).length || state.programmations.length;
+function proposerExemple() {
+  const plein = aDesDonnees();
+  openModal(`<h2>${picto("graduation-cap")} Charger l'exemple complet</h2>
+    <p>Une classe de CM1 fictive (25 élèves) remplit toutes les pages : emploi du temps, cahier journal, programmations, fiches, évaluations, suivi, appel, devoirs, calendrier.</p>
+    ${plein ? `<p><b>L'exemple remplace ce qui est sur cet appareil</b> : ${esc(resumeDonnees(state))}.</p>
+    <p class="hint">${picto("rotate-ccw")} Tes données sont gardées : tu pourras revenir en arrière depuis Réglages. Par prudence, exporte-les aussi.</p>` : ""}
+    <div class="actions"><button data-close class="ghost">Annuler</button>${plein ? `<button class="ghost" id="exExp">${picto("download")} Exporter d'abord</button>` : ""}<button class="primary" id="exOk">${plein ? "Remplacer par l'exemple" : "Charger l'exemple"}</button></div>`, (m) => {
+    $("#exExp", m)?.addEventListener("click", () => { closeModal(true); $("#exp")?.click(); });
+    $("#exOk", m).onclick = async (e) => {
+      e.target.disabled = true; e.target.textContent = "Chargement…";
+      await chargerExemple();
+      closeModal(true); location.hash = "#/accueil";
+    };
+  });
+}
+async function chargerExemple() {
+  await db.set("_avantImport", { date: new Date().toISOString(), data: structuredClone(state), exemple: true });
+  const base = Object.fromEntries(Object.entries(state.reglages ?? {}).filter(([k]) => !CLES_EXEMPLE.includes(k)));
+  base.zone ||= "C";
+  state.reglages = base; // la zone sert au calendrier de l'exemple (vacances, périodes)
+  const ex = exempleComplet({ uid, aujourdhui: isoLocal(new Date()), annee: anneeScolaire(), statutJour, semainesPeriode, addDays, lundiDe, jourDe,
+    existe: (id) => !!compById[id], couleurs: COULEURS });
+  ex.reglages = { ...base, ...ex.reglages };
+  const data = {};
+  for (const c of db.COLLECTIONS) data[c] = ex[c] ?? videColl(c);
+  await remplacerDonnees(data);
+  await ajouterDocumentsExemple().catch((x) => console.warn(x));
+}
+async function ajouterDocumentsExemple() {
+  const deja = new Set((await res.lister()).filter((f) => f.exemple).map((f) => f.nom));
+  for (const d of DOCUMENTS_EXEMPLE) {
+    if (deja.has(d.nom)) continue;
+    const r = await fetch(d.src); if (!r.ok) continue;
+    const blob = await r.blob();
+    await res.enregistrer({ id: uid(), nom: d.nom, type: blob.type || "image/webp", taille: blob.size, dossier: d.dossier, cats: [...d.cats], ajoute: new Date().toISOString(), blob, exemple: true });
   }
-  const ids = COMPETENCES.filter((c) => c.niveau === "CM1" && c.domaine === "Lecture").slice(0, 3).map((c) => c.id);
-  state.programmations.push({ id: uid(), discipline: "Français", niveau: "CM1", annee: anneeScolaire(), periodes: [
-    [{ id: uid(), titre: "Lire à voix haute", competences: ids.slice(0, 2), seances: [{ id: uid(), titre: "Séance 1", objectif: "Exemple d'objectif" }] }], [], [], [], []] });
-  state.eleves.push(...["Exemple A", "Exemple B", "Exemple C"].map((prenom) => ({ id: uid(), prenom })));
-  state.evaluations.unshift({ id: uid(), titre: "Exemple d'évaluation – lecture", discipline: "Français", niveau: "CM1", date: "", consigne: "", items: ids.map((compId) => ({ compId, texte: "" })), resultats: {} });
-  for (const c of ["edt", "programmations", "eleves", "evaluations"]) await save(c);
+}
+async function retirerDocumentsExemple() {
+  for (const f of await res.lister().catch(() => [])) if (f.exemple) await res.supprimer(f.id);
 }
 
 // ---------- AUJOURD'HUI ----------
@@ -5297,7 +5332,7 @@ async function viewBienvenue(codePre) {
     classe: () => `<h2>Ta classe</h2>
         <p class="bv-lead">Quelques réglages pour que l'app colle à ta classe. Tu pourras les changer dans Mes élèves.</p>
         ${champsProfil()}
-        ${!compteExistant && !state.edt.length && !state.fiches.length ? `<label class="check bv-ex"><input type="checkbox" id="bvDemo"> Ajouter des exemples pour découvrir (emploi du temps, fiches, élèves fictifs). Tu pourras tout effacer.</label>` : ""}
+        ${!compteExistant && !state.edt.length && !state.fiches.length ? `<label class="check bv-ex"><input type="checkbox" id="bvDemo"> Charger un exemple complet pour découvrir (une classe de CM1 fictive). Tu pourras revenir en arrière depuis Réglages.</label>` : ""}
         ${nav()}`,
     tour: () => `<div class="bv-hero">${ico("fete")}</div><h2>C'est prêt !</h2>
       <p class="bv-lead">Par où commencer :</p>
@@ -5339,7 +5374,7 @@ async function viewBienvenue(codePre) {
     if (nomEtape !== "classe" || vue) return;
     lireProfil(app);
     await save("reglages");
-    if (app.querySelector("#bvDemo")?.checked) await loadDemo();
+    if (app.querySelector("#bvDemo")?.checked) await chargerExemple();
   };
   app.onclick = async (e) => {
     const z = e.target.closest("[data-zone]");
