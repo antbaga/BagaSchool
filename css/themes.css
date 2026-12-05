@@ -24,7 +24,7 @@
   html.sombre[data-teinte="rose"]{--bg:#1c1519;--panel:#281f24;--line:#3f3037;--doux:#33272d;--primary:#e86f90;--primary-fort:#c9516f;--primary-soft:#46262f;--brand-tile:#46282f}
 
   /* Zones qui restent claires : on y remet la palette claire de la teinte. color est hérité en valeur calculée, on le repose. */
-  html.sombre :is(.board,.qt-calque,body[data-view="montableau"] #app){color-scheme:light;
+  html.sombre :is(.board,.qt-calque,body[data-view="montableau"] #app,.page){color-scheme:light;
     --bg:#fff7ef;--panel:#fff;--ink:#3b3355;--muted:#8a829c;--line:#f0e4d8;--doux:#f4f1fb;--primary:#7a6cf0;--primary-fort:#5a4cd0;--primary-soft:#ece9ff;
     --shadow:0 2px 0 #00000008,0 8px 24px #7a6cf012;--btn-mix:7%;color:var(--ink)}
   html.sombre[data-teinte="bleu"] :is(.board,.qt-calque,body[data-view="montableau"] #app){--bg:#f2f7fd;--line:#dfe8f3;--primary:#3f7fe0;--primary-fort:#2a62bd;--primary-soft:#e1ecfd;--doux:#eef3fb}
@@ -46,5 +46,5 @@
 
 /* Créneaux et étiquettes colorés par matière (couleur --c posée par le code) : la teinte de la matière, assombrie. */
 @media screen{
-  html.sombre :is(.eg-b,.today li,.ep-slot,.ae-cours,.pchip,.pa-chip,.tray-seq-t):where(:not(:is(.board,.qt-calque,body[data-view="montableau"] #app) *)){background:color-mix(in srgb,var(--c) 42%,var(--panel))}
+  html.sombre :is(.eg-b,.today li,.ep-slot,.ae-cours,.pchip,.pa-chip,.tray-seq-t):where(:not(:is(.board,.qt-calque,body[data-view="montableau"] #app,.page) *)){background:color-mix(in srgb,var(--c) 42%,var(--panel))}
 }

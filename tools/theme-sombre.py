@@ -9,7 +9,7 @@ Les retouches à la main vont dans css/themes.css, pas ici."""
 import re, pathlib
 RACINE = pathlib.Path(__file__).resolve().parent.parent
 SOURCES = ["css/app.css", "css/montableau.css", "css/edt-grille.css", "css/partage.css", "css/numeriser.css", "css/visite.css"]
-CLAIRS = ".board,.qt-calque,body[data-view=\"montableau\"] #app"
+CLAIRS = ".board,.qt-calque,body[data-view=\"montableau\"] #app,.page"
 HEX = re.compile(r"#([0-9a-fA-F]{3,8})(?![0-9a-fA-F])")
 
 def rgb(h):

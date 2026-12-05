@@ -463,7 +463,7 @@ function joursDeClasse(cle, mercredi, statutJour) {
 // =====================================================================
 const UNITES_L = ["", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize", "quatorze", "quinze", "seize"];
 const DIZ_L = ["", "dix", "vingt", "trente", "quarante", "cinquante", "soixante"];
-function lettres100(n) { // 0 à 100, orthographe rectifiée (traits d'union partout)
+export function lettres100(n) { // 0 à 100, orthographe rectifiée (traits d'union partout)
   if (n === 0) return "zéro"; if (n === 100) return "cent";
   if (n <= 16) return UNITES_L[n];
   if (n < 20) return "dix-" + UNITES_L[n - 10];
@@ -472,7 +472,7 @@ function lettres100(n) { // 0 à 100, orthographe rectifiée (traits d'union par
   if (d === 8) return u ? "quatre-vingt-" + UNITES_L[u] : "quatre-vingts";
   return DIZ_L[d] + (u === 1 ? "-et-un" : u ? "-" + UNITES_L[u] : "");
 }
-function horlogeMini(h, m, mm = 26) {
+export function horlogeMini(h, m, mm = 26) {
   let s = `<svg viewBox="-55 -55 110 110" width="${mm}mm" height="${mm}mm"><circle r="52" fill="#fff" stroke="#3b3355" stroke-width="3"/>`;
   for (let i = 0; i < 12; i++) { const a = (i * 30 * Math.PI) / 180; s += `<line x1="${Math.sin(a) * 44}" y1="${-Math.cos(a) * 44}" x2="${Math.sin(a) * 50}" y2="${-Math.cos(a) * 50}" stroke="#3b3355" stroke-width="2.4"/>`; }
   for (let i = 1; i <= 12; i++) { const a = (i * 30 * Math.PI) / 180; s += `<text x="${Math.sin(a) * 35}" y="${-Math.cos(a) * 35}" font-size="13" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#3b3355">${i}</text>`; }
@@ -480,16 +480,16 @@ function horlogeMini(h, m, mm = 26) {
   return s + `<circle r="3.5" fill="#3b3355"/></svg>`;
 }
 // Anglais : seulement des thèmes de noms concrets, avec l'article qui va (a fox, an owl, trousers, some milk).
-const THEMES_JQ = ["animals", "clothes", "food", "school", "toys", "transport", "house", "body", "christmas", "halloween", "jobs"];
+export const THEMES_JQ = ["animals", "clothes", "food", "school", "toys", "transport", "house", "body", "christmas", "halloween", "jobs"];
 const PLURIELS_EN = new Set(["trousers", "shorts", "glasses", "sunglasses", "boots", "gloves", "shoes", "socks", "trainers", "flip-flops", "grapes", "cherries", "chips", "sweets", "scissors"]);
 const INDENOMBRABLES_EN = new Set(["milk", "bread", "rice", "cheese", "honey", "juice", "chocolate", "pasta", "soup", "paper"]);
-function avecArticle(w) {
+export function avecArticle(w) {
   if (PLURIELS_EN.has(w) || /^[A-Z]/.test(w) && !/^(T-shirt|Christmas)/.test(w)) return w;
   if (INDENOMBRABLES_EN.has(w)) return "some " + w;
   return (/^[aeiou]/i.test(w) && !/^uni/i.test(w) ? "an " : "a ") + w;
 }
 // Paires (question, réponse) dont les réponses sont toutes différentes. Réponse : { html, cle }.
-function pairesJaiQuiA(p, rnd, nVoulu) {
+export function pairesJaiQuiA(p, rnd, nVoulu) {
   const out = [], vues = new Set();
   const ajoute = (q, rHtml, cle) => { if (vues.has(cle)) return; vues.add(cle); out.push({ q, r: rHtml }); };
   const essais = nVoulu * 40;
@@ -865,12 +865,28 @@ export const GEN_PLUS = [
       const consigne = p.exercice === "nommer" ? "Écris le nom de chaque élément numéroté." : p.exercice === "banque" ? "Écris le nom de chaque élément numéroté. Aide-toi des mots ci-dessous." : "";
       const feuille = (corr) => `<div class="page wx-carte-page">${tete(titre, esc, corr, !corr && p.exercice !== "legendee")}${consigne && !corr ? `<p class="ws-consigne"><b class="ws-num">1</b> ${consigne}</p>` : ""}
         <div class="wx-carte-box">${svg(corr ? "num" : "")}</div>${!corr ? banque : ""}${legende ? legende(corr) : ""}</div>`;
-      const pages = [feuille(false)];
-      if (p.corrige && legende) pages.push(feuille(true));
+      const pages = [tasserCarte(feuille(false))];
+      if (p.corrige && legende) pages.push(tasserCarte(feuille(true)));
       return pages;
     },
   },
 ];
+
+// La hauteur de la carte est estimée avant le rendu ; si la liste et la banque de mots prennent plus de place que prévu
+// (beaucoup d'éléments, noms longs), on mesure la feuille et on réduit la carte d'autant (elle garde ses proportions).
+function tasserCarte(html) {
+  const box = document.createElement("div");
+  box.style.cssText = "position:fixed;left:-10000px;top:0;visibility:hidden;pointer-events:none";
+  box.innerHTML = html; document.body.append(box);
+  const page = box.firstElementChild, svg = page.querySelector(".wx-carte");
+  for (let i = 0; i < 3 && svg && page.scrollHeight > page.clientHeight + 1; i++) {
+    const trop = ((page.scrollHeight - page.clientHeight) * 25.4) / 96 + 1, h = parseFloat(svg.getAttribute("height"));
+    svg.setAttribute("height", Math.max(70, h - trop).toFixed(1) + "mm");
+  }
+  const out = page.outerHTML;
+  box.remove();
+  return out;
+}
 
 // Fiche d'exercices : un bloc par exercice choisi (dans l'ordre de la liste), puis le corrigé sur une nouvelle page.
 function ficheExos(p, rnd, esc, liste, gen, avant = "") {
