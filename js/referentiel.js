@@ -68,7 +68,7 @@ export function afficherReferentiel(opts) {
         const apercu = M.sous.map(([sd]) => sd).filter(Boolean).join(" · ");
         return `<div class="rf-dom${o ? " ouvert" : ""}" id="${id}" data-k="${esc(M.k)}" data-lbl="${esc(`${N.niv} · ${M.dom}`)}">
           <button type="button" class="rf-dom-t" aria-expanded="${o}">${picto("chevron-right")}<span class="rf-dom-nom">${esc(M.dom)}${apercu ? `<span class="rf-apercu">${esc(apercu)}</span>` : ""}</span><small>${M.n}</small></button>
-          <div class="rf-dom-c">${M.sous.map(([sd, L]) => `${sd ? `<h4 class="rf-sd">${surligner(sd, q)}</h4>` : ""}<ul class="rf-obj">${L.map((c) => `<li>${surligner(c.texte, q)}${extra(c)}</li>`).join("")}</ul>`).join("")}</div></div>`;
+          <div class="rf-dom-c"><div class="rf-dom-in"><div class="rf-dom-pad">${M.sous.map(([sd, L]) => `${sd ? `<h4 class="rf-sd">${surligner(sd, q)}</h4>` : ""}<ul class="rf-obj">${L.map((c) => `<li>${surligner(c.texte, q)}${extra(c)}</li>`).join("")}</ul>`).join("")}</div></div></div></div>`;
       }).join("")}</div>`;
     }).join("")}</section>`;
   }).join("");
@@ -96,7 +96,14 @@ function aller(el) {
   scrollTo({ top: Math.max(0, y), behavior: moinsAnim() ? "auto" : "smooth" });
 }
 
+// Ouverture au clic : le panneau se déplie, puis titres et lignes apparaissent en fondu, dans l'ordre.
+// (Pas d'animation quand la liste est redessinée par une recherche ou un filtre.)
 function ouvrir(dom, v) {
+  if (v && !moinsAnim()) {
+    [...dom.querySelectorAll(".rf-sd,.rf-obj li")].forEach((el, i) => el.style.setProperty("--i", Math.min(i, 14)));
+    dom.classList.add("anime");
+    clearTimeout(dom._a); dom._a = setTimeout(() => dom.classList.remove("anime"), 1200);
+  } else dom.classList.remove("anime");
   dom.classList.toggle("ouvert", v);
   dom.querySelector(".rf-dom-t").setAttribute("aria-expanded", v);
   if (v) ouverts.add(dom.dataset.k); else ouverts.delete(dom.dataset.k);
