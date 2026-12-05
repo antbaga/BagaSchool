@@ -46,7 +46,7 @@ import { viewPartager, viewVoir } from "./partage.js";
 import { grilleHoraire, fusionQLM, SOURCE_HORAIRES, LIEN_HORAIRES, TOTAL_HEBDO } from "./data/horaires.js";
 import { proposerEmploiDuTemps, matieresDepuisGrille, tempsDisponible, blocs, cout } from "./edt-auto.js";
 import { remplirSemaine } from "./journal-auto.js";
-import { grilleHTML, brancherGrille, appliquer as appliquerGrille, enMinutes, NOUVEAU as COPIE_GRILLE, PAS as PAS_GRILLE } from "./edt-grille.js";
+import { grilleHTML, brancherGrille, appliquer as appliquerGrille, enMinutes, NOUVEAU as COPIE_GRILLE, PAS as PAS_GRILLE, estAncre } from "./edt-grille.js";
 import { proposerGroupes, dejaEnApc } from "./besoins.js";
 import { repartir, compterCours } from "./progression-auto.js";
 import { lireHTML, lireDuTexte, lireFichier, isoDe } from "./progression-import.js";
@@ -61,7 +61,7 @@ import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewEditer } from "./editer.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.114";
+export const VERSION = "0.115";
 
 // ---------- état ----------
 let state = {};
@@ -321,6 +321,11 @@ function reglerEdt(e) {
 // Horaires de la journée d'un emploi du temps : fixés dans « Nom et niveaux », sinon déduits des créneaux
 // (premier début, dernière fin) et retenus au premier geste, pour que pousser un cours le fasse bien sortir.
 let edtSel = null, edtDefil = 0, finGrille = null, edtAnnulMinuteur = 0;
+// Vue simplifiée (l'emploi du temps type) ou détaillée (une semaine datée avec le contenu du cahier journal).
+// Le choix reste sur l'appareil : le TBI peut rester en détaillé pendant que le téléphone modifie le type.
+let edtDetail = localStorage.getItem("bagaschool-edt-detail") === "1", edtLundi = null;
+const choixVueEdt = () => `<div class="seg edt-mode" role="group" aria-label="Affichage"><button type="button" data-edtmode="0" class="${edtDetail ? "" : "on"}" aria-pressed="${!edtDetail}">Simplifié</button><button type="button" data-edtmode="1" class="${edtDetail ? "on" : ""}" aria-pressed="${edtDetail}">Détaillé</button></div>`;
+function changerVueEdt(b) { edtDetail = b.dataset.edtmode === "1"; localStorage.setItem("bagaschool-edt-detail", edtDetail ? "1" : "0"); edtSel = null; viewEdt(); }
 function horairesEdt(e = edtAffiche(), slots = slotsEdt(e.id)) {
   if (e.horaires?.debut && e.horaires?.fin) return e.horaires;
   if (!slots.length) return { debut: "08:30", fin: "16:30" };
@@ -367,6 +372,7 @@ function annulerEdt(avant, texte) {
   edtAnnulMinuteur = setTimeout(() => d.remove(), 7000);
 }
 function viewEdt() {
+  if (edtDetail) return viewEdtDetail();
   const days = state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"];
   const vu = edtAffiche(), actif = edtActif(), liste = edts(), mat = edtMaternelle(vu), mesSlots = slotsEdt(vu.id);
   const multi = niveauxEdt(vu).length > 1;
@@ -386,6 +392,7 @@ function viewEdt() {
     ${liste.length > 1 && vu.id !== actif.id ? `<div class="banner-soft edt-autre">${picto("info")} Ta journée et ton cahier journal suivent « ${esc(actif.nom)} ». <button type="button" class="primary small" id="edtUse">Utiliser celui-ci</button></div>` : ""}
     <p class="intro">Ton emploi du temps type, valable toute l'année : place chaque moment une seule fois${mat ? " (un créneau peut être créé pour plusieurs jours d'un coup)" : ""}. Il remplit chaque jour du <a href="#/journal">cahier journal</a>. Pour un jour particulier (sortie, piscine…), modifie les horaires directement dans le cahier journal.${multi ? " Classe à plusieurs niveaux : indique le niveau d'un créneau pour faire deux activités en parallèle." : ""}</p>
     <div class="toolbar edt-barre">
+      ${choixVueEdt()}
       <div class="days-pick colle" role="group" aria-label="Jours de classe">${JOURS.map((d) => `<label title="${d}"><input type="checkbox" value="${d}" ${days.includes(d) ? "checked" : ""}> ${d.slice(0, 3)}</label>`).join("")}</div>
       <span class="no-print">${aide(`<span class="pc-seul">Glisse un créneau : sur un cours, il le remplace ; entre deux cours, il s'insère et pousse la suite. Alt ou Ctrl en lâchant : il est dupliqué. Tire son bas pour changer sa durée.</span><span class="tel-seul">Touche un créneau pour le choisir, garde le doigt appuyé pour le déplacer, tire son bas pour changer sa durée.</span>`, "Comment déplacer les créneaux")}</span>
       <span class="colle plein-tel"><button class="primary" id="edtAuto">${picto("sparkles")} Générer<span class="pc-seul"> un emploi du temps</span></button><button class="ghost" id="edtImp">${picto("printer")} Imprimer<span class="pc-seul"> ou PDF</span></button></span>
@@ -419,6 +426,7 @@ function viewEdt() {
     valider: (res, op, opt) => validerGrille(res, op, opt),
   });
   app.onclick = (e) => {
+    const mo = e.target.closest("[data-edtmode]"); if (mo) return changerVueEdt(mo);
     const a = e.target.closest("[data-add]"); if (a) return editSlot({ jour: a.dataset.add });
     if (e.target.closest("#edtHor")) return reglerEdt(vu);
     const nv = e.target.closest("[data-volniv]"); if (nv) { volNiveau = nv.dataset.volniv; return viewEdt(); }
@@ -433,6 +441,119 @@ function viewEdt() {
     if (e.target.closest("#edtAuto, #edtAuto2")) return assistantEdt();
     if (e.target.closest("#volEquil")) return equilibrerEdt();
   };
+}
+// ---------- emploi du temps détaillé (v0.115) ----------
+// Une semaine datée, sur la même grille que l'emploi du temps type, où chaque créneau montre ce qui est prévu ce
+// jour-là : fiche, contenu et objectif du cahier journal, ateliers de la semaine (maternelle), ou à défaut la séance
+// que les progressions prévoient. Rien n'est saisi deux fois : toucher un créneau modifie le cahier journal.
+function viewEdtDetail() {
+  finGrille?.(); finGrille = null;
+  const auj = isoLocal(new Date());
+  const lundi = (edtLundi ??= addDays(lundiDe(auj), new Date().getDay() % 6 === 0 ? 7 : 0));
+  const actif = edtActif(), liste = edts();
+  const days = state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"];
+  const jours = JOURS.filter((d) => days.includes(d) || state.journal[addDays(lundi, JOURS.indexOf(d))]?.slots?.length);
+  const dateDe = (d) => addDays(lundi, JOURS.indexOf(d));
+  const prevues = progressionSemaine(lundi).filter((x) => x.se), utilisees = seancesUtilisees();
+  const fAt = ateliersDe(lundi);
+  const estAtelier = (s) => s.organisation === "ateliers" || /atelier/i.test(`${s.discipline} ${s.libelle ?? ""}`);
+  const slots = [], infos = new Map(), proposees = new Set(); // une séance prévue n'est proposée qu'une fois
+  for (const d of jours) {
+    const date = dateDe(d), J = state.journal[date], st = statutJour(date);
+    if (st && st.type !== "weekend" && !J?.slots) { slots.push({ id: "ferie-" + d, jour: d, ferie: true, discipline: st.nom, couleur: "#ececec" }); continue; }
+    for (const s of creneauxDuJour(date)) {
+      const id = `${date}|${s.id}`, c = J?.creneaux?.[s.id];
+      const sug = contenuVide(c) && !estAncre(s) ? prevues.find((x) => !utilisees.has(x.cle) && !proposees.has(x.cle) && progVaSur(x.p, s)) : null;
+      if (sug) proposees.add(sug.cle);
+      const at = fAt && estAtelier(s) ? rotationDuJour(fAt, d, hm2min(s.debut) < 720 ? "matin" : "aprem") : null;
+      const ip = J?.imprevu, touche = ip && (ip.journee || (s.debut < ip.fin && s.fin > ip.debut));
+      infos.set(id, { date, s, c, sug, at, touche });
+      slots.push({ ...s, id, jour: d });
+    }
+  }
+  // Un jour férié ou de vacances occupe toute la colonne.
+  const vrais = slots.filter((s) => !s.ferie), H = horairesEdt(actif);
+  const t0 = vrais.length ? vrais.map((s) => s.debut).sort()[0] : H.debut, t1 = vrais.length ? vrais.map((s) => s.fin).sort().pop() : H.fin;
+  for (const s of slots) if (s.ferie) Object.assign(s, { debut: t0 < H.debut ? t0 : H.debut, fin: t1 > H.fin ? t1 : H.fin });
+  const ligne = (cls, html) => `<span class="eg-d ${cls}">${html}</span>`;
+  const contenu = (x) => {
+    if (x.ferie) return `<strong>${esc(x.discipline)}</strong>`;
+    const { s, c, sug, at, touche } = infos.get(x.id), f = c?.ficheId && state.fiches.find((y) => y.id === c.ficheId);
+    const statut = c?.statut ?? (c?.fait ? "fait" : "");
+    const notes = (c?.notes ?? "").trim(), d = [];
+    if (f) d.push(ligne("eg-dt", esc(f.titre)));
+    if (notes && notes !== f?.titre) d.push(ligne("eg-dn", esc(notes)));
+    if (c?.objectif?.trim()) d.push(ligne("eg-do", `${picto("target")} ${esc(c.objectif.trim())}`));
+    if (at?.lignes.some((l) => l.a)) d.push(ligne("eg-dat", at.lignes.filter((l) => l.a).map((l) => `<span style="--g:${l.g.couleur}"><i></i>${esc(l.g.nom)} : <b>${esc(l.code)}</b> ${esc(l.a.titre || "")}</span>`).join("")));
+    if (!d.length && sug) d.push(ligne("eg-dsug", `${picto("calendar-days")} Prévu : ${esc(sug.titre)}`));
+    if (!d.length && s.libelle) d.push(ligne("eg-dlib", esc(s.libelle)));
+    const icone = touche ? picto("zap") : statut === "fait" ? picto("check") : statut === "reporter" ? picto("redo-2") : statut === "modifie" ? picto("pencil") : "";
+    return `<strong>${esc(s.discipline || "")}${badgeNiveau(s)}${icone ? `<span class="eg-st">${icone}</span>` : ""}</strong>${d.join("")}`;
+  };
+  const entete = (d, court) => { const n = new Date(dateDe(d) + "T12:00").getDate(); return `${court ? d.slice(0, 3) : d} ${n === 1 ? "1er" : n}${dateDe(d) === auj ? ` <span class="eg-auj">aujourd'hui</span>` : ""}`; };
+  app.innerHTML = `
+    <div class="toolbar edt-barre edt-detail-barre">
+      ${choixVueEdt()}
+      <span class="no-print">${aide(`Chaque créneau montre ce que tu as prévu ce jour-là dans le <a href="#/journal/${lundi}">cahier journal</a>. Touche un créneau pour écrire ce que tu vas y faire. « Prévu » : la séance que tes progressions placent cette semaine, pas encore reprise. « Remplir ma semaine » place ces séances dans les créneaux vides.${liste.length > 1 ? ` Semaine de ton emploi du temps « ${esc(actif.nom)} ».` : ""}`, "Emploi du temps détaillé")}</span>
+      <span class="edt-sem"><button type="button" class="ghost" data-sem="-7" aria-label="Semaine précédente">${picto("chevron-left")}</button><span class="edt-sem-txt">${esc(datesSemaine({ semaine: lundi, jours }))}</span><button type="button" class="ghost" data-sem="7" aria-label="Semaine suivante">${picto("chevron-right")}</button>${lundi !== lundiDe(auj) ? `<button type="button" class="ghost" data-sem="0">Cette semaine</button>` : ""}</span>
+      <span class="grow"></span>
+      <span class="colle plein-tel"><button class="primary" id="edtRemplir">${picto("sparkles")} Remplir<span class="pc-seul"> ma semaine</span></button><button class="ghost" id="edtImp">${picto("printer")} Imprimer<span class="pc-seul"> ou PDF</span></button></span>
+    </div>
+    ${!vrais.length && !slots.length ? `<div class="banner-soft">${picto("info")} Pas encore de créneau dans ton emploi du temps. <button type="button" class="primary small" data-edtmode="0">Faire mon emploi du temps</button></div>` : ""}
+    ${slots.length ? grilleHTML({ jours, slots, horaires: { debut: t0 < H.debut ? t0 : H.debut, fin: t1 > H.fin ? t1 : H.fin }, contenu, couleur: (x) => x.couleur || COULEURS[0], selection: null, picto, esc, lecture: true, entete }) : ""}`;
+  // Les jours fériés ne s'ouvrent pas.
+  $$(".eg-b", app).forEach((b) => { if (b.dataset.id.startsWith("ferie-")) { b.classList.add("eg-ferie"); b.removeAttribute("role"); b.removeAttribute("tabindex"); } else b.setAttribute("aria-label", `${b.getAttribute("aria-label")}, ${fmtLong(infos.get(b.dataset.id).date)}`); });
+  const defil = $(".eg-defil", app); if (defil) defil.scrollLeft = edtDefil;
+  defil?.addEventListener("scroll", () => (edtDefil = defil.scrollLeft), { passive: true });
+  const ouvrir = (b) => { const x = infos.get(b?.dataset.id); if (x) creneauDuJour(x.date, x.s, x.sug, x.at, viewEdtDetail); };
+  app.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".eg-b[data-id]")) { e.preventDefault(); ouvrir(e.target); } };
+  app.onclick = (e) => {
+    const mo = e.target.closest("[data-edtmode]"); if (mo) return changerVueEdt(mo);
+    const sm = e.target.closest("[data-sem]"); if (sm) { edtLundi = +sm.dataset.sem ? addDays(lundi, +sm.dataset.sem) : lundiDe(auj); return viewEdtDetail(); }
+    if (e.target.closest("#edtImp")) return imprimerEdt({ quand: "semaine", semaine: lundi });
+    if (e.target.closest("#edtRemplir")) return remplirMaSemaine(lundi, viewEdtDetail);
+    const b = e.target.closest(".eg-b[data-id]"); if (b && !e.target.closest("a")) ouvrir(b);
+  };
+}
+// Ce qu'une fiche précise déjà passe dans le créneau du cahier journal, sans écraser ce qui y est saisi.
+function lierFiche(c, ficheId) {
+  c.ficheId = ficheId || null;
+  const f = state.fiches.find((x) => x.id === c.ficheId);
+  if (!f) return;
+  if (!c.objectif?.trim() && f.objectif) c.objectif = f.objectif;
+  if (!c.competences?.length && f.competences?.length) c.competences = [...f.competences];
+  if (!c.differenciation?.trim() && f.differenciation) c.differenciation = f.differenciation;
+}
+// Petite fenêtre pour un créneau d'un jour : elle écrit dans le cahier journal de ce jour.
+function creneauDuJour(date, s, sug, at, apres) {
+  const J = (state.journal[date] ??= { creneaux: {}, notes: "" });
+  const c = () => (J.creneaux[s.id] ??= {});
+  const k = J.creneaux[s.id] ?? {};
+  const fiches = [...state.fiches].filter((f) => f.genre !== "ateliers").sort((a, b) => (b.discipline === s.discipline) - (a.discipline === s.discipline));
+  const lienFiche = (id) => (id ? `<a class="btn ghost" href="#/fiches/${esc(id)}" data-close>${picto("file-text")} Ouvrir</a>` : "");
+  openModal(`<h2 class="cj-titre"><span class="cj-pastille" style="--c:${s.couleur || COULEURS[0]}"></span>${esc(s.discipline || "Créneau")}${badgeNiveau(s)}</h2>
+    <p class="cj-quand">${capit(fmtLong(date))} · ${esc(s.debut)}–${esc(s.fin)}${s.libelle ? ` · ${esc(s.libelle)}` : ""}</p>
+    ${sug ? `<div class="jt-sugg cj-sugg">${picto("calendar-days")} Prévu : <b>${esc(sug.s.titre || "Séquence")}</b> · ${esc(sug.titre)} <button type="button" class="pill" id="cjUtil">Utiliser</button></div>` : ""}
+    <label>Ce que tu vas faire<textarea id="cjNotes" rows="4" placeholder="Contenu, déroulement, matériel…">${esc(k.notes ?? "")}</textarea></label>
+    <label>Objectif<textarea id="cjObj" rows="2" placeholder="À la fin de la séance, les élèves sauront…">${esc(k.objectif ?? "")}</textarea></label>
+    <div class="field"><span class="field-label">Fiche de préparation</span><span class="colle cj-fiche"><select id="cjFiche" aria-label="Fiche de préparation"><option value="">Aucune fiche</option>${fiches.map((f) => `<option value="${f.id}" ${f.id === k.ficheId ? "selected" : ""}>${esc(f.titre)}${f.discipline ? ` (${esc(f.discipline)})` : ""}</option>`).join("")}</select><span id="cjOuv">${lienFiche(k.ficheId)}</span></span></div>
+    ${at?.lignes.some((l) => l.a) ? `<div class="jt-at"><a href="#/fiches/${esc(ateliersDe(lundiDe(date))?.id ?? "")}" data-close>${picto("layout-grid")} ${esc(at.t.nom)}</a>${at.lignes.map((l) => `<span class="jt-atg" style="--g:${l.g.couleur}"><i></i>${esc(l.g.nom)} : ${l.a ? `<b>${esc(l.code)}</b> ${esc(l.a.titre || "")}` : "—"}</span>`).join("")}</div>` : ""}
+    <div class="actions"><a class="btn ghost" href="#/journal/${date}" data-close>${picto("notebook-pen")} Tout le cahier journal</a><button type="button" class="primary" data-close>OK</button></div>`, (m) => {
+    m.oninput = (e) => {
+      if (e.target.id === "cjNotes") { c().notes = e.target.value; save("journal"); }
+      if (e.target.id === "cjObj") { c().objectif = e.target.value; save("journal"); }
+    };
+    $("#cjFiche", m).onchange = (e) => {
+      lierFiche(c(), e.target.value); save("journal");
+      $("#cjOuv", m).innerHTML = lienFiche(c().ficheId);
+      if (!$("#cjObj", m).value.trim()) $("#cjObj", m).value = c().objectif ?? "";
+    };
+    $("#cjUtil", m)?.addEventListener("click", () => {
+      appliquerSeance(c(), sug); save("journal");
+      $("#cjNotes", m).value = c().notes ?? ""; $("#cjObj", m).value = c().objectif ?? "";
+      $(".cj-sugg", m).remove();
+    });
+  }, apres);
 }
 // ---------- assistant : proposer un emploi du temps (v0.72, revu en v0.73) ----------
 // La prof donne ses matières et le temps voulu par semaine ; js/edt-auto.js calcule UNE répartition, localement,
@@ -702,7 +823,7 @@ function equilibrerEdt() {
 }
 // Impression de l'emploi du temps : tableau (lignes horaires, cases identiques fusionnées d'un jour à l'autre),
 // grille horaire (les heures alignées d'un jour à l'autre) ou colonnes.
-function imprimerEdt() {
+function imprimerEdt(sem = null) {
   const vu = edtAffiche(), slots = slotsEdt(vu.id), mat = edtMaternelle(vu);
   const affiches = state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"];
   const avecCours = JOURS.filter((d) => affiches.includes(d) || slots.some((s) => s.jour === d));
@@ -712,7 +833,7 @@ function imprimerEdt() {
   ouvrirImpression({
     kind: mat ? "edtMat" : "edt", titre: "Imprimer l'emploi du temps",
     defauts: { vue: mat ? "tableau" : "grille", titre: mat ? `Emploi du temps ${nivs.join("-")}`.trim() : "Emploi du temps", sous: [mat ? "" : nivs.join("-"), anneeScolaire()].filter(Boolean).join(" · "), horaires: true, duree: mat, precision: true, niveau: true, pauses: true, atsem: mat, orga: mat, journal: true, note: "" },
-    force: { jours: affiches.filter((d) => avecCours.includes(d)), quand: "type", semaine: lundi },
+    force: { jours: affiches.filter((d) => avecCours.includes(d)), quand: "type", semaine: lundi, ...(sem ?? {}) },
     nom: (c) => [c.titre || "Emploi du temps", c.quand === "semaine" ? datesSemaine(c) : c.sous].filter(Boolean).join(" - "),
     champs: [
       { t: "seg", k: "quand", label: "Quelle semaine ?", options: [["type", "Toute l'année"], ["semaine", picto("calendar-days") + " Une semaine précise"]] },
@@ -3502,16 +3623,7 @@ function viewJournal(dateISO) {
   };
   app.onchange = (e) => {
     const t = e.target;
-    if (t.dataset.fiche) {
-      const c = C(t.dataset.fiche); c.ficheId = t.value || null;
-      const f = state.fiches.find((x) => x.id === c.ficheId);
-      if (f) { // reprend ce que la fiche précise déjà, sans écraser ce qui est saisi ici
-        if (!c.objectif?.trim() && f.objectif) c.objectif = f.objectif;
-        if (!c.competences?.length && f.competences?.length) c.competences = [...f.competences];
-        if (!c.differenciation?.trim() && f.differenciation) c.differenciation = f.differenciation;
-      }
-      persist(); redraw();
-    }
+    if (t.dataset.fiche) { lierFiche(C(t.dataset.fiche), t.value); persist(); redraw(); }
   };
   app.onclick = (e) => {
     const pp = e.target.closest("[data-progper]"); if (pp) { const [pid, pi] = pp.dataset.progper.split(":"); progPer[pid] = +pi; return; }

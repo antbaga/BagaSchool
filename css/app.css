@@ -2244,3 +2244,12 @@ button.aide-q:active{transform:none}
 .titre-aide{display:inline-flex;align-items:center;margin-left:-8px;flex:none}
 .appel-sum>.aide{background:none;padding:0;box-shadow:none;align-self:center}
 .aide-mot{white-space:nowrap}
+
+/* Emploi du temps détaillé (v0.115) */
+.edt-sem{display:inline-flex;align-items:center;gap:4px}
+.edt-sem-txt{font-weight:800;padding:0 8px;white-space:nowrap}
+.cj-titre{display:flex;align-items:center;gap:8px;margin-bottom:2px}
+.cj-pastille{width:14px;height:14px;border-radius:50%;background:var(--c);flex:none}
+.cj-quand{margin:0 0 10px;color:var(--muted);font-weight:700}
+.cj-fiche{display:flex;width:100%}.cj-fiche select{flex:1;min-width:0}
+@media (max-width:600px){.edt-sem{width:100%}.edt-sem-txt{flex:1;text-align:center;white-space:normal}}
