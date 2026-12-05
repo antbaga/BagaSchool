@@ -61,7 +61,7 @@ import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewEditer } from "./editer.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.115";
+export const VERSION = "0.116";
 
 // ---------- état ----------
 let state = {};
@@ -442,7 +442,7 @@ function viewEdt() {
     if (e.target.closest("#volEquil")) return equilibrerEdt();
   };
 }
-// ---------- emploi du temps détaillé (v0.115) ----------
+// ---------- emploi du temps détaillé (v0.116) ----------
 // Une semaine datée, sur la même grille que l'emploi du temps type, où chaque créneau montre ce qui est prévu ce
 // jour-là : fiche, contenu et objectif du cahier journal, ateliers de la semaine (maternelle), ou à défaut la séance
 // que les progressions prévoient. Rien n'est saisi deux fois : toucher un créneau modifie le cahier journal.

@@ -2246,7 +2246,7 @@ button.aide-q:active{transform:none}
 .appel-sum>.aide{background:none;padding:0;box-shadow:none;align-self:center}
 .aide-mot{white-space:nowrap}
 
-/* Emploi du temps détaillé (v0.115) */
+/* Emploi du temps détaillé (v0.116) */
 .edt-sem{display:inline-flex;align-items:center;gap:4px}
 .edt-sem-txt{font-weight:800;padding:0 8px;white-space:nowrap}
 .cj-titre{display:flex;align-items:center;gap:8px;margin-bottom:2px}
