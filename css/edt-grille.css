@@ -91,3 +91,34 @@
   .eg-b{padding:4px 7px 6px}.eg-b strong{font-size:13px}
 }
 @media print{.eg-b .eg-poignee,.eg-barre{display:none}}
+
+/* Vue détaillée (v0.120) : une semaine datée, chaque créneau montre son contenu du cahier journal. Plus haute que
+   la vue simplifiée pour qu'un créneau de 15 min tienne sur deux lignes. */
+.eg-lecture{--ppm:2.6}
+.eg-lecture .eg-col{cursor:default}
+.eg-lecture .eg-b{cursor:pointer;padding-bottom:5px}
+.eg-lecture .eg-b:hover{transform:translateY(-1px)}
+.eg-d{display:block;max-width:100%;font-size:12.5px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.eg-dt{font-weight:800;white-space:nowrap}
+.eg-dn{white-space:pre-line;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;opacity:.9}
+.eg-do{white-space:nowrap;opacity:.8}.eg-do .pi{width:.95em;height:.95em}
+.eg-dsug{font-style:italic;opacity:.62;white-space:nowrap}.eg-dsug .pi{width:.95em;height:.95em}
+.eg-dlib{opacity:.75;white-space:nowrap}
+.eg-dat span{display:flex;align-items:center;gap:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eg-dat i{width:8px;height:8px;border-radius:50%;background:var(--g);flex:none}
+.eg-st{display:inline-flex;margin-left:2px;opacity:.75}.eg-st .pi{width:.95em;height:.95em}
+.eg-auj{font-size:11px;font-weight:800;color:#fff;background:var(--primary);border-radius:8px;padding:1px 6px;vertical-align:2px}
+.eg-lecture .eg-b.eg-court{row-gap:0}
+.eg-lecture .eg-b.eg-court{padding-top:2px;padding-bottom:2px;line-height:1.15}
+.eg-lecture .eg-b.eg-court{flex-wrap:wrap}
+.eg-lecture .eg-b.eg-court strong{font-size:13.5px;flex-shrink:1;min-width:0}
+.eg-lecture .eg-b.eg-court .eg-h{flex:1 1 0;min-width:0}
+.eg-lecture .eg-b.eg-court .eg-d{order:3;flex-basis:100%;white-space:nowrap;display:block;-webkit-line-clamp:unset;margin-top:0;font-size:12px;line-height:1.15}
+.eg-lecture .eg-b.eg-court .eg-d~.eg-d,.eg-lecture .eg-b.eg-mini .eg-d{display:none}
+.eg-b.eg-ferie{cursor:default;justify-content:center;align-items:center;text-align:center;box-shadow:none;color:var(--muted)}
+.eg-b.eg-ferie strong{white-space:normal}
+.eg-b.eg-ferie:hover{transform:none;box-shadow:none}
+@media (max-width:600px){
+  .eg-lecture{--ppm:2.4}
+  .eg-lecture .eg-int{min-width:calc(var(--axe) + var(--n) * 150px)}
+}

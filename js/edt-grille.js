@@ -113,7 +113,8 @@ export function disposer(L) {
 }
 
 // ---------- affichage ----------
-// o = { jours, slots, horaires {debut, fin} (en "hh:mm"), contenu(s) → HTML du corps de la bulle, couleur(s), selection }
+// o = { jours, slots, horaires {debut, fin} (en "hh:mm"), contenu(s) → HTML du corps de la bulle, couleur(s), selection,
+//       lecture (vue détaillée : pas d'ajout ni de poignée), entete(jour) → texte de l'en-tête de colonne }
 export function grilleHTML(o) {
   const L = enMinutes(o.slots), h = { debut: hm2min(o.horaires.debut), fin: hm2min(o.horaires.fin) };
   const t0 = Math.floor(Math.min(h.debut, ...L.map((s) => s.debut)) / 30) * 30;
@@ -126,20 +127,21 @@ export function grilleHTML(o) {
       <div class="eg-limite" style="--d:${h.fin}"><span>${o.horaires.fin}</span></div>
       ${L.filter((s) => s.jour === j).map((s) => bulle(s, pos.get(s.id), h, o)).join("")}
     </div>`).join("");
-  return `<div class="eg${moinsAnim() ? " eg-calme" : ""}" style="--t0:${t0};--t1:${t1};--n:${o.jours.length}" data-hdebut="${h.debut}" data-hfin="${h.fin}">
+  return `<div class="eg${moinsAnim() ? " eg-calme" : ""}${o.lecture ? " eg-lecture" : ""}" style="--t0:${t0};--t1:${t1};--n:${o.jours.length}" data-hdebut="${h.debut}" data-hfin="${h.fin}">
     <div class="eg-defil"><div class="eg-int">
-      <div class="eg-tete"><span class="eg-coin"></span>${o.jours.map((j) => `<div class="eg-jt"><b><span class="pc-seul">${j}</span><span class="tel-seul">${j.slice(0, 3)}</span></b><button type="button" class="ghost small eg-plus" data-add="${j}" title="Ajouter un créneau le ${j.toLowerCase()}" aria-label="Ajouter un créneau le ${j.toLowerCase()}">${o.picto("plus")}</button></div>`).join("")}</div>
+      <div class="eg-tete"><span class="eg-coin"></span>${o.jours.map((j) => `<div class="eg-jt"><b><span class="pc-seul">${o.entete ? o.entete(j) : j}</span><span class="tel-seul">${o.entete ? o.entete(j, true) : j.slice(0, 3)}</span></b>${o.lecture ? "" : `<button type="button" class="ghost small eg-plus" data-add="${j}" title="Ajouter un créneau le ${j.toLowerCase()}" aria-label="Ajouter un créneau le ${j.toLowerCase()}">${o.picto("plus")}</button>`}</div>`).join("")}</div>
       <div class="eg-corps"><div class="eg-axe">${axe.join("")}</div>${cols}</div>
     </div></div>
   </div>`;
 }
 function bulle(s, p = { k: 0, n: 1 }, h, o) {
   const d = s.fin - s.debut;
-  const taille = d < 20 ? " eg-mini" : d < 35 ? " eg-court" : "";
-  return `<div class="eg-b${taille}${horsJournee(s, h) ? " hors" : ""}${estAncre(s) ? " ancre" : ""}${o.selection === s.id ? " sel" : ""}" role="button" tabindex="0" data-id="${s.id}"
+  // Vue détaillée : la grille est plus haute, une bulle de 15 min a déjà la place de deux lignes.
+  const taille = o.lecture ? (d < 15 ? " eg-mini" : d < 25 ? " eg-court" : "") : d < 20 ? " eg-mini" : d < 35 ? " eg-court" : "";
+  return `<div class="eg-b${taille}${!o.lecture && horsJournee(s, h) ? " hors" : ""}${estAncre(s) ? " ancre" : ""}${o.selection === s.id ? " sel" : ""}" role="button" tabindex="0" data-id="${s.id}"
     style="--d:${s.debut};--f:${s.fin};--k:${p.k};--n:${p.n};--c:${o.couleur(s)}" aria-label="${o.esc(`${s.discipline || "Créneau"} ${min2hm(s.debut)} à ${min2hm(s.fin)}`)}">
     <span class="eg-h">${min2hm(s.debut)}–${min2hm(s.fin)} · ${dureeTxt(d)}</span>${o.contenu({ ...s, debut: min2hm(s.debut), fin: min2hm(s.fin) })}
-    <span class="eg-poignee" title="Glisser pour changer la durée"></span>
+    ${o.lecture ? "" : `<span class="eg-poignee" title="Glisser pour changer la durée"></span>`}
   </div>`;
 }
 

@@ -341,6 +341,7 @@
 :where(html.sombre) .q-etapes li:where(:not(:is(.board,.qt-calque,body[data-view="montableau"] #app) *)){background:var(--doux)}
 :where(html.sombre) .q-etapes li.fait .q-ck:where(:not(:is(.board,.qt-calque,body[data-view="montableau"] #app) *)){color:color-mix(in srgb,#3c9a55 55%,#fff)}
 :where(html.sombre) .q-le:where(:not(:is(.board,.qt-calque,body[data-view="montableau"] #app) *)){color:color-mix(in srgb,#3c9a55 55%,#fff)}
+:where(html.sombre) .dc-alerte:where(:not(:is(.board,.qt-calque,body[data-view="montableau"] #app) *)){color:color-mix(in srgb,#b4570a 55%,#fff)}
 /* css/montableau.css */
 :where(html.sombre) .mt:where(:not(:is(.board,.qt-calque,body[data-view="montableau"] #app) *)){background:var(--doux)}
 :where(html.sombre) .mt-coin:where(:not(:is(.board,.qt-calque,body[data-view="montableau"] #app) *)){background:color-mix(in srgb,var(--tile) 70%,var(--doux))}
