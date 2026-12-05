@@ -39,7 +39,7 @@ import { ajusterZone } from "./ajuster.js";
 import { viewCredits } from "./credits.js";
 import { coinsColles } from "./coins.js";
 import { aide, installerAides, introsEnAide } from "./aide.js";
-import { initAnimations, animReduites, setAnimReduites, entree, FX, vague, fete, moinsAnim } from "./anim.js";
+import { initAnimations, animReduites, setAnimReduites, entree, FX, vague, fete, moinsAnim, cascade, calme } from "./anim.js";
 import { ecritureActive, setEcritureActive } from "./ecriture.js";
 import * as res from "./ressources.js";
 import { viewPartager, viewVoir } from "./partage.js";
@@ -62,7 +62,7 @@ import { viewEditer } from "./editer.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.127";
+export const VERSION = "0.128";
 
 // ---------- état ----------
 let state = {};
@@ -3340,7 +3340,8 @@ function pageFiltree(cfg) {
   if (filtre.fav === null) filtre.fav = favs().length > 0;
   const grille = (list) => `<div class="tiles">${list.map(tuile).join("")}</div>`;
   const section = (titre, list, desc = "") => list.length ? `<h2 class="section-title">${titre}</h2>${desc ? `<p class="hint section-desc">${desc}</p>` : ""}${grille(list)}` : "";
-  const dessiner = () => {
+  // effet : "cascade" (nouvelle vue : catégorie, favoris, niveau), "calme" (frappe, étoile), rien au premier rendu (route s'en charge).
+  const dessiner = (effet) => {
     const q = sansAccents(filtre.q.trim()), fav = filtre.fav;
     const visibles = items.filter((o) => pourNiveau(o, N));
     const presentes = new Set(visibles.map(catDe));
@@ -3386,6 +3387,7 @@ function pageFiltree(cfg) {
     fb.classList.toggle("actif", !!niv()); fb.classList.toggle("ouvert", filtre.panneau); fb.setAttribute("aria-expanded", String(filtre.panneau));
     $("#outilsPanneau").hidden = !filtre.panneau;
     $$("#outilsNiv [data-n]").forEach((b) => b.classList.toggle("on", b.dataset.n === niv()));
+    if (effet === "cascade") cascade($("#outilsListe")); else if (effet === "calme") calme($("#outilsListe"));
   };
   const { profil, ecole, es } = N;
   const mesNiveaux = [...ecole, ...(es.length ? ["Espagnol"] : [])].join(" · ");
@@ -3405,21 +3407,21 @@ function pageFiltree(cfg) {
       <button type="button" class="link" id="outilsProfil">${profil ? "Changer mes niveaux" : "Choisir mes niveaux"}</button>
     </div>
     <div id="outilsListe"></div>`;
-  $("#outilsQ").oninput = (e) => { filtre.q = e.target.value; dessiner(); };
-  $("#outilsCat").onchange = (e) => { filtre.cat = e.target.value; dessiner(); };
+  $("#outilsQ").oninput = (e) => { filtre.q = e.target.value; dessiner("calme"); };
+  $("#outilsCat").onchange = (e) => { filtre.cat = e.target.value; dessiner("cascade"); };
   app.onclick = (e) => {
     const f = e.target.closest("[data-fav]");
     if (f) {
       e.preventDefault();
       const l = favs(), i = l.indexOf(f.dataset.fav);
       if (i >= 0) l.splice(i, 1); else l.push(f.dataset.fav);
-      save("reglages"); dessiner(); return;
+      save("reglages"); dessiner("calme"); return;
     }
-    if (e.target.closest("#outilsFav")) { filtre.fav = !filtre.fav; dessiner(); return; }
-    if (e.target.closest("#outilsFiltresBtn")) { filtre.panneau = !filtre.panneau; dessiner(); return; }
-    if (e.target.closest("[data-tous]")) { filtre.fav = false; filtre.cat = "tout"; dessiner(); return; }
+    if (e.target.closest("#outilsFav")) { filtre.fav = !filtre.fav; dessiner("cascade"); return; }
+    if (e.target.closest("#outilsFiltresBtn")) { filtre.panneau = !filtre.panneau; dessiner("calme"); return; }
+    if (e.target.closest("[data-tous]")) { filtre.fav = false; filtre.cat = "tout"; dessiner("cascade"); return; }
     const n = e.target.closest("[data-n]");
-    if (n) { localStorage.setItem(CLE_NIV_OUTILS, n.dataset.n); if (n.dataset.n && n.dataset.n !== "*") choisirNiveau(n.dataset.n); dessiner(); return; }
+    if (n) { localStorage.setItem(CLE_NIV_OUTILS, n.dataset.n); if (n.dataset.n && n.dataset.n !== "*") choisirNiveau(n.dataset.n); dessiner("cascade"); return; }
     if (e.target.closest("#outilsProfil")) ouvrirProfil();
   };
   dessiner();
@@ -6819,7 +6821,11 @@ function route(doux = false) {
   document.body.dataset.view = name;
   if (name !== "outils" && ecran.actif) surveiller();
   (views[name] ?? notFound)();
-  if (!doux && !(name === "outils" && id) && name !== "montableau") entree(app);
+  // Pages en grille de cartes : les cartes entrent en cascade (pas de glissement de toute la page).
+  const grille = !id && ["outils", "imprimer", "preparer", "moi"].includes(name);
+  // route est aussi appelé par hashchange avec l'événement en argument : seul route(true) est un redessin doux.
+  if (grille) { if (doux === true) calme(app); else cascade(app); }
+  else if (!doux && !(name === "outils" && id) && name !== "montableau") entree(app);
 }
 initInstallation();
 initAnimations();

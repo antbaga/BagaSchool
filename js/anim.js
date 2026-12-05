@@ -37,12 +37,39 @@ export const FX = {
   retourne: (el, i = 0) => anime(el, [{ transform: "perspective(600px) rotateY(90deg)", opacity: .6 }, { transform: "perspective(600px) rotateY(0)", opacity: 1 }], { duration: D.normal, delay: Math.min(i * 18, 360), easing: EASE.sortie }),
   allume: (el) => anime(el, [{ opacity: .25, transform: "scale(.9)" }, { opacity: 1, transform: "scale(1.04)" }], { duration: D.lent, easing: EASE.ressort }),
   clignote: (el) => anime(el, [{ opacity: .35 }, { opacity: 1 }], { duration: 450, fill: "none" }),
+  // Cartes d'une grille (outils, modèles à imprimer, pages d'accueil de section) : fondu + montée + léger zoom.
+  carte: (el, i = 0) => animeT(el, [{ opacity: 0, transform: "translateY(18px) scale(.95)" }, { opacity: 1, transform: "none" }], { duration: 520, easing: EASE.sortie, delay: Math.min(i * 32, 420) }),
+  titre: (el, i = 0) => animeT(el, [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 420, easing: EASE.sortie, delay: Math.min(i * 32, 420) }),
 };
 
 // Révéler une liste d'éléments les uns après les autres.
 export function vague(els, effet = "apparait") { [...els].forEach((e, i) => FX[effet](e, i)); }
 // Faire entrer un bloc entier (changement d'étape, de page).
 export function entree(el) { if (el) animeT(el, [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: D.normal }); }
+
+// ---------- cascade des grilles de cartes ----------
+// Les cartes visibles à l'écran apparaissent l'une après l'autre (30 ms d'écart, 0,4 s de décalage au plus) ;
+// celles plus bas que l'écran sont déjà en place quand on fait défiler. Seulement transform et opacity (TBI).
+// Les éléments traités ici sont notés : l'observateur ne les anime pas une seconde fois.
+const CARTES = ".tile-wrap, .tile:not(.tile-wrap > .tile), .big-card";
+const SEL_CASCADE = `.mt-entree, .section-title, .sub-title, ${CARTES}`;
+const vus = new WeakSet();
+export const aDesCartes = (racine) => !!racine?.querySelector(CARTES);
+export function cascade(racine) {
+  if (!racine) return;
+  const els = [...racine.querySelectorAll(SEL_CASCADE)].filter((e) => !vus.has(e));
+  calme(racine);
+  if (moinsAnim()) return;
+  const h = innerHeight; let i = 0;
+  for (const e of els) {
+    const r = e.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > h || !r.height) continue;
+    (e.matches(CARTES) ? FX.carte : FX.titre)(e, i++);
+  }
+}
+// Redessin sans effet (frappe dans la recherche, étoile de favori) : les cartes restent immobiles.
+// La tuile dans .tile-wrap est notée aussi : c'est son enveloppe (avec l'étoile) qui bouge.
+export function calme(racine) { racine?.querySelectorAll(`${SEL_CASCADE}, .tile`).forEach((e) => vus.add(e)); }
 
 // ---------- règles automatiques (observateur) ----------
 // Ordre = priorité : la première règle qui correspond s'applique. Les éléments SVG ne reçoivent que « clignote ».
@@ -98,7 +125,7 @@ function traiter(records) {
   }
   const rang = new Map();
   for (const el of nouveaux) {
-    if (!el.isConnected) continue;
+    if (!el.isConnected || vus.has(el)) continue;
     const s = signature(el), k = retires.get(s);
     if (k && !el.matches("[data-fete-toujours]")) { retires.set(s, k - 1); continue; }
     const regle = REGLES.find((r) => el.matches(r[0])); if (!regle) continue;

@@ -39,7 +39,8 @@
   let seq = 0;
 
   /* ---------------- home ---------------- */
-  function renderHome() {
+  // anim : cartes en cascade (ouverture, catégorie). false pour la frappe dans la recherche et les redessins techniques.
+  function renderHome(anim) {
     S.view = 'home';
     document.title = 'BagaPDF';
     const q = S.q.trim().toLowerCase();
@@ -55,11 +56,24 @@
         '</div></section>').join('') : '<p class="msg">Aucun outil ne correspond à « ' + esc(S.q) + ' ».</p>') +
       '</div></main>';
     const qi = $('#q');
-    qi.addEventListener('input', () => { S.q = qi.value; const pos = qi.selectionStart; renderHome(); const n = $('#q'); n.focus(); n.setSelectionRange(pos, pos); });
+    qi.addEventListener('input', () => { S.q = qi.value; const pos = qi.selectionStart; renderHome(false); const n = $('#q'); n.focus(); n.setSelectionRange(pos, pos); });
     $('#catsel').onchange = e => { S.filter = e.target.value; renderHome(); };
     const ib = $('#inst'); if (ib) ib.onclick = install;
     const dob = $('#dropopen'); if (dob) dob.onclick = () => { S.pre = null; renderHome(); };
     if (S.pre && S.pre.length) $$('.tool').forEach(a => { const t = TOOLS.byId[a.getAttribute('href').slice(1)]; if (t && t.accept !== '.pdf') a.style.display = 'none'; });
+    if (anim !== false) cascade();
+  }
+  // Même entrée que les grilles de BagaSchool (js/anim.js) : visibles seulement, 30 ms d'écart, transform + opacity.
+  function cascade() {
+    let reduit = false; try { reduit = localStorage.getItem('bagaschool-anim') === 'reduit'; } catch (e) { }
+    if (reduit || matchMedia('(prefers-reduced-motion: reduce)').matches || !document.body.animate) return;
+    const h = innerHeight; let i = 0;
+    $$('.cat h2, .tool').forEach(el => {
+      const r = el.getBoundingClientRect(); if (r.bottom < 0 || r.top > h || !r.height) return;
+      const carte = el.classList.contains('tool');
+      el.animate([{ opacity: 0, transform: carte ? 'translateY(18px) scale(.95)' : 'translateY(8px)' }, { opacity: 1, transform: 'none' }],
+        { duration: carte ? 520 : 420, easing: 'cubic-bezier(.2,.8,.2,1)', delay: Math.min(i++ * 32, 420), fill: 'backwards', composite: 'add' });
+    });
   }
 
   /* ---------------- install as an app (PWA) ---------------- */
@@ -68,12 +82,12 @@
   const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   function canInstall() { return !standalone() && !BP.inClaude() && !!(deferredPrompt || isIOS()); }
   async function install() {
-    if (deferredPrompt) { deferredPrompt.prompt(); try { await deferredPrompt.userChoice; } catch (e) { } deferredPrompt = null; if (S.view === 'home') renderHome(); return; }
+    if (deferredPrompt) { deferredPrompt.prompt(); try { await deferredPrompt.userChoice; } catch (e) { } deferredPrompt = null; if (S.view === 'home') renderHome(false); return; }
     dlgRoot.innerHTML = '<div class="dlg" role="dialog" aria-modal="true" aria-label="Install BagaPDF"><div><h3 style="font-size:22px">Install BagaPDF</h3><ol style="margin:0;padding-left:20px;line-height:1.8"><li>Tap the <b>Share</b> button in Safari (the square with an arrow).</li><li>Choose <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>.</li></ol><p style="margin:0;color:var(--mute);font-size:14px">BagaPDF then opens full screen from your home screen, and works offline after the first visit.</p><div style="display:flex;justify-content:flex-end"><button class="btn" id="dclose">Got it</button></div></div></div>';
     $('#dclose', dlgRoot).onclick = () => { dlgRoot.innerHTML = ''; };
   }
-  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; if (S.view === 'home') renderHome(); });
-  window.addEventListener('appinstalled', () => { deferredPrompt = null; if (S.view === 'home') renderHome(); });
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; if (S.view === 'home') renderHome(false); });
+  window.addEventListener('appinstalled', () => { deferredPrompt = null; if (S.view === 'home') renderHome(false); });
 
   // PDFs opened with "Open with BagaPDF" on desktop
   if ('launchQueue' in window) {
