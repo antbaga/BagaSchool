@@ -274,3 +274,11 @@ header.top.band{padding-bottom:4px}
 .bs-pied small{color:var(--mute)}
 #dlmsg a{color:var(--acc);font-weight:700}
 @media(max-width:600px){.homebar .catsel{max-width:42%;font-size:14px}.thead p{display:none}.band{padding-inline:8px}}
+/* téléphone : les boutons collés du résultat s'empilent sur toute la largeur au lieu de passer à la ligne de travers */
+@media (max-width:560px){
+  .colle.bs-pile{display:flex;flex-direction:column;width:100%;gap:0}
+  .colle.bs-pile>*{width:100%;justify-content:center}
+  .colle.bs-pile>:not(:last-child){border-radius:12px 12px 0 0!important}
+  .colle.bs-pile>:not(:first-child){border-radius:0 0 12px 12px!important}
+  .colle.bs-pile>.btn+.btn{box-shadow:var(--shadow),inset 0 1px 0 var(--line)}
+}

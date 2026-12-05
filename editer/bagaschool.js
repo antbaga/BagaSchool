@@ -93,7 +93,7 @@ var BS = (function () {
   function resultat(d, outs, r, say, S) {
     const h = hote(); if (!h) return;
     const dl = d.querySelector('#dlall'); if (!dl) return;
-    const grp = document.createElement('div'); grp.className = 'colle';
+    const grp = document.createElement('div'); grp.className = 'colle bs-pile';
     const b = document.createElement('button'); b.className = 'btn main'; b.id = 'bsadd';
     b.textContent = outs.length > 1 ? 'Tout ajouter à Mes documents' : 'Ajouter à Mes documents';
     dl.classList.remove('main'); dl.classList.add('bis');
