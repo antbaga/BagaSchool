@@ -9,10 +9,10 @@
 
 /* ----- tableau de conversion ----- */
 .mes-scroll{width:100%;overflow-x:auto;padding:4px 2px 8px;-webkit-overflow-scrolling:touch}
-.mes-table{border-collapse:separate;border-spacing:0;table-layout:fixed;width:min(100%,calc(var(--n) * 130px));min-width:calc(var(--n) * 38px);margin:0 auto;border:3px solid #3b3355;border-radius:16px;overflow:hidden;background:#fff}
+.mes-table{border-collapse:separate;border-spacing:0;table-layout:fixed;width:min(100%,calc(var(--n) * 130px));min-width:calc(var(--n) * 38px);margin:0 auto;border:3px solid #3b3355;border-radius:16px;overflow:hidden;background:var(--panel)}
 .mes-table th,.mes-table td{padding:0;border-right:2px solid #3b3355;position:relative;text-align:center}
 .mes-table th:last-child,.mes-table td:last-child{border-right:0}
-.mes-table th{background:#f4f1fb;border-bottom:3px solid #3b3355}
+.mes-table th{background:var(--doux);border-bottom:3px solid #3b3355}
 .mes-table th.ref{background:#ffe9b0}
 .mes-table th.faible .mes-th{color:#b7b0c9;font-weight:700}
 .mes-table th.dep{background:#cfe6ff}.mes-table th.arr{background:#ffd0dc}
@@ -36,14 +36,14 @@ span.mes-td,span.mes-th{cursor:default}
 
 /* ----- pavé numérique ----- */
 .mes-pad{display:grid;grid-template-columns:repeat(12,minmax(44px,78px));gap:8px;justify-content:center;width:100%}
-.mes-pad button{min-height:clamp(52px,8.5cqmin,76px);font-size:clamp(22px,4cqmin,34px);font-weight:900;background:#f4f1fb;border-radius:14px;box-shadow:0 3px 0 #ded8f0;padding:0}
+.mes-pad button{min-height:clamp(52px,8.5cqmin,76px);font-size:clamp(22px,4cqmin,34px);font-weight:900;background:var(--doux);border-radius:14px;box-shadow:0 3px 0 #ded8f0;padding:0}
 .mes-pad .mes-k-virg{background:#ffe1e8;box-shadow:0 3px 0 #f2b8c6}
 .mes-pad .mes-k-del{background:#fff3d6;box-shadow:0 3px 0 #ecd9a6}
 @container outil (max-width:900px){.mes-pad{grid-template-columns:repeat(6,minmax(44px,1fr));max-width:520px}}
 
 /* ----- réponse à compléter ----- */
-.mes-slot{display:inline-flex;min-width:2.6ch;min-height:1.15em;padding:0 .2em;font:inherit;font-weight:900;color:var(--primary);background:#f4f1fb;border-radius:.2em;border-bottom:.08em dashed #b9b0e0;vertical-align:baseline;line-height:1.1;font-variant-numeric:tabular-nums}
-.mes-slot.on{box-shadow:0 0 0 .06em var(--primary);background:#fff}
+.mes-slot{display:inline-flex;min-width:2.6ch;min-height:1.15em;padding:0 .2em;font:inherit;font-weight:900;color:var(--primary);background:var(--doux);border-radius:.2em;border-bottom:.08em dashed #b9b0e0;vertical-align:baseline;line-height:1.1;font-variant-numeric:tabular-nums}
+.mes-slot.on{box-shadow:0 0 0 .06em var(--primary);background:var(--panel)}
 .mes-slot.good{background:#c9ecd4;color:#1f7a45;border-color:transparent}
 .mes-slot.bad{background:#ffd0dc;color:#b3263b;border-color:transparent}
 .mes-u{font-weight:900}
@@ -53,16 +53,16 @@ span.mes-td,span.mes-th{cursor:default}
 .mes-ok{min-width:min(320px,80%)}
 .mes-prog{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;width:100%}
 .mes-prog i{width:clamp(14px,2.4cqmin,22px);height:clamp(14px,2.4cqmin,22px);border-radius:50%;background:#ece6f7}
-.mes-prog i.cur{background:#fff;box-shadow:0 0 0 3px var(--primary) inset}
+.mes-prog i.cur{background:var(--panel);box-shadow:0 0 0 3px var(--primary) inset}
 .mes-prog i.ok,.mes-prog i.fait{background:#5cc87a}.mes-prog i.ko{background:#ef6461}
 .mes-score{margin-left:12px;font-weight:900;font-size:clamp(17px,2.8cqmin,26px);display:inline-flex;gap:10px}
-.mes-score b{padding:2px 10px;border-radius:12px;background:#f4f1fb;font-weight:800}
+.mes-score b{padding:2px 10px;border-radius:12px;background:var(--doux);font-weight:800}
 .mes-score b.on{background:var(--primary);color:#fff}
 .mes-tour{font-weight:900;font-size:clamp(18px,3cqmin,28px);padding:4px 16px;border-radius:14px}
 .mes-tour.t0{background:#ffd0dc}.mes-tour.t1{background:#cfe6ff}
 .mes-aide-tab{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%}
 .mes-aide-tab .mes-td{height:clamp(52px,10cqmin,96px);font-size:clamp(26px,6.5cqmin,64px)}
-.mes-expl{margin:0;font-size:clamp(18px,3.2cqmin,30px);font-weight:800;text-align:center;background:#f4f1fb;border-radius:16px;padding:10px 18px;max-width:1000px}
+.mes-expl{margin:0;font-size:clamp(18px,3.2cqmin,30px);font-weight:800;text-align:center;background:var(--doux);border-radius:16px;padding:10px 18px;max-width:1000px}
 .mes-score-big{font-size:clamp(36px,8cqmin,80px);font-weight:900}
 .mes-revoir{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;font-size:clamp(18px,3cqmin,28px);font-weight:800}
 .mes-revoir li{background:#fff0f4;border-radius:12px;padding:4px 14px}
@@ -84,7 +84,7 @@ span.mes-td,span.mes-th{cursor:default}
 .mes-qu-trou{display:inline-block;min-width:2.4ch;border-bottom:.08em dashed #b9b0e0;color:#b9b0e0}
 .mes-qu-u.good{color:#1f8a4c}.mes-qu-u.bad{color:#d0342c;text-decoration:line-through}
 .mes-qu-choix{display:flex;gap:clamp(10px,2cqmin,20px);flex-wrap:wrap;justify-content:center}
-.mes-qu-btn{flex-direction:column;gap:0;min-width:clamp(96px,16cqmin,170px);min-height:clamp(84px,15cqmin,150px);border-radius:22px;background:#f4f1fb;box-shadow:0 4px 0 #ded8f0;padding:8px 14px}
+.mes-qu-btn{flex-direction:column;gap:0;min-width:clamp(96px,16cqmin,170px);min-height:clamp(84px,15cqmin,150px);border-radius:22px;background:var(--doux);box-shadow:0 4px 0 #ded8f0;padding:8px 14px}
 .mes-qu-btn b{font-size:clamp(30px,7cqmin,68px);font-weight:900;line-height:1.1}
 .mes-qu-btn small{font-size:clamp(12px,1.8cqmin,17px);color:var(--muted);font-weight:700}
 .mes-qu-btn.good{background:#c9ecd4;opacity:1}.mes-qu-btn.bad{background:#ffd0dc;opacity:1}
@@ -113,7 +113,7 @@ span.mes-td,span.mes-th{cursor:default}
   .mes-fi-grille{grid-template-columns:1fr 1fr;grid-auto-flow:column;grid-template-rows:repeat(var(--rows),auto);column-gap:clamp(12px,2cqw,28px);font-size:clamp(20px,min(4.4cqmin,calc(58cqh / var(--rows) * .5)),46px)}
 }
 .mes-fi-item{display:flex;align-items:center;gap:.5em;background:#faf8ff;border:3px solid transparent;border-radius:18px;padding:.25em .5em;transition:background .2s,border-color .2s}
-.mes-fi-num{flex:none;width:1.6em;height:1.6em;display:grid;place-items:center;border-radius:50%;background:#ece6f7;color:#5a4cd0;font-weight:900;font-size:.72em}
+.mes-fi-num{flex:none;width:1.6em;height:1.6em;display:grid;place-items:center;border-radius:50%;background:#ece6f7;color:var(--primary-fort);font-weight:900;font-size:.72em}
 button.mes-fi-num{padding:0;min-height:0;min-width:0;cursor:pointer;box-shadow:0 2px 0 #d6cff0}
 button.mes-fi-num:hover{background:#ddd5f5}
 .mes-fiche:has(.mes-fi-clavier) .mes-fi-item,.mes-fiche:has(.mes-fi-clavier) .mes-fi-box{scroll-margin-bottom:clamp(180px,30cqh,260px)}
@@ -127,14 +127,14 @@ button.mes-fi-num:hover{background:#ddd5f5}
 .mes-fi-expl{color:#4a4263}
 .mes-fi-item.rev{background:#f3fbf5}
 .mes-fi-item.rev.ko{background:#fff4f6}
-.mes-fi-item.cur{border-color:var(--primary);background:#fff;box-shadow:0 6px 22px #6a5acd2e}
+.mes-fi-item.cur{border-color:var(--primary);background:var(--panel);box-shadow:0 6px 22px #6a5acd2e}
 .mes-fi-item.cur .mes-fi-num{background:var(--primary);color:#fff}
 .mes-fi-item.cur .mes-fi-plus{font-size:.7em}
 .mes-fi-astuce{align-self:center}
 .mes-fi-clavier{position:sticky;bottom:0;z-index:3;display:flex;flex-direction:column;gap:8px;align-items:center;background:var(--panel,#fff);padding:10px 0 4px;box-shadow:0 -10px 16px -12px #3b335540}
 .mes-fi-nav{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
-.mes-fi-nav button{min-height:48px;padding:6px 18px;border-radius:14px;background:#f4f1fb;font-size:clamp(16px,2.4cqmin,22px);font-weight:900;box-shadow:0 3px 0 #ded8f0}
-.mes-fi-nav button[data-finav=next]{background:var(--primary);color:#fff;box-shadow:0 3px 0 #5a4cd0}
+.mes-fi-nav button{min-height:48px;padding:6px 18px;border-radius:14px;background:var(--doux);font-size:clamp(16px,2.4cqmin,22px);font-weight:900;box-shadow:0 3px 0 #ded8f0}
+.mes-fi-nav button[data-finav=next]{background:var(--primary);color:#fff;box-shadow:0 3px 0 var(--primary-fort)}
 .mes-fi-outils .pill:disabled{opacity:.45}
 @container outil (max-width:520px){
   .mes-fi-item{border-radius:14px;padding:.2em .4em}
@@ -157,7 +157,7 @@ button.mes-fi-num:hover{background:#ddd5f5}
 
 /* ----- conversions : vrai ou faux ----- */
 .mes-vf-consigne{font-weight:800}
-.mes-vf-enonce{font-size:clamp(34px,8.5cqmin,90px);font-weight:900;text-align:center;line-height:1.2;background:#fff;border:4px solid #ece6f7;border-radius:28px;padding:.15em .7em;box-shadow:var(--shadow);font-variant-numeric:tabular-nums;max-width:100%}
+.mes-vf-enonce{font-size:clamp(34px,8.5cqmin,90px);font-weight:900;text-align:center;line-height:1.2;background:var(--panel);border:4px solid #ece6f7;border-radius:28px;padding:.15em .7em;box-shadow:var(--shadow);font-variant-numeric:tabular-nums;max-width:100%}
 .mes-vf-enonce.vrai{border-color:#5cc87a}
 .mes-vf-enonce.faux{border-color:#ef6461;text-decoration:line-through;text-decoration-color:#ef646199;text-decoration-thickness:.08em}
 .mes-vf-btns{display:flex;gap:clamp(14px,4cqmin,40px);justify-content:center;flex-wrap:wrap;width:100%}
@@ -171,7 +171,7 @@ button.mes-fi-num:hover{background:#ddd5f5}
 .mes-vf-b.pale{opacity:.35}
 .mes-vf .mes-expl{font-size:clamp(17px,2.8cqmin,28px)}
 .mes-vf-paire{flex:none;display:inline-flex;gap:.25em}
-.mes-vf-mini{width:1.9em;height:1.9em;min-height:0;padding:0;border-radius:.45em;font-size:.8em;font-weight:900;background:#f4f1fb;color:var(--muted);box-shadow:0 2px 0 #ded8f0}
+.mes-vf-mini{width:1.9em;height:1.9em;min-height:0;padding:0;border-radius:.45em;font-size:.8em;font-weight:900;background:var(--doux);color:var(--muted);box-shadow:0 2px 0 #ded8f0}
 .mes-vf-mini.vrai.on{background:#5cc87a;color:#fff;box-shadow:0 2px 0 #2f8f50}
 .mes-vf-mini.faux.on{background:#ef6461;color:#fff;box-shadow:0 2px 0 #b8403d}
 .mes-vf-mini.sol{outline:3px solid #f2c94c;outline-offset:1px}
@@ -196,7 +196,7 @@ button.mes-fi-num:hover{background:#ddd5f5}
 .mes-mini-lu{font-weight:900;font-size:1.1em;min-height:1.3em;text-align:center;font-variant-numeric:tabular-nums}
 .mes-mini-lu .dep{color:#2f6fd0}.mes-mini-lu .arr{color:#d0342c}
 .mes-mini-pad{display:grid;grid-template-columns:repeat(6,2.6em);gap:.3em}
-.mes-mini-pad button{height:2.4em;padding:0;border-radius:.6em;background:#f4f1fb;box-shadow:0 .15em 0 #ded8f0;font-size:1.05em!important;font-weight:900}
+.mes-mini-pad button{height:2.4em;padding:0;border-radius:.6em;background:var(--doux);box-shadow:0 .15em 0 #ded8f0;font-size:1.05em!important;font-weight:900}
 .mes-mini-pad .virg{background:#ffe1e8;box-shadow:0 .15em 0 #f2b8c6}
 .mes-mini-pad .del{background:#fff3d6;box-shadow:0 .15em 0 #ecd9a6}
 .mes-mini .qt-aide{font-size:.75em;max-width:20em}

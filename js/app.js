@@ -61,7 +61,7 @@ import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewEditer } from "./editer.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.121";
+export const VERSION = "0.122";
 
 // ---------- état ----------
 let state = {};
@@ -2914,6 +2914,9 @@ async function viewReglages() {
     <div class="sheet">
       <p class="reg-renvoi">${picto("school")} Niveaux, jours de classe et zone de vacances : dans <a href="#/classe">Mes élèves</a>.</p>
       <h2>Affichage</h2>
+      ${(() => { const t = window.bagaTheme?.lire() ?? { mode: "clair", teinte: "violet" }; const M = [["clair", "sun", "Clair"], ["sombre", "moon", "Sombre"], ["auto", "monitor-smartphone", `<span class="pc-seul">Comme l'appareil</span><span class="tel-seul">Auto</span>`]]; const T = [["violet", "#7a6cf0", "Violet"], ["bleu", "#3f7fe0", "Bleu"], ["vert", "#2e9a6a", "Vert"], ["rose", "#d9577a", "Rose"]];
+        return `<div class="theme-reg"><div class="seg" role="group" aria-label="Thème">${M.map(([v, p, n]) => `<button type="button" data-theme-mode="${v}" class="${t.mode === v ? "on" : ""}">${picto(p)} ${n}</button>`).join("")}</div>
+        <div class="theme-teintes" role="group" aria-label="Teinte">${T.map(([v, c, n]) => `<button type="button" data-theme-teinte="${v}" class="${t.teinte === v ? "on" : ""}" style="--c:${c}" title="${n}" aria-label="Teinte ${n}"></button>`).join("")}</div>${aide("<p>Pour cet appareil seulement. Les logos ne changent pas.</p><p>En mode sombre, les outils de classe restent clairs pour bien se lire au TBI, et tout ce qui s'imprime reste sur fond blanc.</p>")}</div>`; })()}
       <label class="check"><input type="checkbox" id="animR" ${animReduites() ? "checked" : ""}> <span>Réduire les animations${aide("Pour cet appareil seulement. Utile si le TBI ou l'ordinateur est lent, ou si un élève est gêné par ce qui bouge.")}</span></label>
       ${matchMedia("(prefers-reduced-motion: reduce)").matches ? `<p class="hint">Ton système demande déjà moins d'animations : elles sont coupées.</p>` : ""}
       <label class="check"><input type="checkbox" id="ecrR" ${ecritureActive() ? "checked" : ""}> <span>Écrire au stylo dans les cases${aide("<p>Calcul posé, tableau de conversion, conversions, défi des tables : on écrit le chiffre dans la case au stylet du TBI, au doigt ou à la souris.</p><p>Un trait penché barre, un gribouillis efface. Sur téléphone, le doigt fait défiler : écrire au stylet.</p><p>La reconnaissance se fait sur cet appareil, rien n'est envoyé.</p>")}</span></label>
@@ -2942,6 +2945,11 @@ async function viewReglages() {
       <p class="hint">BagaSchool version ${VERSION} · <a href="#/credits">Crédits et sources</a></p>
     </div>`;
   $("#animR").onchange = (e) => setAnimReduites(e.target.checked);
+  app.querySelector(".theme-reg")?.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-theme-mode],[data-theme-teinte]"); if (!b) return;
+    window.bagaTheme?.ecrire(b.dataset.themeMode ? { mode: b.dataset.themeMode } : { teinte: b.dataset.themeTeinte });
+    const groupe = b.parentElement; groupe.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+  });
   $("#ecrR").onchange = (e) => setEcritureActive(e.target.checked);
   $("#suggR").onchange = (e) => { if (e.target.checked) delete state.reglages.suggProg; else state.reglages.suggProg = false; save("reglages"); };
   $("#exp").onclick = () => fichierSauvegarde((texte) => {

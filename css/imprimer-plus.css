@@ -29,7 +29,7 @@
 /* Tableau de numération */
 .wx-tnum{border-collapse:collapse;width:100%;font-size:12pt;table-layout:fixed}
 .wx-tnum th,.wx-tnum td{border:.25mm solid #b9b3cc;text-align:center;height:9mm;padding:0}
-.wx-tnum thead th{background:#f2f0fa;font-size:9.5pt;color:#3b3355;height:6.5mm}
+.wx-tnum thead th{background:#f2f0fa;font-size:9.5pt;color:var(--ink);height:6.5mm}
 .wx-tnum th.dec,.wx-tnum td.dec{background:#fff7e6}
 .wx-tnum thead th.dec{background:#ffeccc;font-size:7.5pt}
 .wx-tnum .nb{width:36mm;font-weight:800;text-align:right;padding-right:2mm}
@@ -72,7 +72,7 @@
 .wx-sous{font-size:12pt;color:#6b6585;font-weight:800}
 .wx-lc{border-collapse:collapse;table-layout:fixed;font-size:11pt}
 .wx-lc th,.wx-lc td{border:.25mm solid #b9b3cc;height:var(--hr,8.2mm);padding:0 1.5mm;vertical-align:middle}
-.wx-lc th{background:#f2f0fa;font-size:9pt;line-height:1.1;font-weight:800;color:#3b3355;width:var(--wc);text-align:center;height:10mm}
+.wx-lc th{background:#f2f0fa;font-size:9pt;line-height:1.1;font-weight:800;color:var(--ink);width:var(--wc);text-align:center;height:10mm}
 .wx-lc th small{display:block;font-size:7pt;color:#8a829c;font-weight:700}
 .wx-lc .nom{width:52mm;text-align:left;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wx-lc th.nom{font-size:10pt}
@@ -91,7 +91,7 @@
 .page.jq.n12 .jq-grille{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,1fr)}
 .jq-carte{position:relative;display:flex;flex-direction:column;border-right:.3mm dashed #9a94ad;border-bottom:.3mm dashed #9a94ad;padding:3mm;gap:2mm;min-height:0;overflow:hidden}
 .jq-haut,.jq-bas{flex:1;display:flex;align-items:center;gap:3mm;border-radius:4mm;padding:2mm 4mm;min-height:0;border:.4mm solid #e0dcea}
-.jq-haut{background:#fff}.jq-bas{background:#f6f4fb}
+.jq-haut{background:var(--panel)}.jq-bas{background:#f6f4fb}
 .jq-carte.jq-c0 .jq-haut{background:#ffe1e8}.jq-carte.jq-c1 .jq-haut{background:#fff0c9}.jq-carte.jq-c2 .jq-haut{background:#dcf3e2}
 .jq-carte.jq-c3 .jq-haut{background:#dcebff}.jq-carte.jq-c4 .jq-haut{background:#ebe4ff}.jq-carte.jq-c5 .jq-haut{background:#ffe6d3}
 .jq-lab{font-size:11pt;font-weight:800;color:#6b6585;flex:none;width:17mm}

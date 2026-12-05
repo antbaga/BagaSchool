@@ -2,7 +2,7 @@
 .ak-vue{display:flex;flex-direction:column;gap:14px;flex:1;min-width:0}
 
 /* Images et repli */
-.ak-img{position:relative;overflow:hidden;background:#f4f1fb;border-radius:14px}
+.ak-img{position:relative;overflow:hidden;background:var(--doux);border-radius:14px}
 .ak-img>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s}
 .ak-img.ok>img{opacity:1}
 .ak-img.ok>.ak-repli{visibility:hidden}
@@ -18,7 +18,7 @@
 .ak-frise button{flex:1 1 120px;min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;border-radius:14px;padding:6px 10px;background:var(--c,#f4f1fb);color:var(--f,var(--ink));font-weight:900;font-size:16px;line-height:1.15;position:relative;box-shadow:0 3px 0 color-mix(in srgb,var(--f,#ccc) 35%,transparent)}
 .ak-frise button small{font-weight:700;font-size:12px;opacity:.85}
 .ak-frise button b{position:absolute;top:4px;right:8px;font-size:12px;background:#fff9;border-radius:99px;padding:0 7px}
-.ak-frise .ak-fr-tout{flex:0 1 96px;background:#f4f1fb}
+.ak-frise .ak-fr-tout{flex:0 1 96px;background:var(--doux)}
 .ak-frise button.on{outline:3px solid var(--f,var(--primary));outline-offset:2px}
 .ak-frise .ak-fr:not(:last-child)::after{content:"";position:absolute;right:-9px;top:50%;transform:translateY(-50%);border:7px solid transparent;border-left-color:var(--c);z-index:1}
 
@@ -27,7 +27,7 @@
 .ak-sect-t{margin:0 0 8px;font-size:20px;color:var(--f);display:flex;gap:10px;align-items:baseline;border-bottom:3px solid var(--c);padding-bottom:4px}
 .ak-sect-t small{font-size:14px;color:var(--muted);font-weight:700}
 .ak-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px}
-.ak-carte{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:4px;padding:8px 8px 10px;background:#fff;border-radius:18px;box-shadow:var(--shadow);text-align:left;cursor:pointer;min-height:0}
+.ak-carte{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:4px;padding:8px 8px 10px;background:var(--panel);border-radius:18px;box-shadow:var(--shadow);text-align:left;cursor:pointer;min-height:0}
 .ak-carte:hover{transform:translateY(-2px)}
 .ak-carte .ak-img{aspect-ratio:4/3}
 .ak-carte-t{font-weight:900;font-size:16px;line-height:1.2;margin-top:4px}
@@ -48,7 +48,7 @@
 .ak-info h3{font-size:26px;line-height:1.15;margin:8px 0}
 .ak-badges{display:flex;gap:6px;flex-wrap:wrap}
 .ak-badge{font-size:13px;font-weight:900;border-radius:10px;padding:2px 10px;background:var(--c);color:var(--f)}
-.ak-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:8px 0 10px;font-size:15px;background:#fff;border-radius:14px;padding:10px 12px}
+.ak-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:8px 0 10px;font-size:15px;background:var(--panel);border-radius:14px;padding:10px 12px}
 .ak-dl dt{color:var(--muted);font-weight:800}.ak-dl dd{margin:0;font-weight:700}
 .ak-h4{margin:14px 0 4px;font-size:16px;color:var(--primary)}
 .ak-obs{margin:4px 0;padding-left:22px}.ak-obs li{margin:3px 0}
@@ -67,7 +67,7 @@
 .ak-tour{font-weight:800;color:var(--muted);margin:0 0 4px!important}
 .ak-indices{margin:6px 0 10px;padding-left:24px;font-size:17px}.ak-indices li{margin:4px 0;font-weight:700}
 .ak-choix{display:grid;grid-template-columns:1fr;gap:8px;margin:10px 0}
-.ak-rep{background:#fff;box-shadow:0 3px 0 #e3dff0;border-radius:14px;font-size:18px;font-weight:800;min-height:52px;padding:8px 12px;text-align:center;line-height:1.2}
+.ak-rep{background:var(--panel);box-shadow:0 3px 0 #e3dff0;border-radius:14px;font-size:18px;font-weight:800;min-height:52px;padding:8px 12px;text-align:center;line-height:1.2}
 .ak-rep.good{background:#c9ecd4;box-shadow:0 3px 0 #6fb985}
 .ak-rep.bad{background:#ffd0d6;box-shadow:0 3px 0 #e0556a}
 .ak-rep:disabled{opacity:1;cursor:default}
@@ -77,17 +77,17 @@
 /* Mots : explorer */
 .ak-mots{grid-template-columns:minmax(0,1fr) minmax(260px,380px)}
 .ak-motsgrille{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;align-content:start}
-.ak-mot{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;background:#fff;border-radius:16px;box-shadow:var(--shadow);padding:8px 6px 10px;font-weight:800;font-size:15px;line-height:1.15;min-height:0}
+.ak-mot{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;background:var(--panel);border-radius:16px;box-shadow:var(--shadow);padding:8px 6px 10px;font-weight:800;font-size:15px;line-height:1.15;min-height:0}
 .ak-mot svg{width:100%;max-width:120px;height:auto;aspect-ratio:4/3}
 .ak-mot.on{outline:3px solid var(--primary);outline-offset:1px;background:#f7f5ff}
 .ak-new{position:absolute;top:4px;right:4px;font-style:normal;font-size:11px;font-weight:900;background:var(--pink);color:#fff;border-radius:99px;padding:1px 7px}
 .ak-motcarte{display:flex;flex-direction:column;position:sticky;top:calc(var(--top) + 10px);align-self:start}
-.ak-grandschema{background:#fff;border-radius:16px;padding:8px}
+.ak-grandschema{background:var(--panel);border-radius:16px;padding:8px}
 .ak-grandschema svg{width:100%;height:auto;max-height:36cqh;display:block}
 .ak-motcarte h3{font-size:30px;margin:10px 0 4px}
 .ak-def{font-size:20px;font-weight:700;line-height:1.35}
 .ak-exs{display:flex;flex-wrap:wrap;gap:8px}
-.ak-ex{display:flex;align-items:center;gap:8px;background:#fff;border-radius:14px;box-shadow:var(--shadow);padding:6px 12px 6px 6px;font-weight:800;text-align:left}
+.ak-ex{display:flex;align-items:center;gap:8px;background:var(--panel);border-radius:14px;box-shadow:var(--shadow);padding:6px 12px 6px 6px;font-weight:800;text-align:left}
 
 /* Jeux d'étiquettes */
 .ak-jeu{display:flex;flex-direction:column;gap:12px}
@@ -95,11 +95,11 @@
 .ak-banque{background:#faf8ff;border-radius:16px;border:2px dashed #e3dff0}
 .ak-banque.dk-survol{background:var(--primary-soft)}
 .ak-defs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
-.ak-defc{display:flex;flex-direction:column;gap:6px;background:#fff;border-radius:18px;box-shadow:var(--shadow);padding:10px;border:3px solid transparent}
+.ak-defc{display:flex;flex-direction:column;gap:6px;background:var(--panel);border-radius:18px;box-shadow:var(--shadow);padding:10px;border:3px solid transparent}
 .ak-defschema svg{width:100%;height:auto;max-height:130px;display:block}
 .sans-dessins .ak-defschema{display:none}
 .ak-defc p{margin:0;font-size:16px;font-weight:700;line-height:1.3;flex:1}
-.ak-slot{min-height:46px;border-radius:12px;background:#f4f1fb;border:2px dashed #d8d2ec;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;padding:4px}
+.ak-slot{min-height:46px;border-radius:12px;background:var(--doux);border:2px dashed #d8d2ec;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;padding:4px}
 .ak-slot:has([data-etq]){border-style:solid;border-color:transparent;background:transparent}
 .ak-actions{gap:10px}
 .ak-jeu .dk-etq{font-size:18px}
@@ -114,9 +114,9 @@
 .ak-zone{position:absolute;border:3px dashed #fff;border-radius:10px;background:#ffffff26;box-shadow:0 0 0 2px #3b335566;display:flex;align-items:center;justify-content:center}
 .ak-zone .ak-slot{background:transparent;border:0;min-height:0;padding:2px}
 .ak-zone .dk-etq{font-size:16px;padding:4px 10px;box-shadow:0 3px 0 #e0b85a,0 4px 12px #0005}
-.ak-zn{position:absolute;top:-2px;left:-2px;width:26px;height:26px;border-radius:8px 0 8px 0;background:#fff;color:var(--ink);font-weight:900;font-size:15px;display:grid;place-items:center}
+.ak-zn{position:absolute;top:-2px;left:-2px;width:26px;height:26px;border-radius:8px 0 8px 0;background:var(--panel);color:var(--ink);font-weight:900;font-size:15px;display:grid;place-items:center}
 .ak-cote{flex:1 1 260px;display:flex;flex-direction:column;gap:10px;min-width:0}
-.ak-infos{margin:0;padding-left:22px;background:#fff;border-radius:14px;padding:10px 10px 10px 30px}.ak-infos li{margin:4px 0}
+.ak-infos{margin:0;padding-left:22px;background:var(--panel);border-radius:14px;padding:10px 10px 10px 30px}.ak-infos li{margin:4px 0}
 
 /* Quiz */
 .ak-quiz{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:900px;width:100%;margin:0 auto}
@@ -180,7 +180,7 @@ body.projection .ak-jeu:not(.ak-surjeu)>.ak-banque,.board:fullscreen .ak-jeu:not
 /* Vraies images des mots de vocabulaire */
 .ak-motphoto{width:100%;aspect-ratio:4/3;border-radius:16px;background:#2b2738}
 .ak-motphoto>img{object-fit:contain}
-.ak-repli-schema{background:#fff}
+.ak-repli-schema{background:var(--panel)}
 .ak-repli-schema svg{width:90%;height:90%}
 .ak-grandschema.petit{max-width:180px;padding:4px;margin-top:8px}
 .ak-grandschema.petit svg{max-height:120px}

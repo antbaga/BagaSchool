@@ -30,7 +30,7 @@
   transition:top .34s var(--ressort),height .34s var(--ressort),left .26s var(--ressort),width .26s var(--ressort),box-shadow .2s,transform .2s var(--ressort),opacity .2s,outline-color .2s}
 .eg-b>*{flex-shrink:0}
 .eg-b:hover{box-shadow:0 2px 0 #00000010,0 8px 20px #3b33552a;z-index:3}
-.eg-b:focus-visible{outline:3px solid #7a6cf099;outline-offset:1px}
+.eg-b:focus-visible{outline:3px solid color-mix(in srgb,var(--primary) 60%,transparent);outline-offset:1px}
 .eg-b strong{font-size:14.5px;display:flex;align-items:center;gap:4px;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .eg-h{font-size:12px;font-weight:800;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .eg-lib{font-size:12.5px;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
@@ -55,7 +55,7 @@
 
 /* Choisie : elle se soulève, la barre d'actions apparaît dessous. */
 .eg-b.sel{z-index:6;overflow:visible;box-shadow:0 0 0 3px var(--primary),0 10px 24px #3b335533;transform:scale(1.02)}
-.eg-barre{position:absolute;left:50%;top:calc(100% + 6px);transform:translateX(-50%);z-index:7;background:#fff;border-radius:12px;box-shadow:0 6px 18px #3b335533;padding:2px;white-space:nowrap;width:max-content;flex-wrap:nowrap!important;animation:eg-barre .22s var(--ressort)}
+.eg-barre{position:absolute;left:50%;top:calc(100% + 6px);transform:translateX(-50%);z-index:7;background:var(--panel);border-radius:12px;box-shadow:0 6px 18px #3b335533;padding:2px;white-space:nowrap;width:max-content;flex-wrap:nowrap!important;animation:eg-barre .22s var(--ressort)}
 .eg-barre button{min-height:34px!important;padding:5px 10px!important;font-size:13.5px}
 .eg-barre.dessus{top:auto;bottom:calc(100% + 6px)}
 @keyframes eg-barre{from{opacity:0;transform:translate(-50%,-6px) scale(.92)}to{opacity:1;transform:translateX(-50%)}}

@@ -3,7 +3,7 @@
 .ch.bas{flex-direction:column-reverse}
 
 /* Menu : icône + libellé sous l'icône, groupes séparés, lisible au TBI */
-.ch-menu{position:relative;z-index:20;display:flex;align-items:stretch;gap:6px;flex-wrap:wrap;background:#fff;border-radius:16px;box-shadow:0 2px 10px #3b335518;padding:5px 6px}
+.ch-menu{position:relative;z-index:20;display:flex;align-items:stretch;gap:6px;flex-wrap:wrap;background:var(--panel);border-radius:16px;box-shadow:0 2px 10px #3b335518;padding:5px 6px}
 .ch-groupe{flex:none;display:flex;align-items:stretch;gap:2px;padding-right:6px;border-right:1px solid var(--line)}
 .ch-groupe:last-child{border-right:0;padding-right:0}
 .ch-grow{flex:1}
@@ -11,7 +11,7 @@
 .ch-b .pi{width:24px;height:24px}
 .ch-b>span{white-space:nowrap;display:flex;align-items:center;gap:2px}
 .ch-b>span .pi{width:12px;height:12px}
-.ch-b:hover{background:#f4f1fb}
+.ch-b:hover{background:var(--doux)}
 .ch-b.on{background:var(--primary-soft);box-shadow:inset 0 0 0 2px var(--primary);color:#4b3fc0}
 .ch-b:disabled{opacity:.3}
 .ch-b.ch-large{min-width:96px}
@@ -21,15 +21,15 @@
 .ch-num b{font-size:16px;color:var(--ink)}
 .ch-dot{display:inline-block;width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #0002}
 .ch-ep{display:inline-block;width:28px;border-radius:4px;background:var(--ink)}
-.ch-pap{display:inline-block;width:22px;height:26px;border-radius:3px;box-shadow:inset 0 0 0 1.5px #3b335566;background-color:#fff}
+.ch-pap{display:inline-block;width:22px;height:26px;border-radius:3px;box-shadow:inset 0 0 0 1.5px #3b335566;background-color:var(--panel)}
 .ch-pap.pap-seyes{background-image:linear-gradient(90deg,transparent 5px,#f3a7b6 5px,#f3a7b6 6px,transparent 6px),linear-gradient(#9fb0ea 1px,transparent 1px);background-size:100% 100%,100% 6px}
 .ch-pap.pap-carreaux{background-image:linear-gradient(90deg,#c9d3f2 1px,transparent 1px),linear-gradient(#c9d3f2 1px,transparent 1px);background-size:5px 5px}
 
-.ch-panneau{position:absolute;z-index:30;background:#fff;border-radius:16px;box-shadow:0 12px 40px #3b335545;padding:8px;min-width:230px;display:flex;flex-direction:column;gap:3px;animation:qtIn .12s ease-out}
+.ch-panneau{position:absolute;z-index:30;background:var(--panel);border-radius:16px;box-shadow:0 12px 40px #3b335545;padding:8px;min-width:230px;display:flex;flex-direction:column;gap:3px;animation:qtIn .12s ease-out}
 .ch-p-titre{font-size:12px;font-weight:900;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;padding:4px 8px}
 .ch-ligne{display:flex;justify-content:flex-start;align-items:center;gap:12px;min-height:48px;padding:0 12px;border-radius:12px;background:transparent;font-size:18px;font-weight:700;width:100%;text-align:left}
 .ch-ligne .pi{width:22px;height:22px}
-.ch-ligne:hover{background:#f4f1fb}
+.ch-ligne:hover{background:var(--doux)}
 .ch-ligne.on{background:var(--primary-soft);box-shadow:inset 0 0 0 2px var(--primary)}
 .ch-ligne b{width:24px;text-align:center}
 .ch-danger{color:#c2364a}
@@ -48,9 +48,9 @@
 
 /* Zones de dessin */
 .ch-zones{position:absolute;inset:0;z-index:4;pointer-events:none}
-.ch-zone{position:absolute;pointer-events:auto;background:#fff;border-radius:10px;box-shadow:0 0 0 2px #b9b0e6,0 6px 18px #3b335520;display:flex;flex-direction:column}
+.ch-zone{position:absolute;pointer-events:auto;background:var(--panel);border-radius:10px;box-shadow:0 0 0 2px #b9b0e6,0 6px 18px #3b335520;display:flex;flex-direction:column}
 .ch-zone.bouge{box-shadow:0 0 0 2px var(--primary),0 12px 30px #3b335540;opacity:.95}
-.ch-zone-barre{display:flex;align-items:center;height:34px;flex:none;background:#f4f1fb;border-radius:10px 10px 0 0;user-select:none;-webkit-user-select:none}
+.ch-zone-barre{display:flex;align-items:center;height:34px;flex:none;background:var(--doux);border-radius:10px 10px 0 0;user-select:none;-webkit-user-select:none}
 .ch-zone-poignee{flex:1;display:flex;align-items:center;gap:6px;height:100%;padding-left:6px;font-size:13px;font-weight:800;color:var(--muted);cursor:grab;touch-action:none}
 .ch-zone.bouge .ch-zone-poignee{cursor:grabbing}
 .ch-zone-poignee .pi{width:20px;height:20px}
@@ -63,8 +63,8 @@
 /* Mettre au propre */
 .ch-manuscrit{position:absolute;inset:0;z-index:6;pointer-events:none}
 .ch[data-outil=propre] .ch-manuscrit{pointer-events:auto}
-.ch-props{position:absolute;z-index:8;display:flex;gap:4px;align-items:center;background:#fff;border-radius:14px;box-shadow:0 8px 28px #3b335540;padding:5px}
-.ch-props button{min-height:46px;padding:0 14px;border-radius:10px;background:#f4f1fb;font-size:20px;font-weight:700}
+.ch-props{position:absolute;z-index:8;display:flex;gap:4px;align-items:center;background:var(--panel);border-radius:14px;box-shadow:0 8px 28px #3b335540;padding:5px}
+.ch-props button{min-height:46px;padding:0 14px;border-radius:10px;background:var(--doux);font-size:20px;font-weight:700}
 .ch-props button.on{background:var(--primary);color:#fff}
 .ch-props button[data-props=effacer]{padding:0 10px;background:transparent}
 .ch-props .pi{width:20px;height:20px}
@@ -86,14 +86,14 @@
 .ch[data-outil=texte] .ch-bloc:hover{box-shadow:0 0 0 1px #b9b0e6aa}
 .ch-bloc.actif{box-shadow:0 0 0 2px #b9b0e6,0 0 0 6px #b9b0e633}
 .ch-bloc.bouge{box-shadow:0 0 0 2px var(--primary),0 10px 26px #3b335530;background:#ffffffb0}
-.ch-bloc-larg{display:none;position:absolute;top:50%;right:-9px;width:18px;height:40px;margin-top:-20px;border-radius:9px;background:#fff;box-shadow:0 0 0 2px #b9b0e6;cursor:ew-resize;touch-action:none}
+.ch-bloc-larg{display:none;position:absolute;top:50%;right:-9px;width:18px;height:40px;margin-top:-20px;border-radius:9px;background:var(--panel);box-shadow:0 0 0 2px #b9b0e6;cursor:ew-resize;touch-action:none}
 .ch-bloc-larg::after{content:"";position:absolute;left:7px;top:12px;width:4px;height:16px;border-left:1.5px solid #8b80cf;border-right:1.5px solid #8b80cf}
 .ch[data-outil=texte] .ch-bloc.actif .ch-bloc-larg{display:block}
 .ch:not([data-outil=texte]) .ch-bloc{pointer-events:none}
-.ch-bloc-outils{position:absolute;z-index:7;display:flex;align-items:center;gap:2px;background:#fff;border-radius:12px;box-shadow:0 6px 22px #3b335540;padding:3px}
+.ch-bloc-outils{position:absolute;z-index:7;display:flex;align-items:center;gap:2px;background:var(--panel);border-radius:12px;box-shadow:0 6px 22px #3b335540;padding:3px}
 .ch-bloc-outils[hidden]{display:none}
 .ch-bloc-outils button,.ch-bo-poignee{display:flex;align-items:center;justify-content:center;width:44px;height:44px;min-height:0;padding:0;border-radius:10px;background:transparent;color:var(--ink)}
-.ch-bloc-outils button:hover{background:#f4f1fb}
+.ch-bloc-outils button:hover{background:var(--doux)}
 .ch-bloc-outils button.on{background:var(--primary-soft);box-shadow:inset 0 0 0 2px var(--primary);color:#4b3fc0}
 .ch-bo-poignee{cursor:grab;touch-action:none;color:var(--muted);border-right:1px solid var(--line);border-radius:10px 0 0 10px}
 .ch-bloc.bouge~.ch-bloc-outils .ch-bo-poignee,.ch-bo-poignee:active{cursor:grabbing}

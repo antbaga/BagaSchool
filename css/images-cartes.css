@@ -19,7 +19,7 @@
 /* Météo : nuages et brouillard blancs -> pastille ciel pour le contraste. */
 /* Nombres : chiffre + boîtes de dix (2 rangées de 5). */
 .en-boites{display:flex;flex-direction:column;align-items:center;gap:.12em;font-size:.17em;margin-top:.25em}
-.en-boite{display:grid;grid-template-columns:repeat(5,1em);gap:.28em;padding:.32em;border:.12em solid #d9d3ff;border-radius:.45em;background:#fff}
+.en-boite{display:grid;grid-template-columns:repeat(5,1em);gap:.28em;padding:.32em;border:.12em solid #d9d3ff;border-radius:.45em;background:var(--panel)}
 .en-boite i{width:1em;height:1em;border-radius:50%;background:#efeaff}
 .en-boite i.on{background:#ff8fab;box-shadow:inset 0 -.12em 0 #0000001f}
 .en-carte .en-num{font-size:40px}.en-case .en-num{font-size:58px}

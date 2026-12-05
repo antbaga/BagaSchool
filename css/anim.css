@@ -7,7 +7,7 @@ span.banner,.score b,.cl-compte b,.dice-total b,span.score{display:inline-block}
 
 /* boutons : on sent l'appui (utile au stylet sur TBI) */
 .big-btn{transition:transform var(--mv-rapide) var(--mv-sortie),box-shadow var(--mv-rapide) var(--mv-sortie),background var(--mv-rapide)}
-.big-btn:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 #5a4cd0}
+.big-btn:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 var(--primary-fort)}
 .big-btn.soft:active:not(:disabled){box-shadow:none}
 .pill,.seg button,.mini,.round-btn{transition:background var(--mv-rapide),color var(--mv-rapide),box-shadow var(--mv) var(--mv-sortie),transform .08s}
 .tile,.big-card{transition:transform var(--mv) var(--mv-ressort),box-shadow var(--mv)}
@@ -36,7 +36,7 @@ span.banner,.score b,.cl-compte b,.dice-total b,span.score{display:inline-block}
 
 /* tirage au sort : le nom défile en glissant, puis se pose */
 .draw-name{transition:background var(--mv),box-shadow var(--mv-lent)}
-.draw-name.roule{background:#f4f1fb}
+.draw-name.roule{background:var(--doux)}
 .draw-name.roule .nm-t{animation:mvDefile .09s linear}
 @keyframes mvDefile{from{transform:translateY(-35%);opacity:.3}}
 .draw-name.pop{animation:mvPose .6s var(--mv-ressort);box-shadow:0 0 0 6px #ffd0dc,0 14px 40px #ef646133}
