@@ -38,7 +38,7 @@
 .bal-o.pris{opacity:.18}
 .bal-o:disabled{cursor:default}
 .bal-ill .illu{display:block;width:calc(var(--t,1) * 8.5 * var(--bu));height:calc(var(--t,1) * 8.5 * var(--bu));object-fit:contain;filter:drop-shadow(0 .3cqw .3cqw #3b335533)}
-.bal-et{position:absolute;left:50%;bottom:-.4em;transform:translateX(-50%);background:#fff;border-radius:999px;padding:0 .5em;font-weight:900;white-space:nowrap;font-size:max(11px,calc(1.5 * var(--bu)));box-shadow:var(--shadow)}
+.bal-et{position:absolute;left:50%;bottom:-.4em;transform:translateX(-50%);background:var(--panel);border-radius:999px;padding:0 .5em;font-weight:900;white-space:nowrap;font-size:max(11px,calc(1.5 * var(--bu)));box-shadow:var(--shadow)}
 /* masses marquées en laiton */
 .bal-laiton,.bal-fonte{display:flex;flex-direction:column;align-items:center}
 .bal-laiton i{width:calc(var(--t) * 2.4 * var(--bu));height:calc(var(--t) * 1.6 * var(--bu));border-radius:50% 50% .3em .3em;background:linear-gradient(90deg,#9b7419,#f7dc84 40%,#b88d26);margin-bottom:-1px}
@@ -65,7 +65,7 @@
 .bal-eq{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.3em;font-size:clamp(20px,6cqmin,44px);font-weight:900;font-variant-numeric:tabular-nums}
 .bal-eq .illu{width:1.3em;height:1.3em;object-fit:contain;vertical-align:middle}
 .bal-eq-boite{display:inline-grid;place-items:center;min-width:1.1em;height:1.1em;border-radius:.18em;background:linear-gradient(135deg,#9a88f5,#5b48c9);color:#fff;font-size:.85em;padding:0 .1em}
-.bal-signe{display:inline-grid;place-items:center;width:1.4em;height:1.4em;border-radius:50%;background:#f4f1fb;color:var(--ink)}
+.bal-signe{display:inline-grid;place-items:center;width:1.4em;height:1.4em;border-radius:50%;background:var(--doux);color:var(--ink)}
 .bal-signe.seq{background:#c9ecd4;color:#1f7a45}
 .bal-signe.sgt,.bal-signe.slt{background:#ffe1e8;color:#b3263b}
 .bal-msg{color:var(--muted);font-weight:700;font-size:clamp(14px,2cqmin,20px)}

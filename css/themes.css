@@ -1,0 +1,50 @@
+/* Thèmes (v0.117) : teinte de l'interface et mode sombre. Classe html.sombre et attribut data-teinte posés par js/theme.js.
+   Règles :
+   - seules les couleurs dessinées par le code changent ; logos (img/ico) et illustrations restent tels quels,
+     posés sur leurs pastilles claires (--tile) pour rester lisibles sur fond sombre ;
+   - les outils de classe (outil ouvert, Mon tableau, outils flottants) restent clairs en mode sombre :
+     ils sont projetés au TBI et beaucoup dessinent avec des couleurs fixes (Seyès, cartes, circuits…).
+     Ils prennent quand même la teinte choisie ;
+   - l'impression reste toujours claire (le mode sombre est dans @media screen). */
+
+/* ----- teintes, mode clair ----- */
+:root,.theme-clair{--doux:#f4f1fb;--primary-fort:#5a4cd0;--brand-tile:#ffe1e8;--barre-tel:#fffffff2;--voile:#3b335559}
+:root[data-teinte="bleu"],[data-teinte="bleu"] .theme-clair{--bg:#f2f7fd;--line:#dfe8f3;--primary:#3f7fe0;--primary-fort:#2a62bd;--primary-soft:#e1ecfd;--doux:#eef3fb;--brand-tile:#dcebff;--shadow:0 2px 0 #00000008,0 8px 24px #3f7fe012}
+:root[data-teinte="vert"],[data-teinte="vert"] .theme-clair{--bg:#f2f8f3;--line:#dcebdf;--primary:#2e9a6a;--primary-fort:#1f7a51;--primary-soft:#dcf2e6;--doux:#edf6f0;--brand-tile:#d9f2e3;--shadow:0 2px 0 #00000008,0 8px 24px #2e9a6a12}
+:root[data-teinte="rose"],[data-teinte="rose"] .theme-clair{--bg:#fff4f5;--line:#f5e0e3;--primary:#d9577a;--primary-fort:#b43d5f;--primary-soft:#ffe3ea;--doux:#fbeff2;--brand-tile:#ffdfe7;--shadow:0 2px 0 #00000008,0 8px 24px #d9577a12}
+.brand-logo{background:var(--brand-tile)}
+
+/* ----- mode sombre (écran seulement) ----- */
+@media screen{
+  html.sombre{color-scheme:dark;--bg:#17151f;--panel:#23202e;--ink:#ece8f6;--muted:#a59fba;--line:#363149;--doux:#2c2839;
+    --primary:#8f83f7;--primary-fort:#6f62e0;--primary-soft:#353058;--brand-tile:#3a2f45;--barre-tel:#23202ef2;--voile:#000000a0;
+    --shadow:0 2px 0 #00000040,0 8px 24px #00000059;--btn-mix:13%}
+  html.sombre[data-teinte="bleu"]{--bg:#131821;--panel:#1e2430;--line:#2f3a4c;--doux:#26303e;--primary:#5b97ef;--primary-fort:#3f7ad3;--primary-soft:#22334f;--brand-tile:#24344a}
+  html.sombre[data-teinte="vert"]{--bg:#131a17;--panel:#1d2621;--line:#2d3d34;--doux:#25322b;--primary:#3fb07f;--primary-fort:#2a8c61;--primary-soft:#1f3a2e;--brand-tile:#24392e}
+  html.sombre[data-teinte="rose"]{--bg:#1c1519;--panel:#281f24;--line:#3f3037;--doux:#33272d;--primary:#e86f90;--primary-fort:#c9516f;--primary-soft:#46262f;--brand-tile:#46282f}
+
+  /* Zones qui restent claires : on y remet la palette claire de la teinte. color est hérité en valeur calculée, on le repose. */
+  html.sombre :is(.board,.qt-calque,body[data-view="montableau"] #app){color-scheme:light;
+    --bg:#fff7ef;--panel:#fff;--ink:#3b3355;--muted:#8a829c;--line:#f0e4d8;--doux:#f4f1fb;--primary:#7a6cf0;--primary-fort:#5a4cd0;--primary-soft:#ece9ff;
+    --shadow:0 2px 0 #00000008,0 8px 24px #7a6cf012;--btn-mix:7%;color:var(--ink)}
+  html.sombre[data-teinte="bleu"] :is(.board,.qt-calque,body[data-view="montableau"] #app){--bg:#f2f7fd;--line:#dfe8f3;--primary:#3f7fe0;--primary-fort:#2a62bd;--primary-soft:#e1ecfd;--doux:#eef3fb}
+  html.sombre[data-teinte="vert"] :is(.board,.qt-calque,body[data-view="montableau"] #app){--bg:#f2f8f3;--line:#dcebdf;--primary:#2e9a6a;--primary-fort:#1f7a51;--primary-soft:#dcf2e6;--doux:#edf6f0}
+  html.sombre[data-teinte="rose"] :is(.board,.qt-calque,body[data-view="montableau"] #app){--bg:#fff4f5;--line:#f5e0e3;--primary:#d9577a;--primary-fort:#b43d5f;--primary-soft:#ffe3ea;--doux:#fbeff2}
+
+  /* Surfaces de l'interface codées en dur dans app.css. */
+  html.sombre .sidebar a:hover{background:var(--panel)}
+  html.sombre .tabbar{background:var(--barre-tel)}
+  html.sombre .modal-backdrop{background:var(--voile)}
+  html.sombre .round-btn{background:#ffffff1f}
+}
+
+/* ----- réglage Thème (Moi › Réglages › Affichage) ----- */
+.theme-reg{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:6px 0 10px}
+.theme-teintes{display:flex;gap:8px}
+.theme-teintes button{width:34px;height:34px;min-height:0;padding:0;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 3px var(--panel),0 0 0 2px var(--line)}
+.theme-teintes button.on{box-shadow:inset 0 0 0 3px var(--panel),0 0 0 3px var(--c)}
+
+/* Créneaux et étiquettes colorés par matière (couleur --c posée par le code) : la teinte de la matière, assombrie. */
+@media screen{
+  html.sombre :is(.eg-b,.today li,.ep-slot,.ae-cours,.pchip,.pa-chip,.tray-seq-t):where(:not(:is(.board,.qt-calque,body[data-view="montableau"] #app) *)){background:color-mix(in srgb,var(--c) 42%,var(--panel))}
+}

@@ -5,7 +5,7 @@
 .gr-cote{display:flex;flex-direction:column;gap:10px;width:360px;flex:none}
 .gr-titre{margin:0;font-size:clamp(20px,3cqmin,30px);font-weight:900;text-align:center}
 /* le graphique : le plus grand possible dans la hauteur disponible, sans dépasser la largeur laissée par la colonne */
-.gr-svg{--haut:max(240px,calc(100cqh - 380px));--larg:calc(100cqw - 400px);display:block;width:min(var(--larg),calc(var(--haut) * var(--r)));height:auto;background:#fff;border-radius:18px;box-shadow:var(--shadow);user-select:none;-webkit-user-select:none;flex:none}
+.gr-svg{--haut:max(240px,calc(100cqh - 380px));--larg:calc(100cqw - 400px);display:block;width:min(var(--larg),calc(var(--haut) * var(--r)));height:auto;background:var(--panel);border-radius:18px;box-shadow:var(--shadow);user-select:none;-webkit-user-select:none;flex:none}
 .gr-construire .gr-svg{--larg:100cqw;--haut:max(240px,calc(100cqh - 430px));touch-action:none;cursor:ns-resize}
 .gr-construire .gr-svg:has(.gr-picto-ligne){cursor:pointer}
 .gr-sondage .gr-svg,.gr-lire .gr-svg{--haut:max(240px,calc(100cqh - 300px))}
@@ -15,7 +15,7 @@
 .gr-grille.zero{stroke:#b9c1df}
 .gr-axe{stroke:#5b5470;stroke-width:3;stroke-linecap:round}
 .gr-grad{font:800 20px var(--font);fill:#6d6585;text-anchor:end}
-.gr-unite{font:900 19px var(--font);fill:#7a6cf0}
+.gr-unite{font:900 19px var(--font);fill:var(--primary)}
 .gr-lib{font:800 21px var(--font);fill:var(--ink);text-anchor:middle}
 .gr-lib-g{font-size:22px}
 .gr-val{font:900 24px var(--font);fill:var(--ink);text-anchor:middle;paint-order:stroke;stroke:#fff;stroke-width:5px}
@@ -28,10 +28,10 @@
 .anim-reduites .gr-pousse{animation:none}
 .gr-barre.ok rect:first-child,.gr-point.ok,.gr-picto-ligne.ok{stroke:#2f9a4f!important;stroke-width:5!important}
 .gr-barre.ko rect:first-child,.gr-point.ko,.gr-picto-ligne.ko{stroke:#e0556a!important;stroke-width:5!important;stroke-dasharray:8 5}
-.gr-fantome{fill:none;stroke:#7a6cf0;stroke-width:3;stroke-dasharray:8 6;opacity:.8}
-.gr-fantome-pt{fill:none;stroke:#7a6cf0;stroke-width:3;stroke-dasharray:5 4}
-.gr-poignee-fond{fill:#fff;stroke:#7a6cf0;stroke-width:2.5}
-.gr-poignee-fl{fill:none;stroke:#7a6cf0;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.gr-fantome{fill:none;stroke:var(--primary);stroke-width:3;stroke-dasharray:8 6;opacity:.8}
+.gr-fantome-pt{fill:none;stroke:var(--primary);stroke-width:3;stroke-dasharray:5 4}
+.gr-poignee-fond{fill:#fff;stroke:var(--primary);stroke-width:2.5}
+.gr-poignee-fl{fill:none;stroke:var(--primary);stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
 .gr-ligne{fill:none;stroke:#4d8ef0;stroke-width:5;stroke-linejoin:round;stroke-linecap:round}
 .gr-point{stroke:#fff;stroke-width:4}
 .gr-point.gr-poignee{stroke:#2f63c4;stroke-width:3}
@@ -41,13 +41,13 @@
 .gr-picto-ligne.b{fill:#fdf7f0}
 /* tableau à deux lignes */
 .gr-tab-box{max-width:100%;overflow-x:auto;padding:2px 2px 6px}
-.gr-tab{border-collapse:collapse;font-size:clamp(16px,2.2cqmin,22px);background:#fff;border-radius:14px;overflow:hidden;box-shadow:var(--shadow);max-width:100%}
+.gr-tab{border-collapse:collapse;font-size:clamp(16px,2.2cqmin,22px);background:var(--panel);border-radius:14px;overflow:hidden;box-shadow:var(--shadow);max-width:100%}
 .gr-tab th,.gr-tab td{border:2px solid #ece6f7;padding:6px 12px;text-align:center;min-width:48px}
-.gr-tab th{background:#f4f1fb;font-weight:900}
+.gr-tab th{background:var(--doux);font-weight:900}
 .gr-tab td{font-weight:700}
 .gr-tab-v{font-weight:900!important;color:var(--primary)}
 /* éditeur */
-.gr-editeur{background:#fff;border-radius:20px;padding:14px;box-shadow:var(--shadow)}
+.gr-editeur{background:var(--panel);border-radius:20px;padding:14px;box-shadow:var(--shadow)}
 .gr-champ{display:flex;flex-direction:column;gap:4px;font-weight:800;font-size:14px;color:var(--muted)}
 .gr-champ input{font-size:17px}
 .gr-lignes{display:flex;flex-direction:column;gap:6px}
@@ -62,25 +62,25 @@
 .gr-suppr:hover{background:#ffe3e8;color:var(--danger)}
 .gr-mini{display:inline-flex;gap:6px;align-items:center;font-weight:800}
 .gr .pill.on{background:var(--primary);color:#fff}
-.gr .pill.primaire{background:var(--primary);color:#fff;box-shadow:0 3px 0 #5a4cd0}
+.gr .pill.primaire{background:var(--primary);color:#fff;box-shadow:0 3px 0 var(--primary-fort)}
 .gr .pill[disabled]{opacity:.45}
 /* sondage */
 .gr-votes{gap:8px}
 .gr-vote{display:flex;gap:6px}
 .gr-vote-b{flex:1;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:62px;padding:8px 18px;border-radius:18px;background:var(--c);color:#fff;font-size:clamp(18px,2.6cqmin,24px);font-weight:900;text-shadow:0 1px 0 #0003;box-shadow:0 4px 0 #0002}
 .gr-vote-b:active{transform:translateY(2px);box-shadow:0 2px 0 #0002}
-.gr-vote-b b{background:#fff;color:var(--ink);text-shadow:none;border-radius:12px;min-width:48px;padding:2px 10px;text-align:center}
-.gr-vote-m{width:52px;min-height:62px;border-radius:16px;background:#f4f1fb;font-size:26px;font-weight:900;padding:0}
+.gr-vote-b b{background:var(--panel);color:var(--ink);text-shadow:none;border-radius:12px;min-width:48px;padding:2px 10px;text-align:center}
+.gr-vote-m{width:52px;min-height:62px;border-radius:16px;background:var(--doux);font-size:26px;font-weight:900;padding:0}
 .gr-total{margin:4px 0 0;text-align:center;font-weight:800;font-size:18px}
 .gr-total b{font-size:1.3em;color:var(--primary)}
 /* lire */
-.gr-lire{align-items:center;background:#fff;border-radius:20px;padding:16px;box-shadow:var(--shadow)}
+.gr-lire{align-items:center;background:var(--panel);border-radius:20px;padding:16px;box-shadow:var(--shadow)}
 .gr-question{font-size:clamp(19px,2.6cqmin,26px)}
 .gr-choix{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
 .gr-choix-b{font-size:clamp(17px,2.4cqmin,24px);min-height:58px}
 .gr-choix-b.good{background:#c9ecd4}
 .gr-choix-b.bad{background:#ffd0dc}
-.gr-score{align-self:flex-end;background:#f4f1fb;border-radius:999px;padding:4px 14px;font-weight:800}
+.gr-score{align-self:flex-end;background:var(--doux);border-radius:999px;padding:4px 14px;font-weight:800}
 .gr-score b{color:var(--primary);font-size:1.2em}
 .gr-consigne{font-size:clamp(17px,2.3cqmin,24px)}
 /* zone étroite : la colonne passe sous le graphique, noms des types masqués */
