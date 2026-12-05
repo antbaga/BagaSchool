@@ -5,6 +5,7 @@
 
 import { IMAGIER, sansDeterminant } from "./data/imagier.js";
 import { paginer } from "./imprimer-plus.js";
+import { lire as lireDoc } from "./ressources.js";
 
 const MAT = ["PS", "MS", "GS"];
 const MAT_CP = ["PS", "MS", "GS", "CP"];
@@ -565,35 +566,61 @@ export const GEN_MAT = [
     },
   },
   // ---------- Puzzle ----------
+  // Les images de l'imagier sont des dessins sur fond blanc : découpées telles quelles, la moitié des pièces étaient blanches.
+  // preparerPuzzle (plus bas) recadre sur le sujet, adapte la forme du cadre au sujet et, avec « Fond coloré », remplace le blanc
+  // du fond par un dégradé et une bordure : chaque pièce porte une couleur à raccorder, les bords et les coins se repèrent.
+  // La grille suit la forme du cadre (pièces les plus carrées possible ; bandes coupées dans la longueur du sujet).
   {
     id: "puzzle", nom: "Puzzle", couleur: "#ffe3a3", cat: "jeux", niveaux: MAT, aleatoire: true,
-    desc: "Une image de l'imagier en 2 à 12 pièces, avec son support", motsCles: "maternelle puzzle espace découper reconstituer image",
+    desc: "Une image de l'imagier ou la tienne, en 2 à 12 pièces, avec son support", motsCles: "maternelle puzzle espace découper reconstituer image photo",
     params: [
-      { key: "theme", label: "Thème", type: "select", options: optsThemes, def: "animaux" },
-      { key: "image", label: "Image", type: "select", options: (p) => theme(p).items.map((x) => [x.mot, sansDeterminant(x.mot)]), def: "" },
+      { key: "source", label: "Image", type: "seg", options: [["imagier", "Imagier"], ["perso", "Mon image"]], def: "imagier" },
+      { key: "theme", label: "Thème", type: "select", options: optsThemes, def: "animaux", si: (p) => p.source !== "perso" },
+      { key: "image", label: "Image de l'imagier", type: "select", options: (p) => theme(p).items.map((x) => [x.mot, sansDeterminant(x.mot)]), def: "", si: (p) => p.source !== "perso" },
+      { key: "doc", label: "Fichier", type: "image", dossier: "Puzzles", def: "", si: (p) => p.source === "perso" },
       { key: "pieces", label: "Pièces", type: "seg", options: [["2", "2 bandes"], ["3", "3 bandes"], ["4", "4"], ["6", "6"], ["9", "9"], ["12", "12"]], def: "4" },
+      { key: "fond", label: "Fond", type: "seg", options: [["couleur", "Fond coloré"], ["blanc", "Fond blanc"]], def: "couleur" },
       { key: "support", label: "Support", type: "seg", options: [["modele", "Avec le modèle en petit"], ["grille", "Cases tracées"], ["vide", "Cadre vide"]], def: "grille" },
     ],
     change(p, k) {
       if (!IMAGIER[p.theme]) p.theme = "animaux";
       const ws = theme(p).items.map((x) => x.mot);
       if (k === "theme" || !ws.includes(p.image)) { p.image = ws[0]; return true; }
-      return false;
+      return k === "source";
     },
-    render(p, { esc, rnd }) {
+    async prepare(p) {
+      if (p.source === "perso") {
+        if (!p.doc) return { vide: true };
+        const f = await lireDoc(p.doc).catch(() => null);
+        if (!f?.blob) return { erreur: "Cette image n'est plus dans Mes documents. Choisis-en une autre." };
+        return preparerPuzzle(`doc:${p.doc}:${f.taille || f.blob.size}`, f.blob, p.fond, f.nom, false);
+      }
       const it = theme(p).items.find((x) => x.mot === p.image) ?? theme(p).items[0];
-      const [c, r] = { 2: [2, 1], 3: [3, 1], 4: [2, 2], 6: [3, 2], 9: [3, 3], 12: [4, 3] }[p.pieces] ?? [2, 2];
-      const S = 170, pw = S / c, ph = S / r;
-      let sup = `<div class="mt-puz-sup" style="width:${S}mm;height:${S}mm">`;
-      if (p.support === "grille") for (let i = 0; i < c * r; i++) sup += `<i style="left:${(i % c) * pw}mm;top:${Math.floor(i / c) * ph}mm;width:${pw}mm;height:${ph}mm"></i>`;
+      return preparerPuzzle(it.img, it.img, p.fond, sansDeterminant(it.mot), true);
+    },
+    render(p, { esc, rnd, prep }) {
+      const titre = entete({ titre: "Mon puzzle", consigne: "Colle les pièces sur le cadre pour reconstituer l'image." }, esc);
+      if (!prep || prep.vide || prep.erreur) {
+        const msg = prep?.erreur || (prep?.vide ? "Choisis une image dans Mes documents ou importe-la depuis l'appareil." : "Préparation de l'image…");
+        return [page(titre + `<p class="mt-puz-msg">${esc(msg)}</p>`)];
+      }
+      const n = +p.pieces || 4, A = prep.ratio;
+      // Grille : parmi les découpes possibles de n pièces, celle qui donne les pièces les plus proches du carré.
+      const choix = { 2: [[2, 1], [1, 2]], 3: [[3, 1], [1, 3]], 4: [[2, 2]], 6: [[3, 2], [2, 3]], 9: [[3, 3]], 12: [[4, 3], [3, 4]] }[n] ?? [[2, 2]];
+      const [c, r] = choix.reduce((m, g) => (Math.abs(Math.log(A * g[1] / g[0])) < Math.abs(Math.log(A * m[1] / m[0])) ? g : m));
+      // Cadre : 170 mm de large au plus ; en hauteur, la place sous l'en-tête (moins celle du modèle en petit).
+      const Hmax = p.support === "modele" ? 182 : 215, W = Math.min(170, Hmax * A), H = W / A, pw = W / c, ph = H / r;
+      let sup = `<div class="mt-puz-sup" style="width:${W.toFixed(2)}mm;height:${H.toFixed(2)}mm">`;
+      if (p.support === "grille") for (let i = 0; i < c * r; i++) sup += `<i style="left:${((i % c) * pw).toFixed(2)}mm;top:${(Math.floor(i / c) * ph).toFixed(2)}mm;width:${pw.toFixed(2)}mm;height:${ph.toFixed(2)}mm"></i>`;
       sup += "</div>";
-      const modele = p.support === "modele" ? `<div class="mt-puz-mini"><img src="${it.img}" alt=""></div>` : "";
-      const ordre = melange(Array.from({ length: c * r }, (_, i) => i), rnd);
-      const gap = 6, cols = c, w = (182 - gap * (cols - 1)) / cols - 1.5, k = Math.min(1, w / pw);
-      const pieces = ordre.map((i) => { const x = i % c, y = Math.floor(i / c); return `<div class="mt-puz-p" style="width:${pw * k}mm;height:${ph * k}mm"><img src="${it.img}" alt="" style="width:${S * k}mm;height:${S * k}mm;left:${-x * pw * k}mm;top:${-y * ph * k}mm"></div>`; }).join("");
+      const modele = p.support === "modele" ? `<div class="mt-puz-mini"><img src="${prep.src}" alt=""></div>` : "";
+      const ordre = melangeVrai(Array.from({ length: c * r }, (_, i) => i), rnd);
+      // Pièces en vraie grandeur si elles tiennent sur la page (grille de c colonnes), sinon réduites ensemble.
+      const gap = 5, k = Math.min(1, (180 - gap * (c - 1) - c * 0.6) / W, (258 - gap * (r - 1) - r * 0.6) / H);
+      const pieces = ordre.map((i) => { const x = i % c, y = Math.floor(i / c); return `<div class="mt-puz-p" style="width:${(pw * k).toFixed(2)}mm;height:${(ph * k).toFixed(2)}mm"><img src="${prep.src}" alt="" style="width:${(W * k).toFixed(2)}mm;height:${(H * k).toFixed(2)}mm;left:${(-x * pw * k).toFixed(2)}mm;top:${(-y * ph * k).toFixed(2)}mm"></div>`; }).join("");
       return [
-        page(entete({ titre: "Mon puzzle", consigne: "Colle les pièces sur le cadre pour reconstituer l'image." }, esc) + `<div class="mt-puz-zone">${sup}${modele}</div>`),
-        page(`<p class="mt-note">Pièces à découper (${esc(sansDeterminant(it.mot))}) :</p><div class="mt-puz-pieces" style="gap:${gap}mm">${pieces}</div>`),
+        page(titre + `<div class="mt-puz-zone">${sup}${modele}</div>`),
+        page(`<p class="mt-note">Pièces à découper (${esc(prep.nom)}) :</p><div class="mt-puz-pieces" style="gap:${gap}mm;grid-template-columns:repeat(${c},auto)">${pieces}</div>`),
       ];
     },
   },
@@ -601,3 +628,107 @@ export const GEN_MAT = [
 
 // Graine fixe à partir d'un texte (lettres mobiles : même ordre à chaque impression).
 function seedRnd(s) { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.codePointAt(0), 16777619); let a = h >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+// ---------- Image du puzzle ----------
+// Fond détecté = pixels presque blancs (ou transparents) reliés au bord de l'image, par remplissage depuis les bords :
+// les blancs à l'intérieur du dessin (yeux, reflets) restent. Une photo n'a presque pas de fond : elle est seulement
+// recadrée au centre si elle est trop allongée pour la feuille.
+// Rendu : une image PNG (URL blob, gardée en cache) déjà recadrée et au bon rapport largeur / hauteur (prep.ratio).
+const cachePuzzle = new Map();
+const RATIO_MIN = 0.62, RATIO_MAX = 1.6;
+export function preparerPuzzle(cle, source, fond, nom, banque) {
+  const k = `${cle}|${fond}`;
+  if (!cachePuzzle.has(k)) {
+    cachePuzzle.set(k, traiterImage(source, fond, banque).then((r) => ({ ...r, nom }), (err) => { cachePuzzle.delete(k); return { erreur: err.message || String(err) }; }));
+    if (cachePuzzle.size > 8) { const [vieux, pr] = cachePuzzle.entries().next().value; cachePuzzle.delete(vieux); pr.then((r) => r.src && URL.revokeObjectURL(r.src)); }
+  }
+  return cachePuzzle.get(k);
+}
+function chargerImage(source) {
+  return new Promise((ok, ko) => {
+    const img = new Image(), url = typeof source === "string" ? source : URL.createObjectURL(source);
+    img.onload = () => { if (typeof source !== "string") URL.revokeObjectURL(url); ok(img); };
+    img.onerror = () => { if (typeof source !== "string") URL.revokeObjectURL(url); ko(new Error("Cette image ne peut pas être lue ici. Enregistre-la en JPEG ou PNG puis importe-la à nouveau.")); };
+    img.src = url;
+  });
+}
+async function traiterImage(source, fond, banque) {
+  const img = await chargerImage(source);
+  // Grandes photos réduites à 2400 px (assez pour 170 mm à ~350 points par pouce).
+  const e0 = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.max(1, Math.round(img.naturalWidth * e0)), h = Math.max(1, Math.round(img.naturalHeight * e0));
+  const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+  const cx = cv.getContext("2d", { willReadFrequently: true });
+  cx.drawImage(img, 0, 0, w, h);
+  const data = cx.getImageData(0, 0, w, h), d = data.data;
+  const clair = (i) => d[i + 3] < 24 || (Math.min(d[i], d[i + 1], d[i + 2]) >= 232 && Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) <= 20);
+  // Remplissage depuis les bords.
+  const bg = new Uint8Array(w * h), file = new Int32Array(w * h); let fin = 0;
+  const pousser = (q) => { if (!bg[q] && clair(q * 4)) { bg[q] = 1; file[fin++] = q; } };
+  for (let x = 0; x < w; x++) { pousser(x); pousser((h - 1) * w + x); }
+  for (let y = 0; y < h; y++) { pousser(y * w); pousser(y * w + w - 1); }
+  for (let t = 0; t < fin; t++) {
+    const q = file[t], x = q % w;
+    if (x > 0) pousser(q - 1); if (x < w - 1) pousser(q + 1);
+    if (q >= w) pousser(q - w); if (q < w * (h - 1)) pousser(q + w);
+  }
+  const partFond = fin / (w * h);
+  // Cadre du sujet : lignes et colonnes avec assez de pixels du dessin (on ignore les poussières).
+  const lig = new Int32Array(h), col = new Int32Array(w);
+  let sx = 0, sy = 0, nsat = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const q = y * w + x; if (bg[q]) continue;
+    lig[y]++; col[x]++;
+    const i = q * 4, r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    if (mx - mn > 0.25) { // teinte moyenne du sujet (moyenne circulaire), pour choisir un fond qui s'en distingue
+      const hh = mx === r ? ((g - b) / (mx - mn)) % 6 : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4;
+      sx += Math.cos(hh * Math.PI / 3); sy += Math.sin(hh * Math.PI / 3); nsat++;
+    }
+  }
+  const borne = (arr, n, seuil) => { let a = 0, b = n - 1; while (a < n && arr[a] < seuil) a++; while (b > a && arr[b] < seuil) b--; return a < n ? [a, b + 1] : [0, n]; };
+  let [x0, x1] = borne(col, w, Math.max(2, h * 0.004)), [y0, y1] = borne(lig, h, Math.max(2, w * 0.004));
+  // Dessin (fond uni autour, à recadrer et colorer) ou photo ? L'imagier : toujours des dessins, certains en scène ronde
+  // qui ne laisse que les coins blancs (2 % de l'image). Image de la prof : fond uni sur 8 % de l'image ou la moitié du bord.
+  let bord = 0; for (let x = 0; x < w; x++) bord += bg[x] + bg[(h - 1) * w + x]; for (let y = 0; y < h; y++) bord += bg[y * w] + bg[y * w + w - 1];
+  const partBord = bord / (2 * (w + h));
+  const dessin = banque ? partFond > 0.005 : partFond > 0.08 || partBord > 0.5;
+  if (!dessin) { x0 = 0; x1 = w; y0 = 0; y1 = h; }
+  // Marge autour du sujet, puis rapport du cadre ramené entre RATIO_MIN et RATIO_MAX.
+  const m = dessin ? 0.07 * Math.max(x1 - x0, y1 - y0) : 0;
+  let cw = x1 - x0 + 2 * m, ch = y1 - y0 + 2 * m, ccx = (x0 + x1) / 2, ccy = (y0 + y1) / 2;
+  const ratio = Math.min(RATIO_MAX, Math.max(RATIO_MIN, cw / ch));
+  if (dessin) { if (cw / ch < ratio) cw = ch * ratio; else ch = cw / ratio; } // dessin : on élargit avec du fond
+  else { if (cw / ch > ratio) cw = ch * ratio; else ch = cw / ratio; } // photo : on rogne au centre
+  // Sortie : au moins 1400 px dans la longueur (les dessins de 512 px sont agrandis, lissés).
+  const e = Math.max(1, 1400 / Math.max(cw, ch)), ow = Math.round(cw * e), oh = Math.round(ch * e);
+  const out = document.createElement("canvas"); out.width = ow; out.height = oh;
+  const o = out.getContext("2d"); o.imageSmoothingQuality = "high";
+  const ox = (ccx - cw / 2), oy = (ccy - ch / 2);
+  if (fond === "couleur" && dessin) {
+    // Fond : dégradé en diagonale dans des teintes éloignées du sujet, bordure arrondie pour repérer bords et coins.
+    const hs = nsat > 50 ? (Math.atan2(sy, sx) * 180 / Math.PI + 360) % 360 : 30;
+    const h1 = (hs + 150) % 360, h2 = (hs + 215) % 360;
+    const gr = o.createLinearGradient(0, 0, ow, oh);
+    gr.addColorStop(0, `hsl(${h1} 75% 86%)`); gr.addColorStop(1, `hsl(${h2} 70% 74%)`);
+    o.fillStyle = gr; o.fillRect(0, 0, ow, oh);
+    // Le sujet seul (fond rendu transparent, liseré clair adouci contre la couleur).
+    const sj = document.createElement("canvas"); sj.width = w; sj.height = h;
+    const sd = new ImageData(new Uint8ClampedArray(d), w, h), s = sd.data;
+    for (let q = 0; q < w * h; q++) {
+      const i = q * 4;
+      if (bg[q]) { s[i + 3] = 0; continue; }
+      const x = q % w, voisin = (x > 0 && bg[q - 1]) || (x < w - 1 && bg[q + 1]) || (q >= w && bg[q - w]) || (q < w * (h - 1) && bg[q + w]);
+      if (voisin) { const mn = Math.min(s[i], s[i + 1], s[i + 2]); if (mn > 190) s[i + 3] = Math.round(255 * (1 - (mn - 190) / 65)); }
+    }
+    sj.getContext("2d").putImageData(sd, 0, 0);
+    o.drawImage(sj, -ox * e, -oy * e, w * e, h * e);
+    const ep = Math.max(ow, oh) * 0.022, ins = ep * 1.2, rr = ep * 3;
+    o.strokeStyle = `hsl(${h1} 55% 52%)`; o.lineWidth = ep;
+    o.beginPath(); o.roundRect(ins, ins, ow - 2 * ins, oh - 2 * ins, rr); o.stroke();
+  } else {
+    o.fillStyle = "#fff"; o.fillRect(0, 0, ow, oh);
+    o.drawImage(cv, -ox * e, -oy * e, w * e, h * e);
+  }
+  const blob = await new Promise((ok) => out.toBlob(ok, "image/png"));
+  return { src: URL.createObjectURL(blob), ratio: ow / oh, dessin };
+}
