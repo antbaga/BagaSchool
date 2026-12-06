@@ -15,6 +15,7 @@ import { GEN_ANGLAIS } from "./imprimer-anglais.js";
 import { GEN_DECOUVRIR } from "./imprimer-decouvrir.js";
 import { GEN_AUTRES } from "./imprimer-autres.js";
 import { GEN_DECOUPAGE } from "./imprimer-decoupage.js";
+import { GEN_PATRONS } from "./imprimer-patrons.js";
 
 const ELEM = ["CP", "CE1", "CE2", "CM1", "CM2"];
 
@@ -530,6 +531,7 @@ export const GENERATEURS = [
   ...GEN_DECOUVRIR,
   ...GEN_AUTRES,
   ...GEN_DECOUPAGE,
+  ...GEN_PATRONS,
 ];
 
 // Générateur pseudo-aléatoire à graine (même série tant qu'on ne demande pas « Nouvelle série »)
