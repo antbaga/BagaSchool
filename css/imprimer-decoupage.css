@@ -1,0 +1,21 @@
+/* À imprimer : cahier de découpage (v0.140), pages paysage */
+.page.cx-page{padding:8mm;display:flex;flex-direction:column;gap:3mm;font-family:"Andika","Nunito",sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.cx-tete{height:15mm;flex:none;display:flex;align-items:center;gap:4mm;border:0.5mm solid #3b3355;border-radius:2mm;padding:0 4mm}
+.cx-num{flex:none;display:inline-grid;place-items:center;width:10mm;height:10mm;border-radius:50%;background:#ffd66b;color:#2b2b45;font-size:15pt;font-weight:700}
+.cx-cis{flex:none;display:inline-flex;color:#2b2b45}
+.cx-cis .pi{width:11mm;height:11mm;stroke-width:1.6;transform:rotate(-90deg)}
+.cx-consigne{flex:1;font-size:16pt;font-weight:700;color:#2b2b45;line-height:1.1}
+.cx-prenom{flex:none;width:62mm;height:9mm;border:0.4mm solid #3b3355;border-radius:1.5mm}
+.cx-zone{flex:none;display:block}
+/* Page de garde */
+.cx-garde{gap:6mm;padding:14mm}
+.cx-garde-haut{display:flex;align-items:center;gap:8mm}
+.cx-garde-cis{flex:none;display:grid;place-items:center;width:40mm;height:40mm;border-radius:50%;background:#ffe2b8;color:#2b2b45}
+.cx-garde-cis .pi{width:26mm;height:26mm;stroke-width:1.4}
+.cx-garde h1{font-size:32pt;font-weight:700;color:#2b2b45;margin:0 0 6mm}
+.cx-garde-nom{display:flex;align-items:flex-end;gap:3mm;font-size:16pt;font-weight:700;margin:0;color:#2b2b45}
+.cx-garde-nom i{width:120mm;border-bottom:0.4mm dotted #3b3355;height:1em}
+.cx-garde h2{font-size:14pt;font-weight:700;color:#55506b;margin:0}
+.cx-suivi{flex:1;min-height:0;max-height:125mm;display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:minmax(0,1fr);gap:4mm}
+.cx-suivi-t{display:flex;align-items:center;gap:4mm;border:0.35mm solid #c9c4dd;border-radius:3mm;padding:3mm 4mm;font-size:14pt;font-weight:700;line-height:1.15;color:#2b2b45}
+.cx-suivi-t .cx-num{width:13mm;height:13mm;font-size:17pt;background:#fff;border:0.5mm solid #3b3355}
