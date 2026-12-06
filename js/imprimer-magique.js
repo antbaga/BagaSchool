@@ -121,7 +121,7 @@ async function grilleCouleurs(cle, source, cols, nb) {
       if (mn < 232 || mx - mn > 22) { if (x < x1) x1 = x; if (x > x2) x2 = x; if (y < y1) y1 = y; if (y > y2) y2 = y; }
     }
     if (x2 <= x1 || y2 <= y1) { x1 = 0; y1 = 0; x2 = cv0.width - 1; y2 = cv0.height - 1; }
-    const bw = x2 - x1 + 1, bh = y2 - y1 + 1, rows = Math.max(4, Math.min(cols * 1.4, Math.round((cols * bh) / bw))), pas = Math.max(bw / cols, bh / rows) * 1.06;
+    const bw = x2 - x1 + 1, bh = y2 - y1 + 1, rows = Math.max(4, Math.min(Math.floor(cols * 1.4), Math.round((cols * bh) / bw))), pas = Math.max(bw / cols, bh / rows) * 1.06;
     const ox = x1 + bw / 2 - (pas * cols) / 2, oy = y1 + bh / 2 - (pas * rows) / 2;
     const cv = document.createElement("canvas"); cv.width = cols * S; cv.height = rows * S;
     const cx = cv.getContext("2d", { willReadFrequently: true }); cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height);
