@@ -67,7 +67,7 @@ import { exempleComplet, DOCUMENTS_EXEMPLE } from "./demo.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.146";
+export const VERSION = "0.147";
 
 // ---------- état ----------
 let state = {};
@@ -3716,7 +3716,7 @@ async function viewGenerateur(id) {
     const moi = ++tour;
     let pages, prep = null;
     if (g.prepare) {
-      try { prep = await g.prepare(p); } catch (err) { prep = { erreur: err.message || String(err) }; }
+      try { prep = await g.prepare(p, { rnd: seeded(seed) }); } catch (err) { prep = { erreur: err.message || String(err) }; }
       if (moi !== tour || !prev.isConnected) return; // un réglage a changé entre-temps
     }
     try { pages = g.render(p, { rnd: seeded(seed), esc, eleves: elevesClasse(), xRatio: ratio, statutJour, prep }); }

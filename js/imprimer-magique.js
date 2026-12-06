@@ -1,21 +1,30 @@
-// À imprimer (maternelle et CP), v0.145 : points à relier et coloriage magique.
-// - Points à relier : contour des illustrations de l'imagier, simplifié à 10-60 points (js/data/points.js,
-//   tools/points-relier.py), détails intérieurs déjà tracés (img/anglais/points). Nombres, ou lettres jusqu'à 26 points.
-// - Coloriage magique : l'image (imagier ou Mes documents) devient une grille de cases ; chaque case porte le code
-//   de sa couleur (chiffre, dé ou forme), la légende donne la couleur. Calcul dans le navigateur (canvas), au rendu.
+// À imprimer (maternelle à CE1) : points à relier et coloriage magique.
+// Les deux fiches partent de dessins au trait faits pour elles (img/magique/<id>.json, chargés à la demande,
+// tools/dessins-magiques.py ; liste et noms dans js/data/dessins-magiques.js) :
+// - Points à relier : contour du dessin simplifié à 10-60 points (au moins ce qu'il faut pour le reconnaître),
+//   détails intérieurs vectoriels déjà tracés. Nombres, de 2 en 2, ou lettres jusqu'à 26 points.
+// - Coloriage magique : zones qui suivent les formes du dessin, fond du cadre en morceaux ; chaque zone porte un code
+//   (nombre, calcul, dé ou forme) dont la légende donne la couleur.
 // Mise en page commune avec imprimer-exos-mat.js (en-tête Prénom / Date, titre, consigne, demi-fiches).
-import { IMAGIER, sansDeterminant } from "./data/imagier.js";
-import { SUJETS_POINTS, POINTS } from "./data/points.js";
-import { feuille, f2, W, HP, COUPE, HAUT_TETE, LIGNE, ENCRE, melange, POLICE } from "./imprimer-exos-mat.js";
-import { lire as lireDoc } from "./ressources.js";
+import { DESSINS } from "./data/dessins-magiques.js";
+import { feuille, f2, W, LIGNE, ENCRE, melange, POLICE } from "./imprimer-exos-mat.js";
 
-const NIVEAUX_PTS = [10, 15, 20, 25, 30, 40, 50, 60];
 const svg = (w, h, inner) => `<svg class="xm-svg" viewBox="0 0 ${f2(w)} ${f2(h)}" width="${f2(w)}mm" height="${f2(h)}mm">${inner}</svg>`;
 const T = (x, y, t, fs, extra = "") => `<text x="${f2(x)}" y="${f2(y)}" text-anchor="middle" dominant-baseline="central" font-family="${POLICE.script}" font-weight="700" font-size="${f2(fs)}" fill="${ENCRE}" ${extra}>${t}</text>`;
+const nomDe = (k) => DESSINS.find((d) => d[0] === k)?.[1] ?? "";
+const majuscule = (s) => s.replace(/^(l’|la |le |les )/, "").replace(/^./, (c) => c.toUpperCase());
+
+// Données d'un dessin, chargées une fois (puis gardées par le service worker pour le hors-ligne).
+const cache = new Map();
+function charger(k) {
+  if (!cache.has(k)) cache.set(k, fetch(`img/magique/${k}.json`).then((r) => { if (!r.ok) throw new Error("Dessin introuvable, vérifie la connexion puis réessaie."); return r.json(); }).catch((e) => { cache.delete(k); throw e; }));
+  return cache.get(k);
+}
 
 // ---------- Points à relier ----------
 const LETTRES = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-// Point à l'intérieur du polygone (règle pair-impair).
+const NIVEAUX_PTS = [10, 15, 20, 30, 40, 60];
+const nPour = (min, demande) => NIVEAUX_PTS.find((n) => n >= Math.max(min, demande)) ?? 60;
 function dedans(x, y, pts) {
   let c = false;
   for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
@@ -24,11 +33,51 @@ function dedans(x, y, pts) {
   }
   return c;
 }
-// Nombre de points proposé : le plus proche de la demande parmi ceux qui permettent de reconnaître le sujet.
-const nPour = (f, demande) => { const min = SUJETS_POINTS.find((s) => s[0] === f)?.[2] ?? 15; return NIVEAUX_PTS.find((n) => n >= Math.max(min, demande)) ?? 60; };
+// Le segment [a, b] coupe-t-il le rectangle r = [x1, y1, x2, y2] ? (découpage de Liang-Barsky)
+function coupe([ax, ay], [bx, by], [x1, y1, x2, y2]) {
+  let t0 = 0, t1 = 1; const dx = bx - ax, dy = by - ay;
+  for (const [p, q] of [[-dx, ax - x1], [dx, x2 - ax], [-dy, ay - y1], [dy, y2 - ay]]) {
+    if (p === 0) { if (q < 0) return false; continue; }
+    const t = q / p;
+    if (p < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; }
+  }
+  return true;
+}
+// Place des numéros : hors du dessin de préférence, sans toucher un autre numéro, un point ni le trait à tracer.
+function placerNumeros(pts, textes, fs, zone) {
+  const places = [], res = [], n = pts.length;
+  pts.forEach(([x, y], i) => {
+    const [ax, ay] = pts[(i - 1 + n) % n], [bx, by] = pts[(i + 1) % n];
+    const u1 = Math.hypot(ax - x, ay - y) || 1, u2 = Math.hypot(bx - x, by - y) || 1;
+    let dx = -((ax - x) / u1 + (bx - x) / u2), dy = -((ay - y) / u1 + (by - y) / u2), l = Math.hypot(dx, dy);
+    if (l < 0.05) { dx = by - ay; dy = -(bx - ax); l = Math.hypot(dx, dy) || 1; }
+    dx /= l; dy /= l;
+    if (dedans(x + dx * 0.8, y + dy * 0.8, pts)) { dx = -dx; dy = -dy; }
+    const t = textes[i], lw = fs * 0.6 * t.length + 0.5, lh = fs * 0.78;
+    let best = null;
+    for (let a = 0; a < 16; a++) {
+      const an = (a * Math.PI) / 8, ux = Math.cos(an), uy = Math.sin(an), ecart = Math.acos(Math.max(-1, Math.min(1, ux * dx + uy * dy)));
+      for (const [di, dist] of [1, 1.3, 1.7].entries()) {
+        // Distance au centre de la boîte : le bord de la boîte reste à ~0,5 mm du point quelle que soit la direction.
+        const rx = lw / 2 + (i ? 0.9 : 1.4), ry = lh / 2 + (i ? 0.9 : 1.4), k = dist * Math.min(rx / Math.abs(ux || 1e-9), ry / Math.abs(uy || 1e-9));
+        const cx = x + ux * k, cy = y + uy * k, b = [cx - lw / 2, cy - lh / 2, cx + lw / 2, cy + lh / 2];
+        let cout = ecart * 1.2 + di * 0.8;
+        if (places.some((q) => b[0] < q[2] + 0.4 && b[2] > q[0] - 0.4 && b[1] < q[3] + 0.3 && b[3] > q[1] - 0.3)) cout += 100;
+        if (pts.some(([px, py], j) => j !== i && px > b[0] - 0.9 && px < b[2] + 0.9 && py > b[1] - 0.9 && py < b[3] + 0.9)) cout += 60;
+        for (let j = 0; j < n; j++) if (coupe(pts[j], pts[(j + 1) % n], b)) cout += 6;
+        if (b[0] < zone[0] || b[1] < zone[1] || b[2] > zone[2] || b[3] > zone[3]) cout += 30;
+        if (!best || cout < best.cout) best = { cout, cx, cy, b };
+      }
+    }
+    places.push(best.b); res.push([best.cx, best.cy]);
+  });
+  return res;
+}
 
-function fichePoints(p, f, esc) {
-  const n = nPour(f, +p.points || 20), base = POINTS[f]?.[n] ?? [];
+function fichePoints(p, k, d, esc) {
+  // En demi-page, 30 points au plus (sinon les numéros se serrent), sauf si le dessin en demande plus.
+  const min = DESSINS.find((x) => x[0] === k)?.[4] || 20, n = nPour(min, p.format === "demi" ? Math.min(30, +p.points || 20) : +p.points || 20);
+  const base = d?.pts?.n?.[n] ?? [];
   const lettres = p.suite === "lettres" && base.length <= 26;
   const etiquette = (i) => (lettres ? LETTRES[i] : p.suite === "deux" ? String(2 * (i + 1)) : String(i + 1));
   const dernier = etiquette(base.length - 1);
@@ -36,129 +85,69 @@ function fichePoints(p, f, esc) {
     : p.suite === "deux" ? `Relie les points en comptant de 2 en 2, de 2 à ${dernier}, puis colorie.`
     : `Relie les points dans l’ordre, de 1 à ${dernier}, puis colorie.`;
   const corps = (h) => {
-    const cote = Math.min(W, h - 2), x0 = (W - cote) / 2, m = cote * 0.07, k = cote - 2 * m;
-    const pts = base.map(([x, y]) => [x0 + m + x * k, m + y * k]);
-    const fs = Math.max(2.6, Math.min(4.6, cote / (base.length > 40 ? 46 : base.length > 25 ? 38 : 30)));
+    if (!base.length) return `<p class="ws-empty">${esc(d?.erreur ?? "Dessin indisponible.")}</p>`;
+    const xs = base.map((q) => q[0]), ys = base.map((q) => q[1]);
+    const bx = Math.min(...xs), by = Math.min(...ys), bw = Math.max(...xs) - bx, bh = Math.max(...ys) - by;
+    const fs = h < 150 ? (n > 30 ? 2.5 : n > 15 ? 2.9 : 3.3) : n > 40 ? 2.9 : n > 25 ? 3.4 : 4;
+    const m = fs * 2.2, hh = h - 2;
+    const e = Math.min((W - 2 * m) / bw, (hh - 2 * m) / bh), ox = (W - bw * e) / 2 - bx * e, oy = (hh - bh * e) / 2 - by * e;
+    const pts = base.map(([x, y]) => [ox + x * e, oy + y * e]);
+    const textes = base.map((_, i) => etiquette(i));
     let s = "";
-    if (p.details) s += `<image href="img/anglais/points/${f}.webp" x="${f2(x0 + m)}" y="${f2(m)}" width="${f2(k)}" height="${f2(k)}" preserveAspectRatio="xMidYMid meet"/>`;
-    if (p.solution) s += `<polygon points="${pts.map((q) => q.map(f2).join(",")).join(" ")}" fill="none" stroke="#c9c2dd" stroke-width="0.35" stroke-dasharray="1 1"/>`;
-    const places = [];
+    if (p.details && d.pts.det) s += `<path d="${d.pts.det}" transform="translate(${f2(ox)} ${f2(oy)}) scale(${(+e).toFixed(5)})" fill="${ENCRE}" fill-rule="evenodd"/>`;
+    if (p.solution) s += `<polygon points="${pts.map((q) => q.map(f2).join(",")).join(" ")}" fill="none" stroke="#b9b0d6" stroke-width="0.4" stroke-dasharray="1.2 1"/>`;
+    const pos = placerNumeros(pts, textes, fs, [0, 0, W, hh]);
     pts.forEach(([x, y], i) => {
-      // Étiquette à l'extérieur du dessin, dans la bissectrice des deux côtés du point.
-      const [ax, ay] = pts[(i - 1 + pts.length) % pts.length], [bx, by] = pts[(i + 1) % pts.length];
-      const u1 = Math.hypot(ax - x, ay - y) || 1, u2 = Math.hypot(bx - x, by - y) || 1;
-      let dx = (ax - x) / u1 + (bx - x) / u2, dy = (ay - y) / u1 + (by - y) / u2, l = Math.hypot(dx, dy);
-      if (l < 0.05) { dx = -(by - ay); dy = bx - ax; l = Math.hypot(dx, dy) || 1; }
-      dx /= l; dy /= l;
-      if (dedans(x + dx * 0.8, y + dy * 0.8, pts)) { dx = -dx; dy = -dy; }
-      const premier = i === 0, txt = etiquette(i), lw = fs * 0.62 * txt.length + 0.6, lh = fs * 0.9;
-      // Première place libre (ni sur un autre numéro, ni sur un point) en s'écartant puis en tournant autour du point.
-      let best = null;
-      for (const dist of [0.95, 1.4, 1.9]) {
-        for (const rot of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.4, -2.4]) {
-          const c = Math.cos(rot), sn = Math.sin(rot), ux = dx * c - dy * sn, uy = dx * sn + dy * c;
-          const cx = x + ux * fs * dist, cy = y + uy * fs * dist, b = [cx - lw / 2, cy - lh / 2, cx + lw / 2, cy + lh / 2];
-          const libre = !places.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]) && !pts.some(([px, py], j) => j !== i && px > b[0] - 0.6 && px < b[2] + 0.6 && py > b[1] - 0.6 && py < b[3] + 0.6);
-          if (libre) { best = [cx, cy, b]; break; }
-        }
-        if (best) break;
-      }
-      best ??= [x + dx * fs, y + dy * fs, [0, 0, 0, 0]];
-      places.push(best[2]);
-      s += `<circle cx="${f2(x)}" cy="${f2(y)}" r="${premier ? 1.3 : 0.85}" fill="${premier ? "#2e9d4a" : LIGNE}"/>`;
-      s += T(best[0], best[1], esc(txt), premier ? fs * 1.1 : fs, premier ? 'fill="#2e9d4a"' : "");
+      const premier = i === 0;
+      s += `<circle cx="${f2(x)}" cy="${f2(y)}" r="${premier ? 1.2 : 0.75}" fill="${premier ? "#2e9d4a" : ENCRE}"/>`;
+      s += T(pos[i][0], pos[i][1], esc(textes[i]), fs, premier ? 'fill="#2e9d4a"' : "");
     });
-    return svg(W, cote + 2, s);
+    return svg(W, hh, s);
   };
-  const nom = SUJETS_POINTS.find((s) => s[0] === f)?.[1] ?? "";
-  return { titre: p.titre?.trim() || "Points à relier", consigne, ico: "spline", corps, nom };
+  return { titre: p.titre?.trim() || "Points à relier", consigne, ico: "spline", corps };
 }
 
 // ---------- Coloriage magique ----------
-// Couleurs des crayons de la classe. La légende écrit aussi le nom (imprimante noir et blanc).
+// Couleurs des crayons de la classe (même ordre que tools/dessins-magiques.py). La légende écrit aussi le nom
+// (imprimante noir et blanc).
 const COULEURS = [
   ["rouge", "#e53935"], ["orange", "#fb8c00"], ["jaune", "#fdd835"], ["vert", "#43a047"], ["vert clair", "#9ccc65"],
   ["bleu", "#1e88e5"], ["bleu clair", "#81d4fa"], ["violet", "#8e24aa"], ["rose", "#f48fb1"], ["marron", "#8d5524"],
   ["beige", "#e8c9a0"], ["gris", "#9e9e9e"], ["noir", "#263238"],
 ];
-const RGB = COULEURS.map(([, h]) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
-// Distance de couleurs pondérée (rouge-moyen), suffisante pour ranger un pixel dans une couleur de crayon.
-function proche(r, g, b, liste) {
-  let best = -1, dm = Infinity;
-  for (const k of liste) {
-    const [R, G, B] = RGB[k], rm = (r + R) / 2, d = (2 + rm / 256) * (r - R) ** 2 + 4 * (g - G) ** 2 + (2 + (255 - rm) / 256) * (b - B) ** 2;
-    if (d < dm) { dm = d; best = k; }
+const CODES = [
+  ["nombres", "Nombres"], ["de", "Dés"], ["formes", "Formes"], ["doubles", "Doubles"],
+  ["add10", "Additions jusqu’à 10"], ["add20", "Additions jusqu’à 20"], ["sous", "Soustractions"], ["tables", "Tables de multiplication"],
+];
+const CALCUL = new Set(["doubles", "add10", "add20", "sous", "tables"]);
+const ri = (rnd, a, b) => a + Math.floor(rnd() * (b - a + 1));
+// Résultat associé à chaque couleur (k couleurs), selon le code.
+function resultats(code, k, rnd) {
+  const tirer = (liste) => melange(liste, rnd).slice(0, k).sort((a, b) => a - b);
+  const de = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  if (code === "doubles") return de(1, k).map((v) => 2 * v);
+  if (code === "add10") return tirer(de(2, Math.max(10, k + 1)));
+  if (code === "add20") return tirer(de(11, Math.max(20, 10 + k)));
+  if (code === "sous") return tirer(de(0, Math.max(9, k - 1)));
+  if (code === "tables") {
+    const prod = [...new Set([2, 3, 4, 5].flatMap((a) => de(2, 10).map((b) => a * b)))];
+    return tirer(prod);
   }
-  return best;
+  return de(1, k);
 }
-const SUJETS_COLORIAGE = ["animaux", "aliments", "vetements", "jouets", "transports", "noel", "halloween", "ecole", "maison", "meteo"];
-const itemsColoriage = (theme) => (IMAGIER[theme]?.items ?? []).filter((it) => !/\/(family-tree|weather-(cloudy|cold|foggy|hot|rainy|snowy|stormy|windy)|seasons|actions|feelings|jobs)/.test(it.img));
-const cacheGrilles = new Map();
-function chargerImage(source) {
-  return new Promise((ok, ko) => {
-    const img = new Image(), url = typeof source === "string" ? source : URL.createObjectURL(source);
-    img.onload = () => { if (typeof source !== "string") URL.revokeObjectURL(url); ok(img); };
-    img.onerror = () => { if (typeof source !== "string") URL.revokeObjectURL(url); ko(new Error("Cette image ne peut pas être lue ici. Enregistre-la en JPEG ou PNG puis importe-la à nouveau.")); };
-    img.src = url;
-  });
+// Un calcul dont le résultat est v (varie d'une zone à l'autre).
+function calcul(code, v, rnd) {
+  if (code === "doubles") return `${v / 2} + ${v / 2}`;
+  if (code === "add10" || code === "add20") { const a = ri(rnd, code === "add20" ? Math.max(1, v - 10) : 1, Math.max(1, v - 1)); return `${a} + ${v - a}`; }
+  if (code === "sous") { const b = ri(rnd, 1, Math.max(1, 10 - v)); return `${v + b} − ${b}`; }
+  if (code === "tables") {
+    const ps = [];
+    for (const a of [2, 3, 4, 5]) for (let b = 2; b <= 10; b++) if (a * b === v) ps.push(rnd() < 0.5 ? [a, b] : [b, a]);
+    const [a, b] = ps[Math.floor(rnd() * ps.length)] ?? [1, v];
+    return `${a} × ${b}`;
+  }
+  return String(v);
 }
-// Grille de cases : chaque case prend la couleur de crayon la plus fréquente de ses pixels (blanc = case vide),
-// puis on garde les nb couleurs les plus présentes ; les autres cases prennent la plus proche de celles-là.
-async function grilleCouleurs(cle, source, cols, nb) {
-  const k = `${cle}|${cols}|${nb}`;
-  if (cacheGrilles.has(k)) return cacheGrilles.get(k);
-  const pr = (async () => {
-    const img = await chargerImage(source);
-    const S = 6, w0 = img.naturalWidth, h0 = img.naturalHeight;
-    // Recadrage sur ce qui n'est pas blanc (fond des illustrations), avec une case de marge.
-    const cv0 = document.createElement("canvas"), e0 = Math.min(1, 600 / Math.max(w0, h0));
-    cv0.width = Math.round(w0 * e0); cv0.height = Math.round(h0 * e0);
-    const c0 = cv0.getContext("2d", { willReadFrequently: true }); c0.fillStyle = "#fff"; c0.fillRect(0, 0, cv0.width, cv0.height); c0.drawImage(img, 0, 0, cv0.width, cv0.height);
-    const d0 = c0.getImageData(0, 0, cv0.width, cv0.height).data;
-    let x1 = cv0.width, y1 = cv0.height, x2 = 0, y2 = 0;
-    for (let y = 0; y < cv0.height; y++) for (let x = 0; x < cv0.width; x++) {
-      const i = (y * cv0.width + x) * 4, mn = Math.min(d0[i], d0[i + 1], d0[i + 2]), mx = Math.max(d0[i], d0[i + 1], d0[i + 2]);
-      if (mn < 232 || mx - mn > 22) { if (x < x1) x1 = x; if (x > x2) x2 = x; if (y < y1) y1 = y; if (y > y2) y2 = y; }
-    }
-    if (x2 <= x1 || y2 <= y1) { x1 = 0; y1 = 0; x2 = cv0.width - 1; y2 = cv0.height - 1; }
-    const bw = x2 - x1 + 1, bh = y2 - y1 + 1, rows = Math.max(4, Math.min(Math.floor(cols * 1.4), Math.round((cols * bh) / bw))), pas = Math.max(bw / cols, bh / rows) * 1.06;
-    const ox = x1 + bw / 2 - (pas * cols) / 2, oy = y1 + bh / 2 - (pas * rows) / 2;
-    const cv = document.createElement("canvas"); cv.width = cols * S; cv.height = rows * S;
-    const cx = cv.getContext("2d", { willReadFrequently: true }); cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height);
-    cx.imageSmoothingQuality = "high"; cx.drawImage(cv0, ox, oy, pas * cols, pas * rows, 0, 0, cv.width, cv.height);
-    const d = cx.getImageData(0, 0, cv.width, cv.height).data, tous = COULEURS.map((_, i) => i);
-    const brut = [], compte = new Array(COULEURS.length).fill(0);
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      const h = new Array(COULEURS.length).fill(0); let blanc = 0;
-      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-        const i = ((r * S + y) * cv.width + c * S + x) * 4, mn = Math.min(d[i], d[i + 1], d[i + 2]), mx = Math.max(d[i], d[i + 1], d[i + 2]);
-        if (mn > 225 && mx - mn < 25) blanc++; else h[proche(d[i], d[i + 1], d[i + 2], tous)]++;
-      }
-      let best = -1, bm = 0; h.forEach((v, j) => { if (v > bm) { bm = v; best = j; } });
-      const v = blanc > S * S * 0.55 || best < 0 ? -1 : best; brut.push(v); if (v >= 0) compte[v]++;
-    }
-    const garder = compte.map((v, i) => [v, i]).filter(([v]) => v > 0).sort((a, b) => b[0] - a[0]).slice(0, nb).map(([, i]) => i).sort((a, b) => a - b);
-    let cases = brut.map((v) => (v < 0 ? -1 : garder.includes(v) ? v : proche(...RGB[v], garder)));
-    // Cases isolées (moins de 2 voisines de leur couleur sur 8) : couleur la plus fréquente autour (enlève le bruit
-    // des contours et des dégradés ; une case vide n'est pas remplie).
-    cases = cases.map((v, n) => {
-      if (v < 0) return v;
-      const r = Math.floor(n / cols), c = n % cols, h = new Map(); let pareil = 0;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-        if (!dx && !dy) continue;
-        const rr = r + dy, cc = c + dx; if (rr < 0 || cc < 0 || rr >= rows || cc >= cols) continue;
-        const w = cases[rr * cols + cc]; if (w === v) pareil++; if (w >= 0) h.set(w, (h.get(w) ?? 0) + 1);
-      }
-      if (pareil >= 2 || !h.size) return v;
-      return [...h.entries()].sort((a, b) => b[1] - a[1])[0][0];
-    });
-    return { cols, rows, cases, couleurs: garder.filter((v) => cases.includes(v)) };
-  })().catch((err) => { cacheGrilles.delete(k); return { erreur: err.message || String(err) }; });
-  cacheGrilles.set(k, pr);
-  if (cacheGrilles.size > 12) cacheGrilles.delete(cacheGrilles.keys().next().value);
-  return pr;
-}
-
 // Codes des couleurs : chiffres, constellations du dé, formes.
 const FORMES = ["rond", "carre", "triangle", "etoile", "coeur", "losange", "croix", "lune", "goutte", "pentagone", "hexagone", "fleche", "demi"];
 function forme(k, cx, cy, r, fill = ENCRE) {
@@ -185,44 +174,65 @@ function code(p, i, cx, cy, t) {
   return T(cx, cy, String(i + 1), t * 0.5, 'font-weight="700"');
 }
 
-function ficheColoriage(p, prep, esc) {
-  const consigne = { chiffres: "Colorie chaque case avec la couleur de son nombre.", de: "Colorie chaque case avec la couleur de son dé.", formes: "Colorie chaque case avec la couleur de sa forme." }[p.code] ?? "Colorie chaque case avec la bonne couleur.";
+
+const FH = 186; // hauteur du cadre des données (mm), largeur W
+function ficheColoriage(p, d, rnd, esc) {
+  const calc = CALCUL.has(p.code);
+  const consigne = calc ? "Calcule, puis colorie chaque zone avec la couleur du résultat."
+    : { de: "Colorie chaque zone avec la couleur de son dé.", formes: "Colorie chaque zone avec la couleur de sa forme." }[p.code] ?? "Colorie chaque zone avec la couleur de son nombre.";
   const corps = (h) => {
-    if (!prep || prep.vide) return `<p class="ws-empty">Choisis une image dans Mes documents ou importe-la.</p>`;
-    if (prep.erreur) return `<p class="ws-empty">${esc(prep.erreur)}</p>`;
-    const { cols, rows, cases, couleurs } = prep, deuxRangs = couleurs.length > 4, hLeg = 16 + (deuxRangs ? 13 : 0);
-    const t = Math.min(W / cols, (h - hLeg - 4) / rows), gw = t * cols, gh = t * rows, x0 = (W - gw) / 2;
+    const c = d?.col;
+    if (!c) return `<p class="ws-empty">${esc(d?.erreur ?? "Dessin indisponible.")}</p>`;
+    const utilisees = [...new Set(c.zones.map((z) => z[0]).filter((v) => v >= 0))].sort((a, b) => a - b);
+    const k = utilisees.length, res = resultats(p.code, k, rnd), jDe = (v) => utilisees.indexOf(v);
+    // Légende en haut : pastille de couleur, son code dessous, le nom de la couleur.
+    const parLigne = k > 7 ? Math.ceil(k / 2) : k, lw = Math.min(26, W / parLigne), lignes = Math.ceil(k / parLigne), hl = 19;
+    const hLeg = lignes * hl + 2, x0l = (W - lw * parLigne) / 2;
     let s = "";
-    cases.forEach((v, n) => {
-      const r = Math.floor(n / cols), c = n % cols, x = x0 + c * t, y = r * t, j = couleurs.indexOf(v);
-      if (p.solution && v >= 0) s += `<rect x="${f2(x)}" y="${f2(y)}" width="${f2(t)}" height="${f2(t)}" fill="${COULEURS[v][1]}"/>`;
-      s += `<rect x="${f2(x)}" y="${f2(y)}" width="${f2(t)}" height="${f2(t)}" fill="none" stroke="#6b6585" stroke-width="0.25"/>`;
-      if (v >= 0 && !p.solution) s += code(p, j, x + t / 2, y + t / 2, t);
+    utilisees.forEach((v, j) => {
+      const x = x0l + (j % parLigne) * lw, y = Math.floor(j / parLigne) * hl, b = Math.min(10, lw - 6), cx = x + lw / 2;
+      s += `<rect x="${f2(cx - b / 2)}" y="${f2(y + 0.5)}" width="${f2(b)}" height="${f2(b * 0.62)}" rx="1.2" fill="${COULEURS[v][1]}" stroke="${LIGNE}" stroke-width="0.3"/>`;
+      s += `<rect x="${f2(cx - b / 2)}" y="${f2(y + 0.5 + b * 0.62)}" width="${f2(b)}" height="${f2(b * 0.62)}" rx="1.2" fill="#fff" stroke="${LIGNE}" stroke-width="0.3"/>`;
+      const yc = y + 0.5 + b * 0.93;
+      s += calc || p.code === "nombres" || (p.code === "de" && j >= 6) ? T(cx, yc, String(res[j]), Math.min(4.2, b * 0.42)) : code(p, j, cx, yc, b * 0.62);
+      s += `<text x="${f2(cx)}" y="${f2(y + 0.5 + b * 1.24 + 3)}" text-anchor="middle" font-family="${POLICE.script}" font-weight="700" font-size="${f2(Math.min(2.9, (lw - 1) / COULEURS[v][0].length * 1.7))}" fill="${ENCRE}">${COULEURS[v][0]}</text>`;
     });
-    s += `<rect x="${f2(x0)}" y="0" width="${f2(gw)}" height="${f2(gh)}" fill="none" stroke="${LIGNE}" stroke-width="0.6"/>`;
-    // Légende : code = pastille de couleur + nom.
-    const parLigne = deuxRangs ? Math.ceil(couleurs.length / 2) : 4, lw = W / parLigne, y0 = gh + 5;
-    couleurs.forEach((v, j) => {
-      const x = (j % parLigne) * lw, y = y0 + Math.floor(j / parLigne) * 13, b = 10;
-      s += `<rect x="${f2(x + 0.5)}" y="${f2(y)}" width="${f2(lw - 1)}" height="11" rx="2" fill="none" stroke="#c9c2dd" stroke-width="0.35"/>`;
-      s += `<rect x="${f2(x + 1.5)}" y="${f2(y + 0.5)}" width="${b}" height="${b}" rx="1.5" fill="#fff" stroke="#6b6585" stroke-width="0.3"/>` + code(p, j, x + 1.5 + b / 2, y + 0.5 + b / 2, b);
-      s += `<rect x="${f2(x + 13.5)}" y="${f2(y + 2)}" width="7" height="7" rx="1.5" fill="${COULEURS[v][1]}" stroke="#6b6585" stroke-width="0.3"/>`;
-      s += `<text x="${f2(x + 22)}" y="${f2(y + 7.2)}" font-family="${POLICE.script}" font-weight="700" font-size="${f2(Math.min(4.2, ((lw - 24) / COULEURS[v][0].length) * 1.75))}" fill="${ENCRE}">${COULEURS[v][0]}</text>`;
-    });
-    return svg(W, Math.min(h, gh + 5 + hLeg), s);
+    // Le dessin, à l'échelle de la place qui reste.
+    const dispo = h - hLeg - 2, e = Math.min(1, dispo / FH), ox = (W - W * e) / 2, oy = hLeg + 1;
+    let g = "";
+    if (p.solution) for (const [v, , z] of c.zones) g += `<path d="${z}" fill="${v < 0 ? "#fff" : COULEURS[v][1]}"/>`;
+    g += `<path d="${c.trait}" fill="${ENCRE}" fill-rule="evenodd"/>`;
+    let blancs = false;
+    if (!p.solution) for (const [v, ets] of c.zones) {
+      if (v < 0) { if (ets[0][2] >= 2) blancs = true; continue; }
+      const j = jDe(v);
+      for (const [x, y, r] of ets) {
+        if (r < 1.1) continue;
+        if (calc || p.code === "nombres" || (p.code === "de" && j >= 6)) {
+          const t = calc ? calcul(p.code, res[j], rnd) : String(res[j]);
+          // Taille réelle visée 4 mm au plus, réduite pour tenir dans la zone.
+          const fs = Math.min(4 / e, r * 1.25, (r * 1.8) / (0.52 * t.length));
+          g += T(x, y, t, fs);
+        } else g += code(p, j, x, y, Math.min(7 / e, r * 1.6));
+      }
+    }
+    s += `<g transform="translate(${f2(ox)} ${f2(oy)}) scale(${e.toFixed(4)})">${g}</g>`;
+    if (blancs && !p.solution) s += `<text x="${f2(W / 2)}" y="${f2(oy + FH * e + 3.2)}" text-anchor="middle" font-family="${POLICE.script}" font-size="2.8" fill="${ENCRE}">Les zones sans code restent blanches.</text>`;
+    return svg(W, Math.min(h, oy + FH * e + (blancs ? 5 : 1)), s);
   };
   return { titre: p.titre?.trim() || "Coloriage magique", consigne, ico: "palette", corps };
 }
 
 // ---------- Générateurs ----------
 const PAGES = { key: "pages", label: "Nombre de feuilles", type: "seg", options: [["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"]], def: "1" };
+const AVEC_POINTS = DESSINS.filter((x) => x[4] > 0), AVEC_COL = DESSINS.filter((x) => x[3]);
 export const GEN_MAGIQUE = [
   {
     id: "mat-points", nom: "Points à relier", couleur: "#e3f0ff", cat: "maths", niveaux: ["MS", "GS", "CP", "CE1"], aleatoire: true,
     desc: "Relier les points numérotés pour faire apparaître un dessin, puis le colorier",
     motsCles: "maternelle points à relier relie les points numérotés dessin suite numérique comptine alphabet colorier fiche",
     params: [
-      { key: "sujet", label: "Dessin", type: "select", options: [["hasard", "Au hasard"], ...SUJETS_POINTS.map(([f, n]) => [f, sansDeterminant(n)[0].toUpperCase() + sansDeterminant(n).slice(1)])], def: "hasard" },
+      { key: "sujet", label: "Dessin", type: "select", options: [["hasard", "Au hasard"], ...AVEC_POINTS.map(([k, n]) => [k, majuscule(n)])], def: "hasard" },
       { key: "points", label: "Nombre de points (au moins ce qu’il faut pour reconnaître le dessin)", type: "seg", options: [["10", "10"], ["15", "15"], ["20", "20"], ["30", "30"], ["40", "40"], ["60", "60"]], def: "20" },
       { key: "suite", label: "Suite", type: "seg", options: [["nombres", "1, 2, 3…"], ["deux", "2, 4, 6…"], ["lettres", "A, B, C…"]], def: "nombres" },
       { key: "details", label: "Détails de l’intérieur déjà dessinés", type: "toggle", def: true },
@@ -231,55 +241,45 @@ export const GEN_MAGIQUE = [
       { key: "solution", label: "Corrigé (contour en pointillés)", type: "toggle", def: false },
       { key: "titre", label: "Titre", type: "text", def: "" },
     ],
-    render(p, { esc, rnd }) {
-      const n = +p.points || 20, nb = (+p.pages || 1) * (p.format === "demi" ? 2 : 1);
-      // Au hasard : des sujets qui se reconnaissent avec ce nombre de points, sans répétition.
-      const possibles = SUJETS_POINTS.filter((s) => s[2] <= Math.max(15, n)).map((s) => s[0]);
-      const liste = p.sujet !== "hasard" ? Array(nb).fill(p.sujet) : melange(possibles.length ? possibles : SUJETS_POINTS.map((s) => s[0]), rnd);
-      const fiches = Array.from({ length: nb }, (_, i) => fichePoints(p, liste[i % liste.length], esc));
+    async prepare(p, ctx) {
+      const n = +p.points || 20, nb = (+p.pages || 1) * (p.format === "demi" ? 2 : 1), rnd = ctx?.rnd ?? Math.random;
+      let liste;
+      if (p.sujet !== "hasard" && AVEC_POINTS.some((x) => x[0] === p.sujet)) liste = Array(nb).fill(p.sujet);
+      else {
+        // Au hasard : des dessins qui se reconnaissent avec ce nombre de points (ou les plus simples), sans répétition.
+        let ok = AVEC_POINTS.filter((x) => x[4] <= n);
+        if (ok.length < 4) ok = [...AVEC_POINTS].sort((a, b) => a[4] - b[4]).slice(0, 8);
+        const m = melange(ok.map((x) => x[0]), rnd);
+        liste = Array.from({ length: nb }, (_, i) => m[i % m.length]);
+      }
+      const data = {};
+      await Promise.all([...new Set(liste)].map((k) => charger(k).then((d) => { data[k] = d; }, (e) => { data[k] = { erreur: e.message }; })));
+      return { liste, data };
+    },
+    render(p, { esc, prep }) {
+      if (!prep?.liste) return [`<div class="page xm-page"><p class="ws-empty">Chargement des dessins…</p></div>`];
+      const fiches = prep.liste.map((k) => fichePoints(p, k, prep.data[k], esc));
       const pages = [];
       for (let i = 0; i < fiches.length; i += p.format === "demi" ? 2 : 1) pages.push(feuille(fiches.slice(i, i + 2), p.format === "demi", esc));
       return pages;
     },
   },
   {
-    id: "mat-coloriage", nom: "Coloriage magique", couleur: "#ffe6d5", cat: "maths", niveaux: ["PS", "MS", "GS", "CP", "CE1"], aleatoire: false,
-    desc: "Une image en cases à colorier selon le code : nombres, dés ou formes, avec la légende des couleurs",
-    motsCles: "maternelle coloriage magique code couleurs cases pixel nombres dé constellations formes légende colorier",
+    id: "mat-coloriage", nom: "Coloriage magique", couleur: "#ffe6d5", cat: "maths", niveaux: ["PS", "MS", "GS", "CP", "CE1"], aleatoire: true,
+    desc: "Un dessin en zones à colorier selon le code : nombres, calculs, dés ou formes, avec la légende des couleurs",
+    motsCles: "maternelle coloriage magique code couleurs zones nombres calculs additions doubles soustractions tables dé constellations formes légende colorier",
     params: [
-      { key: "source", label: "Image", type: "seg", options: [["imagier", "Imagier"], ["perso", "Mon image"]], def: "imagier" },
-      { key: "theme", label: "Thème", type: "select", options: SUJETS_COLORIAGE.map((k) => [k, IMAGIER[k].nom]), def: "aliments", si: (p) => p.source !== "perso" },
-      { key: "image", label: "Image de l'imagier", type: "select", options: (p) => itemsColoriage(p.theme).map((x) => [x.mot, sansDeterminant(x.mot)]), def: "", si: (p) => p.source !== "perso" },
-      { key: "doc", label: "Fichier", type: "image", dossier: "Coloriages", def: "", si: (p) => p.source === "perso" },
-      { key: "cases", label: "Cases en largeur", type: "seg", options: [["8", "8"], ["10", "10"], ["12", "12"], ["16", "16"], ["20", "20"], ["24", "24"]], def: "12" },
-      { key: "couleurs", label: "Couleurs au plus", type: "seg", options: [["3", "3"], ["4", "4"], ["5", "5"], ["6", "6"], ["8", "8"], ["10", "10"]], def: "5" },
-      { key: "code", label: "Code", type: "seg", options: [["chiffres", "Nombres"], ["de", "Dés"], ["formes", "Formes"]], def: "chiffres" },
-      { key: "solution", label: "Corrigé (cases colorées)", type: "toggle", def: false },
+      { key: "dessin", label: "Dessin", type: "select", options: AVEC_COL.map(([k, n]) => [k, majuscule(n)]), def: "coccinelle" },
+      { key: "code", label: "Code", type: "select", options: CODES, def: "nombres" },
+      { key: "solution", label: "Corrigé (zones colorées)", type: "toggle", def: false },
       { key: "titre", label: "Titre", type: "text", def: "" },
     ],
-    change(p, k) {
-      if (!SUJETS_COLORIAGE.includes(p.theme)) p.theme = "animaux";
-      const ws = itemsColoriage(p.theme).map((x) => x.mot);
-      if (k === "theme" || !ws.includes(p.image)) { p.image = ws[0]; return true; }
-      // Le dé ne va que jusqu'à 6 couleurs.
-      if (p.code === "de" && +p.couleurs > 6) { p.couleurs = "6"; return true; }
-      // Au-delà de 16 cases, les points du dé deviennent trop petits pour être lus.
-      if (p.code === "de" && +p.cases > 16) { p.cases = "16"; return true; }
-      return k === "source" || k === "code";
-    },
     async prepare(p) {
-      const nb = Math.min(+p.couleurs || 5, p.code === "de" ? 6 : 13), cols = +p.cases || 12;
-      if (p.source === "perso") {
-        if (!p.doc) return { vide: true };
-        const f = await lireDoc(p.doc).catch(() => null);
-        if (!f?.blob) return { erreur: "Cette image n'est plus dans Mes documents. Choisis-en une autre." };
-        return grilleCouleurs(`doc:${p.doc}:${f.taille || f.blob.size}`, f.blob, cols, nb);
-      }
-      const it = itemsColoriage(p.theme).find((x) => x.mot === p.image) ?? itemsColoriage(p.theme)[0];
-      return grilleCouleurs(it.img, it.img, cols, nb);
+      const k = AVEC_COL.some((x) => x[0] === p.dessin) ? p.dessin : "coccinelle";
+      return charger(k).catch((e) => ({ erreur: e.message }));
     },
-    render(p, { esc, prep }) {
-      return [feuille([ficheColoriage(p, prep, esc)], false, esc)];
+    render(p, { esc, rnd, prep }) {
+      return [feuille([ficheColoriage(p, prep, rnd, esc)], false, esc)];
     },
   },
 ];

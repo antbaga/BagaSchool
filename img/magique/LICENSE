@@ -1,0 +1,1 @@
+Dessins des fiches Points à relier et Coloriage magique : dessins au trait générés pour BagaSchool avec Google Gemini (gemini-3.1-flash-image), prompt dans tools/dessins-magiques.py ; aucune image source. Les fichiers JSON (contours, zones, points) en sont tirés par traitement d'image (tools/dessins-magiques.py).
