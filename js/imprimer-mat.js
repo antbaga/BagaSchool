@@ -57,7 +57,7 @@ export const txt = (t, e, pt, esc, cls = "") => `<span class="mt-ecr ${e} ${cls}
 
 // Une ligne d'écriture en SVG, avec ses lignes guides. ton : "modele" (foncé), "repasser" (gris clair), "vide" (lignes seules).
 // La zone contient les hampes, les accents des capitales et les jambages ; guides cursive à 1, 2 et 3 corps (comme le Seyès).
-function ligneSVG(texte, e, { corps, xr, ton = "modele", W = 182, esc }) {
+export function ligneSVG(texte, e, { corps, xr, ton = "modele", W = 182, esc }) {
   const caps = e === "capitales", z = zoneLigne(e, xr);
   const haut = corps * z.haut, bas = corps * z.bas, H = haut + bas;
   let s = `<svg class="mt-ligne" viewBox="0 0 ${W} ${H.toFixed(2)}" width="${W}mm" height="${H.toFixed(2)}mm">`;
@@ -73,10 +73,12 @@ function ligneSVG(texte, e, { corps, xr, ton = "modele", W = 182, esc }) {
   return s + "</svg>";
 }
 // Corps maximal pour qu'un texte tienne sur une ligne de largeur W (départ à 4 mm, marge de 4 mm à droite).
-function corpsPourLargeur(texte, e, W, xr) {
+export function corpsPourLargeur(texte, e, W, xr) {
   const t = enGraphie(texte, e), place = W - 8 - (e === "capitales" ? 1.5 * [...t].length : 0);
   return (Math.max(10, place) / Math.max(0.1, largeurEm(t, e))) * xDe(e, xr);
 }
+// Hauteur d'une ligne d'écriture de ligneSVG, en multiples du corps.
+export const hauteurLigne = (e, xr) => { const z = zoneLigne(e, xr); return z.haut + z.bas; };
 // Prénom en capitales dans des cases (une lettre par case) ; vide = cases à remplir. Les cases rétrécissent si le prénom est long.
 function casesSVG(texte, { corps, ton = "modele", esc, W = 182 }) {
   const lettres = [...enGraphie(texte, "capitales")].filter((c) => c.trim());
