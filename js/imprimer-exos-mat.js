@@ -586,3 +586,6 @@ export const GEN_EXOS_MAT = [
     },
   },
 ];
+
+// Repris par les fiches de imprimer-magique.js (points à relier, coloriage magique).
+export { feuille, f2, W, HP, COUPE, HAUT_TETE, LIGNE, ENCRE, melange, ri, POLICE };
