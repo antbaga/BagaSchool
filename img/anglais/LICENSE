@@ -1,4 +1,3 @@
 shape-*.svg : formes dessinées pour BagaSchool.
 ia/*.webp : illustrations générées (tous les thèmes ; family-tree-* composés à partir des portraits) pour BagaSchool avec Google Gemini (gemini-3.1-flash-image), prompts écrits pour l'appli ; aucune image source.
 trait/*.webp : version au trait (à colorier) des illustrations ia/ des thèmes objets et animaux, obtenue par traitement d'image (tools/illus-trait.py), sans dessin ajouté.
-points/*.webp : détails intérieurs des illustrations ia/ pour les points à relier (contour effacé), obtenus par traitement d’image (tools/points-relier.py), sans dessin ajouté. Les points (js/data/points.js) sont tirés du contour de ces mêmes images.
