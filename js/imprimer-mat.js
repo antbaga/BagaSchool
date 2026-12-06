@@ -146,7 +146,7 @@ function positions(n, w, h, t, vrac, rnd) {
 const plage = (v) => ({ "3": [1, 3], "5": [1, 5], "6": [1, 6], "10": [1, 10] }[v] ?? [1, 5]);
 
 // Représentation d'un nombre (chiffre, dé, les deux) dans un carré de t mm en (x, y).
-function nombreSVG(n, rep, x, y, t) {
+export function nombreSVG(n, rep, x, y, t) {
   const chiffre = (cx, cy, fs) => `<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-family="${POLICE.script}" font-weight="700" font-size="${fs}" fill="#2b2b55">${n}</text>`;
   if (rep === "de") { const d = Math.min(t, t * 2 / largeurDe(n, 1) * 0.5) * 0.9; return de(n, x + (t - largeurDe(n, d)) / 2, y + (t - d) / 2, d); }
   if (rep === "les2") { const d = t * 0.42; return chiffre(x + t / 2, y + t * 0.28, t * 0.5) + de(n, x + (t - largeurDe(n, d)) / 2, y + t * 0.55, d); }
