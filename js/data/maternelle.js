@@ -9,6 +9,8 @@
 // Le programme ne parle pas de PS, MS, GS mais de repères d'âge : « À aborder avant 4 ans »,
 // « À partir de 4 ans… », « À partir de 5 ans… ». Les intitulés ci-dessous valent pour les trois sections.
 
+import { OBJECTIFS_MAT } from "./maternelle-objectifs.js";
+
 export const SOURCE_MATERNELLE = {
   label: "Programme de l'école maternelle (cycle 1), en vigueur à la rentrée 2026",
   ref: "BO n° 41 du 31 octobre 2024 et BO n° 19 du 7 mai 2026",
@@ -43,6 +45,14 @@ export const DOMAINES_MAT = [
 ];
 export const DISCIPLINES_MAT = DOMAINES_MAT.map((d) => d.court);
 export const domaineMat = (court) => DOMAINES_MAT.find((d) => d.court === court);
+// Sous-parties officielles d'une partie (3e niveau des programmations, facultatif) : celles de la table des matières
+// ci-dessus, sinon les intertitres des tableaux d'objectifs recopiés du programme (js/data/maternelle-objectifs.js).
+const apos = (t) => t.replace(/\u2019/g, "'");
+export const sousPartiesMat = (court, partie) => {
+  const P = domaineMat(court)?.parties.find(([t]) => t === partie); if (!P) return [];
+  if (P[2]?.length) return P[2];
+  return [...new Set(OBJECTIFS_MAT.filter((o) => o[1] === court && apos(o[2]) === partie && o[3]).map((o) => apos(o[3]).split(" · ")[0]))];
+};
 
 // Repères pour le référentiel de compétences : un par sous-partie (ou par partie), pour chaque section.
 // [niveau, discipline (domaine court), domaine (partie), sousDomaine, texte]
