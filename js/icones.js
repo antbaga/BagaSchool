@@ -14,7 +14,9 @@ const ICO_GEN = { droite: "droite", "mots-meles": "motsmeles", "calcul-pose": "p
   // v0.140 : cahier de découpage, logo du graphisme en attendant un logo propre.
   decoupage: "graphisme",
   // v0.141 : patrons à monter, logo des solides en attendant un logo propre.
-  patrons: "solides" };
+  patrons: "solides",
+  // v0.143 : fiches d'exercices maternelle, logos des dés et des mots flash en attendant des logos propres.
+  "mat-collections": "des", "mat-lettres": "mots-flash" };
 const GEN_LOGOS = new Set(["prenom", "etiquettes-mots", "alphabet", "imagier", "compter", "nombres-cartes", "motifs", "trier", "puzzle",
   // v0.132 : logos propres des générateurs de v0.97 et v0.126-v0.131.
   "labyrinthe", "sudoku", "dominos", "loto", "anglais-bingo", "mots-croises", "anglais-exos", "anglais-lexique", "frise", "histoire-exos", "pays-capitales", "mot-parents", "diplomes", "calendrier", "etiquettes-cahiers", "numeration", "fractions", "mesures", "papier", "liste-classe", "jai-qui-a", "carte-muette"]);
