@@ -13,3 +13,12 @@
 .xm-consigne b{display:grid;place-items:center;width:8mm;height:7mm;border-radius:3.5mm;background:#ffd66b;flex:none}
 .xm-consigne b svg{width:4.6mm;height:4.6mm}
 .xm-svg{display:block;flex:none}
+/* Tracer la lettre : cartes image + lignes d'écriture */
+.xm-cartes{display:flex;flex-direction:column;gap:3mm}
+.xm-carte{display:flex;gap:3mm;align-items:center;border:.5mm solid #3b3355;border-radius:4mm;padding:0 3mm 0 1.5mm;overflow:hidden;box-sizing:border-box}
+.xm-carte-img{height:100%;display:flex;align-items:center;justify-content:center;flex:none;padding:2mm 0;box-sizing:border-box}
+.xm-carte-img img{max-width:100%;max-height:100%;object-fit:contain}
+.xm-carte-lignes{display:flex;flex-direction:column;justify-content:center;gap:1mm;flex:none}
+.xm-carte-l1{display:flex;align-items:center;gap:3mm}
+.xm-lettre{display:grid;place-items:center;border:.6mm solid #3b3355;border-radius:2.5mm;flex:none;overflow:hidden;box-sizing:border-box}
+.xm-lettre .mt-ecr{line-height:1}

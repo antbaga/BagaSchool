@@ -8,7 +8,7 @@
 // (majuscules bâton en maternelle, règles du modèle Dumont, voir imprimer-mat.js).
 // Dimensions en millimètres : page A4, zone utile 182 × 273 mm. Même contrat que les autres générateurs (voir imprimer.js).
 import { IMAGIER, sansDeterminant } from "./data/imagier.js";
-import { nombreSVG, typoCursive } from "./imprimer-mat.js";
+import { nombreSVG, typoCursive, ligneSVG, corpsPourLargeur, hauteurLigne, txt } from "./imprimer-mat.js";
 import { picto } from "./pictos.js";
 
 const W = 182, HP = 273, COUPE = 7; // largeur utile, hauteur utile, bande de coupe entre deux demi-fiches
@@ -130,7 +130,19 @@ const EX_COLL = [
   ["plus", "Où y en a-t-il le plus ?", "Comparer des collections", "circle"],
   ["moins", "Où y en a-t-il le moins ?", "Comparer des collections", "circle"],
   ["autant", "Autant que le modèle (jusqu’à 6)", "Comparer des collections", "palette"],
+  ["scene", "Compter dans une image", "Dénombrer", "pencil"],
 ];
+// Scènes à dénombrer : objets d'un même thème, faciles à reconnaître en petit (illustrations au trait).
+const SCENES = {
+  noel: ["Noël", ["christmas-star", "christmas-present", "christmas-bell", "christmas-snowman", "christmas-stocking", "christmas-snowflake", "christmas-candle", "christmas-christmas-tree"]],
+  hiver: ["L’hiver", ["christmas-snowman", "christmas-snowflake", "clothes-gloves", "clothes-scarf", "clothes-boots", "clothes-coat", "christmas-christmas-tree"]],
+  halloween: ["Halloween", ["halloween-pumpkin", "halloween-ghost", "halloween-bat", "animals-spider", "halloween-black-cat", "halloween-broom", "food-sweets"]],
+  fruits: ["Les fruits", ["food-apple", "food-pear", "food-strawberry", "food-banana", "food-cherries", "food-lemon", "food-orange", "food-grapes"]],
+  animaux: ["Les animaux", ["animals-cat", "animals-dog", "animals-rabbit", "animals-bird", "animals-fish", "animals-duck", "animals-frog", "animals-mouse", "animals-chicken"]],
+  jouets: ["Les jouets", ["toys-ball", "toys-teddy-bear", "toys-kite", "toys-robot", "toys-drum", "toys-balloon", "toys-dice"]],
+  ecole: ["L’école", ["school-pencil", "school-scissors", "school-schoolbag", "school-book", "school-paintbrush", "school-ruler", "school-crayon"]],
+  transports: ["Les transports", ["transport-car", "transport-boat", "transport-plane", "transport-rocket", "transport-bike", "transport-bus", "transport-helicopter"]],
+};
 const de_ = (o) => (/^[aeiouyéèêh]/i.test(o) ? `d’${o}` : `de ${o}`);
 function consigneColl(ex, o) {
   return {
@@ -142,6 +154,7 @@ function consigneColl(ex, o) {
     plus: `Entoure la boîte où il y a le plus ${de_(o)}.`,
     moins: `Entoure la boîte où il y a le moins ${de_(o)}.`,
     autant: `Colorie la boîte où il y a autant ${de_(o)} que dans le modèle.`,
+    scene: "Compte chaque objet et écris le nombre sous son image.",
   }[ex];
 }
 // Tirage de n nombres dans [a, b], sans répéter deux fois de suite quand c'est possible.
@@ -155,6 +168,7 @@ function ficheCollections(p, plageKey, rnd) {
   const ex = EX_COLL.find((e) => e[0] === p.exercice) ?? EX_COLL[0];
   let [a, b] = PLAGES[plageKey] ?? PLAGES["5"];
   if (ex[0] === "completer") a = Math.max(2, a), b = Math.max(b, 3);
+  if (ex[0] === "scene") return ficheScene(p, a, b, ex, rnd);
   const n = +p.lignes || 6, nbs = nombres(n, a, b, rnd);
   const varie = p.objet === "melange";
   const objs = varie ? melange(OBJETS, rnd) : [objet(p.objet)];
@@ -212,6 +226,50 @@ function ficheCollections(p, plageKey, rnd) {
     return svg(h, s);
   };
   return { titre: p.titre?.trim() || ex[2], consigne: consigneColl(ex[0], nom), ico: ex[3], corps };
+}
+
+// Compter dans une image : objets de plusieurs sortes mélangés dans un grand cadre, puis un tableau
+// (chaque sorte et une ligne pour écrire combien il y en a) et, en option, la bande des nombres en aide.
+function ficheScene(p, a, b, ex, rnd) {
+  const liste = p.scene === "melange" ? OBJETS.map((o) => o[1]) : (SCENES[p.scene] ?? SCENES.noel)[1];
+  const sortes = melange(liste, rnd).slice(0, Math.min(+p.sortes || 5, liste.length));
+  // Des nombres différents pour chaque sorte quand la plage le permet.
+  const pool = melange(Array.from({ length: b - a + 1 }, (_, i) => a + i), rnd);
+  const nbs = sortes.map((_, i) => (i < pool.length ? pool[i] : ri(rnd, a, b)));
+  const src = (f) => (p.images === "couleur" ? couleur(f) : trait(f));
+  const corps = (h) => {
+    const ns = sortes.length, hAide = p.aide ? 13 : 0, hTab = Math.min(40, Math.max(24, h * 0.22)), hScene = h - hTab - hAide - 4;
+    let s = `<rect x="0.3" y="0.3" width="${W - 0.6}" height="${f2(hScene - 0.6)}" rx="4" fill="none" stroke="${LIGNE}" stroke-width="0.6"/>`;
+    // Placement : grille clairsemée (au moins 1,35 case par objet), cases tirées, léger décalage et petite rotation.
+    const tous = melange(sortes.flatMap((f, i) => Array(nbs[i]).fill(f)), rnd), N = tous.length;
+    const zw = W - 8, zh = hScene - 8, cote = Math.sqrt((zw * zh) / (N * 1.35));
+    const cols = Math.max(1, Math.floor(zw / cote)), rows = Math.max(1, Math.ceil((N * 1.35) / cols));
+    const cw = zw / cols, ch = zh / rows, t = Math.min(Math.min(cw, ch) * 0.84, 40);
+    const cases = melange(Array.from({ length: cols * rows }, (_, i) => i), rnd).slice(0, N);
+    tous.forEach((f, k) => {
+      const i = cases[k], x = 4 + (i % cols) * cw + (cw - t) * rnd(), y = 4 + Math.floor(i / cols) * ch + (ch - t) * rnd(), r = Math.round((rnd() - 0.5) * 24);
+      s += `<g transform="rotate(${r} ${f2(x + t / 2)} ${f2(y + t / 2)})">${img(src(f), x, y, t)}</g>`;
+    });
+    // Tableau des sortes
+    const y0 = hScene + 4, cw2 = W / ns, ti = Math.min(hTab * 0.55, cw2 * 0.7);
+    s += `<rect x="0.3" y="${f2(y0)}" width="${W - 0.6}" height="${f2(hTab)}" rx="3" fill="none" stroke="${LIGNE}" stroke-width="0.6"/>`;
+    sortes.forEach((f, i) => {
+      const x = i * cw2;
+      if (i) s += `<line x1="${f2(x)}" x2="${f2(x)}" y1="${f2(y0)}" y2="${f2(y0 + hTab)}" stroke="${LIGNE}" stroke-width="0.4"/>`;
+      s += img(src(f), x + (cw2 - ti) / 2, y0 + 2, ti);
+      const yl = y0 + hTab - 4.5;
+      s += p.reponse === "case" ? cadre(x + cw2 / 2 - 6, y0 + hTab - 14, 12, 12, `stroke-width="0.5"`)
+        : `<line x1="${f2(x + cw2 * 0.2)}" x2="${f2(x + cw2 * 0.8)}" y1="${f2(yl)}" y2="${f2(yl)}" stroke="${LIGNE}" stroke-width="0.5"/>`;
+    });
+    // Bande des nombres
+    if (p.aide) {
+      const ya = y0 + hTab + 3, nb = b, lw = 16, c = Math.min(10, (W - lw) / nb);
+      s += `<text x="0" y="${f2(ya + 7)}" font-family="${POLICE.script}" font-weight="700" font-size="4.6" fill="${ENCRE}">Aide :</text>`;
+      for (let k = 1; k <= nb; k++) { const x = lw + (k - 1) * c; s += cadre(x, ya, c, 10, `rx="0" stroke-width="0.4"`) + `<text x="${f2(x + c / 2)}" y="${f2(ya + 7.2)}" text-anchor="middle" font-family="${POLICE.script}" font-weight="700" font-size="${f2(Math.min(6.5, c * 0.6))}" fill="${ENCRE}">${k}</text>`; }
+    }
+    return svg(h, s);
+  };
+  return { titre: p.titre?.trim() || ex[2], consigne: consigneColl("scene"), ico: ex[3], corps };
 }
 
 // ---------- Lettres et mots ----------
@@ -370,6 +428,57 @@ function ficheMots(p, rnd, esc) {
   return { titre: p.titre?.trim() || ex[1], consigne, ico: ex[3], corps };
 }
 
+
+// ---------- Tracer une lettre ----------
+// Une lettre par fiche : des cartes avec une image dont le mot commence par cette lettre, la lettre modèle,
+// la lettre à repasser (gris clair) puis le mot à repasser ; les cartes suivantes se font seul (modèle et lignes vides).
+// Lignes d'écriture de imprimer-mat.js (mêmes guides et mêmes polices que Mon prénom et Graphisme).
+const CMAX = { capitales: 12, script: 8, cursive: 5 }; // mm
+const initiale = (m) => sansAccent(sansDeterminant(m.mot)[0] ?? "").toUpperCase();
+const MOTS_TRACER = THEMES_MOTS.flatMap((k) => IMAGIER[k].items.map((it) => ({ mot: it.mot, f: fichier(it.img) })))
+  .filter((m) => !m.f.startsWith("family-tree") && /^[a-zàâçéèêëîïôûùü' ]+$/i.test(m.mot) && sansDeterminant(m.mot).length <= 10);
+const LETTRES_TRACER = [...new Set(MOTS_TRACER.map(initiale))].filter((l) => /^[A-Z]$/.test(l)).sort();
+
+function ficheTracer(p, lettre, rnd, esc, xr) {
+  const e = ["capitales", "script", "cursive"].includes(p.ecriture) ? p.ecriture : "capitales";
+  const n = +p.cartes || 3, ok = (m) => initiale(m) === lettre && (p.images !== "trait" || TRAIT.has(m.f));
+  const vus = new Set(), mots = melange(MOTS_TRACER.filter(ok), rnd).filter((m) => !vus.has(m.mot) && vus.add(m.mot)).slice(0, n);
+  // Case modèle : la capitale, et en script ou en cursive aussi la minuscule (capitale bâton en cursive, comme le modèle Dumont maternelle).
+  const lettreTxt = e === "capitales" ? lettre : `${lettre} ${lettre.toLowerCase()}`;
+  const titre = p.titre?.trim() || `La lettre ${lettre}`;
+  const mot = (m) => (p.determinant ? m.mot : sansDeterminant(m.mot));
+  const corps = (h) => {
+    const gap = 3, hc = (h - gap * (n - 1)) / n, gi = Math.min(40, hc * 0.95), boite = 0, wl = W - gi - 6;
+    const mult = hauteurLigne(e, xr);
+    let html = "";
+    for (let i = 0; i < n; i++) {
+      const m = mots[i % Math.max(1, mots.length)], guide = p.guidage === "toutes" || (p.guidage === "premiere" && i === 0);
+      // Deux lignes par carte ; la première commence par la case de la lettre modèle (carrée, de la hauteur de la ligne).
+      // Corps (hauteur des capitales, ou des minuscules sans hampe) : celui de la carte, plafonné pour garder
+      // une taille d'écriture de maternelle, et réduit si le mot ne tient pas.
+      const motT = m ? mot(m) : "";
+      let c = Math.min(CMAX[e], (hc - 5) / 2 / mult);
+      const nl = Math.max(2, Math.min(4, Math.floor((hc - 4) / (c * mult + 1)))); // lignes de la carte : la place restante sert à écrire seul
+      if (motT) c = Math.min(c, corpsPourLargeur(motT, e, wl, xr));
+      const hl = c * mult, bx = Math.min(hl, hc * 0.45, 20), bw = e === "capitales" ? bx : bx * 1.7, w1 = wl - bw - 3;
+      // Autant de lettres à repasser que la ligne en contient à ce corps.
+      const lt = e === "capitales" ? lettre : lettre.toLowerCase();
+      let k = Math.max(2, Math.floor(w1 / (c * (e === "capitales" ? 2.2 : 2.5)))), rep;
+      do rep = Array(k).fill(lt).join("  "); while (k-- > 2 && corpsPourLargeur(rep, e, w1, xr) < c);
+      const c1 = Math.min(c, corpsPourLargeur(rep, e, w1, xr));
+      const l1 = guide ? ligneSVG(rep, e, { corps: c1, xr, ton: "repasser", W: w1, esc }) : ligneSVG("", e, { corps: c1, xr, ton: "vide", W: w1, esc });
+      const l2 = guide ? ligneSVG(motT, e, { corps: c, xr, ton: "repasser", W: wl, esc }) : ligneSVG(motT, e, { corps: c, xr, ton: p.modele ? "modele" : "vide", W: wl, esc });
+      const pt = (bx * (e === "capitales" ? 0.6 : 0.5) / 0.72) * 2.835; // capitale à 60 % (50 % avec la minuscule) de la case
+      html += `<div class="xm-carte" style="height:${f2(hc)}mm">
+        <div class="xm-carte-img" style="width:${f2(gi)}mm">${m ? `<img src="${srcMot(m, p)}" alt="">` : ""}</div>
+        <div class="xm-carte-lignes" style="width:${f2(wl)}mm">
+          <div class="xm-carte-l1"><span class="xm-lettre" style="width:${f2(bw)}mm;height:${f2(bx)}mm">${txt(lettreTxt, e, Math.min(pt, bx * 2), esc)}</span>${l1}</div>${l2}${Array(nl - 2).fill(ligneSVG("", e, { corps: c, xr, ton: "vide", W: wl, esc })).join("")}</div></div>`;
+    }
+    return `<div class="xm-cartes">${html}</div>`;
+  };
+  return { titre, consigne: p.guidage === "aucune" ? `J’écris la lettre ${lettre} et le mot.` : `Je repasse la lettre ${lettre} et le mot, puis je les écris seul.`, ico: "pencil", corps, vide: !mots.length };
+}
+
 // ---------- Générateurs ----------
 const FORMAT = { key: "format", label: "Mise en page", type: "seg", options: [["demi", "2 demi-fiches à couper"], ["pleine", "Pleine page"]], def: "demi" };
 const PAGES = { key: "pages", label: "Nombre de feuilles (tirages différents)", type: "seg", options: [["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"]], def: "1" };
@@ -380,25 +489,30 @@ const lignesOk = (p) => { const max = p.format === "demi" ? (p.exercice === "ecr
 export const GEN_EXOS_MAT = [
   {
     id: "mat-collections", nom: "Construire des collections", couleur: "#d9ecff", cat: "maths", niveaux: ["PS", "MS", "GS"], aleatoire: true,
-    desc: "Colorier, entourer ou barrer le nombre demandé, compléter, comparer : fiches en tableau, images à colorier",
-    motsCles: "maternelle nombres quantités collections dénombrer colorier entourer barrer compléter comparer plus moins autant constellation dé fiche exercice",
+    desc: "Colorier, entourer ou barrer le nombre demandé, compléter, comparer, compter dans une image : fiches en tableau, images à colorier",
+    motsCles: "maternelle nombres quantités collections dénombrer scène image compter colorier entourer barrer compléter comparer plus moins autant constellation dé fiche exercice",
     params: [
       { key: "niveau", label: "Niveau", type: "seg", options: [["PS", "PS"], ["MS", "MS"], ["GS", "GS"]], def: "MS" },
       { key: "exercice", label: "Exercice", type: "select", options: EX_COLL.map(([k, l]) => [k, l]), def: "colorier" },
       { key: "plage", label: "Nombres", type: "seg", options: [["2", "1 à 2"], ["3", "1 à 3"], ["5", "1 à 5"], ["6", "1 à 6"], ["10", "1 à 10"]], def: "5" },
-      { key: "rep", label: "Le nombre est donné", type: "seg", options: [["chiffre", "En chiffre"], ["de", "Avec le dé"], ["les2", "Les deux"]], def: "chiffre", si: (p) => !["dessiner", "plus", "moins", "autant"].includes(p.exercice) },
-      { key: "objet", label: "Images", type: "select", options: [["melange", "Une image différente par ligne"], ...OBJETS.map(([n, f]) => [f, n[0].toUpperCase() + n.slice(1)])], def: "food-apple" },
+      { key: "rep", label: "Le nombre est donné", type: "seg", options: [["chiffre", "En chiffre"], ["de", "Avec le dé"], ["les2", "Les deux"]], def: "chiffre", si: (p) => !["dessiner", "plus", "moins", "autant", "scene"].includes(p.exercice) },
+      { key: "scene", label: "Thème de l’image", type: "select", options: [...Object.entries(SCENES).map(([k, v]) => [k, v[0]]), ["melange", "Objets variés"]], def: "noel", si: (p) => p.exercice === "scene" },
+      { key: "sortes", label: "Sortes d’objets", type: "seg", options: [["3", "3"], ["4", "4"], ["5", "5"], ["6", "6"], ["7", "7"]], def: "5", si: (p) => p.exercice === "scene" },
+      { key: "reponse", label: "Réponse", type: "seg", options: [["ligne", "Sur une ligne"], ["case", "Dans une case"]], def: "ligne", si: (p) => p.exercice === "scene" },
+      { key: "aide", label: "Bande des nombres en aide", type: "toggle", def: true, si: (p) => p.exercice === "scene" },
+      { key: "objet", label: "Images", type: "select", options: [["melange", "Une image différente par ligne"], ...OBJETS.map(([n, f]) => [f, n[0].toUpperCase() + n.slice(1)])], def: "food-apple", si: (p) => p.exercice !== "scene" },
       { key: "images", label: "Style des images", type: "seg", options: [["trait", "Au trait, à colorier"], ["couleur", "En couleur"]], def: "trait" },
       { key: "disposition", label: "Disposition", type: "seg", options: [["range", "Rangées"], ["vrac", "En vrac"]], def: "range", si: (p) => ["entourer", "barrer", "completer", "dessiner", "plus", "moins"].includes(p.exercice) },
       FORMAT,
       { key: "difficile", label: "Demi-fiche du bas avec de plus grands nombres", type: "toggle", def: true, si: (p) => p.format === "demi" && p.plage !== "10" },
-      LIGNES("6"), PAGES,
+      { ...LIGNES("6"), si: (p) => p.exercice !== "scene" }, PAGES,
       { key: "titre", label: "Titre (vide = titre de l'exercice)", type: "text", def: "" },
     ],
     // Le niveau propose une plage de nombres et une représentation (on peut ensuite tout changer).
     change(p, k) {
       lignesOk(p);
-      if (k === "niveau") { p.plage = { PS: "3", MS: "5", GS: "10" }[p.niveau]; p.rep = p.niveau === "PS" ? "les2" : "chiffre"; return true; }
+      if (k === "niveau") { p.plage = { PS: "3", MS: "5", GS: "10" }[p.niveau]; p.rep = p.niveau === "PS" ? "les2" : "chiffre"; p.sortes = { PS: "3", MS: "5", GS: "6" }[p.niveau]; return true; }
+      if (k === "exercice" && p.exercice === "scene") { p.format = "pleine"; if (p.plage === "10") p.plage = "6"; return true; }
       return k === "format" || k === "exercice";
     },
     render(p, { esc, rnd }) {
@@ -443,6 +557,32 @@ export const GEN_EXOS_MAT = [
         pages.push(feuille(fs, p.format === "demi", esc));
       }
       return pages;
+    },
+  },
+  {
+    id: "mat-tracer", nom: "Tracer la lettre", couleur: "#fff0c2", cat: "francais", niveaux: ["MS", "GS", "CP"], cursive: true,
+    desc: "Une lettre par fiche : la lettre et des mots illustrés à repasser, puis à écrire seul",
+    motsCles: "maternelle écriture lettre tracer repasser pointillés alphabet capitales script cursive mot image graphisme fiche exercice",
+    params: [
+      { key: "lettre", label: "Lettre", type: "select", options: [["suite", "Plusieurs lettres (une par feuille)"], ...LETTRES_TRACER.map((l) => [l, l])], def: "L" },
+      { key: "de", label: "De", type: "select", options: LETTRES_TRACER.map((l) => [l, l]), def: "A", si: (p) => p.lettre === "suite" },
+      { key: "a", label: "À", type: "select", options: LETTRES_TRACER.map((l) => [l, l]), def: "E", si: (p) => p.lettre === "suite" },
+      { key: "ecriture", label: "Écriture", type: "seg", options: [["capitales", "Capitales"], ["script", "Script"], ["cursive", "Cursive"]], def: "capitales" },
+      { key: "guidage", label: "À repasser", type: "seg", options: [["premiere", "La 1re carte"], ["toutes", "Toutes les cartes"], ["aucune", "Aucune"]], def: "premiere" },
+      { key: "modele", label: "Mot modèle sur les cartes à écrire seul", type: "toggle", def: false, si: (p) => p.guidage !== "toutes" },
+      { key: "determinant", label: "Avec le déterminant (le lapin)", type: "toggle", def: false },
+      { key: "cartes", label: "Cartes par feuille", type: "seg", options: [["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"]], def: "3" },
+      { key: "images", label: "Style des images", type: "seg", options: [["trait", "Au trait, à colorier"], ["couleur", "En couleur"]], def: "trait" },
+      { key: "titre", label: "Titre (vide = « La lettre … »)", type: "text", def: "" },
+    ],
+    aleatoire: true,
+    change: (p, k) => k === "lettre" || k === "guidage", // réglages qui montrent ou cachent d'autres réglages
+    render(p, { esc, rnd, xRatio }) {
+      let ls = [p.lettre];
+      if (p.lettre === "suite") { const i = LETTRES_TRACER.indexOf(p.de), j = LETTRES_TRACER.indexOf(p.a); ls = LETTRES_TRACER.slice(Math.min(i, j), Math.max(i, j) + 1); }
+      ls = ls.filter((l) => LETTRES_TRACER.includes(l));
+      if (!ls.length) ls = ["A"];
+      return ls.map((l) => feuille([ficheTracer(p, l, rnd, esc, xRatio)], false, esc));
     },
   },
 ];
