@@ -54,7 +54,7 @@ import { grilleHTML, brancherGrille, appliquer as appliquerGrille, enMinutes, NO
 import { proposerGroupes, dejaEnApc } from "./besoins.js";
 import { repartir, compterCours } from "./progression-auto.js";
 import { lireHTML, lireDuTexte, lireFichier, isoDe } from "./progression-import.js";
-import { NIVEAUX_MAT, DISCIPLINES_MAT, domaineMat, MOMENTS_MAT, ORGANISATIONS, MODELES_EDT_MAT, FREQUENCES_MAT, AUTRES_REPERES_MAT, SOURCE_MATERNELLE } from "./data/maternelle.js";
+import { NIVEAUX_MAT, DISCIPLINES_MAT, domaineMat, sousPartiesMat, MOMENTS_MAT, ORGANISATIONS, MODELES_EDT_MAT, FREQUENCES_MAT, AUTRES_REPERES_MAT, SOURCE_MATERNELLE } from "./data/maternelle.js";
 import { initInstallation, estInstallee, contenuInstallation, lancerInstallation, plateforme } from "./installer.js";
 import { picto } from "./pictos.js";
 import { viewMonTableau } from "./montableau.js";
@@ -67,7 +67,7 @@ import { exempleComplet, DOCUMENTS_EXEMPLE } from "./demo.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.141";
+export const VERSION = "0.142";
 
 // ---------- état ----------
 let state = {};
@@ -1521,7 +1521,7 @@ function viewProgList() {
   const large = matchMedia("(min-width: 1100px)").matches;
   qVue ??= large ? "annee" : "periode";
   const piVue = now.pi >= 0 ? now.pi : 0;
-  const lignes = progs.filter((p) => !qDom || p.id === qDom);
+  const groupes = groupesProg(progs.filter((p) => !qDom || p.id === qDom)), lignes = groupes.flatMap((g) => g.ps);
   const cal = calendrierPour(annee);
   // une compétence : barre, état, ce qui est prévu
   const comp = (p, pi, s, si) => {
@@ -1539,8 +1539,8 @@ function viewProgList() {
       ${tot && !fini && n ? `<span class="q-bar"><i style="width:${Math.round((n / tot) * 100)}%"></i></span>` : ""}</button></div>`;
   };
   const stats = (p) => { let n = 0, t = 0; p.periodes.forEach((seqs, pi) => seqs.forEach((s, si) => s.seances.forEach((se, k) => { t++; if (qEtat(p, pi, si, se, k, J).fait) n++; }))); return { n, t }; };
-  const tete = (p) => { const { n, t } = stats(p);
-    return `<div class="q-dom" style="--c:${qCouleur(p)}"><button type="button" class="q-dom-t" data-qdomf="${p.id}" title="${qDom === p.id ? "Revoir tous les domaines" : "Voir seulement ce domaine"}">${esc(nomProg(p))}</button>
+  const tete = (p, g) => { const { n, t } = stats(p);
+    return `<div class="q-dom" style="--c:${qCouleur(p)}"><button type="button" class="q-dom-t" data-qdomf="${p.id}" title="${qDom === p.id ? "Revoir tous les domaines" : "Voir seulement ce domaine"}">${titreLigne(p, g)}</button>
       <span class="q-dom-m"><span class="hint">${esc(p.niveau)}${t ? ` · ${n}/${t} fait${n > 1 ? "s" : ""}` : ""}</span><span class="colle q-dom-a no-print"><button type="button" class="ghost small" data-qedit="${p.id}" title="Modifier le domaine, le niveau" aria-label="Modifier">${picto("pencil")}</button><button type="button" class="ghost small" data-qprint="${p.id}" title="Imprimer" aria-label="Imprimer">${picto("printer")}</button><button type="button" class="ghost small" data-qdup="${p.id}" title="Dupliquer pour une autre année ou un autre niveau" aria-label="Dupliquer">${picto("copy")}</button><button type="button" class="ghost small" data-qsuppr="${p.id}" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}</button></span></span>${t ? `<span class="q-bar"><i style="width:${Math.round((n / t) * 100)}%"></i></span>` : ""}</div>`; };
   const cellule = (p, pi) => `<div class="q-cell${pi === now.pi ? " now" : ""}" style="--c:${qCouleur(p)}">${p.periodes[pi].map((s, si) => comp(p, pi, s, si)).join("")}
     <button type="button" class="q-add" data-qadd="${p.id}:${pi}" title="Ajouter une compétence en ${PERIODES[pi].toLowerCase()}">${picto("plus")}<span> Compétence</span></button></div>`;
@@ -1550,20 +1550,21 @@ function viewProgList() {
   const semaine = () => {
     if (now.pi < 0 || now.wi < 0) return `<p class="hint">Pas de semaine de classe en cours${now.pi >= 0 ? "" : " (vacances)"}.</p>`;
     const L = lignes.map((p) => ({ p, it: p.periodes[now.pi].flatMap((s, si) => s.seances.map((se, k) => ({ s, se, k, ...qEtat(p, now.pi, si, se, k, J) })).filter((x) => x.se.semaine === now.wi || (Number.isInteger(x.se.semaine) && x.se.semaine < now.wi && !x.fait))) })).filter((x) => x.it.length);
-    return L.length ? `<div class="q-sem">${L.map(({ p, it }) => `<section class="q-carte" style="--c:${qCouleur(p)}"><b>${esc(nomProg(p))}</b>${it.map((x) => `<div class="q-et${x.fait ? " fait" : ""}"><button type="button" class="q-ck" data-qet="${p.id}:${now.pi}:${x.s.id}:${x.se.id}" aria-pressed="${x.fait}" aria-label="Fait">${picto(x.fait ? "circle-check" : "circle")}</button><span><span class="hint">${esc(x.s.titre)}</span><br>${esc(x.se.titre)}${x.se.semaine < now.wi && !x.fait ? ` <span class="q-retard">en retard</span>` : ""}</span></div>`).join("")}</section>`).join("")}</div>`
+    const gs = groupesProg(L.map((x) => x.p)), gDe = (p) => gs.find((g) => g.ps.includes(p));
+    return L.length ? `<div class="q-sem">${L.map(({ p, it }) => `${gDe(p).ps[0] === p ? enteteGroupe(gDe(p)) : ""}<section class="q-carte" style="--c:${qCouleur(p)}"><b>${titreLigne(p, gDe(p))}</b>${it.map((x) => `<div class="q-et${x.fait ? " fait" : ""}"><button type="button" class="q-ck" data-qet="${p.id}:${now.pi}:${x.s.id}:${x.se.id}" aria-pressed="${x.fait}" aria-label="Fait">${picto(x.fait ? "circle-check" : "circle")}</button><span><span class="hint">${esc(x.s.titre)}</span><br>${esc(x.se.titre)}${x.se.semaine < now.wi && !x.fait ? ` <span class="q-retard">en retard</span>` : ""}</span></div>`).join("")}</section>`).join("")}</div>`
       : `<p class="hint">Rien n'est placé cette semaine. Ouvre une compétence et choisis la semaine de ses objectifs.</p>`;
   };
   const corps = !progs.length ? vide(ico("programmations"), `Pas encore de programmation pour ${esc(annee)}. Ajoute un domaine ou une discipline, ou importe ta programmation déjà faite.`,
       `<span class="colle"><button class="primary" id="add2">${picto("plus")} Domaine ou discipline</button><button id="imp2">${picto("upload")} Importer</button></span>`)
     : qVue === "semaine" ? semaine()
     : qVue === "periode" ? `<div class="seg q-pers">${PERIODES.map((n, i) => `<button data-qper="${i}" class="${i === (qViewPer ?? piVue) ? "on" : ""}">${n.replace("Période ", "P")}</button>`).join("")}</div>
-      <div class="q-liste">${lignes.map((p) => { const pi = qViewPer ?? piVue; return `<section class="q-carte" style="--c:${qCouleur(p)}">${tete(p)}${cellule(p, pi)}</section>`; }).join("")}</div>`
-    : `<div class="q-grid" style="--n:${lignes.length}"><div></div>${PERIODES.map((_, i) => enTetePer(i)).join("")}${lignes.map((p) => tete(p) + PERIODES.map((_, pi) => cellule(p, pi)).join("")).join("")}</div>`;
+      <div class="q-liste">${groupes.map((g) => enteteGroupe(g) + g.ps.map((p) => { const pi = qViewPer ?? piVue; return `<section class="q-carte" style="--c:${qCouleur(p)}">${tete(p, g)}${cellule(p, pi)}</section>`; }).join("")).join("")}</div>`
+    : `<div class="q-grid" style="--n:${lignes.length}"><div></div>${PERIODES.map((_, i) => enTetePer(i)).join("")}${groupes.map((g) => enteteGroupe(g) + g.ps.map((p) => tete(p, g) + PERIODES.map((_, pi) => cellule(p, pi)).join("")).join("")).join("")}</div>`;
   app.innerHTML = `<div class="q-wrap${qSel && large ? " avec-panneau" : ""}"><div class="q-main">
     <div class="toolbar q-barre">
       ${niveaux.length > 1 ? `<span class="seg q-nivs">${["", ...niveaux].map((n) => `<button data-qniv="${esc(n)}" class="${qNiv === n ? "on" : ""}">${n ? esc(n) : "Tous"}</button>`).join("")}</span>` : ""}
       <span class="seg q-vues">${[["annee", "L'année"], ["periode", "Une période"], ["semaine", "Cette semaine"]].map(([k, l]) => `<button data-qvue="${k}" class="${qVue === k ? "on" : ""}">${l}</button>`).join("")}</span>
-      ${progs.length > 1 ? `<select id="qDom" aria-label="Domaine affiché" class="q-filtre"><option value="">Tous les domaines</option>${progs.map((p) => `<option value="${p.id}" ${qDom === p.id ? "selected" : ""}>${esc(p.partie || p.discipline)}${!qNiv && niveaux.length > 1 ? ` · ${esc(p.niveau)}` : ""}</option>`).join("")}</select>` : ""}
+      ${progs.length > 1 ? `<select id="qDom" aria-label="Domaine affiché" class="q-filtre"><option value="">Tous les domaines</option>${progs.map((p) => `<option value="${p.id}" ${qDom === p.id ? "selected" : ""}>${esc(courtProg(p))}${!qNiv && niveaux.length > 1 ? ` · ${esc(p.niveau)}` : ""}</option>`).join("")}</select>` : ""}
       <span class="grow"></span>
       <span class="colle"><button id="add">${picto("plus")}<span class="pc-seul"> Domaine</span></button><button id="imp">${picto("upload")}<span class="pc-seul"> Importer</span></button><a class="btn" href="#/progressions">${picto("calendar-days")}<span class="pc-seul"> Progressions</span></a></span>
     </div>
@@ -1625,7 +1626,7 @@ function panneauComp() {
   const et = s.seances.map((se, k) => ({ se, k, ...qEtat(p, pi, si, se, k, J) }));
   const n = et.filter((e) => e.fait).length;
   const semOpts = (v) => `<option value="">Semaine ?</option>` + Array.from({ length: W }, (_, w) => `<option value="${w}" ${v === w ? "selected" : ""}>S${w + 1}</option>`).join("");
-  return `<div class="q-pan-h" style="--c:${qCouleur(p)}"><span class="q-pan-dom">${esc(p.partie || p.discipline)} · ${PERIODES[pi]}</span><button type="button" class="ghost small" data-qfermer aria-label="Fermer">${picto("x")}</button></div>
+  return `<div class="q-pan-h" style="--c:${qCouleur(p)}"><span class="q-pan-dom">${esc(courtProg(p))} · ${PERIODES[pi]}</span><button type="button" class="ghost small" data-qfermer aria-label="Fermer">${picto("x")}</button></div>
     <input id="qTitre" class="q-pan-titre" value="${esc(s.titre)}" placeholder="Compétence (gros titre), ex. Étudier les rimes" aria-label="Compétence">
     ${et.length ? `<span class="q-bar q-bar-l" style="--c:${qCouleur(p)}"><i style="width:${Math.round((n / et.length) * 100)}%"></i></span><span class="hint">${n} fait${n > 1 ? "s" : ""} sur ${et.length}${aide("Un objectif se coche tout seul quand son créneau est marqué « fait » dans le cahier journal. Tu peux aussi le cocher ici.")}</span>` : ""}
     <ol class="q-etapes">${et.map((e) => `<li class="${e.fait ? "fait" : ""}${pi === now.pi && e.se.semaine === now.wi && !e.fait ? " now" : ""}">
@@ -1672,19 +1673,25 @@ function nouvelleProg(edit = null) {
       <label>Niveau(x)<input name="niveau" id="pn" placeholder="ex. GS ou CM1-CM2" value="${esc(nivDef)}" required></label>
       <label>Discipline ou domaine<select name="discipline" id="pd" required>${optsPour(nivDef, edit?.discipline)}</select></label>
       <label id="ppL" hidden>Sous-domaine <span class="hint">· facultatif</span><select name="partie" id="pp"></select></label>
+      <label id="pssL" hidden>Sous-sous-domaine <span class="hint">· facultatif</span><select name="sousPartie" id="pss"></select></label>
       ${edit ? "" : `<label>Année scolaire<input name="annee" value="${anneeScolaire()}" required></label>`}
       <div class="actions"><button type="button" data-close class="ghost">Annuler</button><button class="primary">${edit ? "Enregistrer" : "Créer"}</button></div>
     </form>`, (m) => {
-    const parties = (sel) => { const d = domaineMat($("#pd", m).value); $("#ppL", m).hidden = !d;
-      $("#pp", m).innerHTML = d ? `<option value="">Tout le domaine</option>` + d.parties.map(([t]) => `<option ${t === sel ? "selected" : ""}>${esc(t)}</option>`).join("") : ""; };
-    $("#pd", m).onchange = () => parties(); parties(edit?.partie);
+    // 3e niveau : seulement si le sous-domaine choisi a au moins deux sous-parties dans le programme
+    const sous = (sel) => { const l = sousPartiesMat($("#pd", m).value, $("#pp", m).value); $("#pssL", m).hidden = l.length < 2;
+      $("#pss", m).innerHTML = l.length > 1 ? `<option value="">Tout le sous-domaine</option>` + l.map((t) => `<option ${t === sel ? "selected" : ""}>${esc(t)}</option>`).join("") : ""; };
+    const parties = (sel, selSous) => { const d = domaineMat($("#pd", m).value); $("#ppL", m).hidden = !d;
+      $("#pp", m).innerHTML = d ? `<option value="">Tout le domaine</option>` + d.parties.map(([t]) => `<option ${t === sel ? "selected" : ""}>${esc(t)}</option>`).join("") : "";
+      sous(selSous); };
+    $("#pd", m).onchange = () => parties(); $("#pp", m).onchange = () => sous(); parties(edit?.partie, edit?.sousPartie);
     // les domaines de maternelle apparaissent dès qu'on tape PS, MS ou GS
     $("#pn", m).oninput = () => { const v = $("#pd", m).value; $("#pd", m).innerHTML = optsPour($("#pn", m).value, discsPour($("#pn", m).value).includes(v) ? v : ""); parties(); };
     $("#f", m).onsubmit = (e) => {
       e.preventDefault();
       const d = formData(e.target);
-      if (edit) { edit.niveau = d.niveau; edit.discipline = d.discipline; if (d.partie) edit.partie = d.partie; else delete edit.partie; }
-      else { const p = { id: uid(), ...d, periodes: PERIODES.map(() => []) }; if (!p.partie) delete p.partie; state.programmations.push(p); }
+      if (!d.partie) delete d.sousPartie; // pas de 3e niveau sans sous-domaine
+      if (edit) { edit.niveau = d.niveau; edit.discipline = d.discipline; for (const k of ["partie", "sousPartie"]) if (d[k]) edit[k] = d[k]; else delete edit[k]; }
+      else { const p = { id: uid(), ...d, periodes: PERIODES.map(() => []) }; for (const k of ["partie", "sousPartie"]) if (!p[k]) delete p[k]; state.programmations.push(p); }
       save("programmations"); closeModal(); qDom = "";
       if ((location.hash || "").replace(/\/$/, "") === "#/programmations") viewProgList(); else location.hash = "#/programmations";
     };
@@ -1705,11 +1712,11 @@ function viewProgressions() {
   const vac = !rep && cal ? cal.vacances?.find((v) => lundi >= lundiDe(v.debut) && lundi < v.reprise) : null;
   const titre = `${fmtCourt(lundi)} → ${fmtCourt(addDays(lundi, 4))}`;
   const piDe = (p) => rep?.pi ?? (cal ? Math.max(0, cal.periodes.findIndex((x) => lundi <= x.fin)) : 0);
-  const carte = (p) => {
+  const carte = (p, g) => {
     const ici = L.filter((x) => x.p === p);
     const seances = ici.filter((x) => !x.note), note = ici.find((x) => x.note);
     return `<section class="pgs-carte" style="--c:${domaineMat(p.discipline)?.couleur ?? discCoul(p.discipline)}">
-      <div class="pgs-h"><b>${esc(nomProg(p))}</b> <span class="hint">${esc(p.niveau)}</span><span class="grow"></span><a class="link small" href="#/programmations/${p.id}/progression" data-progper="${p.id}:${piDe(p)}">${picto("calendar-days")} Ouvrir</a></div>
+      <div class="pgs-h"><b>${titreLigne(p, g)}</b> <span class="hint">${esc(p.niveau)}</span><span class="grow"></span><a class="link small" href="#/programmations/${p.id}/progression" data-progper="${p.id}:${piDe(p)}">${picto("calendar-days")} Ouvrir</a></div>
       ${seances.length ? `<ul>${seances.map((x) => `<li><span class="hint">${esc(x.s.titre)}</span> ${esc(x.titre)}</li>`).join("")}</ul>` : ""}
       ${note ? `<p class="pgs-note">${esc(note.note)}</p>` : ""}
     </section>`;
@@ -1721,8 +1728,8 @@ function viewProgressions() {
       <span class="grow"></span>
       <span class="colle"><button class="ghost" id="pgsImp">${picto("upload")} Importer<span class="pc-seul"> une progression</span></button>${rep ? `<a class="btn ghost" href="#/journal/${rep.w.du}">${picto("notebook-pen")}<span class="pc-seul"> Cahier journal</span></a>` : ""}</span></div>
     ${!progs.length ? vide(ico("calendrier"), `Pas encore de progression pour ${esc(annee)}. Crée une programmation, ou importe la progression que tu as déjà faite.`, `<span class="colle"><a class="primary btn" href="#/programmations">${picto("clipboard-list")} Mes programmations</a><button id="pgsImp2">${picto("upload")} Importer</button></span>`)
-      : `${avec.length ? `<div class="pgs-grille">${avec.map(carte).join("")}</div>` : `<p class="hint">${vac ? "Vacances : rien de prévu." : "Rien n'est placé cette semaine dans tes progressions."}</p>`}
-      ${sans.length ? `<p class="hint pgs-t">${avec.length ? "Rien de placé cette semaine :" : "Ouvrir une progression :"}</p><div class="pgs-liens">${sans.map((p) => `<a class="btn ghost small" href="#/programmations/${p.id}/progression" data-progper="${p.id}:${piDe(p)}">${esc(nomProg(p))} <span class="hint">${esc(p.niveau)}</span></a>`).join("")}</div>` : ""}`}`;
+      : `${avec.length ? `<div class="pgs-grille">${groupesProg(avec).map((g) => enteteGroupe(g) + g.ps.map((p) => carte(p, g)).join("")).join("")}</div>` : `<p class="hint">${vac ? "Vacances : rien de prévu." : "Rien n'est placé cette semaine dans tes progressions."}</p>`}
+      ${sans.length ? `<p class="hint pgs-t">${avec.length ? "Rien de placé cette semaine :" : "Ouvrir une progression :"}</p><div class="pgs-liens">${sans.map((p) => `<a class="btn ghost small" href="#/programmations/${p.id}/progression" data-progper="${p.id}:${piDe(p)}">${esc(p.partie ? courtProg(p) : nomProg(p))} <span class="hint">${esc(p.niveau)}</span></a>`).join("")}</div>` : ""}`}`;
   app.onclick = (e) => {
     const t = e.target;
     if (t.closest("#pgsAv")) { progsLundi = addDays(lundi, -7); return viewProgressions(); }
@@ -1893,7 +1900,7 @@ function verifierImport(items) {
 // La programmation de ce domaine pour ce niveau et cette année ; créée vide si elle n'existe pas.
 function programmationPour(discipline, niveau, annee, partie) {
   const nv = niveauxDe(niveau);
-  const meme = (q) => q.discipline === discipline && q.annee === annee && (q.partie || "") === (partie || "")
+  const meme = (q) => q.discipline === discipline && q.annee === annee && (q.partie || "") === (partie || "") && !q.sousPartie
     && (sansAccents(q.niveau) === sansAccents(niveau) || (nv.length && niveauxDe(q.niveau).some((x) => nv.includes(x))));
   let p = state.programmations.find(meme);
   if (!p) state.programmations.push((p = { id: uid(), discipline, niveau, annee, ...(partie ? { partie } : {}), periodes: PERIODES.map(() => []) }));
@@ -1917,7 +1924,19 @@ function semainesPeriode(annee, pi) {
 }
 const progTabs = (p, vue) => `<div class="seg prog-tabs"><a href="#/programmations/${p.id}" class="btn ${vue === "annee" ? "on" : ""}">${picto("clipboard-list")} Programmation <span class="hint">l'année</span></a><a href="#/programmations/${p.id}/progression" class="btn ${vue === "semaines" ? "on" : ""}">${picto("calendar-days")} Progression <span class="hint">semaine par semaine</span></a></div>`;
 // Nom affiché d'une programmation : en maternelle, le nom officiel du domaine, et le sous-domaine choisi (v0.115).
-const nomProg = (p) => { const d = domaineMat(p.discipline); return d ? d.nom + (p.partie ? ` : ${p.partie}` : "") : p.discipline; };
+const nomProg = (p) => { const d = domaineMat(p.discipline); return d ? d.nom + (p.partie ? ` : ${p.partie}` : "") + (p.partie && p.sousPartie ? ` › ${p.sousPartie}` : "") : p.discipline; };
+// Nom court (filtres, en-têtes, titres) : sous-domaine › sous-sous-domaine, sinon la discipline ou le domaine.
+const courtProg = (p) => p.partie ? p.partie + (p.sousPartie ? ` › ${p.sousPartie}` : "") : p.discipline;
+// Programmations d'un même domaine de maternelle (au moins deux) regroupées : le domaine est écrit une fois au-dessus
+// du groupe, chaque ligne ne garde que son sous-domaine (v0.142). Ordre des groupes : première apparition du domaine.
+function groupesProg(L) {
+  const m = new Map();
+  for (const p of L) { const k = domaineMat(p.discipline) ? p.discipline : "#" + p.id; if (!m.has(k)) m.set(k, []); m.get(k).push(p); }
+  return [...m.values()].map((ps) => ({ d: ps.length > 1 ? domaineMat(ps[0].discipline) : null, ps }));
+}
+// Titre d'une ligne (HTML) : dans un groupe, le sous-domaine, et le sous-sous-domaine dessous en plus léger.
+const titreLigne = (p, g) => (g?.d ? (p.partie ? esc(p.partie) + (p.sousPartie ? `<span class="sous-dom">${esc(p.sousPartie)}</span>` : "") : "Tout le domaine") : esc(nomProg(p)));
+const enteteGroupe = (g) => (g.d ? `<div class="grp-dom" style="--c:${g.d.couleur}">${esc(g.d.nom)}</div>` : "");
 const nbObjectifs = (p) => { const seqs = p.periodes.flat(), n = seqs.reduce((t, s) => t + s.seances.length, 0);
   return `${seqs.length} compétence${seqs.length > 1 ? "s" : ""} · ${n} objectif${n > 1 ? "s" : ""}`; };
 // Liste des disciplines d'une programmation : les domaines de maternelle sous leur nom officiel.
@@ -1938,7 +1957,7 @@ function progActionsCommunes(p, e) {
 function viewProg(id, sub) {
   const p = state.programmations.find((x) => x.id === id);
   if (!p) return notFound();
-  setTitle(`${p.partie || p.discipline} · ${p.niveau}`);
+  setTitle(`${courtProg(p)} · ${p.niveau}`);
   if (sub === "progression") return viewProgression(p);
   const cal = calendrierPour(p.annee);
   const placees = (seqs) => seqs.flatMap((s) => s.seances).filter((se) => Number.isInteger(se.semaine)).length;
@@ -1967,7 +1986,7 @@ function imprimerProg(p, quoi) {
   ouvrirImpression({
     kind: "prog", titre: "Imprimer la programmation", force: { quoi },
     defauts: { vue: "colonnes", periodes: ["0", "1", "2", "3", "4"], dates: true, seances: true, competences: false, notes: true, vides: true },
-    nom: (c) => `${c.quoi === "semaines" ? "Progression" : "Programmation"} ${p.partie || p.discipline} ${p.niveau} ${p.annee}`,
+    nom: (c) => `${c.quoi === "semaines" ? "Progression" : "Programmation"} ${courtProg(p)} ${p.niveau} ${p.annee}`,
     champs: [
       { t: "seg", k: "quoi", label: "Quoi ?", options: [["annee", picto("clipboard-list") + " Programmation de l'année"], ["semaines", picto("calendar-days") + " Progression semaine par semaine"]] },
       { t: "texte", k: "titre", label: "Titre", placeholder: `${nomProg(p)} · ${p.niveau}` },
