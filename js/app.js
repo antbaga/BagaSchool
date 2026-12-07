@@ -4456,7 +4456,7 @@ function remplirMaSemaine(date, apres) {
 // Écran Synthèse façon jeu de gestion (jauge, compteurs, carte de la semaine, liste « À faire »), puis Séances (la
 // proposition de « Remplir ma semaine », retards compris), puis « C'est prêt ». Tout est calculé sur l'appareil, à partir
 // de l'emploi du temps, des progressions, du calendrier et du cahier journal. Rien n'est écrit avant « Tout enregistrer ».
-// v0.153 : étapes Fiches (une fiche créée depuis un modèle de MODELES_BASE, choisi par modeleProbable) et Outils et exercices
+// v0.154 : étapes Fiches (une fiche créée depuis un modèle de MODELES_BASE, choisi par modeleProbable) et Outils et exercices
 // (proposerOutils, js/suggestions-outils.js : l'outil gardé va dans une phase de la fiche) ; « C'est prêt » liste les feuilles
 // à imprimer et les fiches créées. « Tout annuler » retire aussi ces fiches.
 function analyseSemaine(lundi, o, variante) {

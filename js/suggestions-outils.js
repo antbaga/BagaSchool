@@ -1,4 +1,4 @@
-// v0.153 : outils à projeter et feuilles à imprimer proposés pour une séance (assistant « Préparer ma semaine »).
+// v0.154 : outils à projeter et feuilles à imprimer proposés pour une séance (assistant « Préparer ma semaine »).
 // Règles simples, calculées sur l'appareil : mots de l'objectif (table MOTS ci-dessous, puis mots du nom des outils),
 // matière de la séance (un outil de maths n'est pas proposé en français) et niveau (champ niveaux des outils).
 // Pur : ne lit ni n'écrit l'état de l'app. Un identifiant absent de la liste des outils est simplement ignoré.
