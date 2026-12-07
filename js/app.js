@@ -70,7 +70,7 @@ import { exempleComplet, DOCUMENTS_EXEMPLE } from "./demo.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.158";
+export const VERSION = "0.159";
 
 // ---------- état ----------
 let state = {};
@@ -3833,14 +3833,15 @@ async function viewGenerateur(id) {
   const persist = () => { state.reglages.imprimer[id] = { ...p, _seed: seed }; save("reglages"); };
   const field = (x) => {
     const v = p[x.key], opts = typeof x.options === "function" ? x.options(p) : x.options;
-    if (x.type === "seg") return `<div class="field"><span class="field-label">${esc(x.label)}</span><div class="seg wrap">${x.options.map(([val, lab]) => `<button type="button" data-k="${x.key}" data-v="${esc(val)}" class="${String(v) === val ? "on" : ""}">${esc(lab)}</button>`).join("")}</div></div>`;
-    if (x.type === "multi") return `<div class="field"><span class="field-label">${esc(x.label)}${x.toutRien ? ` <span class="gen-tout"><button type="button" class="link" data-tout="${x.key}">Tous</button> · <button type="button" class="link" data-rien="${x.key}">Aucun</button></span>` : ""}</span><div class="seg wrap">${opts.map(([val, lab]) => `<button type="button" data-multi="${x.key}" data-v="${esc(val)}" class="${v.includes(val) ? "on" : ""}">${esc(lab)}</button>`).join("")}</div></div>`;
-    if (x.type === "toggle") return `<label class="switch"><input type="checkbox" data-k="${x.key}" ${v ? "checked" : ""}><span class="switch-ui"></span>${esc(x.label)}</label>`;
-    if (x.type === "select") return `<label>${esc(x.label)}<select data-k="${x.key}">${opts.map(([val, lab]) => `<option value="${esc(val)}" ${String(v) === val ? "selected" : ""}>${esc(lab)}</option>`).join("")}</select></label>`;
-    if (x.type === "textarea") return `<label>${esc(x.label)}<textarea data-k="${x.key}" rows="4">${esc(v)}</textarea></label>`;
+    const lab = esc(x.label) + (x.aide ? aide(esc(x.aide), x.label) : ""); // aide : bulle « ? » à côté du libellé
+    if (x.type === "seg") return `<div class="field"><span class="field-label">${lab}</span><div class="seg wrap">${x.options.map(([val, lab]) => `<button type="button" data-k="${x.key}" data-v="${esc(val)}" class="${String(v) === val ? "on" : ""}">${esc(lab)}</button>`).join("")}</div></div>`;
+    if (x.type === "multi") return `<div class="field"><span class="field-label">${lab}${x.toutRien ? ` <span class="gen-tout"><button type="button" class="link" data-tout="${x.key}">Tous</button> · <button type="button" class="link" data-rien="${x.key}">Aucun</button></span>` : ""}</span><div class="seg wrap">${opts.map(([val, lab]) => `<button type="button" data-multi="${x.key}" data-v="${esc(val)}" class="${v.includes(val) ? "on" : ""}">${esc(lab)}</button>`).join("")}</div></div>`;
+    if (x.type === "toggle") return `<label class="switch"><input type="checkbox" data-k="${x.key}" ${v ? "checked" : ""}><span class="switch-ui"></span>${lab}</label>`;
+    if (x.type === "select") return `<label>${lab}<select data-k="${x.key}">${opts.map(([val, lab]) => `<option value="${esc(val)}" ${String(v) === val ? "selected" : ""}>${esc(lab)}</option>`).join("")}</select></label>`;
+    if (x.type === "textarea") return `<label>${lab}<textarea data-k="${x.key}" rows="4">${esc(v)}</textarea></label>`;
     // Image de la prof : choisie dans Mes documents ou importée (rangée alors dans Mes documents). Reste sur l'appareil.
-    if (x.type === "image") return `<div class="field"><span class="field-label">${esc(x.label)}</span><span class="colle"><button type="button" class="ghost" data-img-docs="${x.key}">${picto("folder-open")} Mes documents</button><label class="btn ghost">${picto("upload")} Importer<input type="file" accept="image/*" hidden data-img-import="${x.key}"></label></span>${v ? `<span class="hint gen-img-nom">${picto("image")} ${esc(p[x.key + "_nom"] || "Image choisie")}</span>` : ""}</div>`;
-    return `<label>${esc(x.label)}<input data-k="${x.key}" value="${esc(v)}"></label>`;
+    if (x.type === "image") return `<div class="field"><span class="field-label">${lab}</span><span class="colle"><button type="button" class="ghost" data-img-docs="${x.key}">${picto("folder-open")} Mes documents</button><label class="btn ghost">${picto("upload")} Importer<input type="file" accept="image/*" hidden data-img-import="${x.key}"></label></span>${v ? `<span class="hint gen-img-nom">${picto("image")} ${esc(p[x.key + "_nom"] || "Image choisie")}</span>` : ""}</div>`;
+    return `<label>${lab}<input data-k="${x.key}" value="${esc(v)}"></label>`;
   };
   app.innerHTML = `
     <div class="gen">
