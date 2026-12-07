@@ -67,7 +67,7 @@ import { exempleComplet, DOCUMENTS_EXEMPLE } from "./demo.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.147";
+export const VERSION = "0.148";
 
 // ---------- état ----------
 let state = {};
@@ -6846,6 +6846,7 @@ function viewMoi() {
       ${bigCard("#/competences", ico("competences"), "Compétences", "Les programmes officiels", "#f4f1fb")}
       ${bigCard("#/reglages", ico("reglages"), "Réglages et compte", "Compte, sauvegarde, transfert, zone", "#e6f7e3")}
       ${compte.configure() ? bigCard("#/lier", ico("telecommande"), "Lier un appareil", "Pour la télécommande, par QR code", "#e9e4ff") : ""}
+      <a class="big-card" href="site/aide/" target="_blank" rel="noopener" style="--tile:#ece9ff"><span class="ic">${ico("fiche-lecture")}</span><span><b>Guide et vidéos</b><span class="d">Chaque page de l'app expliquée</span></span></a>
       ${bigCard("#/aide", ico("aide"), "Installer et projeter", "Ordinateur, téléphone, TBI", "#fff0c2")}
       <button type="button" class="big-card" id="moiVisite" style="--tile:#e3f4ff"><span class="ic">${ico("bienvenue")}</span><span><b>Revoir la visite</b><span class="d">Un petit tour de l'app en 1 minute</span></span></button>
       ${compte.configure() ? `<button type="button" class="big-card" id="moiAvis" style="--tile:#ffe3c7"><span class="ic">${ico("avis")}</span><span><b>Donner mon avis</b><span class="d">Un bug, une idée, une question</span></span></button>` : ""}

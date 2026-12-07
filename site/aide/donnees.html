@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fff7ef">
+<title>Tes données et la sauvegarde · Aide BagaSchool</title>
+<meta name="description" content="Où BagaSchool garde tes données, comment les sauvegarder dans un fichier protégé, les passer sur un autre appareil, et à quoi sert le compte.">
+<link rel="icon" href="../img/icon-192.png" type="image/png">
+<link rel="stylesheet" href="../../css/polices.css">
+<link rel="stylesheet" href="../site.css">
+<link rel="stylesheet" href="aide.css">
+</head>
+<body class="doc" data-page="donnees" data-mots="donnees sauvegarde exporter importer fichier transfert appareil compte local securite effacer exemple">
+<header class="nav">
+  <div class="wrap">
+    <a class="logo" href="../"><span><img src="../img/ico/bienvenue.webp" alt=""></span>BagaSchool</a>
+    <nav class="nav-liens" aria-label="Pages">
+      <a href="../">Accueil</a>
+      <a href="../fonctionnalites.html">Fonctionnalités</a>
+      <a href="./" aria-current="page">Aide</a>
+      <a href="../installer.html">Installer</a>
+    </nav>
+    <button class="recherche-btn" type="button" data-i="search"><span>Chercher</span><kbd>/</kbd></button>
+  </div>
+</header>
+
+<div class="doc-cadre">
+  <aside class="doc-menu" aria-label="Guides"></aside>
+  <main class="doc-contenu">
+    <nav class="fil" aria-label="Fil d'Ariane"></nav>
+    <header class="doc-tete">
+      <img src="../../img/ico/pret.webp" alt="">
+      <div>
+        <h1>Tes données et la sauvegarde</h1>
+        <p>Tes élèves et tes préparations restent sur ton appareil. Un fichier les sauvegarde, et les fait passer sur un autre appareil.</p>
+      </div>
+    </header>
+
+    <figure class="video" data-v="donnees" data-d="0:34" data-t="sauvegarder et changer d'appareil"></figure>
+
+    <section id="ou" data-mots="ou sont donnees stockage local appareil navigateur serveur internet cloud rgpd confidentialite securite eleves">
+      <h2>Où sont tes données</h2>
+      <p>Dans le navigateur de l'appareil où tu les saisis : l'ordinateur de la classe, ton téléphone, ta tablette. Rien n'est envoyé sur internet, sauf ce que tu choisis de partager.<i class="q">Un lien <a href="appel-devoirs.html#partager">Partager ma journée</a> contient la journée et les prénoms que tu coches. Avec un compte, elle est chiffrée sur ton appareil avant d'être envoyée, et la clé reste dans le lien.</i></p>
+      <ul class="simple">
+        <li>Chaque appareil a ses propres données. Ce que tu écris sur l'ordinateur n'apparaît pas tout seul sur le téléphone.</li>
+        <li>Un autre navigateur sur le même ordinateur (Chrome puis Edge, par exemple) ne voit pas les mêmes données.</li>
+      </ul>
+      <p class="attention"><span>Effacer les données de navigation du site efface aussi BagaSchool. Exporte un fichier régulièrement.<i class="q">Si Réglages affiche « Stockage non protégé », le navigateur peut aussi effacer les données quand il manque de place. Une sauvegarde te protège dans tous les cas.</i></span></p>
+    </section>
+
+    <section id="sauvegarder" data-mots="sauvegarde sauvegarder exporter export fichier json backup copie perdre">
+      <h2>Sauvegarder dans un fichier</h2>
+      <p>Tout se passe dans <b>Moi › Réglages et compte</b>, partie <b>Sauvegarde et transfert</b>.</p>
+      <figure class="cap">
+        <img src="img/donnees-sauvegarde.webp" width="1792" height="960" alt="La partie Sauvegarde et transfert des réglages : Exporter mes données, Importer un fichier, date du dernier export, sauvegarde automatique." loading="lazy">
+        <b class="rep" style="--x:1.8%;--y:18.1%">1</b>
+        <b class="rep" style="--x:1.8%;--y:38.1%">2</b>
+        <b class="rep" style="--x:25.5%;--y:38.1%">3</b>
+        <b class="rep" style="--x:34.2%;--y:55.2%">4</b>
+        <b class="rep" style="--x:55%;--y:92.7%">5</b>
+      </figure>
+      <ol class="reps">
+        <li><span><b>Le rappel</b> : tes données sont sur cet appareil.</span></li>
+        <li><span><b>Exporter mes données</b> télécharge un fichier avec tout ce que tu as saisi.<i class="q">Sur téléphone, <b>Envoyer</b> (s'il est proposé) le met directement dans tes mails, Drive ou AirDrop. Les fichiers de <a href="documents.html">Mes documents</a> ne sont pas dans la sauvegarde.</i></span></li>
+        <li><span><b>Importer un fichier</b> pour récupérer une sauvegarde.</span></li>
+        <li><span><b>Revenir en arrière</b> après un import ou l'exemple.</span></li>
+        <li><span><b>La sauvegarde automatique</b>, sur ordinateur.</span></li>
+      </ol>
+      <h3>Protéger le fichier par un mot de passe</h3>
+      <p>Le fichier contient tes élèves et leurs fiches. À l'export, choisis un mot de passe (8 caractères au moins) : le fichier devient illisible sans lui.</p>
+      <figure class="cap">
+        <img src="img/donnees-proteger.webp" width="1360" height="892" alt="La fenêtre Protéger le fichier : le mot de passe, le retaper, Sans mot de passe ou Protéger et continuer." loading="lazy">
+      </figure>
+      <p class="attention"><span>Note bien ce mot de passe : sans lui, personne ne peut rouvrir le fichier, pas même nous.</span></p>
+      <p class="astuce"><span>Si tu n'as pas exporté depuis une semaine, l'accueil te le rappelle.</span></p>
+    </section>
+
+    <section id="automatique" data-mots="sauvegarde automatique chrome edge ordinateur drive onedrive dropbox dossier fichier pause reprendre">
+      <h2>La sauvegarde automatique</h2>
+      <p>Sur ordinateur avec Chrome ou Edge, BagaSchool peut écrire tout seul une copie de tes données dans un fichier, à chaque modification.</p>
+      <ol class="pas">
+        <li><b>Touche <span class="ui">Choisir le fichier de sauvegarde</span></b>dans Réglages.</li>
+        <li><b>Range le fichier où tu veux</b>, par exemple dans ton dossier Google Drive, OneDrive ou Dropbox.<i class="q">Ce fichier n'est pas protégé par un mot de passe. Choisis un dossier qui n'est qu'à toi.</i></li>
+        <li><b>C'est tout.</b> Après un redémarrage, le navigateur redemande ton accord : touche <b>Reprendre</b>.</li>
+      </ol>
+      <p class="note"><span>Sur téléphone, Safari ou Firefox, ce n'est pas possible : exporte un fichier de temps en temps.</span></p>
+    </section>
+
+    <section id="changer" data-mots="changer d appareil transferer copier ordinateur telephone tablette importer remplacer ajouter fusionner synchroniser synchronisation">
+      <h2>Passer d'un appareil à l'autre</h2>
+      <p>En attendant une synchronisation, un fichier fait le lien.</p>
+      <ol class="pas">
+        <li><b>Exporte</b>sur l'appareil qui a les données à jour.</li>
+        <li><b>Fais passer le fichier</b> : mail, Drive, clé USB.</li>
+        <li><b>Importe-le</b> sur l'autre appareil (Moi › Réglages et compte). S'il est protégé, tape son mot de passe.</li>
+        <li><b>Choisis Remplacer ou Ajouter.</b></li>
+      </ol>
+      <figure class="cap">
+        <img src="img/donnees-importer.webp" width="1360" height="1052" alt="La fenêtre Importer des données : le contenu du fichier et de l'appareil, puis Remplacer ou Ajouter." loading="lazy">
+        <b class="rep" style="--x:5.6%;--y:56.7%">1</b>
+        <b class="rep" style="--x:50.1%;--y:56.7%">2</b>
+      </figure>
+      <ol class="reps">
+        <li><span><b>Remplacer</b> : cet appareil devient identique au fichier. C'est le bon choix pour reprendre là où tu en étais.</span></li>
+        <li><span><b>Ajouter</b> : on garde ce qui est ici et on ajoute le fichier.<i class="q">Si un même élément a changé des deux côtés, la version du fichier l'emporte. Un élément supprimé d'un seul côté peut revenir.</i></span></li>
+      </ol>
+      <p class="note"><span>Les données d'avant l'import sont gardées : <b>Revenir aux données d'avant cet import</b>, dans Réglages, les remet en place.<i class="q">Une seule copie est gardée : celle d'avant le dernier import, ou d'avant l'exemple. Ce que tu as modifié depuis est perdu si tu reviens en arrière.</i></span></p>
+      <p class="astuce"><span>Refais un export à chaque fois que tu changes d'appareil.</span></p>
+    </section>
+
+    <section id="compte" data-mots="compte connexion se connecter inscription code d invitation alpha mot de passe supprimer compte">
+      <h2>Le compte</h2>
+      <p>Tout marche sans compte. Le compte sert à ce qui passe entre deux appareils ou vers l'équipe :</p>
+      <ul class="simple">
+        <li>la <a href="telecommande.html">télécommande</a> et le lien entre ton téléphone et l'ordinateur par QR code ;</li>
+        <li><b>Donner mon avis</b>, dans Moi.</li>
+      </ul>
+      <figure class="cap">
+        <img src="img/donnees-compte.webp" width="1792" height="318" alt="La partie Mon compte : Se connecter, J'ai un code d'invitation, Relier à mon téléphone (QR code)." loading="lazy">
+      </figure>
+      <p class="note"><span>Pendant l'alpha fermée, un compte s'ouvre avec un code d'invitation. Tes élèves et tes préparations ne passent pas par le compte.<i class="q">Une fois connectée, Réglages propose aussi de changer de mot de passe, de se déconnecter ou de supprimer ton compte.</i></span></p>
+    </section>
+
+    <section id="exemple" data-mots="exemple demo demonstration classe fictive essayer cm1 decouvrir">
+      <h2>L'exemple, et revenir en arrière</h2>
+      <p><b>Charger l'exemple complet</b>, en bas de Réglages, remplit l'app avec une classe de CM1 fictive : 25 élèves aux prénoms inventés, emploi du temps, cahier journal, fiches, évaluations. Idéal pour découvrir.</p>
+      <figure class="cap">
+        <img src="img/donnees-exemple.webp" width="1360" height="774" alt="La fenêtre Charger l'exemple complet : l'exemple remplace les données de l'appareil, Exporter d'abord ou Remplacer par l'exemple." loading="lazy">
+      </figure>
+      <p>Si tu avais déjà des données, l'exemple les remplace mais elles sont gardées : <b>Revenir aux données d'avant l'exemple</b>, dans Réglages, les remet.<i class="q">Tes réglages d'appareil (thème, outils favoris…) sont conservés. Par prudence, l'app te propose d'exporter d'abord.</i></p>
+    </section>
+
+    <section id="effacer" data-mots="tout effacer supprimer remettre a zero vider reinitialiser">
+      <h2>Tout effacer</h2>
+      <p><b>Tout effacer</b>, en bas de Réglages, supprime toutes les données de cet appareil, y compris Mes documents.</p>
+      <p class="attention"><span>Elles ne sont gardées nulle part ailleurs. Exporte un fichier avant, si tu veux pouvoir les retrouver.</span></p>
+    </section>
+
+    <section id="questions">
+      <h2>Questions</h2>
+      <div class="faq-doc">
+        <details data-mots="perdu disparu donnees vides">
+          <summary>Mes données ont disparu<span data-i="chevron-down"></span></summary>
+          <div>Vérifie que tu es sur le même appareil et le même navigateur que d'habitude. Si les données du site ont été effacées, importe ta dernière sauvegarde (Moi › Réglages et compte › Importer un fichier).</div>
+        </details>
+        <details data-mots="synchronisation automatique telephone ordinateur">
+          <summary>Pourquoi mes changements ne passent pas sur mon téléphone ?<span data-i="chevron-down"></span></summary>
+          <div>Les données restent sur chaque appareil. Pour l'instant, on les fait passer par un fichier : <a href="#changer">passer d'un appareil à l'autre</a>.</div>
+        </details>
+        <details data-mots="mot de passe oublie fichier">
+          <summary>J'ai oublié le mot de passe de mon fichier<span data-i="chevron-down"></span></summary>
+          <div>Le fichier ne peut plus être ouvert. Exporte un nouveau fichier depuis l'appareil qui a tes données.</div>
+        </details>
+        <details data-mots="partager fichier collegue">
+          <summary>Je peux envoyer mon fichier à une collègue ?<span data-i="chevron-down"></span></summary>
+          <div>Il contient tes élèves et leurs fiches : ne le partage pas. Pour un ou une remplaçante, utilise plutôt <a href="appel-devoirs.html#partager">Partager ma journée</a>.</div>
+        </details>
+      </div>
+    </section>
+  </main>
+  <aside class="doc-toc" aria-label="Sur cette page"></aside>
+</div>
+
+<footer class="pied">
+  <div class="wrap">
+    <a class="logo" href="../" style="font-size:16px"><span><img src="../img/ico/bienvenue.webp" alt=""></span>BagaSchool</a>
+    <span>Alpha fermée.</span>
+    <nav aria-label="Pied de page"><a href="../">Accueil</a><a href="../fonctionnalites.html">Fonctionnalités</a><a href="./">Aide</a><a href="../installer.html">Installer</a><a href="../../">Ouvrir l'app</a></nav>
+  </div>
+</footer>
+<script type="module" src="aide.js"></script>
+</body>
+</html>
