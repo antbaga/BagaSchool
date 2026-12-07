@@ -51,6 +51,7 @@ import { grilleHoraire, fusionQLM, SOURCE_HORAIRES, LIEN_HORAIRES, TOTAL_HEBDO }
 import { proposerEmploiDuTemps, matieresDepuisGrille, tempsDisponible, blocs, cout } from "./edt-auto.js";
 import { remplirSemaine, DISPOSITIONS } from "./journal-auto.js";
 import { proposerOutils, modeleProbable } from "./suggestions-outils.js";
+import { critere, aide as aidePhase, phaseDuGroupe, planTrace } from "./assistant-fiche.js";
 import { grilleHTML, brancherGrille, appliquer as appliquerGrille, enMinutes, NOUVEAU as COPIE_GRILLE, PAS as PAS_GRILLE, estAncre } from "./edt-grille.js";
 import { proposerGroupes, dejaEnApc } from "./besoins.js";
 import { repartir, compterCours } from "./progression-auto.js";
@@ -69,7 +70,7 @@ import { exempleComplet, DOCUMENTS_EXEMPLE } from "./demo.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.156";
+export const VERSION = "0.157";
 
 // ---------- état ----------
 let state = {};
@@ -2556,6 +2557,107 @@ function optsNiveau(v) {
   if (v && !list.includes(v)) list.unshift(v);
   return opts(list, v ?? "", "—");
 }
+// ---------- v0.157 : assistant de fiche (panneau à côté de la fiche de prép) ----------
+// Propositions calculées sur l'appareil : place dans la progression (séance d'avant, d'après, bilan noté), critères et
+// aides par phase (js/assistant-fiche.js), groupe de besoin tiré des évaluations, outils (js/suggestions-outils.js),
+// matériel, plan de trace écrite. Chaque proposition a faire(fx) : elle ne touche la fiche que sur « Ajouter ».
+function contexteFiche(f) {
+  let lien = null;
+  for (const p of state.programmations) p.periodes.forEach((seqs, pi) => seqs.forEach((s, si) => s.seances.forEach((se, k) => { if (!lien && se.ficheId === f.id) lien = { p, pi, s, si, k }; })));
+  const ou = (pred) => { for (const [d, J] of Object.entries(state.journal)) for (const c of Object.values(J.creneaux ?? {})) if (pred(c)) return { date: d, c }; return null; };
+  if (!lien) { const x = ou((c) => c.ficheId === f.id && c.seance), m = x && x.c.seance.split(":");
+    const p = m && state.programmations.find((y) => y.id === m[0]), s = p?.periodes[+m[1]]?.[+m[2]];
+    if (s?.seances[+m[3]]) lien = { p, pi: +m[1], s, si: +m[2], k: +m[3] }; }
+  const fiche = (se) => (se?.ficheId ? state.fiches.find((x) => x.id === se.ficheId) : null);
+  const voisin = (k) => { const se = lien?.s.seances[k]; if (!se) return null;
+    const cle = `${lien.p.id}:${lien.pi}:${lien.si}:${k}`, j = ou((c) => c.seance === cle);
+    return { se, titre: se.titre || `Séance ${k + 1}`, fiche: fiche(se), date: j?.date ?? "", fait: j?.c.statut === "fait" || se.fait === true }; };
+  // élèves « non atteint » ou « partiellement atteint » (dernier résultat) sur une compétence de la fiche
+  let groupe = null;
+  if (f.competences?.length) {
+    const R = resultatsParCompetence(null).filter((c) => f.competences.includes(c.key)), ids = new Set();
+    let date = "";
+    for (const c of R) for (const [id, r] of Object.entries(c.res)) if (r.code === "NA" || r.code === "PA") { ids.add(id); if ((r.ev.date || "") > date) date = r.ev.date; }
+    const els = elevesClasse().filter((e) => ids.has(e.id));
+    if (els.length && els.length <= Math.max(8, elevesClasse().length / 2)) groupe = { eleves: els, date };
+  }
+  return { lien, avant: lien ? voisin(lien.k - 1) : null, apres: lien ? voisin(lien.k + 1) : null, groupe };
+}
+function propositionsFiche(f, X = contexteFiche(f)) {
+  const L = [], vide = (t) => !String(t ?? "").trim(), nb = elevesClasse().length;
+  const pl = (n, a, b = a + "s") => `${n} ${n > 1 ? b : a}`;
+  const ajouterLignes = (champ, lignes) => (fx) => { const deja = String(fx[champ] ?? ""); const n = lignes.filter((l) => !deja.toLowerCase().includes(l.toLowerCase())); if (n.length) fx[champ] = [deja.trim(), ...n].filter(Boolean).join("\n"); };
+  const { lien, avant, apres } = X;
+  // 1. séquence
+  if (lien) {
+    const se = lien.s.seances[lien.k], bil = avant?.fiche?.bilan?.trim();
+    const iR = f.phases.findIndex((ph) => /Rappel|Rituel/.test(ph.type ?? "")), iRappel = iR >= 0 ? iR : 0;
+    const manque = (vide(f.sequence) ? 1 : 0) + (vide(f.numSeance) ? 1 : 0) + (vide(f.objectif) ? 1 : 0) + (!f.competences?.length && lien.s.competences?.length ? 1 : 0);
+    const bilanUtile = bil && f.phases[iRappel] && !String(f.phases[iRappel].deroulement ?? "").includes(bil);
+    L.push({ id: "seq", ico: "list", titre: `Dans « ${esc(lien.s.titre)} »`, info: `${lien.k + 1} / ${lien.s.seances.length}`,
+      texte: [avant ? `Avant : <b>${esc(avant.titre)}</b>${avant.date ? ` (${avant.fait ? "fait" : "prévu"} ${esc(fmtCourt(avant.date))})` : ""}.` : "Première séance de la compétence.",
+        bil ? `Bilan noté : « ${esc(bil.length > 120 ? bil.slice(0, 117) + "…" : bil)} ».` : "", apres ? `Après : <b>${esc(apres.titre)}</b>${apres.date ? ` (${esc(fmtCourt(apres.date))})` : ""}.` : ""].filter(Boolean).join(" "),
+      liens: [avant?.fiche && ["Séance d'avant", `#/fiches/${avant.fiche.id}`], apres?.fiche && ["Séance d'après", `#/fiches/${apres.fiche.id}`]].filter(Boolean),
+      lib: bilanUtile ? "Mettre le bilan dans le rappel" : "Compléter", cible: bilanUtile ? `[data-ph="${iRappel}"][data-f="deroulement"]` : '[name="sequence"]',
+      utile: bilanUtile || manque > 0,
+      faire: (fx) => {
+        if (vide(fx.sequence)) fx.sequence = lien.s.titre;
+        if (vide(fx.numSeance)) fx.numSeance = String(lien.k + 1);
+        if (vide(fx.objectif)) fx.objectif = se.objectif || se.titre || "";
+        if (!fx.competences?.length && lien.s.competences?.length) fx.competences = [...lien.s.competences];
+        if (bilanUtile && fx.phases[iRappel]) { const ph = fx.phases[iRappel]; ph.deroulement = [String(ph.deroulement ?? "").trim(), `Reprendre ce qui a posé problème la dernière fois : « ${bil} »`].filter(Boolean).join("\n"); }
+      } });
+  }
+  // 2. outils (phases sans outil) : un à projeter, une feuille pour la phase de travail
+  const sugg = proposerOutils({ texte: [f.titre, f.objectif, f.sequence, f.domaine].join(" "), discipline: f.discipline, niveau: f.niveau }, { outils: OUTILS, generateurs: GENERATEURS, catOutil });
+  const libres = f.phases.map((ph, k) => [ph, k]).filter(([ph]) => !ph.outil), deja = new Set(f.phases.map((ph) => ph.outil).filter(Boolean));
+  const ajouts = [];
+  // un outil à projeter seulement si la fiche n'en a pas, une feuille seulement si elle n'en a pas
+  const aO = [...deja].some((r) => r.startsWith("o:")), aG = [...deja].some((r) => r.startsWith("g:"));
+  const pO = !aO && sugg.projeter.find((x) => !deja.has(x.ref)), pG = !aG && sugg.imprimer.find((x) => !deja.has(x.ref));
+  const kO = libres.find(([ph]) => !/Bilan|Institutionnalisation|Évaluation/.test(ph.type ?? ""))?.[1];
+  const kG = libres.filter(([ph]) => /Entraînement|Évaluation|Réinvestissement|Expérimentation|Remédiation/.test(ph.type ?? "")).at(-1)?.[1] ?? libres.find(([ph]) => ph.type === "Recherche")?.[1];
+  if (pO && kO != null) ajouts.push([pO, kO]);
+  if (pG && kG != null && kG !== kO) ajouts.push([pG, kG]);
+  if (ajouts.length) L.push({ id: "outils", ico: "toolbox", titre: "Outils à ouvrir pendant la séance", info: pl(ajouts.length, "phase"),
+    texte: ajouts.map(([x, k]) => `${x.ref.startsWith("g:") ? picto("printer") : x.icone} <b>${esc(x.nom)}</b> → ${k + 1}. ${esc(f.phases[k].type || "Phase")}`).join("<br>"),
+    cible: `[data-ph="${ajouts[0][1]}"][data-f="deroulement"]`, faire: (fx) => { for (const [x, k] of ajouts) if (fx.phases[k] && !fx.phases[k].outil) fx.phases[k].outil = x.ref; } });
+  // 3. matériel : outils et feuilles de la fiche (et ceux proposés ci-dessus), cahier si trace écrite
+  const refs = [...new Set([...f.phases.map((ph) => ph.outil), ...ajouts.map(([x]) => x.ref)].filter(Boolean))];
+  const mat = refs.map((r) => { const o = outilDe(r); return o && (r.startsWith("g:") ? `${nb ? nb + " " : ""}feuilles « ${o.nom} »` : `${o.nom} (à projeter)`); }).filter(Boolean);
+  if (f.phases.some((ph) => /Rituel|Rappel|Bilan/.test(ph.type ?? "") && ph.forme === "Écrit") || f.phases.some((ph) => ph.outil === "o:ardoise")) mat.unshift("Ardoises et feutres");
+  if (f.phases.some((ph) => ph.type === "Institutionnalisation")) mat.push("Cahier de leçons (trace écrite)");
+  // déjà écrit ? on cherche le nom de l'outil, « ardoise » ou « cahier » dans le matériel de la fiche
+  const cle = (l) => sansAccents((l.match(/feuilles « .+ »/)?.[0] ?? l.replace(/ \(.*\)$/, "")).replace(/^Ardoises.*/, "ardoise").replace(/^Cahier de leçons.*/, "cahier de lecon"));
+  const matNeuf = mat.filter((l) => !sansAccents(String(f.materiel ?? "")).includes(cle(l)));
+  if (matNeuf.length) L.push({ id: "mat", ico: "shopping-basket", titre: "Matériel", info: pl(matNeuf.length, "élément"), puces: matNeuf, cible: '[name="materiel"]', faire: (fx, off = new Set()) => ajouterLignes("materiel", matNeuf.filter((l) => !off.has(l)))(fx) });
+  // 4. critères de réussite des phases qui n'en ont pas
+  const comp = compById[f.competences?.[0]]?.texte ?? "";
+  const crit = f.phases.map((ph, k) => [k, vide(ph.criteresReussite) ? critere(ph.type, { objectif: f.objectif || f.titre, precedente: avant?.titre, competence: comp }) : ""]).filter(([, t]) => t);
+  if (crit.length) L.push({ id: "crit", ico: "circle-check", titre: "Critères de réussite", info: pl(crit.length, "phase"),
+    texte: crit.slice(0, 2).map(([k, t]) => `${k + 1}. ${esc(t)}`).join("<br>") + (crit.length > 2 ? ` <span class="hint">+${crit.length - 2}</span>` : ""),
+    cible: `[data-ph="${crit[0][0]}"][data-f="criteresReussite"]`, faire: (fx) => { for (const [k, t] of crit) if (fx.phases[k] && vide(fx.phases[k].criteresReussite)) fx.phases[k].criteresReussite = t; } });
+  // 5. différenciation (groupe de besoin des évaluations sur la phase de travail)
+  const kGr = X.groupe ? phaseDuGroupe(f.phases) : -1;
+  const diff = f.phases.map((ph, k) => [k, vide(ph.differenciation) ? aidePhase(ph.type, { outil: outilDe(ph.outil)?.nom, groupe: k === kGr }) + (k === kGr ? ` (${X.groupe.eleves.map((e) => e.prenom).join(", ")})` : "") : ""]).filter(([, t]) => t);
+  if (diff.length) L.push({ id: "diff", ico: "puzzle", titre: "Différenciation", info: pl(diff.length, "phase"),
+    texte: X.groupe && kGr >= 0 ? `${esc(aidePhase("", { groupe: true }))}<br><span class="hint">Évaluation${X.groupe.date ? ` du ${esc(fmtCourt(X.groupe.date))}` : ""}, sur les compétences de la fiche.</span>` : diff.slice(0, 2).map(([k, t]) => `${k + 1}. ${esc(t)}`).join("<br>"),
+    eleves: X.groupe && kGr >= 0 ? X.groupe.eleves.map((e) => e.prenom) : null,
+    cible: `[data-ph="${diff[0][0]}"][data-f="differenciation"]`, faire: (fx) => { for (const [k, t] of diff) if (fx.phases[k] && vide(fx.phases[k].differenciation)) fx.phases[k].differenciation = t; } });
+  // 6. trace écrite : un plan vide
+  if (vide(f.traceEcrite) && (f.phases.some((ph) => ph.type === "Institutionnalisation") || /Découverte|Structuration/.test(f.typeSeance ?? "")))
+    L.push({ id: "trace", ico: "notebook-pen", titre: "Trace écrite", info: "plan", texte: "Un plan à compléter : titre, ce qu'il faut retenir, un exemple.", tag: "Idée", cible: '[name="traceEcrite"]', faire: (fx) => { if (vide(fx.traceEcrite)) fx.traceEcrite = planTrace(fx.titre); } });
+  // 7. feuilles à imprimer déjà dans la fiche (information, pas d'ajout)
+  const gs = f.phases.map((ph) => ph.outil).filter((r) => r?.startsWith("g:"));
+  if (gs.length) L.push({ id: "imp", ico: "printer", titre: "À imprimer", info: nb ? `${nb} élèves` : "", texte: [...new Set(gs)].map((r) => esc(outilDe(r)?.nom ?? "")).join(", "), liens: [...new Set(gs)].map((r) => [`Ouvrir ${outilDe(r)?.nom ?? ""}`, outilDe(r)?.href]).filter((x) => x[1]) });
+  return L.filter((x) => x.utile !== false);
+}
+// Remplissage de la fiche (anneau) : objectif, compétences, matériel, déroulé / critère / aide de chaque phase, un outil, trace.
+function remplissageFiche(f) {
+  const v = (t) => (String(t ?? "").trim() ? 1 : 0), P = f.phases;
+  const pts = [v(f.objectif), f.competences?.length ? 1 : 0, v(f.materiel), v(f.traceEcrite), P.some((ph) => ph.outil) ? 1 : 0, ...P.flatMap((ph) => [v(ph.deroulement), v(ph.criteresReussite), v(ph.differenciation)])];
+  return Math.round((100 * pts.reduce((a, b) => a + b, 0)) / pts.length);
+}
 function viewFiche(id) {
   let f = state.fiches.find((x) => x.id === id), coll = "fiches";
   if (!f) { f = state.modeles.find((x) => x.id === id); coll = "modeles"; }
@@ -2566,6 +2668,46 @@ function viewFiche(id) {
   setTitle(modele ? "Modèle de fiche" : "Fiche de préparation");
   const sauver = () => save(coll);
   const ouverts = new Set(); // champs facultatifs dépliés à la demande : "k:champ"
+  // assistant de fiche (v0.157) : panneau ouvert ou non (mémorisé), propositions ignorées, puces de matériel décochées
+  let faOuvert = !modele && localStorage.getItem("bagaschool-fa") === "1", faAvant = null, tFA = 0;
+  const faNon = new Set(), faOff = new Set();
+  const panneauFA = () => {
+    const L = propositionsFiche(f).filter((p) => !faNon.has(p.id)), A = L.filter((p) => p.faire);
+    const fx = structuredClone(f); A.forEach((p) => p.faire(fx, faOff));
+    const av = remplissageFiche(f), ap = remplissageFiche(fx), C = 2 * Math.PI * 62, arc = (x) => `stroke-dasharray="${(C * x) / 100} ${C}"`;
+    const reste = fx.phases.some((ph) => !String(ph.deroulement ?? "").trim());
+    const carte = (p) => `<div class="fa-c"><div class="fa-c-h">${picto(p.ico)}<b>${p.titre}</b><span class="sp"></span>${p.tag ? `<span class="as-tag violet">${p.tag}</span>` : `<small>${esc(p.info ?? "")}</small>`}</div>
+      ${p.texte ? `<p>${p.texte}</p>` : ""}
+      ${p.puces ? `<div class="fa-puces">${p.puces.map((l) => `<button type="button" class="fa-puce${faOff.has(l) ? "" : " on"}" data-fa-puce="${esc(l)}" aria-pressed="${!faOff.has(l)}">${picto(faOff.has(l) ? "plus" : "check")}<span>${esc(l)}</span></button>`).join("")}</div>` : ""}
+      ${p.eleves ? `<div class="fa-els">${p.eleves.map((n) => `<span>${esc(n)}</span>`).join("")}</div>` : ""}
+      <div class="fa-c-a">${p.faire ? `<span class="colle"><button type="button" class="primary small" data-fa-ok="${p.id}">${picto("plus")} ${p.lib ?? "Ajouter"}</button><button type="button" class="ghost small" data-fa-mod="${p.id}">Modifier</button></span>` : ""}
+        ${(p.liens ?? []).map(([t, h]) => `<a class="btn ghost small" href="${esc(h)}"${h.startsWith("#/fiches/") ? "" : " data-retour"}>${esc(t)}</a>`).join("")}<span class="sp"></span>${p.faire ? `<button type="button" class="link" data-fa-non="${p.id}">Ignorer</button>` : ""}</div></div>`;
+    return `<aside class="fa-pan no-print" aria-label="Assistant de fiche">
+      <div class="fa-tete"><div class="fa-ti">${ico("sec-preparer")}<b>Assistant de fiche</b><span class="sp"></span><button type="button" class="ghost small fa-x" data-fa-x aria-label="Fermer l'assistant">${picto("x")}</button></div>
+        <div class="fa-mini"><div class="fa-anneau"><svg viewBox="0 0 150 150" aria-hidden="true"><circle cx="75" cy="75" r="62" class="f"/>${ap > av ? `<circle cx="75" cy="75" r="62" class="p" ${arc(ap)}/>` : ""}${av ? `<circle cx="75" cy="75" r="62" class="a" ${arc(av)}/>` : ""}</svg><b>${av}%</b></div>
+          <p><b>${A.length ? `${A.length} proposition${A.length > 1 ? "s" : ""} pour cette fiche` : "Rien de plus à proposer"}</b>${ap > av ? `${ap}% remplie après l'assistant. ` : ""}${reste ? "Le déroulé de chaque phase reste à écrire par toi." : "La fiche est bien remplie."}</p></div>
+        ${faAvant ? `<p class="fa-fait">${picto("circle-check")} Ajouté à la fiche. <button type="button" class="link" data-fa-annul>Annuler</button></p>` : ""}</div>
+      <div class="fa-liste">${L.map(carte).join("") || `<p class="as-vide">${picto("circle-check")} Rien à proposer : complète le titre, l'objectif ou les compétences pour avoir des idées.</p>`}</div>
+      <div class="fa-pied"><span class="hint">Rien n'est écrit sans ton clic.${aide("Tout est calculé sur cet appareil, avec des règles simples : ta progression (séance d'avant, d'après, bilan noté), l'objectif et les compétences, tes évaluations (élèves non atteint ou partiellement atteint), les outils de l'app. Rien n'est envoyé.")}</span><button type="button" class="primary" data-fa-tout ${A.length ? "" : "disabled"}>${picto("sparkles")} Tout ajouter</button></div></aside>`;
+  };
+  const majFA = () => { if (!faOuvert) return; clearTimeout(tFA); tFA = setTimeout(() => { const el = $(".fa-pan"); if (el) el.outerHTML = panneauFA(); }, 500); };
+  const clicFA = (t) => {
+    const d = t.dataset;
+    if (t.tagName === "A") { if (d.retour !== undefined) retourOutil = { cible: t.getAttribute("href"), hash: location.hash }; return; }
+    if (t.id === "faOuvrir" || d.faX !== undefined) { faOuvert = t.id === "faOuvrir" ? !faOuvert : false; localStorage.setItem("bagaschool-fa", faOuvert ? "1" : "0"); return draw(); }
+    if (d.faPuce != null) { if (faOff.has(d.faPuce)) faOff.delete(d.faPuce); else faOff.add(d.faPuce); const el = $(".fa-pan"); if (el) el.outerHTML = panneauFA(); return; }
+    if (d.faNon) { faNon.add(d.faNon); const el = $(".fa-pan"); if (el) el.outerHTML = panneauFA(); return; }
+    if (d.faAnnul !== undefined && faAvant) { for (const k of Object.keys(f)) delete f[k]; Object.assign(f, faAvant); faAvant = null; sauver(); return draw(); }
+    const L = propositionsFiche(f).filter((p) => !faNon.has(p.id) && p.faire), p = L.find((x) => x.id === (d.faOk || d.faMod));
+    if (d.faTout !== undefined || p) {
+      faAvant = structuredClone(f);
+      for (const x of p ? [p] : L) x.faire(f, faOff);
+      // téléphone : le tiroir cacherait le champ, il se ferme pour laisser écrire (le bouton Assistant le rouvre)
+      if (d.faMod && matchMedia("(max-width:1099px)").matches) faOuvert = false;
+      sauver(); draw();
+      if (d.faMod) { const el = $(p.cible); if (el) { el.scrollIntoView({ block: "center", behavior: "smooth" }); el.focus({ preventScroll: true }); el.classList.add("fa-glow"); setTimeout(() => el.classList.remove("fa-glow"), 1800); } }
+    }
+  };
   const nivFiche = () => { const n = niveauxDe(f.niveau); return n.length ? n : niveauxClasse(); };
   const ctxFiche = () => ({ discipline: f.discipline, niveaux: nivFiche(), domaine: f.domaine, annee: ficheAnnee(f), exclus: f.competences,
     texte: [f.titre === "Nouvelle fiche" ? "" : f.titre, f.objectif, f.sequence].join(" "), recents: competencesRecentes(f, f.date || "9999") });
@@ -2604,7 +2746,7 @@ function viewFiche(id) {
     const ancien = ["criteresReussite", "criteresRealisation", "differenciation"].filter((c) => f[c]?.trim());
     app.innerHTML = `
       <div class="toolbar no-print"><a href="#/fiches" class="ghost btn">← ${modele ? "Modèles" : "Fiches"}</a><span class="grow hint">${modele ? "" + picto("star") + " Modèle · " : ""}Enregistrement automatique</span>
-        ${modele ? `<button class="primary" id="use">Utiliser ce modèle</button>` : ""}<span class="colle">${modele ? "" : `<button class="ghost" id="dup">Dupliquer</button><button class="ghost" id="mod" title="Enregistrer comme modèle">${picto("star")} <span class="pc-seul">Enregistrer comme modèle</span><span class="tel-seul">Modèle</span></button>`}<button class="ghost" id="imp">${picto("printer")} Imprimer<span class="pc-seul"> ou PDF</span></button></span><button class="danger" id="del" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}<span class="pc-seul"> Supprimer</span></button></div>
+        ${modele ? `<button class="primary" id="use">Utiliser ce modèle</button>` : `<button class="${faOuvert ? "primary" : "ghost"}" id="faOuvrir" aria-pressed="${faOuvert}">${picto("sparkles")} Assistant</button>`}<span class="colle">${modele ? "" : `<button class="ghost" id="dup">Dupliquer</button><button class="ghost" id="mod" title="Enregistrer comme modèle">${picto("star")} <span class="pc-seul">Enregistrer comme modèle</span><span class="tel-seul">Modèle</span></button>`}<button class="ghost" id="imp">${picto("printer")} Imprimer<span class="pc-seul"> ou PDF</span></button></span><button class="danger" id="del" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}<span class="pc-seul"> Supprimer</span></button></div>
       ${!modele && an !== anneeScolaire() ? `<p class="notice no-print">Fiche de l'année ${esc(an)}. <button class="ghost small" id="reuse">${picto("recycle")} La réutiliser cette année</button> <span class="hint">(copie sans la date ni le bilan)</span></p>` : ""}
       <form class="sheet fiche no-print" id="f" autocomplete="off" style="--dc:${discCoul(f.discipline)}">
         <input class="title-input" name="titre" value="${esc(f.titre)}" aria-label="Titre de la séance" placeholder="Titre de la séance">
@@ -2635,6 +2777,7 @@ function viewFiche(id) {
           <div class="grid2">${ancien.map((c) => { const x = CHAMPS_PHASE.find(([k]) => k === c); return `<label>${x[1]} ${x[2]}<textarea name="${c}" rows="2">${esc(f[c])}</textarea></label>`; }).join("")}</div>` : ""}
         <label>Bilan / remarques<textarea name="bilan" rows="2" placeholder="Après la séance : ce qui a marché, à reprendre…">${esc(f.bilan ?? "")}</textarea></label>
       </form>
+      ${faOuvert ? panneauFA() : ""}
 `;
   };
   draw();
@@ -2644,7 +2787,7 @@ function viewFiche(id) {
     if (t.dataset.ph) { f.phases[+t.dataset.ph][t.dataset.f] = t.value; if (t.dataset.f === "duree") majTotal(); }
     else if (t.name) f[t.name] = t.value;
     else return;
-    sauver();
+    sauver(); faAvant = null; majFA();
     if (["titre", "objectif", "domaine", "sequence"].includes(t.name)) majSugg();
   };
   app.onchange = (e) => {
@@ -2653,6 +2796,7 @@ function viewFiche(id) {
   };
   app.onclick = (e) => {
     const t = e.target.closest("button, a"); if (!t) return;
+    if (t.id === "faOuvrir" || t.closest(".fa-pan")) return clicFA(t);
     const ph = (k) => f.phases[+k];
     const bouge = (k, d) => { const [x] = f.phases.splice(k, 1); f.phases.splice(k + d, 0, x); sauver(); draw(); };
     if (t.dataset.retour !== undefined) { retourOutil = { cible: t.getAttribute("href"), hash: location.hash }; return; }
