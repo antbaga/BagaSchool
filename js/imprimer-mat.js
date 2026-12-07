@@ -27,7 +27,7 @@ const entete = (p, esc, titre = p.titre, consigne = p.consigne) => `
 // variantes contextuelles, proportions Seyès (hampes à 3 interlignes, t et d à 2, jambages à 2). En maternelle, comme Dumont
 // maternelle : majuscules bâton (Marelle Bâton). Apostrophe typographique, guillemets français, aucun interlettrage.
 // corps = hauteur des majuscules (capitales) ou des minuscules sans hampe (script, cursive), en mm.
-const POLICE = { capitales: "'Andika','Nunito',sans-serif", script: "'Andika','Nunito',sans-serif", cursive: "'Marelle Baton',cursive" };
+export const POLICE = { capitales: "'Andika','Nunito',sans-serif", script: "'Andika','Nunito',sans-serif", cursive: "'Marelle Baton',cursive" };
 // Métriques mesurées des polices, en em (Chromium, canvas measureText) : x = hauteur de référence (capitale ou minuscule sans hampe),
 // haut = plus haut tracé (hampes 1,45 ; capitale bâton accentuée 1,30), bas = plus bas jambage. La cursive prend le x mesuré au chargement (xr).
 const METRIQUE = { capitales: { x: 0.72, haut: 1.0, bas: 0.1 }, script: { x: 0.5, haut: 1.0, bas: 0.24 }, cursive: { x: 0.49, haut: 1.46, bas: 0.97 } };
@@ -37,10 +37,10 @@ const xDe = (e, xr) => (e === "cursive" ? xr || METRIQUE.cursive.x : METRIQUE[e]
 // Entre deux nombres : - devient le signe moins, * le signe fois (comme la police Dumont).
 export const typoCursive = (t) => String(t).replace(/'/g, "’").replace(/"([^"]*)"/g, "« $1 »")
   .replace(/([\d)]\s*)([-*])(?=\s*[\d(])/g, (m, a, op) => a + (op === "-" ? "−" : "×"));
-const enGraphie = (t, e) => (e === "capitales" ? String(t).toLocaleUpperCase("fr-FR") : e === "cursive" ? typoCursive(t) : String(t));
-const taillePolice = (e, corps, xr) => corps / xDe(e, xr);
+export const enGraphie = (t, e) => (e === "capitales" ? String(t).toLocaleUpperCase("fr-FR") : e === "cursive" ? typoCursive(t) : String(t));
+export const taillePolice = (e, corps, xr) => corps / xDe(e, xr);
 // Zone d'une ligne, en multiples du corps : au-dessus et au-dessous de la ligne de base (marge de 0,12 corps).
-const zoneLigne = (e, xr) => { const m = METRIQUE[e], x = xDe(e, xr); return { haut: m.haut / x + 0.12, bas: m.bas / x + 0.12 }; };
+export const zoneLigne = (e, xr) => { const m = METRIQUE[e], x = xDe(e, xr); return { haut: m.haut / x + 0.12, bas: m.bas / x + 0.12 }; };
 // Largeur d'un texte en em, mesurée sur la vraie police (les polices sont chargées avant le rendu).
 let ctxMesure = null;
 function largeurEm(texte, e) {
