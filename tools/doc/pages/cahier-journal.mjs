@@ -1,0 +1,23 @@
+// Captures de la page d'aide « Ma journée et le cahier journal ». Lancer depuis tools/doc : node pages/cahier-journal.mjs
+import { ouvrir, aller, capture, repsHTML, pause } from "../lib.mjs";
+const { browser, page } = await ouvrir();
+await aller(page, "#/accueil", 1500);
+let clip = { x: 250, y: 190, width: 1220, height: 686 };
+console.log("journee-accueil\n" + await repsHTML(page, [".now", "#app a:has-text('Partager ma journée')", "#app h2:has-text('Au tableau'), #app h3:has-text('Au tableau')", "#app a:has-text('Nouvelle fiche')"], { clip }));
+await capture(page, "journee-accueil", { clip });
+await aller(page, "#/journal", 1500);
+clip = { x: 255, y: 60, width: 1200, height: 675 };
+console.log("journal-ligne\n" + await repsHTML(page, ["#dp", "#app select >> nth=0", "#app button:has-text('Support') >> nth=0", "#app summary:has-text('Objectif') >> nth=0", "#app [title*='report'], #app [aria-label*='report'] >> nth=0"], { clip }));
+await capture(page, "journal-ligne", { clip });
+await aller(page, "#/journal/2027-01-04", 1200);
+await page.click("#jtRemplir"); await pause(1200);
+await capture(page, "journal-remplir");
+await page.keyboard.press("Escape"); await pause(300);
+await aller(page, "#/journal", 1000);
+await page.click("#imprevu"); await pause(800);
+const m = await page.locator(".modal").first().boundingBox().catch(() => null);
+await capture(page, "journal-imprevu", m ? { clip: { x: m.x - 20, y: m.y - 20, width: m.width + 40, height: m.height + 40 } } : {});
+await page.keyboard.press("Escape"); await pause(300);
+await page.click("#pmenu"); await pause(1000);
+await capture(page, "journal-imprimer");
+await browser.close();

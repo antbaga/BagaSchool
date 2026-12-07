@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fff7ef">
+<title>Emploi du temps · Aide BagaSchool</title>
+<meta name="description" content="Construire sa semaine type dans BagaSchool, la comparer aux horaires officiels, la générer, la voir semaine par semaine et l'imprimer.">
+<link rel="icon" href="../img/icon-192.png" type="image/png">
+<link rel="stylesheet" href="../../css/polices.css">
+<link rel="stylesheet" href="../site.css">
+<link rel="stylesheet" href="aide.css">
+</head>
+<body class="doc" data-page="emploi-du-temps" data-mots="emploi du temps edt semaine type creneau horaires officiels heures par matiere generer assistant multiniveau double niveau detaille simplifie piscine semaines modifiees imprimer pdf">
+<header class="nav">
+  <div class="wrap">
+    <a class="logo" href="../"><span><img src="../img/ico/bienvenue.webp" alt=""></span>BagaSchool</a>
+    <nav class="nav-liens" aria-label="Pages">
+      <a href="../">Accueil</a>
+      <a href="../fonctionnalites.html">Fonctionnalités</a>
+      <a href="./" aria-current="page">Aide</a>
+      <a href="../installer.html">Installer</a>
+    </nav>
+    <button class="recherche-btn" type="button" data-i="search"><span>Chercher</span><kbd>/</kbd></button>
+  </div>
+</header>
+
+<div class="doc-cadre">
+  <aside class="doc-menu" aria-label="Guides"></aside>
+  <main class="doc-contenu">
+    <nav class="fil" aria-label="Fil d'Ariane"></nav>
+    <header class="doc-tete">
+      <img src="../../img/ico/edt.webp" alt="">
+      <div>
+        <h1>Emploi du temps</h1>
+        <p>Ta semaine type, une fois pour toutes. Elle remplit chaque jour du cahier journal et compte tes heures par matière.</p>
+      </div>
+    </header>
+
+    <figure class="video" data-v="emploi-du-temps" data-d="0:35" data-t="l'emploi du temps"></figure>
+
+    <section id="semaine" data-mots="semaine type creneau ajouter jours de classe deplacer glisser duree">
+      <h2>Ta semaine type</h2>
+      <p>Une colonne par jour de classe, un bloc par créneau. Tout ce que tu changes ici se retrouve dans le cahier journal.</p>
+      <figure class="cap">
+        <img src="img/edt-semaine.webp" width="2400" height="1349" alt="L'emploi du temps CM1 : lundi, mardi, jeudi et vendredi, des créneaux de couleur par matière, les récréations rayées." loading="lazy">
+        <b class="rep" style="--x:2%;--y:4.5%">1</b>
+        <b class="rep" style="--x:85.1%;--y:4.5%">2</b>
+        <b class="rep" style="--x:2%;--y:11.8%">3</b>
+        <b class="rep" style="--x:30%;--y:11.8%">4</b>
+        <b class="rep" style="--x:97.5%;--y:18%">5</b>
+        <b class="rep" style="--x:29.7%;--y:32.9%">6</b>
+      </figure>
+      <ol class="reps">
+        <li><span><b>L'emploi du temps affiché</b>, et la liste des autres.</span></li>
+        <li><span><b>Simplifié ou Détaillé</b> : la semaine type, ou une semaine précise avec son contenu.</span></li>
+        <li><span><b>Tes jours de classe.</b></span></li>
+        <li><span><b>Générer un emploi du temps</b> à partir de tes matières.</span></li>
+        <li><span><b>Ajouter un créneau</b> ce jour-là.<i class="q">À la création, coche « Aussi le » pour le recopier sur d'autres jours.</i></span></li>
+        <li><span><b>Un créneau</b> : touche-le pour le modifier, le dupliquer ou le supprimer.</span></li>
+      </ol>
+      <p class="astuce"><span>Glisse un créneau pour le déplacer, tire son bas pour changer sa durée.<i class="q">Sur ordinateur : lâché sur un cours, il le remplace ; entre deux cours, il s'insère et pousse la suite. Garde Alt ou Ctrl appuyé en lâchant pour le dupliquer. Au doigt : garde le doigt appuyé pour le déplacer.</i></span></p>
+    </section>
+
+    <section id="creneau" data-mots="modifier creneau discipline precision couleur niveau horaires">
+      <h2>Un créneau</h2>
+      <div class="cap-tel">
+        <figure class="cap" style="width:min(360px,100%);flex:none;margin:0">
+          <img src="img/edt-creneau.webp" width="1280" height="1268" alt="La fenêtre Modifier le créneau : jour, début, fin, durée, discipline, précision, couleur." loading="lazy">
+        </figure>
+        <div>
+          <ul class="simple">
+            <li><b>Les horaires</b> : début et fin, ou une durée toute faite.</li>
+            <li><b>La discipline</b>, et une précision si tu veux (« Lecture », « Calcul mental »).</li>
+            <li><b>La couleur</b>, reprise partout dans l'app.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="niveaux" data-mots="multiniveau double niveau plusieurs niveaux cours double cm1 cm2 maternelle">
+      <h2>Une classe à plusieurs niveaux</h2>
+      <p>Dans <span class="ui" data-i="settings">Réglages</span>, coche les niveaux de ta classe. Chaque créneau peut alors être pour <b>toute la classe</b> ou pour <b>un niveau</b>.<i class="q">Deux créneaux de niveaux différents à la même heure s'affichent côte à côte.</i></p>
+      <p class="note"><span>En maternelle, les créneaux proposent les moments de la journée (accueil, ateliers, motricité…), l'organisation et l'ATSEM.</span></p>
+    </section>
+
+    <section id="heures" data-mots="horaires officiels heures par matiere equilibrer recreation 24 heures arrete">
+      <h2>Les horaires officiels</h2>
+      <p>Sous la grille, <b>Heures par matière</b> compare ta semaine aux horaires officiels de ton niveau.</p>
+      <figure class="cap">
+        <img src="img/edt-heures.webp" width="2400" height="976" alt="Le panneau Heures par matière : une barre par matière, avec le temps prévu et le temps officiel. Mathématiques a 25 minutes de trop, sciences 20 minutes de moins." loading="lazy">
+        <b class="rep" style="--x:88.2%;--y:12.8%">1</b>
+      </figure>
+      <ol class="reps">
+        <li><span><b>Équilibrer</b> propose un emploi du temps qui respecte les horaires, en gardant tes habitudes.<i class="q">Le bouton apparaît quand une matière s'écarte de plus de 15 minutes. Ton emploi du temps actuel ne change que si tu valides la proposition.</i></span></li>
+      </ol>
+      <p>Une marge de 15 minutes est tolérée.<i class="q">Les 24 h officielles comprennent les récréations : leur temps est retiré de chaque matière au prorata. Source : arrêté du 9 novembre 2015, article 2, modifié par l'arrêté du 12 juin 2026.</i></p>
+    </section>
+
+    <section id="generer" data-mots="generer assistant automatique proposition matieres regenerer verrouiller">
+      <h2>Générer un emploi du temps</h2>
+      <p>Pas envie de partir de zéro ? Donne tes horaires et tes matières, l'app te propose une semaine complète.</p>
+      <ol class="pas">
+        <li><b>Ta semaine</b>Les jours, les horaires du matin et de l'après-midi, les récréations.</li>
+        <li><b>Tes matières</b>Le temps par semaine, chaque jour ou en séances, plutôt le matin ou l'après-midi.<i class="q"><b>Horaires officiels</b> remet les temps prévus pour ton niveau.</i></li>
+        <li><b>Proposer</b>Un créneau te plaît ? Touche-le pour le verrouiller, puis <b>Régénérer</b> refait le reste.</li>
+        <li><b>Valider</b>S'il est vide, ton emploi du temps se remplit. Sinon, tu gardes les deux ou tu remplaces l'ancien.</li>
+      </ol>
+      <figure class="cap">
+        <img src="img/edt-assistant.webp" width="2200" height="1402" alt="La proposition : la semaine générée jour par jour, Tout rentre dans la semaine, et les boutons Modifier mes matières, Régénérer, Valider cet emploi du temps." loading="lazy">
+        <b class="rep" style="--x:1.8%;--y:41.8%">1</b>
+        <b class="rep" style="--x:84.4%;--y:9.6%">2</b>
+        <b class="rep" style="--x:68.8%;--y:82.6%">3</b>
+        <b class="rep" style="--x:86.7%;--y:82.6%">4</b>
+      </figure>
+      <ol class="reps">
+        <li><span><b>Touche un créneau</b> pour le verrouiller.</span></li>
+        <li><span><b>Le bilan</b> : tout rentre, ou ce qui manque, avec des suggestions pour que ça passe.</span></li>
+        <li><span><b>Régénérer</b> propose une autre semaine.</span></li>
+        <li><span><b>Valider</b> enregistre l'emploi du temps.</span></li>
+      </ol>
+      <p class="note"><span>Tout se calcule sur ton appareil.</span></p>
+    </section>
+
+    <section id="detaille" data-mots="detaille semaine precise contenu journal remplir ma semaine modifier cette semaine">
+      <h2>La vue Détaillé</h2>
+      <p><b>Détaillé</b> montre une semaine datée, avec ce que tu as prévu dans le cahier journal pour chaque créneau. Touche un créneau pour écrire ce que tu vas y faire.</p>
+      <figure class="cap">
+        <img src="img/edt-detaille.webp" width="2400" height="1350" alt="La vue détaillée de la semaine du 7 au 11 décembre : chaque créneau affiche son contenu du cahier journal." loading="lazy">
+        <b class="rep" style="--x:59.1%;--y:8.3%">1</b>
+        <b class="rep" style="--x:76.3%;--y:8.3%">2</b>
+        <b class="rep" style="--x:5.3%;--y:38.4%">3</b>
+      </figure>
+      <ol class="reps">
+        <li><span><b>Remplir ma semaine</b> place les séances de tes progressions. <a href="cahier-journal.html#remplir">En savoir plus</a>.</span></li>
+        <li><span><b>Modifier cette semaine</b> change l'emploi du temps pour quelques semaines ou un seul jour.</span></li>
+        <li><span><b>Le contenu du jour</b>, repris du cahier journal.<i class="q">« Prévu » signale ce que tes progressions placent cette semaine et que tu n'as pas encore repris.</i></span></li>
+      </ol>
+    </section>
+
+    <section id="plusieurs" data-mots="plusieurs emplois du temps semaines modifiees piscine stage classe decouverte variante un seul jour">
+      <h2>Des semaines différentes</h2>
+      <p>Piscine, stage, classe découverte : le bouton en haut de la page ouvre la liste de tes emplois du temps.</p>
+      <figure class="cap" style="max-width:520px">
+        <img src="img/edt-liste.webp" width="1008" height="478" alt="La liste des emplois du temps : Emploi du temps CM1 en cours, Cycle piscine du 14 décembre au 8 janvier, et les boutons Nouvel emploi du temps, Semaines modifiées." loading="lazy">
+      </figure>
+      <ul class="simple">
+        <li><b>Semaines modifiées</b> : une copie de ton emploi du temps, utilisée seulement entre deux dates.<i class="q">Tu la modifies en glissant les créneaux ; le reste de l'année ne change pas. « Un seul jour » ouvre plutôt ce jour dans le cahier journal pour changer ses horaires.</i></li>
+        <li><b>Nouvel emploi du temps</b> : un autre emploi du temps complet, que tu peux mettre en cours quand tu veux.</li>
+      </ul>
+    </section>
+
+    <section id="imprimer" data-mots="imprimer pdf affichage semaine precise portrait paysage grille tableau">
+      <h2>Imprimer</h2>
+      <p><span class="ui" data-i="printer">Imprimer ou PDF</span> : la semaine type, ou une semaine précise avec son contenu du cahier journal.</p>
+      <figure class="cap">
+        <img src="img/edt-imprimer.webp" width="2200" height="1564" alt="La fenêtre Imprimer l'emploi du temps : quelle semaine, titre, jours, présentation, éléments affichés, et l'aperçu." loading="lazy">
+      </figure>
+      <p>Choisis la présentation (tableau, grille horaire ou colonnes), ce qui s'affiche, une note en bas de page, le sens de la page et le style.<i class="q"><b>PDF</b> enregistre directement un fichier. <b>Imprimer</b> ouvre la fenêtre d'impression de ton navigateur.</i></p>
+    </section>
+
+    <section id="questions">
+      <h2>Questions</h2>
+      <div class="faq-doc">
+        <details data-mots="changer annee journal passe">
+          <summary>Si je change mon emploi du temps, le cahier journal change aussi ?<span data-i="chevron-down"></span></summary>
+          <div>Les jours suivent ton emploi du temps. Un jour que tu as modifié à part dans le cahier journal garde ses propres horaires.</div>
+        </details>
+        <details data-mots="mercredi samedi demi journee">
+          <summary>Je travaille le mercredi matin.<span data-i="chevron-down"></span></summary>
+          <div>Coche Mer dans tes jours de classe, puis ajoute tes créneaux du mercredi. Dans le générateur, la case « Mercredi et samedi : le matin seulement » s'en charge.</div>
+        </details>
+        <details data-mots="telephone mobile">
+          <summary>Je peux le faire sur mon téléphone ?<span data-i="chevron-down"></span></summary>
+          <div>Oui : touche un créneau pour le choisir, garde le doigt appuyé pour le déplacer. Pour un emploi du temps complet, l'ordinateur reste plus confortable.</div>
+        </details>
+      </div>
+    </section>
+  </main>
+  <aside class="doc-toc" aria-label="Sur cette page"></aside>
+</div>
+
+<footer class="pied">
+  <div class="wrap">
+    <a class="logo" href="../" style="font-size:16px"><span><img src="../img/ico/bienvenue.webp" alt=""></span>BagaSchool</a>
+    <span>Alpha fermée.</span>
+    <nav aria-label="Pied de page"><a href="../">Accueil</a><a href="../fonctionnalites.html">Fonctionnalités</a><a href="./">Aide</a><a href="../installer.html">Installer</a><a href="../../">Ouvrir l'app</a></nav>
+  </div>
+</footer>
+<script type="module" src="aide.js"></script>
+</body>
+</html>
