@@ -67,7 +67,7 @@ import { exempleComplet, DOCUMENTS_EXEMPLE } from "./demo.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.150";
+export const VERSION = "0.151";
 
 // ---------- état ----------
 let state = {};
@@ -6879,6 +6879,68 @@ function viewMoi() {
   $("#moiVisite")?.addEventListener("click", visiteApp);
 }
 
+
+// ---------- v0.151 : tableau de Mon tableau lié à la matière de la séance en cours ----------
+// Un tableau porte t.matieres (clés ci-dessous) et t.quand ("proposer" | "ouvrir"). Quand une séance d'une de ces
+// matières est en cours (créneaux du jour, cahier journal compris), une carte propose d'ouvrir le tableau, une fois par
+// séance. « ouvrir » : si Mon tableau est déjà à l'écran, il change tout seul (la carte permet de revenir). On ne
+// quitte jamais la page où se trouve la prof.
+const cleMatiere = (s) => { const d = disciplineDe(s); return d && d !== "pause" ? d : d === "pause" ? "" : (s.discipline || "").trim(); };
+const LIB_MATIERE = { "Mathématiques": "Maths", "Langues vivantes": "Langues", "Sciences et technologie": "Sciences", "Questionner le monde": "QLM", "Histoire-géographie": "Histoire-géo", "Arts plastiques": "Arts", "Éducation musicale": "Musique" };
+function matieresEdt() {
+  const vu = new Map();
+  for (const e of edts()) for (const s of slotsEdt(e.id)) { const k = cleMatiere(s); if (k && !vu.has(k)) vu.set(k, LIB_MATIERE[k] ?? k); }
+  return [...vu];
+}
+function titreSeance(date, s) {
+  const c = state.journal[date]?.creneaux?.[s.id], f = c?.ficheId && state.fiches.find((x) => x.id === c.ficheId);
+  return (f?.titre || c?.notes?.split("\n").find((l) => l.trim()) || c?.objectif || s.libelle || "").trim();
+}
+let propoTableau = null; // { cle, el, avant }
+function fermerPropoTableau() { propoTableau?.el.remove(); propoTableau = null; }
+function verifierTableauSeance() {
+  const vue = location.hash.split("/")[1] || "accueil";
+  if (["voir", "connexion", "inscription", "bienvenue", "lier", "telecommande"].includes(vue) || document.body.classList.contains("projection")) return;
+  const tabs = state.reglages.monTableau?.tableaux ?? [];
+  if (!tabs.some((t) => t.matieres?.length)) return fermerPropoTableau();
+  const now = new Date(), date = localISO(now), hm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  if (state.journal[date]?.imprevu?.journee) return fermerPropoTableau();
+  // créneaux parallèles (classe à plusieurs niveaux) : le premier qui a un tableau lié
+  let s = null, t = null;
+  for (const x of creneauxDuJour(date)) if (x.debut <= hm && hm < x.fin && !t) { t = tabs.find((y) => y.matieres?.includes(cleMatiere(x))); if (t) s = x; }
+  const cle = s && t ? `${date}:${s.id}:${t.id}` : null;
+  if (propoTableau && propoTableau.cle !== cle) fermerPropoTableau();
+  if (!cle || propoTableau) return;
+  const vus = JSON.parse(sessionStorage.getItem("bagaschool-mt-propose") || "[]");
+  if (vus.includes(cle)) return;
+  const marquer = () => sessionStorage.setItem("bagaschool-mt-propose", JSON.stringify([...vus.slice(-30), cle]));
+  const dansTableau = vue === "montableau", actif = state.reglages.monTableau.actif;
+  if (dansTableau && actif === t.id) { marquer(); return; } // déjà le bon tableau
+  const ouvrir = (id) => { if (location.hash.split("/")[1] === "montableau") dispatchEvent(new CustomEvent("mt-changer", { detail: id })); else { state.reglages.monTableau.actif = id; save("reglages"); location.hash = "#/montableau"; } };
+  const auto = dansTableau && t.quand === "ouvrir";
+  const avant = tabs.find((x) => x.id === actif);
+  if (auto) ouvrir(t.id);
+  marquer();
+  const titre = titreSeance(date, s);
+  const el = document.createElement("div");
+  el.className = "propo-tableau";
+  el.setAttribute("role", "status");
+  el.innerHTML = `<div class="pt-txt"><span class="pt-quand">${picto("clock")} ${esc(s.debut.replace(":", "h"))} · ${esc(s.discipline || "")}</span>
+      ${titre ? `<b>${esc(titre)}</b>` : ""}
+      <div class="pt-act">${auto
+        ? `<span class="pt-fait">${picto("check")} Tableau « ${esc(t.nom)} » ouvert</span>${avant ? `<button type="button" class="ghost small" data-pt="revenir">Revenir à « ${esc(avant.nom)} »</button>` : ""}`
+        : `<button type="button" class="primary small" data-pt="ouvrir">${picto("presentation")} Ouvrir « ${esc(t.nom)} »</button><button type="button" class="ghost small" data-pt="plus-tard">Plus tard</button>`}</div></div>
+    <button type="button" class="pt-x" data-pt="plus-tard" aria-label="Fermer">${picto("x")}</button>`;
+  el.addEventListener("click", (e) => {
+    const a = e.target.closest("[data-pt]")?.dataset.pt; if (!a) return;
+    fermerPropoTableau();
+    if (a === "ouvrir") ouvrir(t.id);
+    if (a === "revenir" && avant) ouvrir(avant.id);
+  });
+  document.body.appendChild(el);
+  propoTableau = { cle, el };
+  if (auto) setTimeout(() => { if (propoTableau?.el === el) fermerPropoTableau(); }, 30000);
+}
 // ---------- routeur ----------
 const TITLES = { accueil: "Aujourd'hui", outils: "Au tableau", montableau: "Mon tableau", imprimer: "À imprimer", edt: "Emploi du temps", programmations: "Programmations", progressions: "Progressions", fiches: "Fiches de préparation", evaluations: "Évaluations", classe: "Mes élèves", competences: "Compétences", reglages: "Réglages", journal: "Cahier journal", appel: "Appel et cantine", calendrier: "Calendrier", telecommande: "Télécommande", lier: "Lier un appareil", devoirs: "Devoirs", suivi: "Résultats de la classe", comportement: "Comportement", preparer: "Préparer", moi: "Moi", apc: "APC", aide: "Installer et projeter", credits: "Crédits et sources", remplacements: "Mes remplacements", ressources: "Mes documents", numeriser: "Numériser un document", editer: "Éditer un document", partager: "Partager ma journée", voir: "Journée de classe", connexion: "Se connecter", inscription: "Créer mon compte", bienvenue: "Bienvenue", admin: "Administration" };
 function setTitle(t) { $("#viewTitle").textContent = t; document.title = `${t} · BagaSchool`; }
@@ -6909,7 +6971,7 @@ function route(doux = false) {
       toolCleanup = viewMonTableau(app, {
         outils: OUTILS, reglages: () => state.reglages, save: () => save("reglages"), esc, openModal, closeModal, catOutil, cats: CATS_OUTILS,
         monter: (el, o) => o.mount(el, ctxMontage((gen, reglages) => { state.reglages.imprimer ??= {}; state.reglages.imprimer[gen] = { ...state.reglages.imprimer[gen], ...reglages }; save("reglages"); location.hash = `#/imprimer/${gen}`; })),
-        installerBarre, installerAnnotation, tapFiable, ctxBarre, quitter: () => { location.hash = "#/outils"; },
+        installerBarre, installerAnnotation, tapFiable, ctxBarre, quitter: () => { location.hash = "#/outils"; }, matieres: matieresEdt, aide,
       });
     },
     imprimer: () => (id ? viewGenerateur(id) : viewImprimer()),
@@ -6971,6 +7033,10 @@ $("#navBackdrop").onclick = () => document.body.classList.remove("nav-open");
   }
   window.addEventListener("hashchange", route);
   route();
+  // v0.151 : tableau lié à la séance en cours (vérifié à chaque page et toutes les 20 s)
+  window.addEventListener("hashchange", () => setTimeout(verifierTableauSeance, 400));
+  setTimeout(verifierTableauSeance, 1200);
+  setInterval(verifierTableauSeance, 20e3);
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
     // Mises à jour : le service worker prend la nouvelle version dès qu'elle est publiée ; on propose de recharger.
     const avaitUnSW = !!navigator.serviceWorker.controller;

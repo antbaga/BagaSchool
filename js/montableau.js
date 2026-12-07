@@ -77,7 +77,8 @@ const trouver = (n, id, parent = null) => {
 };
 
 // ctx : { outils, reglages(), save(), monter(el, outil) → fin, openModal, closeModal, esc, catOutil, cats,
-//         installerBarre, installerAnnotation, tapFiable, ctxBarre, quitter() }
+//         installerBarre, installerAnnotation, tapFiable, ctxBarre, quitter(), matieres() → [[clé, libellé]], aide(texte) }
+// tableau.matieres = [clés de matière], tableau.quand = "proposer" (défaut) | "ouvrir" : voir rendreSeances.
 export function viewMonTableau(app, ctx) {
   const { esc } = ctx;
   const outil = (id) => ctx.outils.find((o) => o.id === id);
@@ -334,8 +335,35 @@ export function viewMonTableau(app, ctx) {
       <label><span>Interface</span>${seg("ui", TAILLES_UI, a.ui ?? 1)}</label>
       <label><span>Contenu</span>${seg("texte", TAILLES_TEXTE, a.texte ?? 1)}</label>
       <label><span>Police</span><select data-aff="police">${POLICES.map(([f, l]) => `<option value="${esc(f)}" ${f === (a.police ?? "") ? "selected" : ""} style="font-family:${f ? `'${f}'` : "inherit"}">${esc(l)}</option>`).join("")}</select></label>
-      <label class="mt-aff-contraste" title="Pour un vidéoprojecteur pâle : les couleurs et les traits fins ressortent mieux"><span>Contraste</span><input type="range" min="0" max="100" step="5" data-aff="contraste" value="${Math.round(niveauContraste(tab()) * 100)}" aria-label="Contraste"><output>${niveauContraste(tab()) ? `+${Math.round(niveauContraste(tab()) * 100)} %` : "Normal"}</output></label>`;
+      <label class="mt-aff-contraste" title="Pour un vidéoprojecteur pâle : les couleurs et les traits fins ressortent mieux"><span>Contraste</span><input type="range" min="0" max="100" step="5" data-aff="contraste" value="${Math.round(niveauContraste(tab()) * 100)}" aria-label="Contraste"><output>${niveauContraste(tab()) ? `+${Math.round(niveauContraste(tab()) * 100)} %` : "Normal"}</output></label>
+      ${rendreSeances()}`;
   };
+  // v0.151 : matières liées. Quand une séance d'une de ces matières commence (cahier journal du jour), l'app
+  // propose d'ouvrir ce tableau (js/app.js, propositionTableau). Les matières viennent de l'emploi du temps.
+  const rendreSeances = () => {
+    const t = tab(), liste = ctx.matieres?.() ?? [], choisies = new Set(t.matieres ?? []);
+    for (const m of choisies) if (!liste.some(([k]) => k === m)) liste.push([m, m]); // matière qui n'est plus dans l'emploi du temps
+    if (!liste.length) return "";
+    const autres = new Map(conf().tableaux.filter((x) => x.id !== t.id).flatMap((x) => (x.matieres ?? []).map((m) => [m, x.nom])));
+    return `<div class="mt-aff-seances"><span>Proposer pendant ${ctx.aide?.("Quand une séance de ces matières commence (d'après ton cahier journal du jour), l'app propose d'ouvrir ce tableau. Une matière ne va qu'avec un seul tableau.") ?? ""}</span>
+      <div class="mt-mat colle">${liste.map(([k, l]) => `<button type="button" data-mat="${esc(k)}" class="${choisies.has(k) ? "on" : ""}" ${autres.has(k) && !choisies.has(k) ? `title="Déjà lié au tableau « ${esc(autres.get(k))} »"` : ""}>${choisies.has(k) ? picto("check") : ""}${esc(l)}${autres.has(k) && !choisies.has(k) ? ` <small>${esc(autres.get(k))}</small>` : ""}</button>`).join("")}</div>
+      ${choisies.size ? `<div class="seg" role="group" aria-label="Si Mon tableau est déjà ouvert">${[["proposer", "Me demander"], ["ouvrir", "Changer tout seul"]].map(([v, l]) => `<button type="button" data-quand="${v}" class="${(t.quand ?? "proposer") === v ? "on" : ""}">${l}</button>`).join("")}</div>${ctx.aide?.("Me demander : une petite carte propose le tableau. Changer tout seul : si Mon tableau est déjà ouvert, il passe directement à ce tableau (une carte permet de revenir). Ailleurs dans l'app, on te le propose toujours, sans quitter ta page.") ?? ""}` : ""}
+    </div>`;
+  };
+  root.querySelector("#mtAff").addEventListener("click", (e) => {
+    const m = e.target.closest("button[data-mat]"), q = e.target.closest("button[data-quand]");
+    if (!m && !q) return;
+    const t = tab();
+    if (q) t.quand = q.dataset.quand;
+    if (m) {
+      const k = m.dataset.mat, l = new Set(t.matieres ?? []);
+      if (l.has(k)) l.delete(k);
+      else { l.add(k); for (const x of conf().tableaux) if (x !== t && x.matieres?.includes(k)) x.matieres = x.matieres.filter((y) => y !== k); }
+      t.matieres = [...l];
+      if (!t.matieres.length) delete t.matieres;
+    }
+    sauver(); rendreAffichage();
+  });
   const changerAffichage = (cle, v) => {
     const t = tab(); t.affichage = { ...t.affichage, [cle]: v };
     sauver(); appliquerAffichage(t); rendreAffichage(); rendreDock();
@@ -801,6 +829,9 @@ export function viewMonTableau(app, ctx) {
   addEventListener("resize", surResize);
   const echap = (e) => { if (e.key === "Escape" && !pop.hidden) fermerPop(); };
   document.addEventListener("keydown", echap);
+  // v0.151 : l'app demande de changer de tableau (séance qui commence) sans remonter toute la page
+  const surChanger = (e) => { if (conf().tableaux.some((t) => t.id === e.detail) && e.detail !== conf().actif) changerTableau(e.detail); };
+  addEventListener("mt-changer", surChanger);
 
   rendre();
   const finTap = ctx.tapFiable(root);
@@ -811,6 +842,7 @@ export function viewMonTableau(app, ctx) {
     clearTimeout(premiereVisite); finVisite?.();
     finAnnot(); finBarre(); finTap();
     removeEventListener("resize", surResize);
+    removeEventListener("mt-changer", surChanger);
     document.removeEventListener("keydown", echap);
     for (const z of zones.values()) demonter(z);
     zones.clear();
