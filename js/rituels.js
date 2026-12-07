@@ -526,11 +526,12 @@ export function dateDuJour(el) {
       <p class="dt-sous">Hier, c'était ${JOURS_FR[jourIdx(hier)]} ${numFr(hier.getDate())} ${MOIS_FR[hier.getMonth()]}. Demain, ce sera ${JOURS_FR[jourIdx(dem)]} ${numFr(dem.getDate())} ${MOIS_FR[dem.getMonth()]}.</p>`);
     if (en()) out.push(`<p class="dt-phrase en">${picto("flag")} ${ajd ? "Today is" : "It is"} <b>${JOURS_EN[v.jour]} ${ordEn(v.num)} ${MOIS_EN[v.mois]}${an}</b>.</p>
       <p class="dt-sous en">Yesterday was ${JOURS_EN[jourIdx(hier)]}. Tomorrow will be ${JOURS_EN[jourIdx(dem)]}.</p>`);
-    const extras = [`${p2(v.num)}/${p2(v.mois + 1)}${cfg.annee ? "/" + v.annee : ""}`];
-    if (fr()) extras.push(`${s[2]} Saison : ${s[0]}`);
-    if (en()) extras.push(`${fr() ? "" : s[2] + " "}Season: ${s[1]}`);
-    if (fr()) extras.push(`En lettres : le ${v.num === 1 ? "premier" : enLettres(v.num)} ${MOIS_FR[v.mois]}${cfg.annee ? " " + enLettres(v.annee) : ""}`);
-    return out.join("") + `<p class="dt-extra">${extras.map(escO).join(" · ")}</p>`;
+    // Les textes sont échappés un à un ; l'icône de saison (SVG) reste du HTML.
+    const extras = [escO(`${p2(v.num)}/${p2(v.mois + 1)}${cfg.annee ? "/" + v.annee : ""}`)];
+    if (fr()) extras.push(`${s[2]} ${escO(`Saison : ${s[0]}`)}`);
+    if (en()) extras.push(`${fr() ? "" : s[2] + " "}${escO(`Season: ${s[1]}`)}`);
+    if (fr()) extras.push(escO(`En lettres : le ${v.num === 1 ? "premier" : enLettres(v.num)} ${MOIS_FR[v.mois]}${cfg.annee ? " " + enLettres(v.annee) : ""}`));
+    return out.join("") + `<p class="dt-extra">${extras.join(" · ")}</p>`;
   };
   // Toutes les étiquettes, rangée par rangée (une rangée par case).
   const banque = (d) => {
@@ -561,7 +562,7 @@ export function dateDuJour(el) {
           return `<button class="dt-tile t-${k} ${construire && val == null ? "attente" : ""} ${etat}" data-tile="${k}" aria-label="${titre(lf, le)}"><span class="dt-lab">${titre(lf, le)}</span><span class="dt-val">${cache ? "?" : val == null ? "" : double(libelle(k, val))}</span></button>`;
         }).join("")}</div>
         ${construire ? `<p class="muted center aide-outil">Touche ou fais glisser une étiquette dans sa case. Touche une case pour la vider.</p>${banque(d)}
-          <div class="pills colle"><button class="big-btn" id="dtVerif">${picto("check")} Vérifier</button><button class="big-btn soft" id="dtEff">${picto("rotate-ccw")} Tout effacer</button></div>` : `<p class="muted center aide-outil">Touchez une case pour la cacher ou la montrer.</p>`}
+          <div class="pills colle"><button class="big-btn" id="dtVerif">${picto("check")} Vérifier</button><button class="big-btn soft" id="dtEff">${picto("rotate-ccw")} Tout effacer</button></div>` : `<p class="muted center aide-outil">Touche une case pour la cacher ou la montrer.</p>`}
         ${construire && verifie ? (juste ? `<p class="dt-bravo">${picto("party-popper")} Bravo, la date est juste !</p>` : `<p class="dt-encore">${cases().some(([k]) => choix[k] == null) ? "Il manque des étiquettes. " : ""}${cases().some(([k]) => choix[k] != null && choix[k] !== v[k]) ? "Les cases rouges sont à corriger." : ""}</p>`) : ""}
         <div class="dt-phrases">${!construire || juste ? phrasesDate(d) : ""}</div>
         <div class="dt-heure" id="dtH">${p2(new Date().getHours())}:${p2(new Date().getMinutes())}</div>
