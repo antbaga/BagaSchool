@@ -69,7 +69,7 @@ import { exempleComplet, DOCUMENTS_EXEMPLE } from "./demo.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.154";
+export const VERSION = "0.155";
 
 // ---------- état ----------
 let state = {};
@@ -117,6 +117,9 @@ const modal = $("#modal");
 let onModalClose = null;
 function openModal(html, onMount, onClose = null) {
   onModalClose = onClose;
+  // Chaque fenêtre repart des classes de base : une fenêtre large (modal-large, modal-semaine…) ne doit pas déteindre
+  // sur la suivante quand on en ouvre une autre par-dessus sans fermer (ex. une séance depuis l'assistant).
+  modal.firstElementChild.className = "modal";
   modal.firstElementChild.innerHTML = html;
   modal.hidden = false;
   onMount?.(modal.firstElementChild);
@@ -124,7 +127,7 @@ function openModal(html, onMount, onClose = null) {
   first?.focus();
 }
 function closeModal(silent = false) {
-  modal.hidden = true; modal.firstElementChild.innerHTML = ""; modal.firstElementChild.classList.remove("modal-large");
+  modal.hidden = true; modal.firstElementChild.innerHTML = ""; modal.firstElementChild.className = "modal";
   const cb = onModalClose; onModalClose = null;
   if (cb && !silent) cb();
 }
