@@ -67,7 +67,7 @@ import { exempleComplet, DOCUMENTS_EXEMPLE } from "./demo.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.148";
+export const VERSION = "0.149";
 
 // ---------- état ----------
 let state = {};
@@ -6806,7 +6806,9 @@ const pagesDe = (s) => (collegeSeul() ? s.pages.filter(([p]) => !PAGES_ECOLE.has
 function majNavigation(page, id) {
   const sec = sectionDe(page);
   const lien = (s, court) => `<a href="#/${s.accueil}" class="${s === sec ? "on" : ""}"><span>${s.ico}</span>${esc(court && s.court || s.nom)}</a>`;
-  $("#sidebar").innerHTML = SECTIONS.map((s) => lien(s) + (s === sec ? `<div class="nav-sub">${pagesDe(s).map(([p, nom]) => `<a href="#/${p}" class="${p === page ? "on" : ""}">${esc(nom)}</a>`).join("")}</div>` : "")).join("");
+  // Sous les sections : l'aide (guides et vidéos du site), dans un nouvel onglet. Sur téléphone : carte « Aide » dans Moi.
+  $("#sidebar").innerHTML = SECTIONS.map((s) => lien(s) + (s === sec ? `<div class="nav-sub">${pagesDe(s).map(([p, nom]) => `<a href="#/${p}" class="${p === page ? "on" : ""}">${esc(nom)}</a>`).join("")}</div>` : "")).join("")
+    + `<a href="site/aide/" target="_blank" rel="noopener" title="Guides et vidéos, dans un nouvel onglet"><span>${ico("fiche-lecture")}</span>Aide</a>`;
   $("#tabbar").innerHTML = SECTIONS.map((s) => lien(s, true)).join("");
   // Onglets en haut de page : sur les listes de la section, pas dans un outil ou une fiche ouverte.
   const sn = $("#subnav");
@@ -6846,7 +6848,7 @@ function viewMoi() {
       ${bigCard("#/competences", ico("competences"), "Compétences", "Les programmes officiels", "#f4f1fb")}
       ${bigCard("#/reglages", ico("reglages"), "Réglages et compte", "Compte, sauvegarde, transfert, zone", "#e6f7e3")}
       ${compte.configure() ? bigCard("#/lier", ico("telecommande"), "Lier un appareil", "Pour la télécommande, par QR code", "#e9e4ff") : ""}
-      <a class="big-card" href="site/aide/" target="_blank" rel="noopener" style="--tile:#ece9ff"><span class="ic">${ico("fiche-lecture")}</span><span><b>Guide et vidéos</b><span class="d">Chaque page de l'app expliquée</span></span></a>
+      <a class="big-card" href="site/aide/" target="_blank" rel="noopener" style="--tile:#ece9ff"><span class="ic">${ico("fiche-lecture")}</span><span><b>Aide</b><span class="d">Guides et vidéos de chaque page</span></span></a>
       ${bigCard("#/aide", ico("aide"), "Installer et projeter", "Ordinateur, téléphone, TBI", "#fff0c2")}
       <button type="button" class="big-card" id="moiVisite" style="--tile:#e3f4ff"><span class="ic">${ico("bienvenue")}</span><span><b>Revoir la visite</b><span class="d">Un petit tour de l'app en 1 minute</span></span></button>
       ${compte.configure() ? `<button type="button" class="big-card" id="moiAvis" style="--tile:#ffe3c7"><span class="ic">${ico("avis")}</span><span><b>Donner mon avis</b><span class="d">Un bug, une idée, une question</span></span></button>` : ""}
