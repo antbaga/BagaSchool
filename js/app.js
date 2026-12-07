@@ -67,7 +67,7 @@ import { exempleComplet, DOCUMENTS_EXEMPLE } from "./demo.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.149";
+export const VERSION = "0.150";
 
 // ---------- état ----------
 let state = {};
@@ -6803,7 +6803,28 @@ const AVEC_ONGLETS = ["journal", "appel", "devoirs", "suivi", "comportement"];
 // Pages propres à l'école, masquées quand seul le collège est coché.
 const PAGES_ECOLE = new Set(["apc"]);
 const pagesDe = (s) => (collegeSeul() ? s.pages.filter(([p]) => !PAGES_ECOLE.has(p)) : s.pages);
+// Lien discret vers la page de l'aide (site/aide) qui explique l'endroit où l'on est, à côté du titre de la barre du haut.
+const GUIDE = { accueil: "cahier-journal#ma-journee", journal: "cahier-journal", appel: "appel-devoirs#appel", devoirs: "appel-devoirs#devoirs", partager: "appel-devoirs#partager",
+  outils: "outils", montableau: "mon-tableau", telecommande: "telecommande#piloter", ressources: "documents", editer: "documents#editer", numeriser: "documents#numeriser",
+  preparer: "programmations", programmations: "programmations", progressions: "programmations#progressions", edt: "emploi-du-temps", fiches: "fiches", imprimer: "imprimer",
+  classe: "eleves", evaluations: "evaluations", suivi: "evaluations#resultats", comportement: "eleves#comportement", apc: "eleves#apc",
+  moi: "reglages#moi", remplacements: "calendrier#remplacements", calendrier: "calendrier", competences: "calendrier#competences", reglages: "reglages#reglages", lier: "telecommande#lier", aide: "reglages#installer" };
+const GUIDE_OUTIL = { fluence: "evaluations#fluence", telecommande: "telecommande#piloter" };
+function majGuide(page, id) {
+  let a = $("#guideLien");
+  if (!a) {
+    a = document.createElement("a"); a.id = "guideLien"; a.className = "aide-guide no-print"; a.target = "_blank"; a.rel = "noopener";
+    a.innerHTML = picto("book-open"); ($(".titre-aide") || $("#viewTitle")).after(a);
+  }
+  const cle = page === "outils" && id ? (GUIDE_OUTIL[id] || "outils#ouvrir") : GUIDE[page];
+  a.hidden = !cle;
+  if (!cle) return;
+  const [f, ancre] = cle.split("#");
+  a.href = `site/aide/${f}.html${ancre ? "#" + ancre : ""}`;
+  a.title = "Le guide de cette page, avec une vidéo (nouvel onglet)"; a.setAttribute("aria-label", a.title);
+}
 function majNavigation(page, id) {
+  majGuide(page, id);
   const sec = sectionDe(page);
   const lien = (s, court) => `<a href="#/${s.accueil}" class="${s === sec ? "on" : ""}"><span>${s.ico}</span>${esc(court && s.court || s.nom)}</a>`;
   // Sous les sections : l'aide (guides et vidéos du site), dans un nouvel onglet. Sur téléphone : carte « Aide » dans Moi.
