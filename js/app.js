@@ -64,11 +64,12 @@ import { lancerVisite } from "./visite.js";
 import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.js";
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewEditer } from "./editer.js";
+import { viewMessages, viewInviter, listeConversations } from "./messagerie.js";
 import { exempleComplet, DOCUMENTS_EXEMPLE } from "./demo.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.153";
+export const VERSION = "0.154";
 
 // ---------- état ----------
 let state = {};
@@ -5419,7 +5420,7 @@ async function remplirCompte(box) {
   }
   const admin = await compte.estAdmin();
   if (!box.isConnected) return;
-  box.innerHTML = `<p>Connectée avec <b>${esc(u.email)}</b>.${aide("Le compte sert à la télécommande, au partage de ta journée et à « Donner mon avis ». Tes données ne sont pas envoyées sur le serveur : elles restent sur cet appareil. Pour les copier sur un autre appareil, utilise l'export ci-dessus.")}</p>
+  box.innerHTML = `<p>Connectée avec <b>${esc(u.email)}</b>.${aide("Le compte sert à la télécommande, au partage de ta journée, aux messages avec l'équipe et aux invitations. Tes données ne sont pas envoyées sur le serveur : elles restent sur cet appareil. Pour les copier sur un autre appareil, utilise l'export ci-dessus.")}</p>
     <div class="row"><button class="primary" id="cQR">${picto("monitor-smartphone")} Relier mon ${autreAppareil()} (QR code)</button><button class="ghost" id="cScan">${picto("camera")} Scanner un QR code</button><button class="danger" id="cDel">${picto("trash-2")} Supprimer mon compte</button></div>
     <div class="row"><button class="ghost" id="cMdp">Changer de mot de passe</button><button class="ghost" id="cOut">Se déconnecter</button>${admin ? `<a class="btn ghost" href="#/admin">${picto("settings")} Administration</a>` : ""}</div>`;
 }
@@ -5589,7 +5590,7 @@ async function viewBienvenue(codePre) {
         <li><span>${ico("sec-eleves")}</span><div><b>Mes élèves</b> : évaluations, résultats, APC.</div></li>
         <li><span>${ico("telecommande")}</span><div><b>Ordinateur et téléphone</b> : avec ton compte, le téléphone sert de télécommande du tableau. Tes données restent sur chaque appareil ; pour les copier de l'un à l'autre, exporte un fichier.</div></li>
       </ul>
-      <p class="hint">C'est une version de test : il peut rester des bugs. Le bouton <b>${picto("message-circle")} Donner mon avis</b> (dans Moi) est là pour tout nous dire.</p>
+      <p class="hint">C'est une version de test : il peut rester des bugs. <b>Moi › Messages</b> est là pour tout nous dire : on te répond dans l'app.</p>
       ${nav("C'est parti", false)}`,
     compte: () => {
       if (!compte.configure()) return `<h2>Ton compte</h2><p>Les comptes ne sont pas disponibles sur cette version. Tout fonctionne sur cet appareil.</p>${nav()}`;
@@ -5655,7 +5656,7 @@ async function viewBienvenue(codePre) {
         <a href="#/imprimer" data-bv="go"><span>${ico("imprimer")}</span><b>Imprimer une fiche</b><small>Calcul, lecture, écriture…</small></a>
         <a href="#/aide" data-bv="go"><span>${ico("aide")}</span><b>Projeter au tableau</b><small>Brancher le vidéoprojecteur, pas à pas.</small></a>
       </div>
-      <p class="hint">Une idée, un bug, un outil qui manque ? <b>Moi › ${picto("message-circle")} Donner mon avis</b>.</p>
+      <p class="hint">Une idée, un bug, un outil qui manque ? <b>Moi › ${picto("message-circle")} Messages</b>.</p>
       <div class="bv-visite"><span>${picto("pointer")}</span><div><b>Visite rapide</b><small>Un petit tour de l'app en 1 minute : où trouver chaque chose.</small></div><button class="primary" data-bv="visite">Lancer la visite</button></div>
       <div class="bv-nav"><button class="ghost" data-bv="prec">Retour</button><button class="ghost big" data-bv="fin">Commencer sans visite</button></div>`,
   };
@@ -5720,9 +5721,14 @@ async function viewAdmin() {
   if (!compte.configure()) return pasConfigure();
   if (!(await compte.estAdmin())) { app.innerHTML = `<div class="sheet"><h2>Administration</h2><p>Réservé à l'administratrice. <a href="#/reglages">Retour</a></p></div>`; return; }
   app.innerHTML = `<p class="hint">Chargement…</p>`;
-  let inv = [], cpt = { complet: false, liste: [] }, avis = [];
-  try { [inv, cpt, avis] = await Promise.all([compte.admin.invitations(), compte.admin.comptes(), compte.admin.avis()]); }
+  let inv = [], cpt = { complet: false, liste: [] }, avis = [], convs = null;
+  try {
+    [inv, cpt, avis, convs] = await Promise.all([compte.admin.invitations(), compte.admin.comptes(), compte.admin.avis(),
+      compte.messagerie.conversations().catch((e) => { if (compte.serveurAncien(e)) return null; throw e; })]);
+  }
   catch (e) { app.innerHTML = `<div class="sheet"><p class="err">${esc(compte.messageErreur(e))}</p></div>`; return; }
+  // Messagerie en place : les avis envoyés avec un compte y sont copiés ; il ne reste ici que les anciens avis anonymes.
+  if (convs) avis = avis.filter((a) => !a.user_id);
   const moi = (await compte.utilisateur())?.id;
   const comptes = cpt.liste;
   const base = `${location.origin}${location.pathname}`;
@@ -5731,10 +5737,11 @@ async function viewAdmin() {
   const etatInv = (i) => i.revoquee ? "révoqué" : i.expire_le && new Date(i.expire_le) < new Date() ? "expiré" : i.utilisations >= i.max_utilisations ? "utilisé" : "disponible";
   const date = (d) => d ? new Date(d).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "jamais";
   const jour = (d) => d ? new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "jamais";
+  const emailDe = new Map(comptes.map((p) => [p.user_id, p.email]));
   const parCode = new Map(); comptes.forEach((p) => { if (p.invitation) parCode.set(p.invitation, [...(parCode.get(p.invitation) || []), p.email]); });
   const dispo = inv.filter((i) => etatInv(i) === "disponible"), autres = inv.filter((i) => etatInv(i) !== "disponible");
   const ligneInv = (i) => { const e = etatInv(i), qui = parCode.get(i.code) || [];
-    return `<tr class="${e === "disponible" ? "" : "off"}"><td><code>${esc(i.code)}</code></td><td>${esc(i.note)}${qui.length ? `<div class="hint">${qui.map(esc).join(", ")}</div>` : ""}</td><td>${e} (${i.utilisations}/${i.max_utilisations})${i.expire_le && e !== "révoqué" ? `<div class="hint">jusqu'au ${jour(i.expire_le)}</div>` : ""}</td>
+    return `<tr class="${e === "disponible" ? "" : "off"}"><td><code>${esc(i.code)}</code></td><td>${esc(i.note)}${i.cree_par && i.cree_par !== moi ? `<div class="hint">lien créé par ${esc(emailDe.get(i.cree_par) || "un compte supprimé")}</div>` : ""}${qui.length ? `<div class="hint">${qui.map(esc).join(", ")}</div>` : ""}</td><td>${e} (${i.utilisations}/${i.max_utilisations})${i.expire_le && e !== "révoqué" ? `<div class="hint">jusqu'au ${jour(i.expire_le)}</div>` : ""}</td>
       <td class="nowrap">${e === "disponible" ? `<span class="colle"><button class="mini" data-copy="${esc(lienInv(i.code))}">${picto("link")} Lien</button><button class="mini" data-msg="${esc(i.code)}">${picto("share")} ${navigator.share ? "Partager" : "Message"}</button><button class="mini" data-revoke="${esc(i.code)}">Révoquer</button></span>`
         : e === "expiré" || e === "révoqué" ? `<button class="mini" data-prolonger="${esc(i.code)}">${picto("refresh-cw")} Réactiver 30 jours</button>` : ""}</td></tr>`; };
   const tableInv = (L) => `<table class="adm-t"><thead><tr><th>Code</th><th>Note · compte créé</th><th>État</th><th></th></tr></thead><tbody>${L.map(ligneInv).join("")}</tbody></table>`;
@@ -5742,6 +5749,10 @@ async function viewAdmin() {
   app.innerHTML = `<div class="admin">
     ${cpt.complet ? "" : `<div class="sheet adm-maj"><p>${picto("triangle-alert")} <b>Une étape côté serveur</b> pour activer les liens de connexion, la déconnexion, la désactivation et la suppression de comptes : copie le script, colle-le dans l'éditeur SQL de Supabase, puis appuie sur Run. Il ajoute seulement des fonctions, il ne touche à aucune donnée.</p>
       <span class="colle"><button class="primary" id="admScript">${picto("copy")} Copier le script</button><a class="btn ghost" href="${LIEN_SQL}" target="_blank" rel="noopener">Ouvrir l'éditeur SQL</a><button class="ghost" id="admRech">${picto("refresh-cw")} Recharger</button></span></div>`}
+    ${convs ? `<div class="sheet"><h2>${picto("message-circle")} Messages · ${convs.filter((c) => c.a_traiter).length} à traiter${aide("Une conversation par compte (Moi › Messages chez chacune). Tu reçois un mail à chaque nouveau message. Ta réponse arrive dans l'app de la personne, qui reçoit aussi un mail.")}</h2>
+      ${listeConversations(convs.slice(0, 8))}${convs.length > 8 ? `<p><a href="#/messages">Toutes les conversations (${convs.length})</a></p>` : ""}</div>`
+    : `<div class="sheet adm-maj"><p>${picto("triangle-alert")} <b>Une étape côté serveur</b> pour activer la messagerie et les liens d'invitation créés par les profs : copie le script, colle-le dans l'éditeur SQL de Supabase, puis appuie sur Run. Il ajoute une colonne, deux tables et des fonctions, et copie les anciens avis dans la messagerie sans rien effacer.</p>
+      <span class="colle"><button class="primary" id="admScriptMsg">${picto("copy")} Copier le script</button><a class="btn ghost" href="${LIEN_SQL}" target="_blank" rel="noopener">Ouvrir l'éditeur SQL</a><button class="ghost" id="admRech2">${picto("refresh-cw")} Recharger</button></span></div>`}
     <div class="sheet"><h2>${picto("users")} Comptes (${comptes.length})${aide(`Touche un compte pour l'aider à se connecter sur un autre appareil, le déconnecter, le désactiver ou le supprimer. Tu ne vois que l'e-mail et les dates : les données de classe restent sur les appareils de chacune.`)}</h2>
       <div class="adm-liste">${comptes.map((p) => `<button class="adm-c${p.desactive ? " off" : ""}" data-compte="${p.user_id}">
         <span class="adm-c-t"><b>${esc(p.email)}</b>${etatCompte(p)}</span>
@@ -5757,10 +5768,10 @@ async function viewAdmin() {
       </form>
       ${dispo.length ? tableInv(dispo) : `<p class="hint">Aucun code disponible.</p>`}
       ${autres.length ? `<details class="adm-plus"><summary>Codes utilisés, expirés ou révoqués (${autres.length})</summary>${tableInv(autres)}</details>` : ""}</div>
-    <div class="sheet"><h2>${picto("message-circle")} Avis (${avis.filter((a) => !a.traite).length} à lire)</h2>
+    ${convs && !avis.length ? "" : `<div class="sheet"><h2>${picto("message-circle")} ${convs ? "Anciens avis anonymes" : "Avis"} (${avis.filter((a) => !a.traite).length} à lire)</h2>
       ${avis.map((a) => `<div class="avis ${a.traite ? "traite" : ""}"><div class="avis-tete"><b>${esc(a.email || "anonyme")}</b> · ${date(a.cree_le)} · ${esc(a.page ?? "")} · v${esc(a.version_app ?? "")}
         <label class="inline"><input type="checkbox" data-avis="${a.id}" ${a.traite ? "checked" : ""}> traité</label></div><p>${esc(a.message).replace(/\n/g, "<br>")}</p></div>`).join("") || `<p class="hint">Aucun avis pour l'instant.</p>`}
-    </div></div>`;
+    </div>`}</div>`;
   $("#fInv").onsubmit = async (e) => {
     e.preventDefault(); const f = e.target;
     try { await compte.admin.creerInvitations(+f.n.value, f.note.value.trim(), +f.max.value || 1, f.j.value ? +f.j.value : null); viewAdmin(); }
@@ -5769,7 +5780,8 @@ async function viewAdmin() {
   app.onclick = async (e) => {
     const t = e.target.closest("button"); if (!t) return;
     if (t.id === "admScript") { try { const sql = await (await fetch(SCRIPT_ADMIN, { cache: "no-store" })).text(); await copier(t, sql, "Copie ce script :"); } catch (err) { alert(compte.messageErreur(err)); } return; }
-    if (t.id === "admRech") return viewAdmin();
+    if (t.id === "admScriptMsg") { try { const sql = await (await fetch("supabase/messagerie.sql", { cache: "no-store" })).text(); await copier(t, sql, "Copie ce script :"); } catch (err) { alert(compte.messageErreur(err)); } return; }
+    if (t.id === "admRech" || t.id === "admRech2") return viewAdmin();
     if (t.dataset.compte) { const p = comptes.find((x) => x.user_id === t.dataset.compte); if (p) gererCompte(p, { complet: cpt.complet, moi }); return; }
     if (t.dataset.copy) return copier(t, t.dataset.copy, "Copie ce lien :");
     if (t.dataset.msg) {
@@ -5848,26 +5860,6 @@ function gererCompte(p, { complet, moi }) {
         };
       });
     });
-  });
-}
-
-// ---------- AVIS ----------
-function ouvrirAvis() {
-  document.body.classList.remove("nav-open");
-  if (!compte.configure()) { alert("L'envoi d'avis sera disponible avec les comptes."); return; }
-  const page = location.hash || "#/accueil";
-  openModal(`<h2>${picto("message-circle")} Donner mon avis</h2>
-    <form id="fa"><label>Qu'est-ce qui marche bien, qui manque, qui ne marche pas ?<textarea name="m" rows="6" required maxlength="5000" placeholder="Un bug, une idée, un outil qui manque…"></textarea></label>
-    <label>Ton e-mail pour qu'on te réponde (facultatif)<input name="email" type="email" id="faMail"></label>
-    <p class="hint">Merci de ne pas écrire de nom d'élève. On joint automatiquement la page où tu étais (${esc(page)}), la version de l'app et le type d'appareil.</p>
-    <p class="err" id="faErr"></p>
-    <div class="actions"><button type="button" data-close class="ghost">Annuler</button><button class="primary">Envoyer</button></div></form>`, async (m) => {
-    compte.utilisateur().then((u) => { if (u && m.querySelector("#faMail")) m.querySelector("#faMail").value = u.email; }).catch(() => {});
-    m.querySelector("#fa").onsubmit = async (e) => {
-      e.preventDefault(); const f = e.target, b = f.querySelector(".primary"); b.disabled = true;
-      try { await compte.envoyerAvis({ message: f.m.value.trim(), email: f.email.value.trim(), page, version: VERSION }); m.innerHTML = `<h2>Merci ! ${picto("heart")}</h2><p>Ton avis est bien arrivé.</p><div class="actions"><button data-close class="primary">Fermer</button></div>`; }
-      catch (err) { m.querySelector("#faErr").textContent = compte.messageErreur(err); b.disabled = false; }
-    };
   });
 }
 
@@ -7074,7 +7066,7 @@ function visiteApp() {
     { cible: nav("ressources"), icone: ico("documents"), titre: "Mes documents", texte: "Tes PDF, images et vidéos de classe, rangés en dossiers. Ajoute un fichier ou numérise une feuille ; les logos sur chaque document disent s'il s'ouvre au tableau." },
     { cible: nav("preparer"), icone: ico("sec-preparer"), titre: "Préparer", texte: "Programmations, emploi du temps, fiches de préparation et exercices à imprimer." },
     { cible: nav("classe"), icone: ico("sec-eleves"), titre: "Mes élèves", texte: "La liste de ta classe, les évaluations, les résultats, le comportement et les APC." },
-    { cible: nav("moi"), icone: ico("sec-moi"), titre: "Moi", texte: "Tes réglages et ton compte, le lien avec ton autre appareil, le calendrier, et le bouton pour donner ton avis." },
+    { cible: nav("moi"), icone: ico("sec-moi"), titre: "Moi", texte: "Tes réglages et ton compte, le lien avec ton autre appareil, le calendrier, les messages avec l'équipe et les invitations pour tes collègues." },
     { icone: ico("fete"), titre: "À toi de jouer", texte: "Tu peux revoir cette visite quand tu veux : Moi › Revoir la visite." },
   ], { libelleFin: "Terminer" });
 }
@@ -7085,7 +7077,7 @@ const SECTIONS = [
   { id: "documents", ico: ico("documents"), nom: "Mes documents", court: "Documents", accueil: "ressources", pages: [["ressources", "Mes documents"], ["editer", "Éditer"], ["numeriser", "Numériser"]] },
   { id: "preparer", ico: ico("sec-preparer"), nom: "Préparer", accueil: "preparer", pages: [["programmations", "Programmations"], ["progressions", "Progressions"], ["edt", "Emploi du temps"], ["fiches", "Fiches de prép"], ["imprimer", "À imprimer"]] },
   { id: "eleves", ico: ico("sec-eleves"), nom: "Mes élèves", accueil: "classe", pages: [["classe", "Élèves"], ["evaluations", "Évaluations"], ["suivi", "Résultats"], ["comportement", "Comportement"], ["apc", "APC"]] },
-  { id: "moi", ico: ico("sec-moi"), nom: "Moi", accueil: "moi", pages: [["remplacements", "Mes remplacements"], ["calendrier", "Calendrier"], ["competences", "Compétences"], ["reglages", "Réglages et compte"], ["lier", "Lier un appareil"], ["aide", "Installer et projeter"]], aussi: ["connexion", "admin", "credits"] },
+  { id: "moi", ico: ico("sec-moi"), nom: "Moi", accueil: "moi", pages: [["remplacements", "Mes remplacements"], ["calendrier", "Calendrier"], ["competences", "Compétences"], ["reglages", "Réglages et compte"], ["lier", "Lier un appareil"], ["messages", "Messages"], ["inviter", "Inviter des collègues"], ["aide", "Installer et projeter"]], aussi: ["connexion", "admin", "credits"] },
 ];
 const sectionDe = (page) => SECTIONS.find((s) => s.accueil === page || s.pages.some(([p]) => p === page) || s.aussi?.includes(page));
 // Pages dont l'identifiant est une date ou un filtre : on garde les onglets de section.
@@ -7113,24 +7105,37 @@ function majGuide(page, id) {
   a.href = `site/aide/${f}.html${ancre ? "#" + ancre : ""}`;
   a.title = "Le guide de cette page, avec une vidéo (nouvel onglet)"; a.setAttribute("aria-label", a.title);
 }
+// Messages non lus (réponses pour une prof, nouveaux messages pour l'administratrice) : pastille dans le menu.
+let nonLusMessages = 0, pageAvantMessages = "#/accueil", navCourante = [];
+function rafraichirNonLus() {
+  if (!compte.configure()) return;
+  compte.messagerie.nonLus().then((n) => {
+    if (n === nonLusMessages) return;
+    nonLusMessages = n; majNavigation(...navCourante);
+    const carte = document.querySelector('.big-card[href="#/messages"]');
+    if (carte) { carte.querySelector(".n")?.remove(); if (n) carte.insertAdjacentHTML("beforeend", `<span class="n nouveau">${n}</span>`); }
+  }).catch(() => {});
+}
+const pastille = (n) => (n ? `<b class="nav-n" aria-label="${n} non lu${n > 1 ? "s" : ""}">${n}</b>` : "");
 function majNavigation(page, id) {
+  navCourante = [page, id];
   majGuide(page, id);
   const sec = sectionDe(page);
-  const lien = (s, court) => `<a href="#/${s.accueil}" class="${s === sec ? "on" : ""}"><span>${s.ico}</span>${esc(court && s.court || s.nom)}</a>`;
+  const lien = (s, court) => `<a href="#/${s.accueil}" class="${s === sec ? "on" : ""}"><span>${s.ico}</span>${esc(court && s.court || s.nom)}${s.id === "moi" && s !== sec ? pastille(nonLusMessages) : ""}</a>`;
   // Sous les sections : l'aide (guides et vidéos du site), dans un nouvel onglet. Sur téléphone : carte « Aide » dans Moi.
-  $("#sidebar").innerHTML = SECTIONS.map((s) => lien(s) + (s === sec ? `<div class="nav-sub">${pagesDe(s).map(([p, nom]) => `<a href="#/${p}" class="${p === page ? "on" : ""}">${esc(nom)}</a>`).join("")}</div>` : "")).join("")
+  $("#sidebar").innerHTML = SECTIONS.map((s) => lien(s) + (s === sec ? `<div class="nav-sub">${pagesDe(s).map(([p, nom]) => `<a href="#/${p}" class="${p === page ? "on" : ""}">${esc(nom)}${p === "messages" ? pastille(nonLusMessages) : ""}</a>`).join("")}</div>` : "")).join("")
     + `<a href="site/aide/" target="_blank" rel="noopener" title="Guides et vidéos, dans un nouvel onglet"><span>${ico("fiche-lecture")}</span>Aide</a>`;
   $("#tabbar").innerHTML = SECTIONS.map((s) => lien(s, true)).join("");
   // Onglets en haut de page : sur les listes de la section, pas dans un outil ou une fiche ouverte.
   const sn = $("#subnav");
   if (sec && sec.pages.some(([p]) => p === page) && (!id || AVEC_ONGLETS.includes(page))) {
-    sn.innerHTML = `<div class="seg">${pagesDe(sec).map(([p, nom]) => `<a class="seg-link ${p === page ? "on" : ""}" href="#/${p}">${esc(nom)}</a>`).join("")}</div>`;
+    sn.innerHTML = `<div class="seg">${pagesDe(sec).map(([p, nom]) => `<a class="seg-link ${p === page ? "on" : ""}" href="#/${p}">${esc(nom)}${p === "messages" ? pastille(nonLusMessages) : ""}</a>`).join("")}</div>`;
     sn.hidden = false;
     const seg = sn.firstChild, on = seg.querySelector(".on"); if (on) seg.scrollLeft = on.offsetLeft - 16;
   } else { sn.hidden = true; sn.innerHTML = ""; }
 }
 // Choix de la classe dans la barre du haut, seulement quand il y en a plusieurs et sur les pages qui en dépendent.
-const PAGES_SANS_CLASSE = new Set(["classe", "bienvenue", "connexion", "inscription", "lier", "admin", "voir", "montableau", "preparer", "programmations", "progressions", "edt", "fiches", "moi", "remplacements", "calendrier", "competences", "reglages", "aide", "credits", "ressources", "telecommande", "numeriser", "editer"]);
+const PAGES_SANS_CLASSE = new Set(["classe", "bienvenue", "connexion", "inscription", "lier", "admin", "voir", "montableau", "preparer", "programmations", "progressions", "edt", "fiches", "moi", "remplacements", "calendrier", "competences", "reglages", "aide", "credits", "ressources", "telecommande", "numeriser", "editer", "messages", "inviter"]);
 function majClasseSel(page) {
   const box = $("#classeSel"), l = classes();
   box.hidden = l.length < 2 || PAGES_SANS_CLASSE.has(page);
@@ -7166,10 +7171,10 @@ function viewMoi() {
       <a class="big-card" href="site/aide/" target="_blank" rel="noopener" style="--tile:#ece9ff"><span class="ic">${ico("fiche-lecture")}</span><span><b>Aide</b><span class="d">Guides et vidéos de chaque page</span></span></a>
       ${bigCard("#/aide", ico("aide"), "Installer et projeter", "Ordinateur, téléphone, TBI", "#fff0c2")}
       <button type="button" class="big-card" id="moiVisite" style="--tile:#e3f4ff"><span class="ic">${ico("bienvenue")}</span><span><b>Revoir la visite</b><span class="d">Un petit tour de l'app en 1 minute</span></span></button>
-      ${compte.configure() ? `<button type="button" class="big-card" id="moiAvis" style="--tile:#ffe3c7"><span class="ic">${ico("avis")}</span><span><b>Donner mon avis</b><span class="d">Un bug, une idée, une question</span></span></button>` : ""}
+      ${compte.configure() ? bigCard("#/messages", ico("avis"), "Messages", "Un bug, une idée, une question : on te répond ici", "#ffe3c7").replace("</a>", nonLusMessages ? `<span class="n nouveau">${nonLusMessages}</span></a>` : "</a>") : ""}
+      ${compte.configure() ? bigCard("#/inviter", ico("groupes"), "Inviter des collègues", "Un lien d'invitation pour chaque collègue", "#e6f7e3") : ""}
     </div>
     <p class="moi-pied"><a href="#/credits">${picto("info")} Crédits et sources</a></p>`;
-  $("#moiAvis")?.addEventListener("click", ouvrirAvis);
   $("#moiVisite")?.addEventListener("click", visiteApp);
 }
 
@@ -7236,7 +7241,7 @@ function verifierTableauSeance() {
   if (auto) setTimeout(() => { if (propoTableau?.el === el) fermerPropoTableau(); }, 30000);
 }
 // ---------- routeur ----------
-const TITLES = { accueil: "Aujourd'hui", outils: "Au tableau", montableau: "Mon tableau", imprimer: "À imprimer", edt: "Emploi du temps", programmations: "Programmations", progressions: "Progressions", fiches: "Fiches de préparation", evaluations: "Évaluations", classe: "Mes élèves", competences: "Compétences", reglages: "Réglages", journal: "Cahier journal", appel: "Appel et cantine", calendrier: "Calendrier", telecommande: "Télécommande", lier: "Lier un appareil", devoirs: "Devoirs", suivi: "Résultats de la classe", comportement: "Comportement", preparer: "Préparer", moi: "Moi", apc: "APC", aide: "Installer et projeter", credits: "Crédits et sources", remplacements: "Mes remplacements", ressources: "Mes documents", numeriser: "Numériser un document", editer: "Éditer un document", partager: "Partager ma journée", voir: "Journée de classe", connexion: "Se connecter", inscription: "Créer mon compte", bienvenue: "Bienvenue", admin: "Administration" };
+const TITLES = { accueil: "Aujourd'hui", outils: "Au tableau", montableau: "Mon tableau", imprimer: "À imprimer", edt: "Emploi du temps", programmations: "Programmations", progressions: "Progressions", fiches: "Fiches de préparation", evaluations: "Évaluations", classe: "Mes élèves", competences: "Compétences", reglages: "Réglages", journal: "Cahier journal", appel: "Appel et cantine", calendrier: "Calendrier", telecommande: "Télécommande", lier: "Lier un appareil", devoirs: "Devoirs", suivi: "Résultats de la classe", comportement: "Comportement", preparer: "Préparer", moi: "Moi", apc: "APC", aide: "Installer et projeter", credits: "Crédits et sources", remplacements: "Mes remplacements", ressources: "Mes documents", numeriser: "Numériser un document", editer: "Éditer un document", partager: "Partager ma journée", voir: "Journée de classe", connexion: "Se connecter", inscription: "Créer mon compte", bienvenue: "Bienvenue", admin: "Administration", messages: "Messages", inviter: "Inviter des collègues" };
 function setTitle(t) { $("#viewTitle").textContent = t; document.title = `${t} · BagaSchool`; }
 function notFound() { app.innerHTML = `<p>Élément introuvable. <a href="#/accueil">Retour</a></p>`; }
 function route(doux = false) {
@@ -7282,7 +7287,10 @@ function route(doux = false) {
     journal: () => (id === "semaine" ? viewEdtDetail({ journal: true, date: sub }) : viewJournal(id)), appel: () => (id === "bilan" ? viewAppelBilan() : viewAppel(id)), calendrier: viewCalendrier, remplacements: viewRemplacements, partager: () => viewPartager(ctxPartage(), id), voir: () => viewVoir(ctxPartage(), location.hash.slice("#/voir/".length)), ressources: () => (id ? viewRessource(id) : viewRessources()),
     numeriser: () => { toolCleanup = viewNumeriser(app, id, { openModal, closeModal }); },
     editer: () => { toolCleanup = viewEditer(app, id); },
+    messages: () => { toolCleanup = viewMessages(app, { pageAvant: () => pageAvantMessages, version: VERSION, surLu: rafraichirNonLus }, id); },
+    inviter: () => viewInviter(app),
   };
+  if (name !== "messages") pageAvantMessages = location.hash || "#/accueil";
   document.body.dataset.view = name;
   if (name !== "outils" && ecran.actif) surveiller();
   (views[name] ?? notFound)();
@@ -7311,8 +7319,11 @@ $("#navBackdrop").onclick = () => document.body.classList.remove("nav-open");
   });
   if (compte.configure()) {
     // Démarre la synchro si un compte est connecté sur cet appareil (sans bloquer l'affichage).
-    compte.session().then((s) => { if (s) { lancerSync(); compte.signalerPresence(VERSION); } }).catch((e) => console.warn(e));
-    compte.surChangementSession((evt) => { if (evt === "SIGNED_OUT") arreter(); });
+    compte.session().then((s) => { if (s) { lancerSync(); compte.signalerPresence(VERSION); rafraichirNonLus(); } }).catch((e) => console.warn(e));
+    compte.surChangementSession((evt) => { if (evt === "SIGNED_OUT") { arreter(); nonLusMessages = 1; rafraichirNonLus(); } else if (evt === "SIGNED_IN") setTimeout(rafraichirNonLus, 500); });
+    // Pastille des messages : revérifiée quand on revient sur l'app (au plus toutes les 2 minutes).
+    let dernierNonLus = Date.now();
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - dernierNonLus > 120000) { dernierNonLus = Date.now(); rafraichirNonLus(); } });
   }
   db.requestPersistence();
   // Retour du lien « mot de passe oublié » : on ouvre la session, on efface les jetons de l'adresse, puis nouveau mot de passe.

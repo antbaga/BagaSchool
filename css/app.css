@@ -2550,6 +2550,7 @@ body.mt-on .propo-tableau{bottom:auto;top:12px}
   .as-entree{flex-wrap:wrap}.as-go{width:100%;justify-content:center}
 }
 .as-tag.violet{background:var(--primary-soft);color:var(--primary)}
+<<<<<<< HEAD
 /* v0.153 : étapes Fiches et Outils et exercices */
 .as-sel{align-self:flex-start;margin-top:4px;font-size:13px;padding:3px 8px;border-radius:9px;max-width:100%}
 .as-puces{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
@@ -2557,3 +2558,32 @@ body.mt-on .propo-tableau{bottom:auto;top:12px}
 .as-puce .ico,.as-puce svg{width:16px;height:16px;font-size:16px;flex:none}
 .as-puce.on{border-style:solid;border-color:var(--primary);background:var(--primary-soft);color:var(--primary)}
 .as-bloc h4 .ico,.as-bloc h4 svg{vertical-align:-3px}
+=======
+/* ----- v0.153 Moi › Messages (js/messagerie.js) et Inviter des collègues ----- */
+.nav-n,.big-card .n.nouveau{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:10px;background:var(--danger);color:#fff;font-size:12px;font-weight:900;line-height:1;vertical-align:1px}
+.msg{display:flex;flex-direction:column;max-width:820px;height:calc(100dvh - var(--top) - 120px);min-height:420px;padding-bottom:12px}
+.msg-tete{display:flex;align-items:center;gap:10px;flex:none}.msg-tete h2{flex:1;margin:0;overflow-wrap:anywhere}
+.msg-fil{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:14px 4px;margin:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);overscroll-behavior:contain}
+.msg-vide{margin:auto;text-align:center;color:var(--muted)}.msg-vide p{margin:2px 0}
+.bulle{max-width:78%;display:flex;flex-direction:column;gap:2px}
+.bulle-t{padding:10px 14px;border-radius:18px;line-height:1.45;overflow-wrap:anywhere;white-space:normal}
+.bulle small{font-size:12px;color:var(--muted);padding:0 6px}
+.bulle.moi{align-self:flex-end;align-items:flex-end}.bulle.moi .bulle-t{background:var(--primary);color:#fff;border-bottom-right-radius:6px}.bulle.moi .bulle-t a{color:#fff}
+.bulle.eux{align-self:flex-start}.bulle.eux .bulle-t{background:var(--primary-soft);color:var(--ink);border-bottom-left-radius:6px}
+.msg-ecrire{display:flex;align-items:stretch;flex:none}
+.msg-ecrire textarea{flex:1;resize:none;min-height:48px;max-height:220px;border-radius:var(--r-sm) 0 0 var(--r-sm);margin:0}
+.msg-ecrire>button{border-radius:0 var(--r-sm) var(--r-sm) 0;margin:0 0 0 -2px;min-height:0;white-space:nowrap}
+.msg-c{text-decoration:none}.msg-c small{color:var(--muted);overflow-wrap:anywhere}.msg-c.traitee{opacity:.7}
+.inviter{max-width:820px}.inviter .barre{margin-top:6px}
+.inv-liste{display:flex;flex-direction:column;gap:6px}
+.inv-l{display:flex;align-items:center;gap:10px;padding:8px 12px;border:1px solid var(--line);border-radius:14px}
+.inv-l:not(.attente){opacity:.65}
+.inv-n{flex:1;display:flex;flex-direction:column;min-width:0}.inv-n b{overflow-wrap:anywhere}.inv-n small{color:var(--muted)}
+.inv-cree{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;margin:12px 0;padding:12px;border-radius:var(--r-sm);background:var(--primary-soft)}
+.inv-cree>div:last-child{flex:1 1 240px;display:flex;flex-direction:column;gap:8px;min-width:0}.inv-cree p{margin:0}
+.inv-cree input{width:100%;font-size:13px}
+.inv-qr{width:130px;margin:0;flex:none;background:#fff;border-radius:10px;padding:4px}.inv-qr svg{width:100%;height:auto;display:block}
+@media (max-width:600px){.msg{height:calc(100dvh - var(--top) - 150px);padding:12px}.inviter h2{font-size:20px}.msg-tete h2{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bulle{max-width:88%}.inv-qr{width:110px}}
+.big-card .n.nouveau{min-width:28px;height:28px;font-size:15px;border-radius:14px;margin-left:auto}
+.sidebar .nav-sub a .nav-n,.sidebar a .nav-n{font-style:normal}
+>>>>>>> origin/main

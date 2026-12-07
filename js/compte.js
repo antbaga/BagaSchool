@@ -40,10 +40,18 @@ export function messageErreur(e) {
   if (/PAS_UN_ADMIN/.test(m)) return "Impossible sur un compte administrateur.";
   if (/COMPTE_INTROUVABLE/.test(m)) return "Ce compte n'existe plus ou il est désactivé.";
   if (/admin_(comptes|lien_connexion|deconnecter|desactiver|supprimer|prolonger)/.test(m)) return "Cette action n'est pas encore activée sur le serveur (script supabase/admin-comptes.sql à lancer).";
+  if (/TROP_D_INVITATIONS/.test(m)) return "Tu as déjà 5 liens d'invitation en attente. Attends qu'ils servent, ou annules-en un.";
+  if (/LIMITE_INVITATIONS/.test(m)) return "Tu as atteint la limite de 20 liens d'invitation. Écris-nous dans Messages si tu en as besoin d'autres.";
+  if (/TROP_DE_MESSAGES/.test(m)) return "Beaucoup de messages en peu de temps : réessaie dans une heure.";
+  if (/NON_CONNECTE/.test(m)) return "Connecte-toi d'abord à ton compte.";
+  if (SERVEUR_ANCIEN.test(m)) return "Cette fonction n'est pas encore activée sur le serveur (script supabase/messagerie.sql à lancer).";
   if (/TROP_DE_PARTAGES/.test(m)) return "Tu as déjà 30 liens de partage actifs. Supprimes-en un pour en créer un nouveau.";
   if (/creer_partage|lire_partage|relation .*partages/i.test(m)) return "Le partage n'est pas encore activé sur le serveur (script supabase/partages.sql à lancer).";
   return m || "Erreur inconnue.";
 }
+// Erreur renvoyée quand le script supabase/messagerie.sql n'est pas encore lancé.
+const SERVEUR_ANCIEN = /creer_mon_invitation|mes_invitations|annuler_mon_invitation|envoyer_message|messages_lus|messages_non_lus|admin_conversation|admin_repondre|relation .*messages|PGRST202|PGRST205/;
+export const serveurAncien = (e) => SERVEUR_ANCIEN.test(String(e?.message || e || "") + " " + (e?.code || ""));
 const verif = ({ data, error }) => { if (error) throw error; return data; };
 
 export async function session() {
@@ -162,6 +170,37 @@ export async function envoyerAvis({ message, email, page, version }) {
     page: (page || "").slice(0, 190), version_app: version, appareil: navigator.userAgent.slice(0, 390),
   }));
 }
+
+// ---------- invitations créées par une prof (supabase/messagerie.sql) ----------
+export const invitations = {
+  async creer(note) { const c = await client(); return verif(await c.rpc("creer_mon_invitation", { p_note: note || "" })); },
+  async miennes() { const c = await client(); return verif(await c.rpc("mes_invitations")); },
+  async annuler(code) { const c = await client(); verif(await c.rpc("annuler_mon_invitation", { p_code: code })); },
+};
+
+// ---------- messagerie (une conversation entre chaque prof et l'administratrice) ----------
+const COLS_MSG = "id, user_id, de_admin, texte, page, version_app, cree_le";
+// Prévient par mail l'autre côté (fonction Edge « messagerie ») ; sans attendre, une erreur n'empêche pas l'envoi.
+const notifier = (c, id) => { c.functions.invoke("messagerie", { body: { id } }).catch(() => {}); };
+export const messagerie = {
+  // Renvoie { id } ; si le serveur n'a pas encore la messagerie, l'ancien « avis » est envoyé ({ ancien: true }).
+  async envoyer({ texte, page, version }) {
+    const c = await client();
+    const r = await c.rpc("envoyer_message", { p_texte: texte, p_page: (page || "").slice(0, 190), p_version: version, p_appareil: navigator.userAgent.slice(0, 390) });
+    if (r.error && serveurAncien(r.error)) { await envoyerAvis({ message: texte, page, version }); return { ancien: true }; }
+    const id = verif(r); notifier(c, id); return { id };
+  },
+  async miens() { const c = await client(); const u = await utilisateur(); return verif(await c.from("messages").select(COLS_MSG).eq("user_id", u.id).order("cree_le").limit(500)); },
+  async lus() { const c = await client(); await c.rpc("messages_lus").then(() => {}, () => {}); },
+  // Nombre de non lus (0 si pas connectée ou serveur pas à jour).
+  async nonLus() { const c = await client(); if (!c || !(await session())) return 0; const { data, error } = await c.rpc("messages_non_lus"); return error ? 0 : data || 0; },
+  // Administratrice
+  async conversations() { const c = await client(); return verif(await c.rpc("admin_conversations")); },
+  async conversation(userId) { const c = await client(); return verif(await c.from("messages").select(COLS_MSG).eq("user_id", userId).order("cree_le").limit(500)); },
+  async repondre(userId, texte) { const c = await client(); const id = verif(await c.rpc("admin_repondre", { p_user: userId, p_texte: texte })); notifier(c, id); return id; },
+  async lue(userId) { const c = await client(); await c.rpc("admin_conversation_lue", { p_user: userId }).then(() => {}, () => {}); },
+  async traitee(userId, oui) { const c = await client(); verif(await c.rpc("admin_conversation_traitee", { p_user: userId, p_oui: !!oui })); },
+};
 
 // ---------- administration ----------
 export async function estAdmin() {
