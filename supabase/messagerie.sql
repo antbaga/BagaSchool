@@ -1,4 +1,4 @@
--- BagaSchool v0.152 : liens d'invitation créés par les profs + messagerie entre chaque prof et l'administratrice.
+-- BagaSchool v0.153 : liens d'invitation créés par les profs + messagerie entre chaque prof et l'administratrice.
 -- À lancer une fois dans l'éditeur SQL : https://supabase.com/dashboard/project/rvutzqjozduihiyvkhqr/sql/new
 -- Peut être relancé sans risque. Ne supprime ni ne modifie aucune donnée existante :
 --  - ajoute une colonne « cree_par » aux invitations (vide pour les codes déjà créés) ;
