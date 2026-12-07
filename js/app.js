@@ -50,6 +50,7 @@ import { viewPartager, viewVoir } from "./partage.js";
 import { grilleHoraire, fusionQLM, SOURCE_HORAIRES, LIEN_HORAIRES, TOTAL_HEBDO } from "./data/horaires.js";
 import { proposerEmploiDuTemps, matieresDepuisGrille, tempsDisponible, blocs, cout } from "./edt-auto.js";
 import { remplirSemaine, DISPOSITIONS } from "./journal-auto.js";
+import { proposerOutils, modeleProbable } from "./suggestions-outils.js";
 import { grilleHTML, brancherGrille, appliquer as appliquerGrille, enMinutes, NOUVEAU as COPIE_GRILLE, PAS as PAS_GRILLE, estAncre } from "./edt-grille.js";
 import { proposerGroupes, dejaEnApc } from "./besoins.js";
 import { repartir, compterCours } from "./progression-auto.js";
@@ -68,7 +69,7 @@ import { exempleComplet, DOCUMENTS_EXEMPLE } from "./demo.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.153";
+export const VERSION = "0.154";
 
 // ---------- état ----------
 let state = {};
@@ -4280,6 +4281,7 @@ function viewJournal(dateISO) {
     if (t.id === "jtRemplir" || t.id === "jtRemplir2") remplirMaSemaine(date, redraw);
     if (t.id === "rsAnnuler" && rsAnnul) {
       for (const [d, sid, avant] of rsAnnul.snap) { const J2 = (state.journal[d] ??= { creneaux: {}, notes: "" }); if (avant) J2.creneaux[sid] = avant; else delete J2.creneaux[sid]; }
+      oublierFichesAssistant(rsAnnul);
       rsAnnul = null; persist(); redraw();
     }
     if (t.dataset.addsup !== undefined) choisirSupport(C(sid), dossierDe(sid), () => { persist(); redraw(); });
@@ -4290,6 +4292,14 @@ function viewJournal(dateISO) {
 // ---------- « Remplir ma semaine » (v0.77) : les séances des progressions placées sur les cours de la semaine ----------
 // Même mécanique que l'assistant d'emploi du temps : une proposition, des suggestions d'un clic, des cours verrouillables,
 // « Régénérer » pour une autre disposition. Seuls les cours encore vides du cahier journal sont remplis.
+// Fiches créées par l'assistant « Préparer ma semaine » : retirées quand on annule son remplissage.
+function oublierFichesAssistant(a) {
+  if (!a?.fiches?.length) return;
+  const ids = new Set(a.fiches);
+  state.fiches = state.fiches.filter((f) => !ids.has(f.id)); save("fiches");
+  for (const se of a.ses ?? []) if (ids.has(se.ficheId)) delete se.ficheId;
+  if (a.ses?.length) save("programmations");
+}
 let rsAnnul = null; // dernier remplissage, pour « Annuler » : { lundi, n, snap: [[date, sid, contenu d'avant | null]] }
 // Séances des semaines précédentes de la même période, pas encore mises dans le cahier journal.
 function seancesEnRetard(lundi) {
@@ -4445,8 +4455,10 @@ function remplirMaSemaine(date, apres) {
 // ---------- v0.152 : assistant « Préparer ma semaine » (pas à pas) ----------
 // Écran Synthèse façon jeu de gestion (jauge, compteurs, carte de la semaine, liste « À faire »), puis Séances (la
 // proposition de « Remplir ma semaine », retards compris), puis « C'est prêt ». Tout est calculé sur l'appareil, à partir
-// de l'emploi du temps, des progressions, du calendrier et du cahier journal. Rien n'est écrit avant « Garder ».
-// Étapes suivantes prévues : fiches créées depuis un modèle, outils et exercices proposés, impression groupée.
+// de l'emploi du temps, des progressions, du calendrier et du cahier journal. Rien n'est écrit avant « Tout enregistrer ».
+// v0.154 : étapes Fiches (une fiche créée depuis un modèle de MODELES_BASE, choisi par modeleProbable) et Outils et exercices
+// (proposerOutils, js/suggestions-outils.js : l'outil gardé va dans une phase de la fiche) ; « C'est prêt » liste les feuilles
+// à imprimer et les fiches créées. « Tout annuler » retire aussi ces fiches.
 function analyseSemaine(lundi, o, variante) {
   const today = localISO(new Date()), D = semaineAPlacer(lundi);
   const parCle = new Map([...D.retard, ...D.cette, ...D.avance].map((x) => [x.cle, x]));
@@ -4462,7 +4474,7 @@ function analyseSemaine(lundi, o, variante) {
   const avecContenu = [...prets, ...props];
   return {
     D, r, item, etat, today, total: cours.length, prets: prets.length, props: props.length,
-    fiches: avecContenu.filter(ficheDe).length, avecContenu: avecContenu.length, sansFiche: avecContenu.filter((x) => !ficheDe(x)),
+    fiches: avecContenu.filter(ficheDe).length, avecContenu: avecContenu.length, liste: avecContenu, aFiche: ficheDe, sansFiche: avecContenu.filter((x) => !ficheDe(x)),
     retardPlaces: props.filter((x) => item(x).retard), sansRien: cours.filter((x) => !x.rempli && !item(x)),
     evts: evenements().filter((e) => e.date >= lundi && e.date <= addDays(lundi, 6)), fermes: D.colonnes.filter((c) => c.ferme),
   };
@@ -4474,9 +4486,26 @@ function titreCase(A, x) {
   return A.item(x)?.titre || (x.groupes.length ? "Rien de prévu" : x.jour < A.today ? "" : "À choisir");
 }
 function assistantSemaine(depart = lundiAPreparer()) {
-  let lundi = depart, etape = 0, variante = 0, o, A, annul = null;
-  const neuf = () => { o = { retard: true, avance: false, verrous: {}, vides: [] }; variante = 0; annul = null; };
-  const ETAPES = ["Synthèse", "Séances", "C'est prêt"];
+  let lundi = depart, etape = 0, variante = 0, o, A, P = [], annul = null;
+  // o.fiches[id] = false (pas de fiche) ou nom du modèle choisi ; o.outils[id] = références gardées (« o:… », « g:… »)
+  const neuf = () => { o = { retard: true, avance: false, verrous: {}, vides: [], fiches: {}, outils: {} }; variante = 0; annul = null; };
+  const ETAPES = ["Synthèse", "Séances", "Fiches", "Outils et exercices", "C'est prêt"], FIN = ETAPES.length - 1;
+  // Une séance de la semaine (déjà écrite ou proposée) : ce qu'il faut pour sa fiche et ses outils.
+  const nivClasse = () => (niveauxClasse().length === 1 ? niveauxClasse()[0] : "");
+  const infoSeance = (x) => {
+    const it = A.item(x), c = x.c, s = x.s, cle = it?.cle ?? c?.seance ?? "";
+    const disc = DISCIPLINES.includes(s.discipline) && s.discipline !== "Autre" ? s.discipline : disciplineDe(s) || it?.p.discipline || "";
+    const titre = it ? it.titre : titreCase(A, x) || "", objectif = it ? it.se.objectif || it.titre : c?.objectif || "";
+    const sequence = it?.s.titre ?? "", niveau = s.niveau || it?.p.niveau || nivClasse();
+    const texte = [s.discipline, s.libelle, titre, objectif, sequence].filter(Boolean).join(" ");
+    const id = `${x.k}>${cle}`, existe = A.aFiche(x), probable = modeleProbable({ texte, discipline: disc, premier: /:0$/.test(cle) });
+    // proposée par l'assistant : fiche cochée d'office ; cours déjà écrit à la main sans fiche : à cocher soi-même
+    const modele = existe || o.fiches[id] === false ? null : o.fiches[id] || (it ? probable : null);
+    const sugg = proposerOutils({ texte: [titre, objectif, sequence].join(" "), secours: [s.discipline, s.libelle].join(" "), discipline: disc, niveau }, { outils: OUTILS, generateurs: GENERATEURS, catOutil });
+    const outils = modele ? o.outils[id] ?? [sugg.projeter[0]?.ref, sugg.imprimer[0]?.ref].filter(Boolean) : [];
+    return { id, x, it, probable, titre, objectif, sequence, disc, niveau, existe, modele, sugg, outils, competences: [...((it ? it.s.competences : c?.competences) ?? [])] };
+  };
+  const nbOutils = (L, g) => L.reduce((n, p) => n + p.outils.filter((r) => r.startsWith("g:") === g).length, 0);
   const jourCourt = (d) => capit(new Date(d + "T12:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" }));
   const anneau = (av, ap) => {
     const C = 2 * Math.PI * 62, arc = (p) => `stroke-dasharray="${(C * p) / 100} ${C}"`;
@@ -4485,10 +4514,11 @@ function assistantSemaine(depart = lundiAPreparer()) {
       <div><b>${av}%</b><small>semaine prête</small>${ap > av ? `<small class="as-ap">${ap}% après l'assistant</small>` : ""}</div></div>`;
   };
   const stat = (icone, lab, val, tot, cls, pct) => `<div class="as-st"><span class="as-st-h">${ico(icone)}${esc(lab)}</span><b>${val}${tot != null ? `<small> / ${tot}</small>` : ""}</b><i class="as-barre ${cls}"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></i></div>`;
-  const stats = () => `<div class="as-stats">
+  const stats = (nO = nbOutils(P, false) + nbOutils(P, true)) => `<div class="as-stats">
       ${stat("journal", "Cours prêts", A.prets, A.total, "", A.total ? (100 * A.prets) / A.total : 0)}
       ${stat("pret", "Séances proposées", A.props, null, "violet", A.props ? 100 : 0)}
       ${stat("fiches", "Fiches de prép", A.fiches, A.avecContenu, "orange", A.avecContenu ? (100 * A.fiches) / A.avecContenu : 0)}
+      ${stat("sec-tableau", "Outils et feuilles", nO, null, "violet", nO ? 100 : 0)}
       ${stat("programmations", "Objectifs en retard", A.D.retard.length, null, A.D.retard.length ? "rouge" : "vert", 100)}
       ${stat("calendrier", "Événements", A.evts.length + A.fermes.length, null, "vert", 100)}</div>`;
   // carte de la semaine : une colonne par jour, une ligne par heure de début
@@ -4502,7 +4532,7 @@ function assistantSemaine(depart = lundiAPreparer()) {
       <div class="as-leg"><span><i class="pret"></i>Prêt</span><span><i class="prop"></i>Proposé</span><span><i class="ret"></i>Rattrapage</span><span><i class="bloc"></i>Bloqué</span><span><i class="vide"></i>Vide</span></div>`;
   };
   const TAGS = { prepare: ["Préparé", "vert"], urgent: ["Urgent", "rouge"], afaire: ["À faire", "jaune"], info: ["Info", "gris"], idee: ["Idée", "violet"] };
-  const quete = (icone, fond, titre, sous, tag, action, lib = "Voir") => `<div class="as-q"><span class="as-q-ic" style="background:${fond}">${icone}</span><div><b>${titre}</b><small>${sous}</small></div>${tag ? `<span class="as-tag ${TAGS[tag][1]}">${TAGS[tag][0]}</span>` : ""}${action ? `<button type="button" class="ghost small" data-va="${action}">${lib}</button>` : ""}</div>`;
+  const quete = (icone, fond, titre, sous, tag, action, lib = "Voir") => `<div class="as-q"><span class="as-q-ic" style="background:${fond}">${icone}</span><div><b>${titre}</b><small>${sous}</small></div>${tag ? `<span class="as-tag ${TAGS[tag][1]}">${TAGS[tag][0]}</span>` : ""}${action ? `<button type="button" class="ghost small" ${action.startsWith("#") ? `data-href="${esc(action)}"` : `data-va="${action}"`}>${lib}</button>` : ""}</div>`;
   const pl = (n, s, p = s + "s") => `${n} ${n > 1 ? p : s}`;
   const quetes = () => {
     const L = [], R = A.retardPlaces;
@@ -4514,13 +4544,20 @@ function assistantSemaine(depart = lundiAPreparer()) {
     const fermes = new Map(); for (const c of A.fermes) fermes.set(c.ferme, [...(fermes.get(c.ferme) ?? []), c.date]);
     for (const [lib, ds] of fermes) L.push(quete(ico("evt-sortie"), "#fff0c2", `${esc(lib)} · ${ds.length > 1 ? `${jourCourt(ds[0]).toLowerCase()} au ${jourCourt(ds.at(-1)).toLowerCase()}` : jourCourt(ds[0]).toLowerCase()}`, ds.length > 1 ? "Rien n'est placé ces jours-là" : "Rien n'est placé ce jour-là", "info", ""));
     for (const e of A.evts.slice(0, 3)) L.push(quete(TYPES_EVT[e.type]?.[0] ?? ico("evt-autre"), "#e3f4ff", `${esc(evtTitre(e))} · ${jourCourt(e.date).toLowerCase()}`, e.note ? esc(e.note) : "Prévu au calendrier", "info", ""));
-    if (A.sansFiche.length) L.push(quete(ico("fiches"), "#ffe3ec", `${pl(A.sansFiche.length, "séance")} sans fiche de prép`, "À ajouter depuis le cahier journal", "afaire", "journal"));
+    const nf = P.filter((p) => p.modele), sansF = P.filter((p) => !p.existe && !p.modele).length, nO = nbOutils(P, false), nG = nbOutils(P, true);
+    const noms = (refs) => esc([...new Set(refs.map((r) => outilDe(r)?.nom).filter(Boolean))].slice(0, 3).join(", "));
+    if (nf.length) L.push(quete(ico("fiches"), "#ffe3ec", `Créer ${pl(nf.length, "fiche")} de prép`, `Préremplies d'après un modèle : ${esc([...new Set(nf.map((p) => p.modele))].slice(0, 2).join(", ").toLowerCase())}`, "prepare", "fiches"));
+    if (nO) L.push(quete(ico("sec-tableau"), "#ece9ff", `${pl(nO, "outil")} à projeter, rangé${nO > 1 ? "s" : ""} dans les fiches`, noms(nf.flatMap((p) => p.outils.filter((r) => r.startsWith("o:")))), "prepare", "outils"));
+    if (nG) L.push(quete(ico("imprimer"), "#e6f7e3", `${pl(nG, "feuille")} à imprimer`, noms(nf.flatMap((p) => p.outils.filter((r) => r.startsWith("g:")))), "afaire", "outils"));
+    if (sansF) L.push(quete(ico("fiches"), "#ffe3ec", `${pl(sansF, "séance")} sans fiche de prép`, "Coche celles qui en méritent une : l'assistant la prépare", "afaire", "fiches", "Choisir"));
     if (A.sansRien.length) L.push(quete(ico("edt"), "#dff1ff", `${pl(A.sansRien.length, "cours", "cours")} sans rien de prévu`, "Matières sans progression : à remplir à la main", "afaire", "journal"));
     return L.length ? L.join("") : `<p class="as-vide">${picto("circle-check")} Rien à faire : ta semaine est prête.</p>`;
   };
   const synthese = () => {
-    const av = pctSemaine(A), ap = pctSemaine(A, true), nbA = [A.sansFiche.length, A.sansRien.length, A.r.restantes.length, A.D.retard.length].filter(Boolean).length;
-    const titre = !A.total ? "Pas de cours cette semaine." : av >= 100 ? "Ta semaine est prête." : A.props ? `L'assistant a préparé ${pl(A.props, "séance")}${nbA ? `, il reste ${pl(nbA, "chose")} à voir` : ""}.` : `Il reste ${pl(nbA, "chose")} à faire.`;
+    const av = pctSemaine(A), ap = pctSemaine(A, true), nf = P.filter((p) => p.modele).length;
+    const nbA = [P.some((p) => !p.existe && !p.modele), A.sansRien.length, A.r.restantes.length, A.D.retard.length].filter(Boolean).length;
+    const fait = [A.props && pl(A.props, "séance"), nf && pl(nf, "fiche")].filter(Boolean).join(" et ");
+    const titre = !A.total ? "Pas de cours cette semaine." : av >= 100 && !nf ? "Ta semaine est prête." : fait ? `L'assistant a préparé ${fait}${nbA ? `, il reste ${pl(nbA, "chose")} à voir` : ""}.` : `Il reste ${pl(nbA, "chose")} à faire.`;
     return `<div class="as-hero">${anneau(av, ap)}<div><h3>${titre}</h3><p class="hint">${lundi > A.today ? `Lundi dans ${Math.round((new Date(lundi) - new Date(A.today)) / 864e5)} jours` : "Semaine en cours"} · d'après ton emploi du temps, tes progressions, le calendrier et ton cahier journal${aide("Rien n'est envoyé : tout est calculé sur cet appareil, avec des règles simples (même matière, même niveau, ordre de tes progressions). Les séances en retard passent avant celles de la semaine.")}</p></div>${stats()}</div>
       <div class="as-cols"><section class="as-bloc"><h4>La semaine en un coup d'oeil</h4>${carte()}</section>
       <section class="as-bloc"><h4>À faire cette semaine</h4>${quetes()}</section></div>`;
@@ -4541,32 +4578,105 @@ function assistantSemaine(depart = lundiAPreparer()) {
         <span class="colle"><button type="button" class="ghost small${o.retard ? " on" : ""}" data-opt="retard">${picto(o.retard ? "check" : "plus")} Retards</button><button type="button" class="ghost small${o.avance ? " on" : ""}" data-opt="avance">${picto(o.avance ? "check" : "plus")} Avance</button></span>${aide("Retards : les objectifs des semaines passées pas encore faits passent en premier. Avance : les cours encore libres reçoivent les objectifs de la semaine suivante. Le cadenas garde une séance à sa place quand tu demandes une autre proposition.")}</div>
       <div class="as-jours">${A.D.colonnes.map((c) => `<section class="as-bloc as-jour"><h4>${jourCourt(c.date)}</h4>${c.ferme ? `<p class="as-ferme">${esc(c.ferme)}</p>` : (c.cases ?? []).length ? c.cases.map(ligne).join("") : `<p class="as-ferme">Aucun cours</p>`}</section>`).join("")}</div>`;
   };
+  // Fiches et Outils : les séances de la semaine rangées par jour (même grille que l'étape Séances).
+  const parJour = (L, ligne, vide) => {
+    const jours = [...new Set(L.map((p) => p.x.jour))].sort();
+    return jours.length ? `<div class="as-jours">${jours.map((d) => `<section class="as-bloc as-jour"><h4>${jourCourt(d)}</h4>${L.filter((p) => p.x.jour === d).map(ligne).join("")}</section>`).join("")}</div>` : `<p class="as-vide">${picto("circle-check")} ${vide}</p>`;
+  };
+  const tete = (p) => `<span class="as-lh">${esc(p.x.s.debut.replace(":", "h"))}</span>`;
+  const mat = (p) => `<span class="as-mat" style="--c:${p.x.s.couleur}">${esc(p.x.s.discipline)}${badgeNiveau(p.x.s)}</span>`;
+  const fiches = () => {
+    const L = P.filter((p) => !p.existe), n = L.filter((p) => p.modele).length, deja = P.length - L.length;
+    const ligne = (p) => `<div class="as-l ${p.modele ? "prop" : "vide"}">${tete(p)}<div>${mat(p)}<b>${esc(p.titre || "—")}</b>
+        ${p.modele ? `<select class="as-sel" data-modele="${esc(p.id)}" aria-label="Modèle de la fiche">${MODELES_BASE.map((b) => `<option${b.nom === p.modele ? " selected" : ""}>${esc(b.nom)}</option>`).join("")}</select>` : `<small>Pas de fiche</small>`}</div>
+        <button type="button" class="ghost small${p.modele ? " on" : ""}" data-fiche="${esc(p.id)}" aria-pressed="${!!p.modele}" title="${p.modele ? "Ne pas créer de fiche" : "Créer la fiche"}">${picto(p.modele ? "check" : "plus")}</button></div>`;
+    return `<div class="as-barre-s"><h3>${n ? `${pl(n, "fiche")} à créer` : "Aucune fiche à créer"}${deja ? `, ${pl(deja, "séance")} déjà avec sa fiche` : ""}</h3>
+        ${L.length ? `<span class="colle"><button type="button" class="ghost small" data-fiches="1">${picto("check")} Toutes</button><button type="button" class="ghost small" data-fiches="0">${picto("x")} Aucune</button></span>` : ""}${aide("Chaque fiche reprend l'objectif, la compétence et les phases du modèle choisi (découverte pour le premier objectif d'une compétence, entraînement ensuite, évaluation si l'objectif en parle). Elle est rangée dans Fiches de prép et liée au cours du cahier journal. Tu la complètes ensuite comme d'habitude.")}</div>
+      ${parJour(L, ligne, P.length ? "Toutes les séances de la semaine ont déjà leur fiche." : "Pas de séance à préparer cette semaine.")}`;
+  };
+  const outils = () => {
+    const L = P.filter((p) => p.modele), nO = nbOutils(L, false), nG = nbOutils(L, true);
+    const puce = (p, x, g) => { const on = p.outils.includes(x.ref); return `<button type="button" class="as-puce${on ? " on" : ""}" data-outil="${esc(p.id)}" data-ref="${x.ref}" aria-pressed="${on}">${g ? picto("printer") : x.icone}<span>${esc(x.nom)}</span></button>`; };
+    const ligne = (p) => { const S = p.sugg, tout = [...S.projeter.map((x) => puce(p, x, false)), ...S.imprimer.map((x) => puce(p, x, true))];
+      return `<div class="as-l">${tete(p)}<div>${mat(p)}<b>${esc(p.titre || "—")}</b>${tout.length ? `<span class="as-puces">${tout.join("")}</span>` : `<small>Pas d'outil évident : tu pourras en choisir un sur la fiche.</small>`}</div></div>`; };
+    return `<div class="as-barre-s"><h3>${nO || nG ? [nO && pl(nO, "outil à projeter", "outils à projeter"), nG && pl(nG, "feuille à imprimer", "feuilles à imprimer")].filter(Boolean).join(", ") : "Aucun outil choisi"}</h3>${aide("Propositions faites d'après les mots de l'objectif, la matière et le niveau. Un outil gardé s'ajoute à une phase de la fiche : pendant la séance, un bouton l'ouvre en un clic. Les feuilles gardées sont listées à la fin pour les imprimer.")}</div>
+      ${parJour(L, ligne, P.some((p) => !p.existe) ? "Aucune fiche à créer : les outils s'ajoutent aux fiches créées par l'assistant." : "Pas de nouvelle fiche cette semaine.")}`;
+  };
   const pret = () => {
     const av = pctSemaine(A), tabs = (state.reglages.monTableau?.tableaux ?? []).filter((t) => t.matieres?.length);
     const L = [];
     if (A.sansFiche.length) L.push(quete(ico("fiches"), "#ffe3ec", `${pl(A.sansFiche.length, "séance")} sans fiche de prép`, "Ajoute-les depuis le cahier journal", "", "journal", "Ouvrir"));
+    if (annul?.outils) L.push(quete(ico("sec-tableau"), "#ece9ff", `${pl(annul.outils, "outil")} dans tes fiches`, "Un bouton sur la fiche l'ouvre pendant la séance", "", ""));
     if (A.sansRien.length) L.push(quete(ico("edt"), "#dff1ff", `${pl(A.sansRien.length, "cours", "cours")} sans rien de prévu`, "Matières sans progression", "", "journal", "Ouvrir"));
     if (A.r.restantes.length) L.push(quete(ico("calendrier"), "#fff0c2", `${pl(A.r.restantes.length, "objectif")} sans cours libre`, "Dans tes progressions", "", "progressions", "Ouvrir"));
-    return `<div class="as-hero">${anneau(av, av)}<div><h3>${annul ? `${pl(annul.n, "séance placée", "séances placées")} dans ton cahier journal.` : "Rien n'a été changé."}</h3>
-        <p class="hint">Tu peux tout modifier ensuite dans le cahier journal, comme d'habitude.${annul ? ` <button type="button" class="link" data-annuler>Annuler ce remplissage</button>` : ""}</p></div>${stats()}</div>
+    const fait = annul ? [annul.n && pl(annul.n, "séance placée", "séances placées"), annul.fiches.length && pl(annul.fiches.length, "fiche créée", "fiches créées")].filter(Boolean).join(" et ") : "";
+    const fs = (annul?.fiches ?? []).map((id) => state.fiches.find((f) => f.id === id)).filter(Boolean), imp = new Map();
+    for (const [ref, p] of annul?.imprimer ?? []) imp.set(ref, [...(imp.get(ref) ?? []), p]);
+    return `<div class="as-hero">${anneau(av, av)}<div><h3>${fait ? `${capit(fait)} dans ton cahier journal.` : "Rien n'a été changé."}</h3>
+        <p class="hint">Tu peux tout modifier ensuite dans le cahier journal et tes fiches, comme d'habitude.${annul ? ` <button type="button" class="link" data-annuler>Tout annuler</button>` : ""}</p></div>${stats(annul?.outils ?? 0)}</div>
+      ${imp.size ? `<section class="as-bloc"><h4>${picto("printer")} À imprimer pour la semaine</h4>${[...imp].map(([ref, L]) => quete(outilDe(ref)?.icone ?? ico("imprimer"), "#e6f7e3", esc(outilDe(ref)?.nom ?? ""), esc(L.map((p) => `${jourCourt(p.x.jour)} · ${p.titre}`).join(" ; ")), "", outilDe(ref)?.href ?? "#/imprimer", "Ouvrir")).join("")}</section>` : ""}
+      ${fs.length ? `<section class="as-bloc"><h4>${ico("fiches")} Fiches créées, à relire et compléter</h4>${fs.map((f) => quete(ico("fiches"), "#ffe3ec", esc(f.titre), esc(`${jourCourt(f.date)} · ${f.typeSeance || "Séance"} · ${f.phases.length} phases`), "", `#/fiches/${f.id}`, "Ouvrir")).join("")}</section>` : ""}
       <div class="as-cols"><section class="as-bloc"><h4>Encore à faire par toi</h4>${L.join("") || `<p class="as-vide">${picto("circle-check")} Rien : bravo.</p>`}</section>
       <section class="as-bloc"><h4>Pendant la semaine</h4>
         ${quete(ico("sec-tableau"), "#ece9ff", tabs.length ? "Tes tableaux s'ouvrent au bon moment" : "Lie un tableau à une matière", tabs.length ? esc(tabs.map((t) => t.nom).join(", ")) : "Mon tableau › Personnaliser › Proposer pendant", "", tabs.length ? "" : "montableau", "Ouvrir")}
         ${quete(ico("journal"), "#dff1ff", "Coche « fait » dans le cahier journal", "Tes programmations se cochent toutes seules", "", "")}</section></div>`;
   };
+  // Un outil gardé va dans une phase sans outil : feuille → phase d'entraînement / évaluation (la dernière) ou de recherche,
+  // outil à projeter → première phase de travail. Sans phase libre (modèle Calcul mental, déjà équipé), il n'est pas ajouté.
+  const placerOutil = (phases, ref) => {
+    const g = ref.startsWith("g:"), libre = phases.filter((ph) => !ph.outil);
+    const cible = g ? libre.filter((ph) => /Entraînement|Évaluation|Réinvestissement|Expérimentation/.test(ph.type)).at(-1) ?? libre.find((ph) => ph.type === "Recherche")
+      : libre.find((ph) => !/Bilan|Institutionnalisation|Évaluation/.test(ph.type));
+    if (cible) cible.outil = ref;
+    return !!cible;
+  };
+  // Durées des phases ramenées à la durée du cours (15 min de calcul mental, 1 h de sciences…), à la minute près.
+  const ajusterDurees = (phases, duree) => {
+    const m = phases.map((ph) => minutesDe(ph.duree)), tot = m.reduce((a, b) => a + b, 0);
+    if (!(duree > 0) || !tot || tot === duree || duree < phases.length) return;
+    const n = m.map((x) => Math.max(1, Math.round((x * duree) / tot))), i = n.indexOf(Math.max(...n));
+    n[i] = Math.max(1, n[i] + duree - n.reduce((a, b) => a + b, 0));
+    phases.forEach((ph, k) => { ph.duree = `${n[k]} min`; });
+  };
+  const mn = (t) => { const [h, m] = String(t ?? "").split(":").map(Number); return h * 60 + (m || 0); };
   const appliquer = () => {
-    const snap = [];
+    const snap = [], places = new Set(), fiches = [], ses = [], imprimer = [];
+    let nO = 0;
     for (const [k, cle] of Object.entries(A.r.placements)) {
       const [d, sid] = k.split("|"), x = A.D.retard.concat(A.D.cette, A.D.avance).find((y) => y.cle === cle); if (!x) continue;
       const J = (state.journal[d] ??= { creneaux: {}, notes: "" }), avant = J.creneaux[sid];
       if (!contenuVide(avant)) continue;
-      snap.push([d, sid, avant ? structuredClone(avant) : null]);
+      snap.push([d, sid, avant ? structuredClone(avant) : null]); places.add(k);
       appliquerSeance((J.creneaux[sid] ??= {}), x);
     }
-    if (snap.length) { annul = { lundi, n: snap.length, snap }; rsAnnul = annul; save("journal"); }
+    const n = snap.length;
+    for (const p of P) {
+      if (!p.modele || (p.it && !places.has(p.x.k))) continue;
+      const [d, sid] = p.x.k.split("|"), J = (state.journal[d] ??= { creneaux: {}, notes: "" }), c = (J.creneaux[sid] ??= {});
+      if (c.ficheId && state.fiches.some((f) => f.id === c.ficheId)) continue;
+      if (!places.has(p.x.k)) snap.push([d, sid, structuredClone(c)]);
+      const b = MODELES_BASE.find((m) => m.nom === p.modele) ?? MODELES_BASE[1], phases = structuredClone(b.phases);
+      for (const ref of p.outils) {
+        if (!outilDe(ref) || phases.some((ph) => ph.outil === ref)) continue;
+        if (!placerOutil(phases, ref)) continue;
+        nO++;
+        if (ref.startsWith("g:")) imprimer.push([ref, p]);
+      }
+      const duree = mn(p.x.s.fin) - mn(p.x.s.debut);
+      ajusterDurees(phases, duree);
+      const f = newFiche({ ...champsBase(b), titre: p.titre || b.nom, discipline: p.disc, niveau: p.niveau, date: d, periode: semaineDans(lundi)?.periode ?? periodeCourante(),
+        sequence: p.sequence, objectif: p.objectif, competences: p.competences, phases, ...(duree > 0 ? { duree: `${duree} min` } : {}) });
+      c.ficheId = f.id; fiches.push(f.id);
+      if (p.it && !p.it.se.ficheId) { p.it.se.ficheId = f.id; ses.push(p.it.se); }
+    }
+    if (snap.length) {
+      annul = { lundi, n, snap, fiches, ses, imprimer, outils: nO }; if (n) rsAnnul = annul;
+      save("journal"); if (ses.length) save("programmations");
+    }
   };
   const annuler = () => {
     for (const [d, sid, avant] of annul.snap) { const J = (state.journal[d] ??= { creneaux: {}, notes: "" }); if (avant) J.creneaux[sid] = avant; else delete J.creneaux[sid]; }
+    oublierFichesAssistant(annul);
     if (rsAnnul === annul) rsAnnul = null;
     annul = null; save("journal");
   };
@@ -4578,28 +4688,33 @@ function assistantSemaine(depart = lundiAPreparer()) {
       <ol class="as-etapes" id="asEtapes"></ol><div class="as-corps" id="asCorps"></div><div class="as-pied" id="asPied"></div></div>`, (m) => {
     m.classList.add("modal-large", "modal-semaine"); modal.scrollTop = 0;
     const dessiner = (effet = true) => {
-      A = analyseSemaine(lundi, o, variante);
+      A = analyseSemaine(lundi, o, variante); P = A.liste.map(infoSeance);
       const per = semaineDans(lundi);
       $("#asQuand", m).textContent = `du ${fmtCourt(lundi)} au ${fmtCourt(addDays(lundi, 4))}${per ? ` · ${per.periode}${per.n ? `, semaine ${per.n}` : ""}` : ""}`;
       $("#asSem", m).textContent = lundi === lundiAPreparer() ? (lundi > A.today ? "Semaine prochaine" : "Cette semaine") : `Semaine du ${fmtCourt(lundi)}`;
-      $("#asEtapes", m).innerHTML = ETAPES.map((t, k) => `<li class="${k < etape ? "ok" : k === etape ? "on" : ""}"><button type="button" data-etape="${k}" ${k === 2 && !annul && etape !== 2 ? "disabled" : ""}><i>${k < etape ? picto("check") : k + 1}</i>${t}</button></li>`).join("");
-      $("#asCorps", m).innerHTML = [synthese, seances, pret][etape]();
+      $("#asEtapes", m).innerHTML = ETAPES.map((t, k) => `<li class="${k < etape ? "ok" : k === etape ? "on" : ""}"><button type="button" data-etape="${k}" ${k === FIN ? (etape !== FIN ? "disabled" : "") : etape === FIN && annul ? "disabled" : ""}><i>${k < etape ? picto("check") : k + 1}</i>${t}</button></li>`).join("");
+      $("#asCorps", m).innerHTML = [synthese, seances, fiches, outils, pret][etape]();
       $("#asPied", m).innerHTML = etape === 0
-        ? `<span class="hint">Rien n'est enregistré avant que tu valides.</span><span class="sp"></span><button type="button" class="ghost" data-etape="1">Étape par étape</button><button type="button" class="primary" data-tout ${A.props ? "" : "disabled"}>${picto("sparkles")} Tout accepter et continuer</button>`
-        : etape === 1
-          ? `<span class="hint">${picto("check")} garder · ${picto("x")} laisser vide</span><span class="sp"></span><button type="button" class="ghost" data-etape="0">${picto("chevron-left")} Synthèse</button><button type="button" class="primary" data-tout>${A.props ? `Garder ${pl(A.props, "séance")} et continuer` : "Continuer"} ${picto("chevron-right")}</button>`
+        ? `<span class="hint">Rien n'est enregistré avant que tu valides.</span><span class="sp"></span><button type="button" class="ghost" data-etape="1">Étape par étape</button><button type="button" class="primary" data-tout ${A.props || P.some((p) => p.modele) ? "" : "disabled"}>${picto("sparkles")} Tout accepter</button>`
+        : etape < FIN
+          ? `<span class="hint">${["", `${picto("check")} garder · ${picto("x")} laisser vide`, "Rien n'est créé avant la dernière étape.", "Rien n'est créé avant que tu valides."][etape]}</span><span class="sp"></span><button type="button" class="ghost" data-etape="${etape - 1}">${picto("chevron-left")} ${ETAPES[etape - 1]}</button>${etape < FIN - 1 ? `<button type="button" class="primary" data-etape="${etape + 1}">Continuer ${picto("chevron-right")}</button>` : `<button type="button" class="primary" data-tout>${picto("check")} Tout enregistrer</button>`}`
           : `<span class="sp"></span><button type="button" class="ghost" data-va="journal">Voir le cahier journal</button><button type="button" class="primary" data-close>Terminer</button>`;
       if (!effet) return;
-      vague($$("#asCorps .as-st, #asCorps .as-q, #asCorps .as-l.prop, #asCorps .as-l.ret", m), "entre");
-      if (etape === 2 && annul) fete();
+      vague($$("#asCorps .as-st, #asCorps .as-q, #asCorps .as-l.prop, #asCorps .as-l.ret, #asCorps .as-puce.on", m), "entre");
+      if (etape === FIN && annul) fete();
     };
     dessiner();
+    m.onchange = (e) => { const sel = e.target.closest("select[data-modele]"); if (sel) { o.fiches[sel.dataset.modele] = sel.value; dessiner(false); } };
     m.onclick = (e) => {
       const t = e.target.closest("button"); if (!t) return;
       const d = t.dataset;
       if (d.sem != null) { if (+d.sem) { lundi = addDays(lundi, +d.sem); neuf(); etape = 0; } else { lundi = lundiAPreparer(); neuf(); etape = 0; } return dessiner(); }
       if (d.etape != null) { etape = +d.etape; return dessiner(); }
-      if (t.hasAttribute("data-tout")) { appliquer(); etape = 2; return dessiner(); }
+      if (t.hasAttribute("data-tout")) { appliquer(); etape = FIN; return dessiner(); }
+      if (d.fiche) { const p = P.find((y) => y.id === d.fiche); if (p) o.fiches[d.fiche] = p.modele ? false : p.probable; return dessiner(false); }
+      if (d.fiches) { for (const p of P) if (!p.existe) o.fiches[p.id] = d.fiches === "0" ? false : p.modele || p.probable; return dessiner(false); }
+      if (d.outil) { const p = P.find((y) => y.id === d.outil); if (p) o.outils[d.outil] = p.outils.includes(d.ref) ? p.outils.filter((r) => r !== d.ref) : [...p.outils, d.ref]; return dessiner(false); }
+      if (d.href) { closeModal(true); location.hash = d.href; return; }
       if (t.hasAttribute("data-annuler")) { annuler(); return dessiner(false); }
       if (t.hasAttribute("data-autre")) { variante += DISPOSITIONS.length; return dessiner(); }
       if (d.disp != null) { variante = Math.floor(variante / DISPOSITIONS.length) * DISPOSITIONS.length + +d.disp; return dessiner(); }
@@ -4608,6 +4723,7 @@ function assistantSemaine(depart = lundiAPreparer()) {
       if (d.vide) { delete o.verrous[d.vide]; o.vides.push(d.vide); return dessiner(false); }
       if (d.revide) { o.vides = o.vides.filter((k) => k !== d.revide); return dessiner(false); }
       if (d.va) {
+        if (d.va === "fiches" || d.va === "outils") { etape = d.va === "fiches" ? 2 : 3; return dessiner(); }
         const cible = { seances: null, journal: `#/journal/${A.D.colonnes.find((c) => !c.ferme)?.date ?? lundi}`, progressions: "#/progressions", montableau: "#/montableau" }[d.va];
         if (d.va === "avance") { o.avance = true; return dessiner(); }
         if (!cible) { etape = 1; return dessiner(); }
