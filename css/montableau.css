@@ -197,3 +197,12 @@ body.mt-on .topbar,body.mt-on .sidebar,body.mt-on .tabbar,body.mt-on .subnav,bod
 /* plateau d'activité (énoncé, choix) centré dans la hauteur libre, pas collé en haut */
 .mt .mt-corps>.rc-board{justify-content:safe center}
 .mt .mt-corps .particles{min-height:120px}
+/* v0.151 : matières liées au tableau (fenêtre Personnaliser) */
+.mt-aff-seances{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px;flex-basis:100%}
+.mt-aff-seances>span{color:var(--muted);font-weight:700}
+.mt-mat button{min-height:34px;padding:4px 11px;font-size:14px;background:var(--doux);display:inline-flex;align-items:center;gap:5px}
+.mt-mat button.on{background:var(--primary);color:#fff;font-weight:800}
+.mt-mat button small{color:var(--muted);font-weight:700;font-size:12px}
+/* les réglages d'affichage défilent quand l'écran est bas (téléphone), la bibliothèque garde sa place */
+.mt-aff{flex:none;max-height:min(50vh,380px);overflow:auto}
+@media (max-height:760px){.mt-aff{max-height:26vh}}

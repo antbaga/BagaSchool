@@ -2444,3 +2444,15 @@ a.aide-guide::before{content:"";position:absolute;inset:-10px}
 a.aide-guide .pi{width:17px;height:17px}
 a.aide-guide:hover,a.aide-guide:focus-visible{opacity:1;color:var(--primary);background:var(--primary-soft)}
 a.aide-guide[hidden]{display:none}
+/* v0.151 : carte « séance en cours → ouvrir le tableau lié » (js/app.js, verifierTableauSeance) */
+.propo-tableau{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:2000;width:min(440px,calc(100vw - 24px));display:flex;gap:10px;align-items:flex-start;background:var(--panel);border:2px solid var(--primary-soft);border-radius:20px;box-shadow:0 14px 40px #3b335533;padding:12px 10px 12px 16px;animation:pt-entre .35s cubic-bezier(.2,.9,.3,1.2)}
+.propo-tableau .pt-txt{flex:1;display:flex;flex-direction:column;gap:2px}
+.propo-tableau .pt-quand{font-size:13px;font-weight:800;color:var(--muted)}
+.propo-tableau b{font-size:16px;line-height:1.25}
+.propo-tableau .pt-act{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}
+.propo-tableau .pt-fait{font-weight:800;color:#2a7a50;font-size:14px}
+.propo-tableau .pt-x{background:none;min-height:32px;padding:4px 8px;color:var(--muted)}
+body.mt-on .propo-tableau{bottom:auto;top:12px}
+@keyframes pt-entre{from{opacity:0;transform:translateY(14px) scale(.97)}}
+@media (max-width:700px){.propo-tableau{right:12px;bottom:calc(76px + env(safe-area-inset-bottom))}}
+@media (prefers-reduced-motion:reduce){.propo-tableau{animation:none}}
