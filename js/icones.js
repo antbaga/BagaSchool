@@ -16,7 +16,7 @@ const ICO_GEN = { droite: "droite", "mots-meles": "motsmeles", "calcul-pose": "p
   // v0.141 : patrons à monter, logo des solides en attendant un logo propre.
   patrons: "solides",
   // v0.143 : fiches d'exercices maternelle, logos des dés et des mots flash en attendant des logos propres.
-  "mat-collections": "des", "mat-lettres": "mots-flash", "mat-tracer": "ecriture",
+  "mat-collections": "des", "mat-lettres": "mots-flash", "mat-tracer": "ecriture", "mat-ecrire-lettres": "ecriture", "mat-ecrire-nombres": "dictee-nombres",
   // v0.145 : points à relier et coloriage magique.
   "mat-points": "figures", "mat-coloriage": "arts-mots" };
 const GEN_LOGOS = new Set(["prenom", "etiquettes-mots", "alphabet", "imagier", "compter", "nombres-cartes", "motifs", "trier", "puzzle",

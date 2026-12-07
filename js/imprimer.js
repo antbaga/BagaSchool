@@ -18,6 +18,7 @@ import { GEN_DECOUPAGE } from "./imprimer-decoupage.js";
 import { GEN_PATRONS } from "./imprimer-patrons.js";
 import { GEN_EXOS_MAT } from "./imprimer-exos-mat.js";
 import { GEN_MAGIQUE } from "./imprimer-magique.js";
+import { GEN_ECRIRE } from "./imprimer-ecrire.js";
 
 const ELEM = ["CP", "CE1", "CE2", "CM1", "CM2"];
 
@@ -529,6 +530,7 @@ export const GENERATEURS = [
   ...GEN_MAT,
   ...GEN_EXOS_MAT,
   ...GEN_MAGIQUE,
+  ...GEN_ECRIRE,
   ...GEN_PLUS,
   ...GEN_JEUX,
   ...GEN_ANGLAIS,
