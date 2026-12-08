@@ -1,6 +1,7 @@
 // Documentation de BagaSchool : menu, sommaire, infobulles "?", captures annotées, vidéos et recherche.
 // Tout se passe dans le navigateur (GitHub Pages est statique) : la recherche lit les pages de l'aide à la première frappe.
 import { picto } from "../../js/pictos.js";
+import "../menu.js";
 
 // Ordre et rangement des guides : le menu, le fil d'Ariane, les pages suivante/précédente et la recherche en découlent.
 export const GUIDES = [
