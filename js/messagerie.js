@@ -1,4 +1,4 @@
-// Moi › Messages : une conversation entre chaque prof et l'administratrice (supabase/messagerie.sql).
+// Moi › Support (profs) / Messages (admin) : une conversation entre chaque prof et l'administratrice (supabase/messagerie.sql).
 // Côté prof : #/messages = sa conversation. Côté administratrice : #/messages = la liste des conversations,
 // #/messages/<id du compte> = une conversation, avec réponse et « traitée ».
 // Mails : la fonction Edge « messagerie » prévient l'administratrice d'un nouveau message, et la prof d'une réponse.

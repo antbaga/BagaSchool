@@ -1,4 +1,4 @@
-// BagaSchool : mail de notification de la messagerie (Moi › Messages).
+// BagaSchool : mail de notification de la messagerie (Moi › Support chez les profs, Messages chez l'admin).
 // Appelée par l'app (js/compte.js) juste après l'envoi d'un message, avec la session de l'autrice et l'id du message.
 //  - message d'une prof  -> mail à l'administratrice (secret ADMIN_EMAIL, sinon l'adresse d'envoi SMTP_USER) ;
 //  - réponse de l'administratrice -> mail à la prof (adresse de son compte).
@@ -79,9 +79,9 @@ Deno.serve(async (req) => {
     to = emailProf;
     const lien = `${APP}#/messages`;
     sujet = "BagaSchool : tu as une réponse";
-    corpsTexte = `L'équipe BagaSchool t'a répondu :\n\n${m.texte}\n\nVoir la conversation et répondre : ${lien}\n\nPour répondre, passe par l'app (Moi › Messages) plutôt que par ce mail.`;
+    corpsTexte = `L'équipe BagaSchool t'a répondu :\n\n${m.texte}\n\nVoir la conversation et répondre : ${lien}\n\nPour répondre, passe par l'app (Moi › Support) plutôt que par ce mail.`;
     corpsHtml = html("Tu as une réponse", "L'équipe BagaSchool t'a répondu dans la messagerie de l'app.", m.texte, lien, "Voir la conversation",
-      "Pour répondre, passe par l'app (Moi › Messages) plutôt que par ce mail. Tu reçois ce mail parce que tu as écrit à l'équipe BagaSchool.");
+      "Pour répondre, passe par l'app (Moi › Support) plutôt que par ce mail. Tu reçois ce mail parce que tu as écrit à l'équipe BagaSchool.");
   }
 
   try {
