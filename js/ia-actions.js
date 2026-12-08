@@ -142,6 +142,7 @@ export function creerActionsIA(d) {
     edt: {
       nom: "créneau de l'emploi du temps",
       creer(R, { champs: c }) {
+        if (txt(c.libelle).toLowerCase() === txt(disc(c.discipline)).toLowerCase()) c = { ...c, libelle: "" }; // un libellé qui répète la discipline ne sert à rien
         const jour = d.JOURS.find((x) => x.toLowerCase() === txt(c.jour).toLowerCase()) ?? refus("Jour manquant"); horaire(c);
         const s = { id: d.uid(), jour, debut: c.debut, fin: c.fin, discipline: disc(c.discipline) || refus("Discipline manquante"),
           ...(txt(c.libelle) ? { libelle: txt(c.libelle, 80) } : {}), ...(txt(c.niveau) ? { niveau: txt(c.niveau, 20) } : {}), edt: d.edtAffiche().id };
@@ -154,8 +155,11 @@ export function creerActionsIA(d) {
         if (a(c, "jour")) R.set(s, "jour", d.JOURS.find((x) => x.toLowerCase() === txt(c.jour).toLowerCase()) ?? refus("Jour inconnu"));
         if (deb !== s.debut) R.set(s, "debut", deb);
         if (fin !== s.fin) R.set(s, "fin", fin);
+        if (a(c, "libelle") && txt(c.libelle).toLowerCase() === txt(a(c, "discipline") ? disc(c.discipline) : s.discipline).toLowerCase()) c = { ...c, libelle: "" };
+        const autre = a(c, "discipline") && disc(c.discipline) !== s.discipline;
         if (a(c, "discipline")) R.set(s, "discipline", disc(c.discipline));
         if (a(c, "libelle")) R.set(s, "libelle", txt(c.libelle, 80));
+        else if (s.libelle && (autre || c.libelle === "")) R.set(s, "libelle", ""); // le libellé allait avec l'ancienne discipline
         if (a(c, "niveau")) R.set(s, "niveau", txt(c.niveau, 20));
         return { lib, avant, apres: [`${s.jour} ${s.debut}-${s.fin}`, s.discipline, s.libelle].filter(Boolean).join(" · "), hash: "#/edt", colls: ["edt"] };
       },
@@ -288,7 +292,7 @@ export function creerActionsIA(d) {
         const { p, s } = notionDe(id), o = ouNotion(p, s), av = placeNotion(p, s);
         const faits = s.seances.map((se, k) => d.objectifFait(p, o.pi, o.si, se, k));
         const bouge = a(c, "periode") && periodeDe(p, c.periode) !== o.pi;
-        (a(c, "titre") || a(c, "periode") || a(c, "semaineDebut") || a(c, "semaineFin") || Array.isArray(c.items)) || refus("Rien à changer");
+        (a(c, "titre") || a(c, "periode") || a(c, "semaineDebut") || a(c, "semaineFin") || Array.isArray(c.items)) || refus("Aucun champ donné : il faut periode, semaineDebut, semaineFin, titre ou items");
         relier(R, p, () => {
           if (a(c, "titre")) R.set(s, "titre", txt(c.titre, 200));
           if (Array.isArray(c.items)) {
@@ -335,12 +339,13 @@ export function creerActionsIA(d) {
     seance: {
       nom: "objectif de la programmation",
       modifier(R, { id, champs: c }) {
-        const { p, s, se } = objectifDe(id), avant = se.titre || "", pi = ouNotion(p, s).pi, max = Math.max(1, d.nbSemaines(p.annee, pi));
+        const { p, s, se } = objectifDe(id), avant = se.titre || "", semAvant = se.semaine, pi = ouNotion(p, s).pi, max = Math.max(1, d.nbSemaines(p.annee, pi));
         if (a(c, "titre")) R.set(se, "titre", txt(c.titre, 200));
         if (a(c, "objectif")) R.set(se, "objectif", txt(c.objectif, 500));
         if (a(c, "semaine")) R.set(se, "semaine", borne(c.semaine, max) ?? refus("Semaine incorrecte"));
-        (a(c, "titre") || a(c, "objectif") || a(c, "semaine")) || refus("Rien à changer");
-        return { lib: `${p.discipline} · ${court(s.titre, 40)}`, avant, apres: `${se.titre || txt(c.objectif)}${a(c, "semaine") ? ` (semaine ${se.semaine + 1})` : ""}`, hash: "#/programmations", pi: ouNotionSur(p, s), colls: ["programmations"] };
+        (a(c, "titre") || a(c, "objectif") || a(c, "semaine")) || refus("Aucun champ donné : il faut titre, objectif ou semaine");
+        const semAv = Number.isInteger(semAvant) ? `semaine ${semAvant + 1}` : "sans semaine", titreChange = a(c, "titre") && se.titre !== avant;
+        return { lib: `${p.discipline} · ${court(titreChange ? s.titre : se.titre || s.titre, 60)}`, avant: titreChange ? avant : a(c, "semaine") ? semAv : avant, apres: titreChange ? `${se.titre}${a(c, "semaine") ? ` (semaine ${se.semaine + 1})` : ""}` : a(c, "semaine") ? `semaine ${se.semaine + 1}` : txt(c.objectif), hash: "#/programmations", pi: ouNotionSur(p, s), colls: ["programmations"] };
       },
       creer(R, { id, champs: c }) { // id : la notion ; l'objectif s'ajoute à la fin
         const { p, s } = notionDe(id), pi = ouNotion(p, s).pi, max = Math.max(1, d.nbSemaines(p.annee, pi));
@@ -454,7 +459,9 @@ export function creerActionsIA(d) {
 
   // ----- ce que le chat appelle -----
   // Applique des changements en aperçu. Renvoie une ligne par changement : { type, action, lib, avant, apres, hash, etat, erreur }.
-  function apercevoir(cle, ops) {
+  // blanc : essai sans rien garder ni redessiner (pour savoir ce qui échouerait, avant de montrer la proposition).
+  function apercevoir(cle, ops, blanc = false) {
+    const faits = [];
     reperes = lireReperes();
     const periodes = new Set();
     const out = (Array.isArray(ops) ? ops : []).slice(0, 60).map((o, i) => {
@@ -462,7 +469,7 @@ export function creerActionsIA(d) {
       try {
         (T && typeof T[action] === "function" && ["creer", "modifier", "supprimer", "vider"].includes(action)) || refus("Ce changement n'est pas possible ici");
         const r = T[action](R, { id: txt(o.id, 200), champs: o.champs && typeof o.champs === "object" ? o.champs : {} });
-        lignes.set(`${cle}:${i}`, { R, colls: r.colls, etat: "attente", hash: r.hash });
+        if (blanc) faits.push(R); else lignes.set(`${cle}:${i}`, { R, colls: r.colls, etat: "attente", hash: r.hash });
         if (Number.isInteger(r.pi)) periodes.add(r.pi);
         return { type: o.type, action, lib: r.lib, avant: court(r.avant), apres: court(r.apres), hash: r.hash, etat: "attente" };
       } catch (e) {
@@ -471,6 +478,7 @@ export function creerActionsIA(d) {
       }
     });
     reperes = null;
+    if (blanc) { faits.reverse().forEach((R) => R.annuler()); return out; }
     if (periodes.size) d.montrer?.({ periodes: [...periodes] });
     rafraichir();
     return out;
