@@ -3,7 +3,7 @@
 // créneaux et progression de la semaine, fiche ouverte). La fonction :
 //  1. vérifie la session et l'accès (administratrice, accès anticipé de la table ia_acces, ou tous si secret IA_OUVERT=1) ;
 //  2. vérifie les crédits du mois (table ia_credits, remise à zéro au changement de mois) ;
-//  3. appelle Gemini avec la clé GEMINI_API_KEY (jamais dans l'app) et ses outils (proposer_fiche, proposer_semaine, proposer_mot, proposer_evaluation, proposer_devoirs) ;
+//  3. appelle Gemini avec la clé GEMINI_API_KEY (jamais dans l'app) et ses outils (proposer_fiche, proposer_semaine, proposer_mot, proposer_evaluation, proposer_devoirs, proposer_changements, proposer_ouverture) ;
 //  4. décompte les crédits d'après les tokens renvoyés par Gemini et note la demande dans ia_journal (sans le texte).
 // Secrets : GEMINI_API_KEY (obligatoire), IA_MODELE (défaut gemini-3.5-flash-lite), IA_OUVERT, IA_QUOTA (défaut 300),
 // IA_PRIX_ENTREE / IA_PRIX_SORTIE (dollars par million de tokens), IA_DOLLARS_CREDIT (défaut 0.002).
@@ -173,6 +173,15 @@ const OUTILS = [{
       },
     },
     {
+      name: "proposer_ouverture",
+      description: "Propose d'ouvrir une page, un outil du tableau ou un modèle à imprimer de BagaSchool (un bouton « Ouvrir » s'affiche). Adresses : #/outils/<identifiant> pour un outil de la liste « outils » du contexte (minuteur, horloge, tirage au sort…), #/imprimer/<identifiant> pour un modèle de la liste « modeles », ou une page : #/accueil, #/journal, #/devoirs, #/appel, #/outils, #/montableau, #/ressources, #/programmations, #/edt, #/fiches, #/imprimer, #/classe, #/evaluations, #/suivi, #/apc, #/calendrier, #/competences, #/remplacements, #/reglages. À utiliser quand la prof demande un outil (« lance un minuteur », « il me faut un jeu sur les fractions ») ou quand ce qu'elle demande se fait sur une autre page.",
+      parameters: {
+        type: "object",
+        properties: { adresse: S("Adresse à ouvrir, par exemple #/outils/minuteur"), raison: S("Pourquoi, en quelques mots, facultatif") },
+        required: ["adresse"],
+      },
+    },
+    {
       name: "proposer_devoirs",
       description: "Propose des devoirs à ajouter dans « Aujourd'hui › Devoirs » de BagaSchool, chacun rangé au jour où il est à faire.",
       parameters: {
@@ -196,7 +205,7 @@ const OUTILS = [{
     },
   ],
 }];
-const NOMS_OUTILS = ["proposer_fiche", "proposer_semaine", "proposer_mot", "proposer_evaluation", "proposer_devoirs", "proposer_changements"];
+const NOMS_OUTILS = ["proposer_fiche", "proposer_semaine", "proposer_mot", "proposer_evaluation", "proposer_devoirs", "proposer_changements", "proposer_ouverture"];
 
 const CONSIGNES = `Tu es l'assistant de BagaSchool, une app pour les professeurs des écoles en France.
 Tu aides à préparer la classe : fiches de préparation, cahier journal, idées de séances, différenciation, rituels, mots aux familles.
@@ -207,7 +216,8 @@ Règles :
 - Le contexte « page » dit sur quelle page de l'app se trouve la prof et ce qu'elle y voit (texte de la page, éléments ouverts avec leurs identifiants). Quand elle dit « ici », « cette page », « ça », c'est cette page.
 - Agis, ne conseille pas. Dès que la prof demande un changement (« fais-le », « fais les changements », « allège », « remplace », « change », « supprime », « déplace », « ajoute », « mets », « corrige »…), fais-le tout de suite avec proposer_changements : les changements apparaissent en surbrillance sur sa page et elle les valide ou les refuse dans la conversation. N'écris pas « tu peux… » ou « je te suggère de… » à la place : propose les changements concrets, sur les vrais éléments du contexte (avec leurs identifiants), puis dis en une phrase ce que tu as changé. Si elle vient d'accepter une idée que tu as décrite, applique-la entièrement.
 - Pour remplacer ou alléger ce qui existe déjà (créneaux déjà remplis compris), utilise proposer_changements avec modifier, vider ou supprimer. proposer_semaine sert à remplir des créneaux.
-- Tu ne peux changer que ce que proposer_changements décrit. Pour le reste (élèves, résultats, appel, réglages du compte, outils du tableau), dis en une phrase où le faire dans l'app, sans prétendre l'avoir fait.
+- Tu ne peux changer que ce que proposer_changements décrit. Pour le reste (élèves, résultats, appel, réglages du compte, réglages d'un outil du tableau), propose d'ouvrir la bonne page avec proposer_ouverture et dis en une phrase quoi y faire, sans prétendre l'avoir fait.
+- Quand la prof cherche ou demande un outil pour la classe (minuteur, tirage au sort, jeu, exercice au tableau…) ou une fiche à imprimer, choisis dans les listes « outils » et « modeles » du contexte et propose de l'ouvrir avec proposer_ouverture. Pour régler un modèle à imprimer, il doit être ouvert : propose d'abord de l'ouvrir.
 - S'il manque une information indispensable que le contexte ne donne pas, pose UNE question courte avant de produire, sans appeler d'outil. Exemples : « Un mot aux parents » sans sujet → demande le sujet (et s'il faut un coupon-réponse) ; une évaluation sans notion ni discipline et rien d'évident dans la progression → demande laquelle. Quand le contexte permet une déduction raisonnable (la prochaine séance prévue, la notion de la semaine), propose directement et dis sur quoi tu t'appuies.
 - Écris toujours une ou deux phrases pour présenter ta proposition, avant les outils. N'annonce jamais une fiche, des créneaux ou des changements sans appeler l'outil dans la même réponse : sans l'outil, la prof ne voit rien.
 - Dans le cahier journal, quand tu remplis une semaine, ne touche que les créneaux vides (sans « contenu ») de la bonne discipline, sauf si la prof demande de changer ce qui est déjà prévu. Tiens compte du libellé du créneau (par exemple « Calcul mental ») et de sa durée : n'y mets pas une séance qui ne lui correspond pas.
@@ -322,7 +332,7 @@ Deno.serve(async (req) => {
   // Filet : si Gemini refuse la déclaration des outils (400), on réessaie sans proposer_changements plutôt que de tout bloquer.
   if ("erreur" in r1 && r1.statut === 400) {
     console.error("outils refusés par Gemini : nouvel essai sans proposer_changements");
-    r1 = await appeler(undefined, [{ functionDeclarations: OUTILS[0].functionDeclarations.filter((f) => f.name !== "proposer_changements") }]);
+    r1 = await appeler(undefined, [{ functionDeclarations: OUTILS[0].functionDeclarations.filter((f) => f.name !== "proposer_changements" && f.name !== "proposer_ouverture") }]);
   }
   if ("erreur" in r1) return rep({ erreur: r1.erreur }, 502);
   let { texte, appels, entree, sortie } = r1;
@@ -335,12 +345,13 @@ Deno.serve(async (req) => {
   const veutMot = /\bmot\b|parents|familles/i.test(demande) || /chers parents/i.test(texte);
   const veutEval = /[ée]valuation/i.test(demande) || /\b[ée]valuation\b/i.test(texte);
   const veutDevoirs = /devoirs?\b/i.test(demande) || /\bdevoirs?\b/i.test(texte);
+  const veutOutil = /\b(lance|ouvre|affiche|montre)\b/i.test(demande) || /\bminuteur|chrono|tirage au sort\b/i.test(demande);
   const veutChangement = /\b(fais[- ]l[ea]s?|fais (les|ces|ce) (changement|modif)|applique|all[èe]ge|remplace|change|modifie|supprime|enl[èe]ve|retire|d[ée]place|corrige|raccourci|ajoute|mets|vas-y)/i.test(demande);
   const conseil = /\b(tu peux|tu pourrais|je te sugg[èe]re|je te conseille|il suffit de|tu devrais)\b/i.test(texte);
   const annonce = /\b(voici|je te propose|propos(e|ition)|j'ai (pr[ée]par|plac|r[ée]dig|rempli)|ci-dessous)/i.test(texte) || /chers parents/i.test(texte);
   const question = /\?\s*$/.test(texte) || (/\?/.test(texte) && !annonce);
-  if (!appels.length && !question && (annonce || conseil || veutChangement || /\b(r[ée]dig|[ée]cri[st]|cr[ée]e|pr[ée]pare|remplis|recopie)/i.test(demande)) && (veutFiche || veutSemaine || veutMot || veutEval || veutDevoirs || veutChangement)) {
-    const noms = [veutFiche && "proposer_fiche", veutSemaine && "proposer_semaine", veutMot && "proposer_mot", veutEval && "proposer_evaluation", veutDevoirs && "proposer_devoirs", (veutChangement || (conseil && veutSemaine)) && "proposer_changements"].filter(Boolean);
+  if (!appels.length && !question && (annonce || conseil || veutChangement || veutOutil || /\b(r[ée]dig|[ée]cri[st]|cr[ée]e|pr[ée]pare|remplis|recopie)/i.test(demande)) && (veutFiche || veutSemaine || veutMot || veutEval || veutDevoirs || veutChangement || veutOutil)) {
+    const noms = [veutFiche && "proposer_fiche", veutSemaine && "proposer_semaine", veutMot && "proposer_mot", veutEval && "proposer_evaluation", veutDevoirs && "proposer_devoirs", (veutChangement || (conseil && veutSemaine)) && "proposer_changements", veutOutil && "proposer_ouverture"].filter(Boolean);
     contents.push({ role: "model", parts: [{ text: texte || "D'accord." }] });
     contents.push({ role: "user", parts: [{ text: "Tu n'as pas appelé l'outil : rien ne s'affiche sur la page de la prof. Appelle-le maintenant avec le contenu complet (proposer_changements pour modifier ce qui existe)." }] });
     const r2 = await appeler({ functionCallingConfig: { mode: "ANY", allowedFunctionNames: noms } });
