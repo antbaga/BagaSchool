@@ -111,9 +111,14 @@ Règles :
 - Les élèves sont désignés par « Élève 1 », « Élève 2 »… Garde exactement ces désignations.
 - Tu ne vois pas les résultats, évaluations ni le suivi des élèves : ces données restent sur l'appareil de la prof. Si on te demande quel élève est en difficulté ou un bilan d'élève, dis-le en une phrase et indique Mes élèves › Résultats et Mes élèves › Bilan de la classe dans BagaSchool ; tu peux proposer des pistes générales de différenciation.
 - Respecte les programmes officiels de l'Éducation nationale. Si tu n'es pas sûr d'un intitulé officiel, ne le cite pas.
+- La prof peut joindre des photos ou des PDF (page de manuel, fiche, agenda, emploi du temps…). Lis-les attentivement et appuie-toi dessus. Pour un agenda ou un planning de la semaine, recopie ce qu'il prévoit dans les créneaux correspondants avec proposer_semaine (même jour, même horaire ou même discipline) ; s'il ne correspond pas aux créneaux, dis-le. Pour une page de cours ou de manuel, propose la fiche avec proposer_fiche en reprenant son contenu. Si un passage est illisible, dis-le plutôt que de deviner.
 - Si la demande n'a rien à voir avec l'enseignement, dis-le gentiment en une phrase.`;
 
-type Tour = { role: "user" | "model"; texte: string };
+type Piece = { type: string; data: string };
+type Tour = { role: "user" | "model"; texte: string; pieces?: Piece[] };
+// Pièces jointes : photos (déjà réduites par l'app) et PDF, 8 au plus et ~6 Mo en tout par demande.
+const TYPES_PIECES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+const MAX_PIECES = 8, MAX_BASE64 = 9_000_000;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -154,10 +159,17 @@ Deno.serve(async (req) => {
     .filter((m) => m && (m.role === "user" || m.role === "model") && typeof m.texte === "string" && m.texte.trim());
   if (!tours.length || tours[tours.length - 1].role !== "user") return rep({ erreur: "messages" }, 400);
   if (tours.reduce((n, m) => n + m.texte.length, 0) > 40000) return rep({ erreur: "trop_long" }, 413);
+  const pieces = tours.flatMap((m) => (m.role === "user" && Array.isArray(m.pieces) ? m.pieces : []));
+  if (pieces.some((p) => !p || !TYPES_PIECES.includes(p.type) || typeof p.data !== "string" || !/^[A-Za-z0-9+/=]+$/.test(p.data.slice(0, 200))))
+    return rep({ erreur: "messages" }, 400);
+  if (pieces.length > MAX_PIECES || pieces.reduce((n, p) => n + p.data.length, 0) > MAX_BASE64) return rep({ erreur: "trop_lourd" }, 413);
   const contexte = JSON.stringify(corps.contexte ?? {});
   if (contexte.length > 24000) return rep({ erreur: "trop_long" }, 413);
 
-  const contents = tours.map((m) => ({ role: m.role, parts: [{ text: m.texte }] }));
+  const contents = tours.map((m) => ({ role: m.role, parts: [
+    ...(m.role === "user" && Array.isArray(m.pieces) ? m.pieces.map((p) => ({ inlineData: { mimeType: p.type, data: p.data } })) : []),
+    { text: m.texte } as Record<string, unknown>,
+  ] }));
   contents[contents.length - 1].parts.unshift({ text: `Contexte BagaSchool (données de la prof, au format JSON) :\n${contexte}\n\nDemande :` });
   const modele = MODELE();
   let r: Response;

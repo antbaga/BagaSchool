@@ -27,6 +27,7 @@ const ERREURS = {
   ia_erreur: "L'IA n'a pas pu répondre. Réessaie.",
   ia_vide: "L'IA n'a rien proposé. Reformule ta demande.",
   trop_long: "La conversation est trop longue : commence-en une nouvelle.",
+  trop_lourd: "Les pièces jointes sont trop lourdes. Enlèves-en une ou commence une nouvelle conversation.",
   reseau: "Pas de connexion internet.",
 };
 
@@ -55,7 +56,8 @@ const convs = () => lireJSON(CLE_CONVS, []);
 function garder(conv) {
   if (conv.fantome || !conv.messages.length) return;
   const l = convs().filter((c) => c.id !== conv.id);
-  l.unshift({ ...conv, maj: Date.now() });
+  const messages = conv.messages.map((m) => (m.pieces ? { ...m, pieces: m.pieces.map(({ data, ...p }) => p) } : m));
+  l.unshift({ ...conv, messages, maj: Date.now() });
   ecrireJSON(CLE_CONVS, l.slice(0, MAX_CONVS));
 }
 const supprimerConv = (id) => ecrireJSON(CLE_CONVS, convs().filter((c) => c.id !== id));
@@ -91,7 +93,34 @@ export function markdown(texte) {
 // Résumé texte d'une réponse, pour l'historique envoyé au modèle (les cartes ne sont pas renvoyées en entier).
 const resumeCarte = (c) => (c.type === "fiche" ? `[Proposition : fiche « ${c.args.titre || "sans titre"} »${c.etat === "ajoute" ? ", ajoutée" : c.etat === "ignore" ? ", ignorée" : ""}]`
   : `[Proposition : ${c.args.seances?.length ?? 0} créneau(x) du cahier journal${c.etat === "ajoute" ? ", ajoutés" : c.etat === "ignore" ? ", ignorés" : ""}]`);
-const texteTour = (m) => (m.role === "user" ? m.texte : [m.texte, ...(m.cartes ?? []).map(resumeCarte)].filter(Boolean).join("\n"));
+const texteTour = (m) => (m.role === "user"
+  ? [m.texte, ...(m.pieces ?? []).filter((p) => !p.data).map((p) => `[Pièce jointe « ${p.nom} », plus disponible]`)].filter(Boolean).join("\n")
+  : [m.texte, ...(m.cartes ?? []).map(resumeCarte)].filter(Boolean).join("\n"));
+
+// ---------- pièces jointes : photos (réduites à 1600 px, JPEG) et PDF (5 Mo au plus) ----------
+const MAX_PIECES = 4, MAX_PDF = 5 * 1024 * 1024, MAX_ENVOI = 8_500_000; // caractères base64 envoyés au total
+const TYPES_IMG = /^image\/(jpeg|png|webp|gif|heic|heif)$/i;
+const enBase64 = (file) => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = () => ko(r.error); r.readAsDataURL(file); });
+async function reduireImage(file, cote, qualite) {
+  const img = await createImageBitmap(file);
+  const k = Math.min(1, cote / Math.max(img.width, img.height));
+  const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+  img.close?.();
+  return c.toDataURL("image/jpeg", qualite);
+}
+export async function preparerPiece(file) {
+  if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
+    if (file.size > MAX_PDF) throw new Error("Ce PDF dépasse 5 Mo. Envoie seulement les pages utiles, ou prends-les en photo.");
+    return { nom: file.name, type: "application/pdf", data: await enBase64(file) };
+  }
+  if (!TYPES_IMG.test(file.type) && !/\.(jpe?g|png|webp|heic|heif)$/i.test(file.name)) throw new Error("Joins une photo ou un PDF.");
+  try {
+    const grande = await reduireImage(file, 1600, 0.85), vignette = await reduireImage(file, 160, 0.7);
+    return { nom: file.name || "Photo", type: "image/jpeg", data: grande.split(",")[1], vignette };
+  } catch { throw new Error("Cette image ne s'ouvre pas ici. Essaie en JPEG ou en PNG."); }
+}
+const piecesHTML = (L, retirer) => L.map((p, i) => `<span class="ia-pj-i">${p.vignette ? `<img src="${p.vignette}" alt="">` : `<span class="ia-pj-doc">${picto(p.type === "application/pdf" ? "file-text" : "image")}</span>`}<span class="ia-pj-n">${esc(p.nom)}</span>${retirer ? `<button type="button" class="ghost" data-retirer="${i}" title="Retirer" aria-label="Retirer ${esc(p.nom)}">${picto("x")}</button>` : ""}</span>`).join("");
 
 // Date courte : « 11:20 », « lun. », « 28 nov. »
 function quand(t) {
@@ -107,7 +136,7 @@ const groupeDate = (t) => { const d = new Date(t), now = new Date(); return d.to
 export function monterAssistant(ctx, opts) {
   const { el } = opts;
   let conv = nouvelleConv();
-  let enCours = false, pop = null, erreur = "";
+  let enCours = false, pop = null, erreur = "", pieces = [], erreurPJ = "";
   let solde = lireJSON(CLE_SOLDE, null);
   const annulations = new Map(); // carte -> fonction d'annulation (en mémoire seulement)
 
@@ -152,7 +181,7 @@ export function monterAssistant(ctx, opts) {
   }
 
   function messageHTML(m, mi) {
-    if (m.role === "user") return `<div class="ia-moi">${esc(m.texte)}</div>`;
+    if (m.role === "user") return `${m.pieces?.length ? `<div class="ia-pj ia-pj-moi">${piecesHTML(m.pieces, false)}</div>` : ""}<div class="ia-moi">${esc(m.texte)}</div>`;
     const base = m.base?.length ? `<div class="ia-src">${picto("eye")} Basé sur ${m.base.map((b) => `<span>${esc(b)}</span>`).join("")}${m.cout ? `· ${m.cout} crédit${m.cout > 1 ? "s" : ""}` : ""}</div>` : "";
     const paras = markdown(m.texte || "");
     return `<div class="ia-lui"><span class="ia-av">${picto("sparkles")}</span><div class="ia-corps">${base}${paras}${(m.cartes ?? []).map((c, ci) => carteHTML(c, mi, ci)).join("")}</div></div>`;
@@ -179,16 +208,26 @@ export function monterAssistant(ctx, opts) {
       ${creditsHTML()}<button class="ia-gear ${pop === "gear" ? "on" : ""}" data-act="gear" title="Réglages de la conversation" aria-label="Réglages de la conversation">${picto("settings")}</button>
       ${opts.fermer ? `<button class="ghost fa-x" data-act="fermer" title="Fermer" aria-label="Fermer">${picto("x")}</button>` : ""}</div>`;
     el.innerHTML = `${tete}<div class="ia-fil">${filHTML()}</div>
-      <form class="ia-in"><div class="ia-champ"><textarea rows="1" placeholder="Demande à l'assistant…" aria-label="Demande à l'assistant" ${enCours ? "disabled" : ""}></textarea><button class="primary ronde" type="submit" title="Envoyer" aria-label="Envoyer" ${enCours ? "disabled" : ""}>${picto("send")}</button></div>
+      <form class="ia-in">${pieces.length || erreurPJ ? `<div class="ia-pj">${piecesHTML(pieces, true)}${erreurPJ ? `<span class="ia-pj-err">${esc(erreurPJ)}</span>` : ""}</div>${pieces.length ? `<p class="ia-pj-note">${picto("info")} Une photo ou un PDF part tel quel : les prénoms qui y figurent ne sont pas remplacés.</p>` : ""}` : ""}
+      <div class="ia-champ"><label class="ia-trombone ${enCours || pieces.length >= MAX_PIECES ? "off" : ""}" title="Joindre une photo ou un PDF" aria-label="Joindre une photo ou un PDF">${picto("paperclip")}<input type="file" accept="image/*,application/pdf" multiple hidden ${enCours || pieces.length >= MAX_PIECES ? "disabled" : ""}></label><textarea rows="1" placeholder="Demande à l'assistant…" aria-label="Demande à l'assistant" ${enCours ? "disabled" : ""}></textarea><button class="primary ronde" type="submit" title="Envoyer" aria-label="Envoyer" ${enCours ? "disabled" : ""}>${picto("send")}</button></div>
       ${opts.panneau ? "" : `<div class="ia-sous">${picto("lock")} Les prénoms des élèves ne quittent jamais l'appareil. Rien n'est écrit sans ton clic.</div>`}</form>
       ${pop ? popHTML() : ""}`;
     // Après une réponse, on montre la demande en haut et le début de la réponse dessous (pas la fin de la dernière carte).
-    const fil = el.querySelector(".ia-fil"), moi = [...fil.querySelectorAll(".ia-moi")].pop();
+    const fil = el.querySelector(".ia-fil"), dernier = [...fil.querySelectorAll(".ia-moi")].pop();
+    const moi = dernier?.previousElementSibling?.classList.contains("ia-pj-moi") ? dernier.previousElementSibling : dernier;
     fil.scrollTop = moi && !enCours ? moi.offsetTop - fil.offsetTop - 8 : fil.scrollHeight;
     const ta = el.querySelector("textarea");
     ta.oninput = () => { ta.style.height = "auto"; ta.style.height = Math.min(160, ta.scrollHeight) + "px"; };
     ta.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); envoyer(ta.value); } };
     el.querySelector("form").onsubmit = (e) => { e.preventDefault(); envoyer(ta.value); };
+    el.querySelector(".ia-trombone input").onchange = async (e) => {
+      const brouillon = ta.value; erreurPJ = "";
+      for (const f of [...e.target.files]) {
+        if (pieces.length >= MAX_PIECES) { erreurPJ = `${MAX_PIECES} pièces jointes au plus par message.`; break; }
+        try { pieces.push(await preparerPiece(f)); } catch (err) { erreurPJ = err.message; }
+      }
+      dessiner(); const t2 = el.querySelector("textarea"); t2.value = brouillon; t2.focus();
+    };
     if (!enCours && matchMedia("(pointer:fine)").matches) ta.focus();
   }
 
@@ -209,15 +248,26 @@ export function monterAssistant(ctx, opts) {
 
   async function envoyer(texte) {
     texte = String(texte ?? "").trim();
-    if (!texte || enCours) return;
+    if ((!texte && !pieces.length) || enCours) return;
     if (!(await ctx.accord())) return;
-    erreur = ""; pop = null;
-    conv.messages.push({ role: "user", texte });
+    erreur = ""; erreurPJ = ""; pop = null;
+    const jointes = pieces; pieces = [];
+    if (!texte) texte = jointes.length > 1 ? "Voici des documents." : "Voici un document.";
+    conv.messages.push(jointes.length ? { role: "user", texte, pieces: jointes } : { role: "user", texte });
     if (!conv.titre) conv.titre = texte.length > 48 ? texte.slice(0, 46).trim() + "…" : texte;
     enCours = true; dessiner();
     const { masquer, demasquer } = masqueur(ctx.prenoms());
     const cx = ctx.contexte(opts.fiche);
-    const messages = conv.messages.map((m) => ({ role: m.role, texte: masquer(texteTour(m)) })).filter((m) => m.texte);
+    // Les pièces jointes encore en mémoire sont renvoyées à chaque tour (l'IA ne garde rien) ; les plus anciennes sautent si c'est trop lourd.
+    let poids = 0;
+    const avecData = new Set([...conv.messages].reverse().flatMap((m) => (m.pieces ?? []).filter((p) => p.data))
+      .filter((p) => (poids += p.data.length) <= MAX_ENVOI));
+    const messages = conv.messages.map((m) => {
+      const t = { role: m.role, texte: masquer(texteTour(m)) };
+      const pj = (m.pieces ?? []).filter((p) => avecData.has(p));
+      if (pj.length) t.pieces = pj.map((p) => ({ type: p.type, data: p.data }));
+      return t;
+    }).filter((m) => m.texte);
     let r;
     try { r = await ctx.invoquer({ messages, contexte: JSON.parse(masquer(JSON.stringify(cx.donnees))) }); }
     catch (e) { r = { erreur: e?.code || "reseau" }; }
@@ -225,7 +275,8 @@ export function monterAssistant(ctx, opts) {
     if (r.credits) { solde = r.credits; ecrireJSON(CLE_SOLDE, solde); }
     if (r.erreur) {
       erreur = ERREURS[r.erreur] ?? ERREURS.ia_erreur;
-      conv.messages.pop(); // la demande reste dans le champ pour réessayer
+      conv.messages.pop(); // la demande et ses pièces jointes restent dans le champ pour réessayer
+      pieces = jointes;
       if (!conv.messages.length) conv.titre = "";
       dessiner(); el.querySelector("textarea").value = texte; return;
     }
@@ -256,6 +307,7 @@ export function monterAssistant(ctx, opts) {
     const t = e.target.closest("button");
     if (!t) { if (pop && !e.target.closest(".ia-pop2")) { pop = null; dessiner(); } return; }
     if (t.dataset.rapide) return envoyer(t.dataset.rapide);
+    if (t.dataset.retirer) { const brouillon = el.querySelector("textarea").value; pieces.splice(+t.dataset.retirer, 1); erreurPJ = ""; dessiner(); el.querySelector("textarea").value = brouillon; return; }
     if (t.dataset.conv) { const c = convs().find((x) => x.id === t.dataset.conv); if (c) { conv = c; pop = null; erreur = ""; annulations.clear(); dessiner(); } return; }
     if (t.dataset.k) return agirCarte(t.dataset.k, t.dataset.act);
     const act = t.dataset.act;
@@ -283,8 +335,8 @@ export function demanderAccord(openModal, closeModal) {
     const bloc = (ic, cl, titre, texte) => `<div class="bloc"><span class="ic ${cl}">${picto(ic)}</span><div><b>${titre}</b><p>${texte}</p></div></div>`;
     openModal(`<div class="ia-accord"><h2>${picto("sparkles")} Avant d'utiliser l'assistant IA</h2>
       <p class="hint" style="margin:-4px 0 6px">Partout ailleurs, tes données restent sur cet appareil. Ici, ta demande part sur internet pour obtenir une réponse.</p>
-      ${bloc("send", "", "Ce qui est envoyé", "Ta demande et ce qui lui sert : ta classe, ta progression, ta semaine, la fiche ouverte.")}
-      ${bloc("lock", "vert", "Ce qui n'est jamais envoyé", "Les prénoms des élèves : ils sont remplacés avant l'envoi et reviennent dans la réponse sur ton appareil.")}
+      ${bloc("send", "", "Ce qui est envoyé", "Ta demande et ce qui lui sert : ta classe, ta progression, ta semaine, la fiche ouverte, et les photos ou PDF que tu joins.")}
+      ${bloc("lock", "vert", "Ce qui n'est jamais envoyé", "Les prénoms des élèves : ils sont remplacés avant l'envoi et reviennent dans la réponse sur ton appareil. Sur une photo ou un PDF que tu joins, ils ne peuvent pas être remplacés.")}
       ${bloc("globe", "", "Qui le reçoit", "Gemini, l'IA de Google, en offre payante : Google ne s'en sert pas pour améliorer ses produits.")}
       ${bloc("square-check", "", "Tu gardes la main", "L'assistant propose. Rien n'est ajouté à tes fiches ou à ton cahier journal sans ton clic.")}
       <label class="coche"><input type="checkbox" id="iaOk"> J'ai compris ce qui est envoyé</label>
