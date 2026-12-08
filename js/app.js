@@ -72,7 +72,7 @@ import { monterAssistant, demanderAccord } from "./assistant-ia.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.171";
+export const VERSION = "0.172";
 
 // ---------- état ----------
 let state = {};
@@ -7598,7 +7598,7 @@ const SECTIONS = [
   { id: "documents", ico: ico("documents"), nom: "Mes documents", court: "Documents", accueil: "ressources", pages: [["ressources", "Mes documents"], ["editer", "Éditer"], ["numeriser", "Numériser"]] },
   { id: "preparer", ico: ico("sec-preparer"), nom: "Préparer", accueil: "preparer", pages: [["programmations", "Programmation"], ["edt", "Emploi du temps"], ["fiches", "Fiches de prép"], ["imprimer", "À imprimer"]] },
   { id: "eleves", ico: ico("sec-eleves"), nom: "Mes élèves", accueil: "classe", pages: [["classe", "Élèves"], ["evaluations", "Évaluations"], ["suivi", "Résultats"], ["comportement", "Comportement"], ["apc", "APC"]] },
-  { id: "moi", ico: ico("sec-moi"), nom: "Moi", accueil: "moi", pages: [["remplacements", "Mes remplacements"], ["calendrier", "Calendrier"], ["competences", "Compétences"], ["reglages", "Réglages et compte"], ["lier", "Lier un appareil"], ["messages", "Messages"], ["inviter", "Inviter des collègues"], ["aide", "Installer et projeter"]], aussi: ["connexion", "admin", "credits"] },
+  { id: "moi", ico: ico("sec-moi"), nom: "Moi", accueil: "moi", pages: [["remplacements", "Mes remplacements"], ["calendrier", "Calendrier"], ["competences", "Compétences"], ["reglages", "Réglages et compte"], ["lier", "Lier un appareil"], ["messages", "Messages"], ["inviter", "Inviter des collègues"], ["aide", "Installer et projeter"]], aussi: ["connexion", "credits"] },
 ];
 const sectionDe = (page) => SECTIONS.find((s) => s.accueil === page || s.pages.some(([p]) => p === page) || s.aussi?.includes(page));
 // Pages dont l'identifiant est une date ou un filtre : on garde les onglets de section.
@@ -7664,7 +7664,9 @@ function majNavigation(page, id) {
   // Sous les sections : l'aide (guides et vidéos du site), dans un nouvel onglet. Sur téléphone : carte « Aide » dans Moi.
   $("#sidebar").innerHTML = SECTIONS.map((s) => lien(s) + (s === sec ? `<div class="nav-sub">${pagesDe(s).map(([p, nom]) => `<a href="#/${p}" class="${p === page ? "on" : ""}">${esc(p === "messages" ? nomMessages() : nom)}${p === "messages" ? pastille(nonLusMessages) : ""}</a>`).join("")}</div>` : "")).join("")
     + (iaVisible() ? `<div class="ia-sep"></div><a href="#/assistant" class="${page === "assistant" ? "on" : ""}"><span class="ia-secico">${picto("sparkles")}</span>Assistant IA</a>` : "")
-    + `<a href="site/aide/" target="_blank" rel="noopener" title="Guides et vidéos, dans un nouvel onglet"><span>${ico("fiche-lecture")}</span>Aide</a>`;
+    + `<a href="site/aide/" target="_blank" rel="noopener" title="Guides et vidéos, dans un nouvel onglet"><span>${ico("fiche-lecture")}</span>Aide</a>`
+    // Comptes administrateurs seulement (le serveur revérifie dans chaque fonction admin).
+    + (compte.configure() && adminConnu ? `<a href="#/admin" class="${page === "admin" ? "on" : ""}"><span>${ico("reglages")}</span>Administration</a>` : "");
   // Téléphone : la barre du bas a déjà 6 entrées, l'assistant a son bouton dans la barre du haut.
   let bIA = $("#iaTel");
   if (iaVisible() && !bIA) { bIA = document.createElement("a"); bIA.id = "iaTel"; bIA.href = "#/assistant"; bIA.className = "btn ia-btn-ia ia-tel-btn no-print"; bIA.innerHTML = `${picto("sparkles")} IA`; $(".topbar").append(bIA); }
@@ -7832,6 +7834,7 @@ function viewMoi() {
       <button type="button" class="big-card" id="moiVisite" style="--tile:#e3f4ff"><span class="ic">${ico("bienvenue")}</span><span><b>Revoir la visite</b><span class="d">Un petit tour de l'app en 1 minute</span></span></button>
       ${compte.configure() ? bigCard("#/messages", ico("avis"), nomMessages(), adminConnu ? "Les conversations avec les profs" : "Écris-nous : un bug, une idée, une question", "#ffe3c7").replace("</a>", nonLusMessages ? `<span class="n nouveau">${nonLusMessages}</span></a>` : "</a>") : ""}
       ${compte.configure() ? bigCard("#/inviter", ico("groupes"), "Inviter des collègues", "Un lien d'invitation pour chaque collègue", "#e6f7e3") : ""}
+      ${compte.configure() && adminConnu ? bigCard("#/admin", ico("reglages"), "Administration", "Comptes, invitations, avis, assistant IA", "#ece9ff") : ""}
     </div>
     <p class="moi-pied"><a href="#/credits">${picto("info")} Crédits et sources</a></p>`;
   $("#moiVisite")?.addEventListener("click", visiteApp);
