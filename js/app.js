@@ -2687,14 +2687,9 @@ function viewFiche(id) {
   const ouverts = new Set(); // champs facultatifs dépliés à la demande : "k:champ"
   // assistant de fiche (v0.157) : panneau ouvert ou non (mémorisé), propositions ignorées, puces de matériel décochées
   let faOuvert = !modele && localStorage.getItem("bagaschool-fa") === "1", faAvant = null, tFA = 0;
-  // v0.167 : panneau « Demander à l'IA » (hors de #app : il reste ouvert quand la fiche se redessine)
-  let iaPan = null, finIA = null;
-  const fermerIA = () => { finIA?.(); finIA = null; iaPan?.remove(); iaPan = null; };
-  const ouvrirIA = () => {
-    iaPan = document.createElement("aside"); iaPan.className = "ia-fpan ia-conv no-print"; document.body.append(iaPan);
-    finIA = monterAssistant(ctxAssistant({ apresFiche: () => draw() }), { el: iaPan, panneau: true, fiche: f.id, fermer: () => { fermerIA(); draw(); } });
-  };
-  toolCleanup = fermerIA;
+  // « Demander à l'IA » : le panneau de la bulle (v0.175), qui reste ouvert d'une page à l'autre et voit cette fiche.
+  rafraichirPageIA = () => draw();
+  toolCleanup = () => { rafraichirPageIA = null; };
   const faNon = new Set(), faOff = new Set();
   const panneauFA = () => {
     const L = propositionsFiche(f).filter((p) => !faNon.has(p.id)), A = L.filter((p) => p.faire);
@@ -2771,7 +2766,7 @@ function viewFiche(id) {
     const ancien = ["criteresReussite", "criteresRealisation", "differenciation"].filter((c) => f[c]?.trim());
     app.innerHTML = `
       <div class="toolbar no-print"><a href="#/fiches" class="ghost btn">← ${modele ? "Modèles" : "Fiches"}</a><span class="grow hint">${modele ? "" + picto("star") + " Modèle · " : ""}Enregistrement automatique</span>
-        ${modele ? `<button class="primary" id="use">Utiliser ce modèle</button>` : `${iaVisible() ? `<span class="colle"><button class="${iaPan ? "primary" : "ia-btn-ia"}" id="iaOuvrir" aria-pressed="${!!iaPan}">${picto("sparkles")} Demander à l'IA</button>` : ""}<button class="${faOuvert ? "primary" : "ghost fa-attire"}" id="faOuvrir" aria-pressed="${faOuvert}">${picto("sparkles")} Assistant</button>${iaVisible() ? "</span>" : ""}`}<span class="colle">${modele ? "" : `<button class="ghost" id="dup">Dupliquer</button><button class="ghost" id="mod" title="Enregistrer comme modèle">${picto("star")} <span class="pc-seul">Enregistrer comme modèle</span><span class="tel-seul">Modèle</span></button>`}<button class="ghost" id="imp">${picto("printer")} Imprimer<span class="pc-seul"> ou PDF</span></button></span><button class="danger" id="del" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}<span class="pc-seul"> Supprimer</span></button></div>
+        ${modele ? `<button class="primary" id="use">Utiliser ce modèle</button>` : `${iaVisible() ? `<span class="colle"><button class="${panneauIA ? "primary" : "ia-btn-ia"}" id="iaOuvrir" aria-pressed="${!!panneauIA}">${picto("sparkles")} Demander à l'IA</button>` : ""}<button class="${faOuvert ? "primary" : "ghost fa-attire"}" id="faOuvrir" aria-pressed="${faOuvert}">${picto("sparkles")} Assistant</button>${iaVisible() ? "</span>" : ""}`}<span class="colle">${modele ? "" : `<button class="ghost" id="dup">Dupliquer</button><button class="ghost" id="mod" title="Enregistrer comme modèle">${picto("star")} <span class="pc-seul">Enregistrer comme modèle</span><span class="tel-seul">Modèle</span></button>`}<button class="ghost" id="imp">${picto("printer")} Imprimer<span class="pc-seul"> ou PDF</span></button></span><button class="danger" id="del" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}<span class="pc-seul"> Supprimer</span></button></div>
       ${!modele && an !== anneeScolaire() ? `<p class="notice no-print">Fiche de l'année ${esc(an)}. <button class="ghost small" id="reuse">${picto("recycle")} La réutiliser cette année</button> <span class="hint">(copie sans la date ni le bilan)</span></p>` : ""}
       <form class="sheet fiche no-print" id="f" autocomplete="off" style="--dc:${discCoul(f.discipline)}">
         <input class="title-input" name="titre" value="${esc(f.titre)}" aria-label="Titre de la séance" placeholder="Titre de la séance">
@@ -2821,8 +2816,8 @@ function viewFiche(id) {
   };
   app.onclick = (e) => {
     const t = e.target.closest("button, a"); if (!t) return;
-    if (t.id === "iaOuvrir") { if (iaPan) fermerIA(); else { if (faOuvert) { faOuvert = false; localStorage.setItem("bagaschool-fa", "0"); } ouvrirIA(); } return draw(); }
-    if (t.id === "faOuvrir" && iaPan && !faOuvert) fermerIA();
+    if (t.id === "iaOuvrir") { if (panneauIA) fermerPanneauIA(); else { if (faOuvert) { faOuvert = false; localStorage.setItem("bagaschool-fa", "0"); draw(); } ouvrirPanneauIA(); } return draw(); }
+    if (t.id === "faOuvrir" && panneauIA && !faOuvert) fermerPanneauIA();
     if (t.id === "faOuvrir" || t.closest(".fa-pan")) return clicFA(t);
     const ph = (k) => f.phases[+k];
     const bouge = (k, d) => { const [x] = f.phases.splice(k, 1); f.phases.splice(k + d, 0, x); sauver(); draw(); };
@@ -7639,14 +7634,14 @@ function rafraichirNonLus() {
   compte.estAdmin().then((a) => {
     if (a === adminConnu) return;
     adminConnu = a; localStorage.setItem("bagaschool-admin", a ? "1" : "0");
-    majNavigation(...navCourante);
+    majNavigation(...navCourante); majBulleIA();
     if (navCourante[0] === "messages") setTitle(nomMessages());
     if (navCourante[0] === "moi") route(true);
   }).catch(() => {});
   compte.iaMonAcces().then((a) => {
     if (a === iaAccesConnu) return;
     iaAccesConnu = a; localStorage.setItem("bagaschool-ia-acces", a ? "1" : "0");
-    majNavigation(...navCourante);
+    majNavigation(...navCourante); majBulleIA();
   }).catch(() => {});
   compte.messagerie.nonLus().then((n) => {
     if (n === nonLusMessages) return;
@@ -7713,6 +7708,9 @@ function viewPreparer() {
 const iaVisible = () => compte.configure() && (adminConnu || iaAccesConnu);
 const PAS_COURS = /r[ée]cr[ée]|pause|cantine|d[ée]jeuner|repas|accueil|sortie des/i;
 function semainesIA() {
+  // v0.175 : depuis le cahier journal, la semaine affichée (et la suivante)
+  const [, vue, id, sub] = location.hash.split("/"), vu = vue === "journal" ? (id === "semaine" ? sub : id) : "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(vu ?? "")) { const l = lundiDe(vu); return [l, addDays(l, 7)]; }
   const t = isoLocal(new Date()), j = new Date(t + "T12:00").getDay();
   const l = j === 0 || j === 6 ? addDays(lundiDe(t), 7) : lundiDe(t);
   return [l, addDays(l, 7)];
@@ -7735,7 +7733,7 @@ function creneauxIA() {
 const ficheIA = (f) => ({ titre: f.titre, discipline: f.discipline, domaine: f.domaine, niveau: f.niveau, sequence: f.sequence, numSeance: f.numSeance, duree: f.duree, objectif: f.objectif, materiel: f.materiel,
   phases: (f.phases ?? []).map((p) => ({ type: p.type, titre: p.titre, duree: p.duree, modalite: p.modalite, deroulement: p.deroulement, criteresReussite: p.criteresReussite, differenciation: p.differenciation })),
   traceEcrite: f.traceEcrite });
-function contexteIA(ficheId) {
+function contexteIA(ficheId, avecPage = false) {
   const cl = classeActive(), [l1, l2] = semainesIA(), creneaux = creneauxIA();
   const progression = [l1, l2].flatMap((l) => progressionSemaine(l).filter((x) => x.se).map((x) => ({ semaine: l, discipline: x.p.discipline, niveau: x.p.niveau, sequence: x.s.titre, seance: x.titre, ...(x.se.objectif ? { objectif: x.se.objectif } : {}) })));
   const f = ficheId && state.fiches.find((x) => x.id === ficheId);
@@ -7743,8 +7741,10 @@ function contexteIA(ficheId) {
     aujourdhui: isoLocal(new Date()), classe: { nom: cl.nom, niveaux: state.reglages.niveaux ?? [], eleves: elevesClasse().length }, periode: periodeCourante(),
     semaines: [l1, l2], creneaux: creneaux.map(({ id, debut, fin, discipline, libelle, niveau, contenu }) => ({ id, debut, fin, discipline, libelle, niveau, contenu })), progression,
     ...(f ? { ficheOuverte: ficheIA(f) } : {}),
+    ...(avecPage ? { page: pageIA() } : {}),
   };
-  const base = [f && "Cette fiche", cl.nom, periodeCourante(), creneaux.length && "Cahier journal", progression.length && "Progression"].filter(Boolean);
+  const nomPage = avecPage && !f && (TITLES[(location.hash.split("/")[1] || "accueil")] ?? "");
+  const base = [f && "Cette fiche", nomPage && `Page ${nomPage}`, cl.nom, periodeCourante(), creneaux.length && "Cahier journal", progression.length && "Progression"].filter(Boolean);
   return { donnees, base };
 }
 const PHASES_NOMS = PHASE_TYPES.map((x) => x.nom);
@@ -7764,7 +7764,7 @@ function ctxAssistant(extra = {}) {
   let derniers = new Map();
   const ctx = {
     prenoms: () => (state.eleves ?? []).map((e) => e.prenom),
-    contexte: (ficheId) => { const c = contexteIA(ficheId); derniers = new Map(creneauxIA().map((x) => [x.id, x])); return c; },
+    contexte: (ficheId) => { const c = contexteIA(ficheId, !!extra.page); derniers = new Map(creneauxIA().map((x) => [x.id, x])); return c; },
     creneau: (id) => derniers.get(id) ?? creneauxIA().find((x) => x.id === id),
     jourCourt: (d) => new Date(d + "T12:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" }),
     resume: (ficheId) => {
@@ -7772,7 +7772,7 @@ function ctxAssistant(extra = {}) {
       return [["users", cl.nom, `${elevesClasse().length} élèves${state.reglages.niveaux?.length ? ` · ${state.reglages.niveaux.join(", ")}` : ""}`],
         ["calendar-range", `${periodeCourante() ? `Période ${periodeCourante().slice(1)}, s` : "S"}emaine du ${fmtCourt(l1)}`, "Et la semaine suivante"],
         ["list-ordered", "Emploi du temps, cahier journal, progression", "Lus à chaque demande"],
-        ...(f ? [["file-text", `Fiche « ${f.titre} »`, "Ouverte à côté"]] : [])];
+        ...(f ? [["file-text", `Fiche « ${f.titre} »`, "Ouverte à côté"]] : extra.page ? [["app-window", `Page ${TITLES[location.hash.split("/")[1] || "accueil"] ?? ""}`, "Celle que tu as à l'écran"]] : [])];
     },
     accord: () => demanderAccord(openModal, closeModal),
     async invoquer(body) {
@@ -7830,11 +7830,47 @@ function ctxAssistant(extra = {}) {
       state.evaluations.unshift(ev); save("evaluations");
       return { ref: ev.id, fait: "Évaluation créée", voir: "Ouvrir l'évaluation", annuler: () => { state.evaluations = state.evaluations.filter((x) => x !== ev); save("evaluations"); } };
     },
+    // v0.175 : évaluation ouverte. Les résultats sont rangés par numéro de ligne : si des résultats sont saisis,
+    // les lignes existantes restent en place et les nouvelles s'ajoutent à la fin.
+    completerEvaluation(id, a) {
+      const ev = state.evaluations.find((x) => x.id === id); if (!ev) return null;
+      const avant = structuredClone(ev);
+      if (txtIA(a.titre)) ev.titre = txtIA(a.titre, 120);
+      if (txtIA(a.consigne)) ev.consigne = txtIA(a.consigne, 1000);
+      if (txtIA(a.niveau)) ev.niveau = txtIA(a.niveau, 20);
+      const disc = DISCIPLINES.find((d) => d.toLowerCase() === txtIA(a.discipline).toLowerCase()); if (disc) ev.discipline = disc;
+      const items = (Array.isArray(a.items) ? a.items : []).map((t) => txtIA(t, 300)).filter(Boolean).slice(0, 20);
+      if (items.length) {
+        const saisis = Object.values(ev.resultats ?? {}).some((r) => r && Object.keys(r).length);
+        const cle = (t) => t.trim().toLowerCase();
+        if (!saisis) ev.items = items.map((texte) => ev.items.find((i) => cle(libItemIA(i)) === cle(texte)) ?? { compId: null, texte });
+        else { const deja = new Set(ev.items.map((i) => cle(libItemIA(i)))); for (const texte of items) if (!deja.has(cle(texte))) ev.items.push({ compId: null, texte }); }
+      }
+      save("evaluations");
+      return { ref: id, fait: "Mis dans l'évaluation", annuler: () => { for (const k of Object.keys(ev)) delete ev[k]; Object.assign(ev, avant); save("evaluations"); } };
+    },
+    // v0.175 : devoirs, rangés au jour où ils sont à faire (jamais dans le passé).
+    ajouterDevoirs(liste) {
+      const auj = isoLocal(new Date()), ajout = [];
+      for (const d of liste ?? []) {
+        const date = String(d?.date ?? "");
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < auj || !txtIA(d.texte)) continue;
+        const disc = DISCIPLINES.find((x) => x.toLowerCase() === txtIA(d.discipline).toLowerCase()) || txtIA(d.discipline, 60);
+        const x = { id: uid(), discipline: disc, texte: txtIA(d.texte, 300) };
+        (state.devoirs[date] ??= []).push(x); ajout.push([date, x]);
+      }
+      if (!ajout.length) return { ref: "", fait: "Rien à ajouter : jours passés ou devoirs vides" };
+      save("devoirs");
+      return { ref: ajout.map(([d]) => d).sort()[0], fait: `Ajouté aux devoirs (${ajout.length})`, voir: "Voir les devoirs",
+        annuler: () => { for (const [date, x] of ajout) { state.devoirs[date] = (state.devoirs[date] ?? []).filter((y) => y !== x); if (!state.devoirs[date].length) delete state.devoirs[date]; } save("devoirs"); } };
+    },
+    apres: () => extra.apres?.(),
     voir(c) {
-      if (c.type === "fiche" && c.ref && !extra.apresFiche) location.hash = `#/fiches/${c.ref}`;
+      if (c.type === "fiche" && c.ref) { if (location.hash !== `#/fiches/${c.ref}`) location.hash = `#/fiches/${c.ref}`; }
+      else if (c.type === "devoirs" && c.ref) location.hash = `#/devoirs/${c.ref}`;
       else if (c.type === "semaine" && c.ref) location.hash = `#/journal/${c.ref}`;
       else if (c.type === "mot") location.hash = "#/imprimer/mot-parents";
-      else if (c.type === "evaluation" && c.ref) location.hash = `#/evaluations/${c.ref}`;
+      else if (c.type === "evaluation" && c.ref && location.hash !== `#/evaluations/${c.ref}`) location.hash = `#/evaluations/${c.ref}`;
     },
   };
   return ctx;
@@ -7843,6 +7879,84 @@ function viewAssistant() {
   app.innerHTML = `<div class="ia-page"><section class="ia-conv" id="iaConv"></section></div>`;
   toolCleanup = monterAssistant(ctxAssistant(), { el: $("#iaConv") });
 }
+// ---------- v0.175 : bulle IA (en bas à droite de chaque page) et panneau de conversation à droite ----------
+// La bulle n'existe que pour les comptes qui ont l'assistant (iaVisible). Jamais en projection, plein écran, outil ouvert
+// seul, Mon tableau, télécommande ni pages sans menu. Le panneau reste ouvert d'une page à l'autre : à chaque demande,
+// l'assistant reçoit la page affichée (pageIA). Sur une fiche, c'est le même panneau que « Demander à l'IA ».
+let panneauIA = null, finPanneauIA = null, rafraichirPageIA = null;
+const VUES_SANS_BULLE = ["assistant", "voir", "connexion", "inscription", "bienvenue", "lier", "telecommande", "montableau"];
+// Pages dont le texte n'est pas envoyé (élèves, résultats, compte) : seulement leur nom, et des données choisies.
+const PAGES_SANS_TEXTE = ["accueil", "classe", "suivi", "evaluations", "comportement", "appel", "apc", "messages", "admin", "reglages", "inviter", "lier", "partager", "fiches", "assistant"];
+const RAPIDES_IA = {
+  evaluations: (id) => (id ? ["Ajouter des compétences", "Reformuler les compétences", "Proposer une consigne"] : ["Créer une évaluation"]),
+  journal: () => ["Remplir les créneaux vides", "Un mot aux parents"],
+  devoirs: () => ["Proposer les devoirs de la semaine", "Des devoirs pour demain"],
+  imprimer: (id) => (id === "mot-parents" ? ["Reformuler ce mot", "Plus court", "Ajouter un coupon-réponse"] : undefined),
+  programmations: () => ["Préparer la semaine prochaine", "Résumer cette période"],
+  outils: () => ["Quel outil pour ma séance ?"],
+};
+// Une ligne d'évaluation liée à une compétence n'a pas de texte : son intitulé vient du référentiel.
+const libItemIA = (i) => (i?.texte ?? "").trim() || compById[i?.compId]?.texte || "";
+function pageCouranteIA() {
+  const [, name = "accueil", id] = location.hash.split("/");
+  return {
+    fiche: name === "fiches" && id && state.fiches.some((f) => f.id === id) ? id : null,
+    evaluation: name === "evaluations" && id && state.evaluations.some((e) => e.id === id) ? id : null,
+    nom: TITLES[name] ?? "", rapides: RAPIDES_IA[name]?.(id) ?? (name === "fiches" && id ? undefined : ["Que peux-tu faire ici ?", "Préparer ma semaine", "Un mot aux parents"]),
+  };
+}
+function pageIA() {
+  const [, name = "accueil", id, sub] = location.hash.split("/");
+  const out = { nom: TITLES[name] ?? name };
+  const ev = name === "evaluations" && id && state.evaluations.find((x) => x.id === id);
+  if (ev) out.evaluationOuverte = { titre: ev.titre, discipline: ev.discipline, niveau: ev.niveau, consigne: ev.consigne, items: (ev.items ?? []).map(libItemIA),
+    resultatsSaisis: Object.values(ev.resultats ?? {}).some((r) => r && Object.keys(r).length) };
+  if (name === "journal") out.jourAffiche = (id === "semaine" ? sub : id) || isoLocal(new Date());
+  if (name === "devoirs") {
+    const l = lundiDe(id || isoLocal(new Date()));
+    out.devoirs = Array.from({ length: 14 }, (_, i) => addDays(l, i)).flatMap((d) => (state.devoirs[d] ?? []).filter((x) => x.texte?.trim()).map((x) => ({ date: d, discipline: x.discipline, texte: x.texte })));
+  }
+  if (name === "imprimer" && id) { out.modele = id; if (id === "mot-parents" && state.reglages.imprimer?.["mot-parents"]) { const m = state.reglages.imprimer["mot-parents"]; out.motActuel = { titre: m.titre, texte: m.texte, signe: m.signe, coupon: m.avecCoupon ? m.coupon : "" }; } }
+  if (!PAGES_SANS_TEXTE.includes(name)) {
+    const t = (app.innerText || "").replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim();
+    if (t) out.texte = t.slice(0, 3500);
+  }
+  return out;
+}
+function bulleIAPermise() {
+  const [, name = "accueil", id] = location.hash.split("/"), b = document.body.classList;
+  return iaVisible() && !VUES_SANS_BULLE.includes(name) && !(name === "outils" && id)
+    && !b.contains("projection") && !b.contains("remote-mode") && !b.contains("mt-on") && !document.fullscreenElement && !document.webkitFullscreenElement;
+}
+function majBulleIA() {
+  const ok = bulleIAPermise();
+  if (!ok && panneauIA) return fermerPanneauIA();
+  if (panneauIA) finPanneauIA?.majPage?.();
+  let b = $("#iaBulle");
+  if (ok && !panneauIA && !b) {
+    b = document.createElement("button");
+    b.type = "button"; b.id = "iaBulle"; b.className = "ia-bulle no-print"; b.title = "Demander à l'IA sur cette page"; b.setAttribute("aria-label", "Demander à l'IA sur cette page");
+    b.innerHTML = picto("sparkles"); b.onclick = ouvrirPanneauIA;
+    document.body.append(b);
+  }
+  if (b) b.hidden = !ok || !!panneauIA;
+}
+function ouvrirPanneauIA() {
+  if (panneauIA || !bulleIAPermise()) return;
+  $(".fa-pan [data-fa-x]")?.click(); // l'assistant de fiche prend la même place
+  panneauIA = document.createElement("aside");
+  panneauIA.className = "ia-fpan ia-conv ia-glob no-print"; panneauIA.setAttribute("aria-label", "Assistant IA");
+  document.body.append(panneauIA);
+  finPanneauIA = monterAssistant(ctxAssistant({ page: true, apres: () => { if (rafraichirPageIA) rafraichirPageIA(); else if (modal.hidden) route(true); } }),
+    { el: panneauIA, panneau: true, fermer: fermerPanneauIA, page: pageCouranteIA });
+  majBulleIA(); rafraichirPageIA?.();
+}
+function fermerPanneauIA() {
+  finPanneauIA?.(); finPanneauIA = null; panneauIA?.remove(); panneauIA = null;
+  majBulleIA(); rafraichirPageIA?.();
+}
+document.addEventListener("fullscreenchange", majBulleIA); document.addEventListener("webkitfullscreenchange", majBulleIA);
+new MutationObserver(majBulleIA).observe(document.body, { attributes: true, attributeFilter: ["class"] });
 function viewMoi() {
   app.innerHTML = `<div class="big-cards">
       ${bigCard("#/remplacements", ico("remplacements"), "Mes remplacements", "Écoles, kilomètres, ISSR", "#ffe3ec")}
@@ -7983,6 +8097,7 @@ function route(doux = false) {
   // route est aussi appelé par hashchange avec l'événement en argument : seul route(true) est un redessin doux.
   if (grille) { if (doux === true) calme(app); else cascade(app); }
   else if (!doux && !(name === "outils" && id) && name !== "montableau") entree(app);
+  majBulleIA();
 }
 initInstallation();
 initAnimations();

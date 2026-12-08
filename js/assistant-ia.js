@@ -90,17 +90,19 @@ export function markdown(texte) {
   return out.join("");
 }
 
+const aujourdhui = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 // Résumé texte d'une réponse, pour l'historique envoyé au modèle (les cartes ne sont pas renvoyées en entier).
-const ETATS = { fiche: [", ajoutée", ", ignorée"], semaine: [", ajoutés", ", ignorés"], mot: [", mis dans À imprimer", ", ignoré"], evaluation: [", créée", ", ignorée"] };
+const ETATS = { fiche: [", ajoutée", ", ignorée"], semaine: [", ajoutés", ", ignorés"], mot: [", mis dans À imprimer", ", ignoré"], evaluation: [", créée", ", ignorée"], devoirs: [", ajoutés", ", ignorés"] };
 const resumeCarte = (c) => {
   const e = c.etat === "ajoute" ? ETATS[c.type]?.[0] ?? "" : c.etat === "ignore" ? ETATS[c.type]?.[1] ?? "" : "";
   if (c.type === "fiche") return `[Proposition : fiche « ${c.args.titre || "sans titre"} »${e}]`;
   if (c.type === "mot") return `[Proposition : mot aux familles « ${c.args.titre || ""} »${e}]\n${String(c.args.texte || "").slice(0, 600)}`;
   if (c.type === "evaluation") return `[Proposition : évaluation « ${c.args.titre || ""} » (${(c.args.items ?? []).length} compétences)${e}]`;
+  if (c.type === "devoirs") return `[Proposition : ${(c.args.devoirs ?? []).length} devoir(s)${e}]\n${(c.args.devoirs ?? []).map((d) => `${d.date} ${d.discipline || ""} : ${d.texte}`).join("\n").slice(0, 600)}`;
   return `[Proposition : ${c.args.seances?.length ?? 0} créneau(x) du cahier journal${e}]`;
 };
-const TYPE_OUTIL = { proposer_fiche: "fiche", proposer_semaine: "semaine", proposer_mot: "mot", proposer_evaluation: "evaluation" };
-const IGNORE = { fiche: "Fiche ignorée", semaine: "Créneaux ignorés", mot: "Mot ignoré", evaluation: "Évaluation ignorée" };
+const TYPE_OUTIL = { proposer_fiche: "fiche", proposer_semaine: "semaine", proposer_mot: "mot", proposer_evaluation: "evaluation", proposer_devoirs: "devoirs" };
+const IGNORE = { fiche: "Fiche ignorée", semaine: "Créneaux ignorés", mot: "Mot ignoré", evaluation: "Évaluation ignorée", devoirs: "Devoirs ignorés" };
 const COUPON = { autorisation: "Autorisation", presence: "Présence", question: "Oui ou non", lu: "Lu et pris connaissance", libre: "Réponse libre" };
 const texteTour = (m) => (m.role === "user"
   ? [m.texte, ...(m.pieces ?? []).filter((p) => !p.data).map((p) => `[Pièce jointe « ${p.nom} », plus disponible]`)].filter(Boolean).join("\n")
@@ -141,17 +143,19 @@ function quand(t) {
 const groupeDate = (t) => { const d = new Date(t), now = new Date(); return d.toDateString() === now.toDateString() ? "Aujourd'hui" : now - d < 7 * 864e5 ? "Cette semaine" : "Plus ancien"; };
 
 // ---------- l'interface ----------
-// ctx : voir js/app.js (ctxAssistant). opts : { el, panneau (true dans le panneau d'une fiche), fiche (id), fermer }
+// ctx : voir js/app.js (ctxAssistant). opts : { el, panneau (true dans un panneau), fiche (id), fermer,
+//   page (v0.175, bulle) : () => { fiche, evaluation, nom, rapides } selon la page affichée, relu à chaque dessin et envoi }
 export function monterAssistant(ctx, opts) {
   const { el } = opts;
+  const page = () => opts.page?.() ?? { fiche: opts.fiche };
   let conv = nouvelleConv();
   let enCours = false, pop = null, erreur = "", pieces = [], erreurPJ = "", stats = null;
   let solde = lireJSON(CLE_SOLDE, null);
   const annulations = new Map(); // carte -> fonction d'annulation (en mémoire seulement)
 
-  const rapides = opts.fiche
+  const rapides = () => page().rapides ?? (page().fiche
     ? ["Rédiger le déroulement", "Proposer une trace écrite", "Adapter pour un groupe de besoin", "Ajouter des critères de réussite"]
-    : ["Préparer ma semaine", "Rédiger une fiche", "Créer une évaluation", "Idées de rituels", "Un mot aux parents"];
+    : ["Préparer ma semaine", "Rédiger une fiche", "Créer une évaluation", "Idées de rituels", "Un mot aux parents"]);
 
   const sansLimite = () => !!(solde?.illimite || (solde && solde.restant == null));
   const creditsHTML = () => !solde ? "" : `<button class="ia-credits ${pop === "credits" ? "on" : ""}" data-act="credits" aria-expanded="${pop === "credits"}" title="Mon utilisation de l'assistant">${picto("coins")} ${sansLimite() ? "Sans limite" : `${solde.restant}<span class="jauge" style="--v:${Math.round(100 * solde.restant / Math.max(1, solde.quota))}%"><i></i></span>`}</button>`;
@@ -165,10 +169,10 @@ export function monterAssistant(ctx, opts) {
       : `<div class="ia-c-a"><span class="colle"><button class="primary small" data-k="${k}" data-act="ajouter">${picto("plus")} ${oui}</button><button class="ghost small" data-k="${k}" data-act="modifier">${modif}</button></span><span class="sp"></span><button class="link" data-k="${k}" data-act="ignorer">Ignorer</button></div>`;
     if (c.type === "fiche") {
       const a = c.args, ph = Array.isArray(a.phases) ? a.phases : [];
-      const sur = opts.fiche ? "Mettre dans la fiche" : "Créer la fiche";
+      const sur = c.fiche ? "Mettre dans la fiche" : "Créer la fiche";
       const det = [a.numSeance && `Séance ${a.numSeance}`, a.duree].filter(Boolean).join(" · ");
       return `<div class="ia-carte ${fait ? "fait" : ""}">
-        <div class="ia-c-h">${ico("fiches")} <span>${opts.fiche ? "Pour cette fiche" : "Fiche de prép"}${a.titre ? ` · ${esc(a.titre)}` : ""}</span><span class="sp"></span><small>${esc(det)}</small></div>
+        <div class="ia-c-h">${ico("fiches")} <span>${c.fiche ? "Pour cette fiche" : "Fiche de prép"}${a.titre ? ` · ${esc(a.titre)}` : ""}</span><span class="sp"></span><small>${esc(det)}</small></div>
         ${a.objectif ? `<p class="ia-obj">${picto("target")}${esc(a.objectif)}</p>` : ""}
         ${ph.length ? `<div class="ia-fiche">${ph.map((p, i) => `<b>${i + 1}</b><span>${esc([p.type, p.titre].filter(Boolean).join(" : "))}${p.deroulement ? `<small class="ia-der">${esc(p.deroulement)}</small>` : ""}</span><small>${esc(p.duree || "")}</small>`).join("")}</div>` : ""}
         ${a.traceEcrite ? `<div class="ia-trace"><b>Trace écrite</b>${esc(a.traceEcrite)}</div>` : ""}
@@ -188,10 +192,18 @@ export function monterAssistant(ctx, opts) {
     if (c.type === "evaluation") {
       const a = c.args, items = (a.items ?? []).filter(Boolean);
       return `<div class="ia-carte ${fait ? "fait" : ""}">
-        <div class="ia-c-h">${ico("evaluations")} <span>Évaluation${a.titre ? ` · ${esc(a.titre)}` : ""}</span><span class="sp"></span><small>${esc([a.discipline, a.niveau].filter(Boolean).join(" · "))}</small></div>
+        <div class="ia-c-h">${ico("evaluations")} <span>${c.evaluation ? "Pour cette évaluation" : "Évaluation"}${a.titre ? ` · ${esc(a.titre)}` : ""}</span><span class="sp"></span><small>${esc([a.discipline, a.niveau].filter(Boolean).join(" · "))}</small></div>
         ${a.consigne ? `<p class="ia-obj">${picto("clipboard-list")}${esc(a.consigne)}</p>` : ""}
         <ol class="ia-ev">${items.map((t) => `<li>${esc(t)}</li>`).join("")}</ol>
-        ${actions(`Créer l'évaluation`, "Modifier")}
+        ${actions(c.evaluation ? "Mettre dans l'évaluation" : "Créer l'évaluation", "Modifier")}
+      </div>`;
+    }
+    if (c.type === "devoirs") {
+      const L = c.args.devoirs ?? [];
+      return `<div class="ia-carte ${fait ? "fait" : ""}">
+        <div class="ia-c-h">${ico("cahier")} <span>Devoirs</span><span class="sp"></span><small>${L.length} devoir${L.length > 1 ? "s" : ""}</small></div>
+        <div class="ia-dev">${L.map((d) => `<div><b>${esc(ctx.jourCourt(d.date))}</b><span>${d.discipline ? `<em>${esc(d.discipline)}</em>` : ""}${esc(d.texte)}</span></div>`).join("")}</div>
+        ${actions("Ajouter aux devoirs", "Modifier")}
       </div>`;
     }
     // semaine du cahier journal : une colonne par jour
@@ -219,9 +231,9 @@ export function monterAssistant(ctx, opts) {
     const bandeau = conv.fantome ? `<div class="ia-fantome">${picto("ghost")} Sans historique : cette conversation disparaît quand tu la fermes.</div>` : "";
     if (!conv.messages.length) {
       return `${bandeau}<div class="ia-vide"><span class="gros">${conv.fantome ? picto("ghost") : picto("sparkles")}</span>
-        <h3>${opts.fiche ? "Que veux-tu faire avec cette fiche ?" : "Que veux-tu préparer ?"}</h3>
-        <p>${opts.fiche ? "L'assistant voit cette fiche, ta classe et ta semaine." : "L'assistant voit ta classe, ta progression et ta semaine."}</p>
-        <div class="ia-rapides">${rapides.map((r) => `<button class="ghost" data-rapide="${esc(r)}">${esc(r)}</button>`).join("")}</div></div>`
+        <h3>${page().fiche ? "Que veux-tu faire avec cette fiche ?" : page().nom ? "Que veux-tu faire ici ?" : "Que veux-tu préparer ?"}</h3>
+        <p>${page().fiche ? "L'assistant voit cette fiche, ta classe et ta semaine." : page().nom ? `L'assistant voit cette page (${esc(page().nom)}), ta classe et ta semaine.` : "L'assistant voit ta classe, ta progression et ta semaine."}</p>
+        <div class="ia-rapides">${rapides().map((r) => `<button class="ghost" data-rapide="${esc(r)}">${esc(r)}</button>`).join("")}</div></div>`
         + (erreur ? `<p class="ia-err">${picto("triangle-alert")} ${esc(erreur)}</p>` : "");
     }
     return bandeau + conv.messages.map(messageHTML).join("")
@@ -263,7 +275,7 @@ export function monterAssistant(ctx, opts) {
     const st = stats?.stats, nb = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
     const jour = (d) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
     const heure = (d) => new Date(d).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-    const quoi = (o) => [o.includes("proposer_fiche") && "fiche", o.includes("proposer_semaine") && "cahier journal"].filter(Boolean).join(" et ") || "question";
+    const quoi = (o) => [o.includes("proposer_fiche") && "fiche", o.includes("proposer_semaine") && "cahier journal", o.includes("proposer_mot") && "mot", o.includes("proposer_evaluation") && "évaluation", o.includes("proposer_devoirs") && "devoirs"].filter(Boolean).join(", ") || "question";
     const utilises = solde?.utilises ?? st?.mois.credits ?? 0;
     let corps = "";
     if (stats?.erreur) corps = `<p class="s">${esc(ERREURS[stats.erreur] ?? ERREURS.ia_erreur)}</p>`;
@@ -292,7 +304,7 @@ export function monterAssistant(ctx, opts) {
       const lignes = l.map((c) => { const gr = groupeDate(c.maj); const h = gr !== g ? `<h5>${gr}</h5>` : ""; g = gr; return `${h}<button class="h ${c.id === conv.id ? "on" : ""}" data-conv="${c.id}"><span>${esc(c.titre || "Conversation")}</span><small>${quand(c.maj)}</small></button>`; }).join("");
       return `<div class="ia-pop2 ia-pop-hist" role="dialog" aria-label="Historique"><div class="ia-hist">${lignes || `<p class="s">Pas encore de conversation gardée.</p>`}</div></div>`;
     }
-    const cx = ctx.resume(opts.fiche);
+    const cx = ctx.resume(page().fiche);
     return `<div class="ia-pop2 ia-pop-gear" role="dialog" aria-label="Réglages de la conversation"><h4>Cette conversation</h4><p class="s">L'assistant trouve seul ce qui sert à ta demande.</p>
       ${cx.map(([ic, t, s]) => `<div class="lg">${picto(ic)}<span>${esc(t)}<small>${esc(s)}</small></span></div>`).join("")}
       <hr><div class="lg">${picto("lock")}<span>Prénoms des élèves<small>Jamais envoyés, remplacés avant l'envoi</small></span></div>
@@ -311,7 +323,7 @@ export function monterAssistant(ctx, opts) {
     if (!conv.titre) conv.titre = texte.length > 48 ? texte.slice(0, 46).trim() + "…" : texte;
     enCours = true; dessiner();
     const { masquer, demasquer } = masqueur(ctx.prenoms());
-    const cx = ctx.contexte(opts.fiche);
+    const pg = page(), cx = ctx.contexte(pg.fiche);
     // Les pièces jointes encore en mémoire sont renvoyées à chaque tour (l'IA ne garde rien) ; les plus anciennes sautent si c'est trop lourd.
     let poids = 0;
     const avecData = new Set([...conv.messages].reverse().flatMap((m) => (m.pieces ?? []).filter((p) => p.data))
@@ -334,8 +346,11 @@ export function monterAssistant(ctx, opts) {
       if (!conv.messages.length) conv.titre = "";
       dessiner(); el.querySelector("textarea").value = texte; return;
     }
+    // La carte retient la fiche ou l'évaluation ouverte au moment de la demande (la prof peut changer de page ensuite).
     const cartes = (r.appels ?? []).filter((a) => TYPE_OUTIL[a.nom]).map((a) => ({ type: TYPE_OUTIL[a.nom], args: demasquer(a.args ?? {}), etat: "" }))
-      .filter((c) => (c.type === "semaine" ? c.args.seances?.length : c.type === "evaluation" ? c.args.items?.length : c.type === "mot" ? c.args.texte : true));
+      .map((c) => (c.type === "devoirs" ? { ...c, args: { ...c.args, devoirs: (c.args.devoirs ?? []).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d?.date ?? "") && d.date >= aujourdhui() && String(d.texte ?? "").trim()) } } : c))
+      .map((c) => (c.type === "fiche" && pg.fiche ? { ...c, fiche: pg.fiche } : c.type === "evaluation" && pg.evaluation ? { ...c, evaluation: pg.evaluation } : c))
+      .filter((c) => (c.type === "semaine" ? c.args.seances?.length : c.type === "evaluation" ? c.args.items?.length || c.evaluation : c.type === "mot" ? c.args.texte : c.type === "devoirs" ? c.args.devoirs?.length : true));
     conv.messages.push({ role: "model", texte: demasquer(r.texte || ""), cartes, base: cx.base, cout: r.cout });
     garder(conv); dessiner();
   }
@@ -344,15 +359,17 @@ export function monterAssistant(ctx, opts) {
     const [mi, ci] = k.split(":").map(Number), c = conv.messages[mi]?.cartes?.[ci]; if (!c) return;
     if (act === "ignorer") c.etat = "ignore";
     else if (act === "retablir") c.etat = "";
-    else if (act === "annuler") { annulations.get(c)?.(); annulations.delete(c); c.etat = ""; delete c.ref; }
+    else if (act === "annuler") { annulations.get(c)?.(); annulations.delete(c); c.etat = ""; delete c.ref; ctx.apres?.(c); }
     else if (act === "voir") return ctx.voir(c);
     else if (act === "ajouter" || act === "modifier") {
-      const r = c.type === "fiche" ? (opts.fiche ? ctx.completerFiche(opts.fiche, c.args) : ctx.creerFiche(c.args))
-        : c.type === "mot" ? ctx.creerMot(c.args) : c.type === "evaluation" ? ctx.creerEvaluation(c.args) : ctx.remplirCreneaux(c.args.seances);
+      const r = c.type === "fiche" ? (c.fiche ? ctx.completerFiche(c.fiche, c.args) : ctx.creerFiche(c.args))
+        : c.type === "mot" ? ctx.creerMot(c.args) : c.type === "evaluation" ? (c.evaluation ? ctx.completerEvaluation(c.evaluation, c.args) : ctx.creerEvaluation(c.args))
+        : c.type === "devoirs" ? ctx.ajouterDevoirs(c.args.devoirs) : ctx.remplirCreneaux(c.args.seances);
       if (!r) return;
       c.etat = "ajoute"; c.ref = r.ref; c.fait = r.fait; c.voir = r.voir;
       if (r.annuler) annulations.set(c, r.annuler);
       garder(conv);
+      if (act === "ajouter") ctx.apres?.(c); // la page affichée montre tout de suite le changement
       if (act === "modifier") { dessiner(); return ctx.voir(c); }
     }
     garder(conv); dessiner();
@@ -388,7 +405,10 @@ export function monterAssistant(ctx, opts) {
   dessiner();
   // Solde à jour en arrivant (ne consomme rien).
   ctx.invoquer({ action: "solde" }).then((r) => { if (r?.credits) { solde = r.credits; ecrireJSON(CLE_SOLDE, solde); dessiner(); } else if (r?.erreur && ["session", "acces", "base_non_prete"].includes(r.erreur)) { erreur = ERREURS[r.erreur]; if (!conv.messages.length) dessiner(); } }).catch(() => {});
-  return () => { document.removeEventListener("keydown", echap); };
+  const fin = () => { document.removeEventListener("keydown", echap); };
+  // La page a changé (panneau de la bulle) : l'accueil vide se redessine, une conversation en cours ne bouge pas.
+  fin.majPage = () => { if (!conv.messages.length && !enCours && !pieces.length && !el.querySelector("textarea")?.value) dessiner(); };
+  return fin;
 }
 
 // Accord la première fois : ce qui part, ce qui ne part jamais.
