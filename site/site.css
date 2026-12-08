@@ -221,7 +221,7 @@ a:focus-visible,button:focus-visible{outline:3px solid #7a6cf066;outline-offset:
 /* ---------- à propos : la lettre ---------- */
 .lettre-sec{padding:10px 0 clamp(80px,10vw,130px)}
 .lettre{max-width:680px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:28px;padding:clamp(28px,5vw,56px);box-shadow:0 30px 60px -36px #3b335544}
-.lettre-image{margin:calc(-1*clamp(28px,5vw,56px)) calc(-1*clamp(28px,5vw,56px)) clamp(24px,4vw,40px);border-radius:28px 28px 0 0;overflow:hidden}
+.lettre-image{margin:0 auto clamp(20px,3vw,32px);max-width:340px}
 .lettre-image img{width:100%}
 .lettre p{font-size:clamp(18px,1.7vw,20px);font-weight:600}
 .lettre p+p{margin-top:16px}
