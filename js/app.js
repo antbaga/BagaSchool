@@ -73,7 +73,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.180";
+export const VERSION = "0.181";
 
 // ---------- état ----------
 let state = {};
@@ -7897,6 +7897,7 @@ function ctxAssistant(extra = {}) {
     // v0.176 : changements en aperçu sur la page (js/ia-actions.js)
     apercevoir: (cle, ops) => actionsIA.apercevoir(cle, ops),
     etatApercu: (cle) => actionsIA.etat(cle),
+    essayerApercu: (ops) => actionsIA.apercevoir("", ops, true),
     validerApercu: (cles) => actionsIA.valider(cles),
     refuserApercu: (cles) => actionsIA.refuser(cles),
     annulerApercu: (cles) => actionsIA.annuler(cles),

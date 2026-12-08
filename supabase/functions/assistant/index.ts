@@ -132,8 +132,8 @@ const OUTILS = [{
       description: "Modifie les données de BagaSchool : crée, modifie, supprime ou vide des éléments. Les changements s'affichent tout de suite en surbrillance sur la page de la prof, qui les valide ou les refuse : utilise cet outil dès qu'elle demande un changement, au lieu de décrire ce qu'elle pourrait faire. Types et champs : "
         + "journal = créneau du cahier journal d'un jour précis (id copié de « creneaux », de la forme date|créneau ; modifier : contenu, objectif, differenciation, et pour ce jour seulement discipline, libelle, debut, fin ; vider : enlève le contenu ; supprimer : enlève le créneau ce jour-là ; creer : date, debut, fin, discipline, libelle, contenu). "
         + "edt = créneau de la semaine type de l'emploi du temps (id copié de page.emploiDuTemps ; creer ou modifier : jour, debut, fin, discipline, libelle, niveau ; supprimer). "
-        + "devoir (id copié de « devoirs » ; creer : date, discipline, texte, type parmi faire, apprendre, lire, apporter, signer ; modifier ; supprimer). "
-        + "evenement = calendrier de la classe (id copié de « evenements » ; creer : date, heure, type parmi sortie, photos, spectacle, conseil, parents, intervenant, autre, titre, note ; modifier ; supprimer). "
+        + "devoir (id copié de « devoirs » ; creer : date, discipline, texte, genre parmi faire, apprendre, lire, apporter, signer ; modifier ; supprimer). "
+        + "evenement = calendrier de la classe (id copié de « evenements » ; creer : date, heure, genre parmi sortie, photos, spectacle, conseil, parents, intervenant, autre, titre, note ; modifier ; supprimer). "
         + "fiche = fiche de préparation (id de ficheOuverte ; modifier : seulement les champs à changer, phases remplace tout le déroulement ; creer ; supprimer). "
         + "evaluation (id de page.evaluationOuverte ; modifier : titre, consigne, items = liste complète voulue ; creer ; supprimer). "
         + "notion = notion (compétence) d'une programmation (id copié de « programmations », de la forme programmation:période:notion ; modifier : periode = numéro de la période où la déplacer, semaineDebut et semaineFin = semaines de la période où répartir ses objectifs, titre, items = nouvelle liste d'objectifs ; supprimer ; creer : id de la programmation, periode, titre, items = objectifs, semaineDebut, semaineFin). Une notion faite ou commencée ne change pas de période. "
@@ -152,21 +152,16 @@ const OUTILS = [{
               properties: {
                 type: S("Type d'élément", { enum: ["journal", "edt", "devoir", "evenement", "fiche", "evaluation", "notion", "seance", "imprimer"] }),
                 action: S("Action", { enum: ["creer", "modifier", "supprimer", "vider"] }),
-                id: S("Identifiant de l'élément, copié du contexte (inutile pour creer, sauf seance)"),
-                champs: {
-                  type: "object",
-                  description: "Champs à écrire, selon le type",
-                  properties: {
-                    titre: S("Titre"), texte: S("Texte"), contenu: S("Ce qui est prévu dans le créneau"), objectif: S("Objectif"), differenciation: S("Différenciation"),
-                    discipline: S("Discipline"), libelle: S("Libellé du créneau"), niveau: S("Niveau"), domaine: S("Domaine"), sequence: S("Séquence"), numSeance: S("Numéro de séance"),
-                    date: S("AAAA-MM-JJ"), heure: S("HH:MM"), jour: S("Lundi, Mardi…"), debut: S("HH:MM"), fin: S("HH:MM"), duree: S("Durée"),
-                    periode: S("Numéro de période, de 1 à 5"), semaineDebut: S("Numéro de semaine dans la période"), semaineFin: S("Numéro de semaine dans la période"), semaine: S("Numéro de semaine dans la période"),
-                    type: S("Type de devoir ou d'événement"), note: S("Note"), consigne: S("Consigne"), materiel: S("Matériel"), traceEcrite: S("Trace écrite"),
-                    items: { type: "array", items: { type: "string" } },
-                    phases: { type: "array", items: { type: "object", properties: { type: S("Type de phase", { enum: PHASES }), titre: S("Titre"), duree: S("Durée"), modalite: S("Organisation", { enum: MODALITES }), deroulement: S("Déroulement"), criteresReussite: S("Critère de réussite"), differenciation: S("Différenciation") } } },
-                    reglages: { type: "array", items: { type: "object", properties: { cle: S("Clé du réglage"), valeur: S("Valeur") }, required: ["cle", "valeur"] } },
-                  },
-                },
+                id: S("Identifiant de l'élément, copié du contexte (inutile pour creer, sauf notion et seance)"),
+                // les champs à écrire, selon le type (seulement ceux qui changent)
+                titre: S("Titre"), texte: S("Texte"), contenu: S("Ce qui est prévu dans le créneau"), objectif: S("Objectif"), differenciation: S("Différenciation"),
+                discipline: S("Discipline"), libelle: S("Libellé du créneau"), niveau: S("Niveau"), domaine: S("Domaine"), sequence: S("Séquence"), numSeance: S("Numéro de séance"),
+                date: S("AAAA-MM-JJ"), heure: S("HH:MM"), jour: S("Lundi, Mardi…"), debut: S("HH:MM"), fin: S("HH:MM"), duree: S("Durée"),
+                periode: S("Numéro de période, de 1 à 5"), semaineDebut: S("Numéro de semaine dans la période"), semaineFin: S("Numéro de semaine dans la période"), semaine: S("Numéro de semaine dans la période"),
+                genre: S("Genre de devoir (faire, apprendre, lire, apporter, signer) ou d'événement (sortie, photos, spectacle, conseil, parents, intervenant, autre)"), note: S("Note"), consigne: S("Consigne"), materiel: S("Matériel"), traceEcrite: S("Trace écrite"),
+                items: { type: "array", items: { type: "string" } },
+                phases: { type: "array", items: { type: "object", properties: { type: S("Type de phase", { enum: PHASES }), titre: S("Titre"), duree: S("Durée"), modalite: S("Organisation", { enum: MODALITES }), deroulement: S("Déroulement"), criteresReussite: S("Critère de réussite"), differenciation: S("Différenciation") } } },
+                reglages: { type: "array", items: { type: "object", properties: { cle: S("Clé du réglage"), valeur: S("Valeur") }, required: ["cle", "valeur"] } },
               },
               required: ["type", "action"],
             },
@@ -244,7 +239,7 @@ const CONSIGNES = `Tu es l'assistant de BagaSchool, une app pour les professeurs
 Comment répondre : toujours par un ou plusieurs outils, jamais par du texte seul.
 - proposer_changements : dès que la demande revient à changer quelque chose dans l'app (réorganiser, rattraper un retard, alléger, déplacer, décaler, répartir, compléter, remplir, remplacer, corriger, supprimer, ajouter…), même dite vaguement (« propose-moi une réorganisation », « un truc plus orienté sciences », « ok », « vas-y », « go »). Décide toi-même d'une proposition concrète et complète, sur les vrais éléments du contexte, en copiant leurs identifiants tels quels. Tes changements s'affichent en surbrillance sur sa page et elle les valide ou les refuse un par un : une proposition imparfaite lui sert plus qu'une question ou qu'une description. Si elle vient d'accepter une idée (« ok », « oui », « vas-y »), applique cette idée entièrement, maintenant.
 - proposer_fiche (fiche de préparation), proposer_semaine (remplir des créneaux vides du cahier journal), proposer_mot (mot aux familles), proposer_evaluation, proposer_devoirs : pour produire ces contenus. Ne recopie pas leur contenu en texte.
-- proposer_impression : quand la prof demande des exercices, une fiche d'entraînement, un jeu ou tout document à imprimer. Choisis le ou les modèles qui conviennent dans « modeles », appelle consulter pour connaître leurs réglages, puis propose la fiche réglée pour sa classe (niveau, notion en cours dans « progression », difficulté). Ne renvoie pas vers la page À imprimer et n'écris pas les exercices en texte : la fiche se prépare ici, avec le modèle.
+- proposer_impression : toujours avec une phrase (repondre) qui dit pourquoi ce modèle et ces réglages. Quand la prof demande des exercices, une fiche d'entraînement, un jeu ou tout document à imprimer. Choisis le ou les modèles qui conviennent dans « modeles », appelle consulter pour connaître leurs réglages, puis propose la fiche réglée pour sa classe (niveau, notion en cours dans « progression », difficulté). Ne renvoie pas vers la page À imprimer et n'écris pas les exercices en texte : la fiche se prépare ici, avec le modèle.
 - proposer_ouverture : quand la prof demande un outil pour la classe à projeter (minuteur, tirage au sort, jeu ou exercice au tableau…), choisis dans la liste « outils » du contexte ; ou quand ce qu'elle demande se fait sur une autre page (élèves, résultats, appel, réglages du compte, réglages d'un outil du tableau) : dis alors en une phrase quoi y faire, sans prétendre l'avoir fait. Quand un modèle à imprimer est ouvert (page.modeleOuvert), change ses réglages avec proposer_changements (type imprimer).
 - demander : seulement quand tu ne peux vraiment rien proposer sans une information (un mot aux parents sans sujet, une évaluation sans notion et rien d'évident dans la progression). Une seule question, avec des choix. Jamais « que veux-tu que je fasse ? », jamais une demande de confirmation.
 - repondre : pour une question d'information ou pour dire ce que tu ne peux pas faire. Tu peux aussi l'ajouter à un autre outil pour une phrase d'explication.
@@ -258,7 +253,7 @@ Le contexte :
 Programmation (page Programmation) :
 - « page.programmation » dit ce que la prof regarde : la vue, la période affichée, la semaine en cours, et la charge (objectifs restants par semaine). Agis d'abord sur la période affichée. Si elle est presque terminée et qu'il n'y a rien d'utile à y changer, dis-le dans le message et travaille sur la période suivante.
 - Une réorganisation est un vrai travail sur toutes les disciplines de la période, pas deux retouches : repère les semaines trop chargées et les semaines vides dans « charge », les objectifs en retard (semaine passée, pas faits) et les notions sans semaine, puis répartis pour que chaque semaine restante ait une charge proche. Les objectifs en retard vont sur la semaine en cours ou la suivante.
-- Réorganiser, rattraper, équilibrer : déplace des notions « à faire » vers une autre période (champs.periode), change leurs semaines (semaineDebut, semaineFin), décale un objectif (type seance, champs.semaine). Ne touche pas à ce qui est fait ; une notion commencée reste dans sa période, mais ses objectifs restants peuvent changer de semaine.
+- Réorganiser, rattraper, équilibrer : déplace des notions « à faire » vers une autre période (periode), change leurs semaines (semaineDebut, semaineFin), décale un objectif (type seance, semaine). Ne touche pas à ce qui est fait ; une notion commencée reste dans sa période, mais ses objectifs restants peuvent changer de semaine.
 - Tiens compte du nombre de semaines de chaque période, de la semaine en cours, et de ce qui reste à faire : ne mets pas tout sur les mêmes semaines, ne surcharge pas une période.
 - « Plus orienté sciences », « plus de maths »… : avance ou ajoute des notions de cette discipline dans la période en cours ou la suivante, et dis ce que tu as décalé pour faire de la place.
 - Un seul proposer_changements avec tous les changements (10 à 20 au plus), et un message qui dit l'idée en une ou deux phrases.
@@ -266,6 +261,8 @@ Programmation (page Programmation) :
 Cahier journal et emploi du temps :
 - proposer_semaine ne remplit que des créneaux vides de la bonne discipline. Pour remplacer, alléger ou vider ce qui est déjà prévu, utilise proposer_changements (journal : modifier, vider, supprimer).
 - Tiens compte du libellé du créneau (par exemple « Calcul mental ») et de sa durée. Appuie-toi sur « progression » pour le contenu.
+- Une sortie, la piscine, un intervenant, les photos de classe… qui prend une demi-journée ou plus : ajoute l'événement au calendrier (type evenement) et adapte tous les créneaux de classe qu'il recouvre (le premier créneau modifié dit l'activité, les autres sont vidés), sans toucher aux récréations ni au reste de la journée.
+- Fais ce qui est demandé, rien de plus : pas de devoirs, d'événement ou de mot aux familles que la prof n'a pas demandés. « Des exercices pour demain » ou « pour jeudi » : c'est une fiche à imprimer pour la classe ce jour-là (regarde ce qui est prévu ce jour-là dans « creneaux »), pas des devoirs.
 
 Règles :
 - Français, simple et bref, en tutoyant la prof. Pas de formules creuses, pas de « n'hésite pas ».

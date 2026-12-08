@@ -107,9 +107,15 @@ const resumeCarte = (c) => {
 const VERBES = { creer: "Ajout", modifier: "Modification", supprimer: "Suppression", vider: "Vidé" };
 // Les outils de l'IA deviennent, quand ils touchent quelque chose qui existe ou la page affichée, des changements
 // { type, action, id, champs } appliqués en aperçu sur la page (js/ia-actions.js). Sinon (null) : une carte à ajouter.
+const EVTS_IA = ["sortie", "photos", "spectacle", "conseil", "parents", "intervenant", "autre"], DEVOIRS_IA = ["faire", "apprendre", "lire", "apporter", "signer"];
 function versChangements(a, pg) {
   const g = a.args ?? {};
-  if (a.nom === "proposer_changements") return (Array.isArray(g.changements) ? g.changements : []).filter((x) => x && x.type && x.action);
+  // v0.181 : les champs arrivent à plat dans le changement (ou dans « champs », ancienne forme)
+  if (a.nom === "proposer_changements") return (Array.isArray(g.changements) ? g.changements : []).filter((x) => x && x.type && x.action).map(({ type, action, id, champs, genre, ...reste }) => {
+    // « genre » = le champ type d'un devoir ou d'un événement ; un genre mis à la place du type d'élément est remis à sa place
+    const evt = EVTS_IA.includes(type), dev = DEVOIRS_IA.includes(type), g2 = genre ?? (evt || dev ? type : undefined);
+    return { type: evt ? "evenement" : dev ? "devoir" : type, action, id, champs: { ...reste, ...(g2 ? { type: g2 } : {}), ...(champs && typeof champs === "object" ? champs : {}) } };
+  });
   if (a.nom === "proposer_semaine") return (g.seances ?? []).filter((x) => x?.creneau && x.contenu).map((x) => ({ type: "journal", action: "modifier", id: x.creneau, champs: { contenu: x.contenu, objectif: x.objectif } }));
   if (a.nom === "proposer_devoirs") return (g.devoirs ?? []).filter((x) => x?.texte).map((x) => ({ type: "devoir", action: "creer", champs: x }));
   if (a.nom === "proposer_fiche" && pg.fiche) return [{ type: "fiche", action: "modifier", id: pg.fiche, champs: g }];
@@ -387,9 +393,9 @@ export function monterAssistant(ctx, opts) {
   async function envoyer(texte) {
     texte = String(texte ?? "").trim();
     if ((!texte && !pieces.length) || enCours) return;
-    // « oui », « valide », « non »… tapés pendant qu'un aperçu attend : la réponse s'applique à l'aperçu, sans appeler l'IA.
-    const enAttente = conv.messages.flatMap((m, mi) => (m.cartes ?? []).map((c, ci) => [c, `${mi}:${ci}`])).filter(([c, k]) => c.type === "changements" && c.lignes.some((l, i) => l.etat === "attente" && ctx.etatApercu(`${conv.id}:${k}:${i}`) === "attente"));
-    const oui = /^(oui|ok|okay|d'accord|valide|valid[ée]|je valide|parfait|c'est bon|c bon|go|vas-y|confirme|je confirme|nickel|top)[\s.!]*$/i.test(texte), non = /^(non|refuse|je refuse|annule|laisse tomber|pas [çc]a)[\s.!]*$/i.test(texte);
+    // « oui », « valide », « non »… tapés juste après un aperçu : la réponse s'applique à cet aperçu (celui du dernier message), sans appeler l'IA.
+    const enAttente = conv.messages.flatMap((m, mi) => (mi === conv.messages.length - 1 ? m.cartes ?? [] : []).map((c, ci) => [c, `${mi}:${ci}`])).filter(([c, k]) => c.type === "changements" && c.lignes.some((l, i) => l.etat === "attente" && ctx.etatApercu(`${conv.id}:${k}:${i}`) === "attente"));
+    const oui = /^((oui|ouais|yes|ok|okay|d'accord|dac|valide|valid[ée]|je valide|parfait|c'est bon|c bon|go|vas-y|vasy|fais[- ]le|confirme|je confirme|nickel|top|super|merci)[\s,.!]*){1,4}$/i.test(texte), non = /^((non|nan|refuse|je refuse|annule|laisse tomber|pas [çc]a|merci)[\s,.!]*){1,3}$/i.test(texte) && !/^merci/i.test(texte);
     if (enAttente.length && !pieces.length && (oui || non)) {
       conv.messages.push({ role: "user", texte });
       for (const [, k] of enAttente) await agirCarte(k, oui ? "chg-ok" : "chg-non");
@@ -431,6 +437,21 @@ export function monterAssistant(ctx, opts) {
       consulte.modeles.push(...neufs);
     }
     if (!r.erreur) r.cout = cout;
+    // v0.181 : tour de correction. Les changements proposés sont essayés à blanc ; s'il y en a d'impossibles (identifiant
+    // inconnu, champ manquant, élément déjà fait…), l'assistant reçoit les raisons et refait sa proposition, une fois.
+    // essai à blanc d'une réponse : la liste des changements impossibles, et « bons » = combien passent
+    const rates = (rep) => { let bons = 0; const E = (rep.appels ?? []).flatMap((a) => { const ops = versChangements({ nom: a.nom, args: demasquer(a.args ?? {}) }, pg); if (!ops?.length || !ctx.essayerApercu) return [];
+      return ctx.essayerApercu(ops).map((l, i) => (l.etat === "erreur" ? `- ${ops[i].type} ${ops[i].action} ${ops[i].id ?? ""} : ${l.erreur}` : (bons++, null))).filter(Boolean); }); E.bons = bons; return E; };
+    if (!r.erreur) {
+      const E = rates(r);
+      if (E.length) {
+        const suite = [...messages, { role: "model", texte: masquer(`${r.texte || ""}\n[Changements proposés : ${JSON.stringify((r.appels ?? []).filter((a) => a.nom === "proposer_changements").map((a) => a.args)).slice(0, 3000)}]`) },
+          { role: "user", texte: masquer(`Message automatique de l'app : ${E.length} changement(s) de ta proposition sont impossibles et la prof ne les verra pas.\n${E.slice(0, 20).join("\n")}\nRefais ta proposition complète avec proposer_changements : garde ce qui marchait, corrige ou retire ce qui est impossible, et donne bien les champs à changer pour chaque changement. Ton message doit décrire seulement ce que tu fais vraiment.`) }];
+        let r2; try { r2 = await ctx.invoquer({ messages: suite, contexte: { ...JSON.parse(masquer(JSON.stringify(cx.donnees))), ...(consulte.modeles.length ? { consulte } : {}) } }); } catch { r2 = { erreur: "reseau" }; }
+        if (!r2.erreur) { r2.appels = (r2.appels ?? []).filter((a) => a.nom !== "consulter"); r2.cout = (r.cout ?? 0) + (r2.cout ?? 0); if (r2.credits) r.credits = r2.credits;
+          const E2 = rates(r2); if (E2.length < E.length && E2.bons >= E.bons && (r2.appels.length || r2.texte)) r = { ...r2, credits: r.credits }; else r.cout = r2.cout; }
+      }
+    }
     enCours = false;
     if (r.credits) { solde = r.credits; ecrireJSON(CLE_SOLDE, solde); }
     if (r.erreur) {
@@ -459,6 +480,9 @@ export function monterAssistant(ctx, opts) {
     conv.messages.push({ role: "model", texte: reponse, cartes, base: cx.base, cout: r.cout, ...(choix.length ? { choix } : {}) });
     const mi = conv.messages.length - 1;
     cartes.forEach((c, ci) => { if (c.type === "changements") c.lignes = ctx.apercevoir(`${conv.id}:${mi}:${ci}`, c.ops); });
+    // Cahier journal, devoirs : si la prof regarde un autre jour que celui qui change, la page va sur le jour modifié.
+    { const page = location.hash.split("/")[1] || "", L = cartes.flatMap((c) => (c.type === "changements" ? c.lignes ?? [] : [])).filter((l) => l.etat !== "erreur" && l.hash?.startsWith(`#/${page}/`));
+      if (["journal", "devoirs"].includes(page) && L.length && !L.some((l) => l.hash === location.hash)) ctx.allerA(L[0].hash); }
     garder(conv); dessiner();
   }
 
