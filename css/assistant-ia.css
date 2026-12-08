@@ -26,6 +26,9 @@ body[data-view="assistant"] #app{padding-top:8px;padding-bottom:16px}
 .ia-av .pi{width:17px;height:17px}
 .ia-corps{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
 .ia-corps>p{margin:0;font-size:15px;font-weight:600;line-height:1.5;overflow-wrap:anywhere}
+.ia-corps>ul,.ia-corps>ol{margin:0;padding-left:22px;font-size:15px;font-weight:600;line-height:1.5;display:flex;flex-direction:column;gap:4px}
+.ia-corps>p.ia-h{font-weight:800;font-size:16px;margin-top:4px}
+.ia-corps code{font-size:.92em;background:color-mix(in srgb,var(--ink) 7%,transparent);padding:1px 5px;border-radius:6px}
 .ia-src{font-size:12px;font-weight:800;color:var(--muted);display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px}
 .ia-src .pi{width:13px;height:13px}
 .ia-src span{background:var(--doux);border-radius:999px;padding:2px 9px}
