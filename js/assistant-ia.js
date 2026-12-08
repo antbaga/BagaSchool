@@ -88,7 +88,7 @@ export function monterAssistant(ctx, opts) {
     ? ["Rédiger le déroulement", "Proposer une trace écrite", "Adapter pour un groupe de besoin", "Ajouter des critères de réussite"]
     : ["Préparer ma semaine", "Rédiger une fiche", "Créer une évaluation", "Idées de rituels", "Un mot aux parents"];
 
-  const creditsHTML = () => solde ? `<span class="ia-credits" title="Crédits restants ce mois-ci : ${solde.restant} sur ${solde.quota}">${picto("coins")} ${solde.restant}<span class="jauge" style="--v:${Math.round(100 * solde.restant / Math.max(1, solde.quota))}%"><i></i></span></span>` : "";
+  const creditsHTML = () => solde?.illimite ? `<span class="ia-credits" title="Accès sans limite de crédits">${picto("coins")} Sans limite</span>` : solde ? `<span class="ia-credits" title="Crédits restants ce mois-ci : ${solde.restant} sur ${solde.quota}">${picto("coins")} ${solde.restant}<span class="jauge" style="--v:${Math.round(100 * solde.restant / Math.max(1, solde.quota))}%"><i></i></span></span>` : "";
   const titreConv = () => conv.titre || (conv.fantome ? "Sans historique" : "Nouvelle conversation");
 
   function carteHTML(c, mi, ci) {
@@ -177,7 +177,7 @@ export function monterAssistant(ctx, opts) {
     return `<div class="ia-pop2 ia-pop-gear" role="dialog" aria-label="Réglages de la conversation"><h4>Cette conversation</h4><p class="s">L'assistant trouve seul ce qui sert à ta demande.</p>
       ${cx.map(([ic, t, s]) => `<div class="lg">${picto(ic)}<span>${esc(t)}<small>${esc(s)}</small></span></div>`).join("")}
       <hr><div class="lg">${picto("lock")}<span>Prénoms des élèves<small>Jamais envoyés, remplacés avant l'envoi</small></span></div>
-      <div class="lg">${picto("coins")}<span>${solde ? `${solde.restant} crédits sur ${solde.quota}` : "Crédits du mois"}<small>Ils reviennent le 1er du mois</small></span></div>
+      <div class="lg">${picto("coins")}<span>${solde?.illimite ? `Sans limite de crédits<small>${solde.utilises} utilisés ce mois-ci</small>` : `${solde ? `${solde.restant} crédits sur ${solde.quota}` : "Crédits du mois"}<small>Ils reviennent le 1er du mois</small>`}</span></div>
       ${conv.messages.length && !conv.fantome ? `<hr><button class="danger-l" data-act="suppr">${picto("x")} Supprimer cette conversation</button>` : ""}</div>`;
   }
 
