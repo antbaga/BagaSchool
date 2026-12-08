@@ -61,6 +61,33 @@ function garder(conv) {
 const supprimerConv = (id) => ecrireJSON(CLE_CONVS, convs().filter((c) => c.id !== id));
 const nouvelleConv = (fantome = false) => ({ id: uid(), titre: "", messages: [], fantome, maj: Date.now() });
 
+// Markdown des réponses (gras, italique, code, titres, listes) : le texte est échappé d'abord, aucun HTML du modèle ne passe.
+const enLigne = (t) => esc(t)
+  .replace(/`([^`\n]+)`/g, "<code>$1</code>")
+  .replace(/\*\*(?=\S)(.+?)\*\*|__(?=\S)(.+?)__/g, (m, a, b) => `<b>${a ?? b}</b>`)
+  .replace(/(^|[^\p{L}\p{N}*])\*(?=[^\s*])([^*\n]*?[^\s*])\*(?![\p{L}\p{N}*])/gu, "$1<i>$2</i>")
+  .replace(/(^|[^\p{L}\p{N}_])_(?=[^\s_])([^_\n]*?[^\s_])_(?![\p{L}\p{N}_])/gu, "$1<i>$2</i>");
+export function markdown(texte) {
+  const out = []; let liste = null, para = [];
+  const finPara = () => { if (para.length) { out.push(`<p>${para.map(enLigne).join("<br>")}</p>`); para = []; } };
+  const finListe = () => { if (liste) { out.push(`<${liste.t}>${liste.items.map((x) => `<li>${enLigne(x)}</li>`).join("")}</${liste.t}>`); liste = null; } };
+  for (const brut of String(texte).replace(/\r/g, "").split("\n")) {
+    const l = brut.trim();
+    let m;
+    if (!l) { finPara(); finListe(); continue; }
+    if ((m = l.match(/^#{1,6}\s+(.*)$/))) { finPara(); finListe(); out.push(`<p class="ia-h">${enLigne(m[1].replace(/\s*#+$/, ""))}</p>`); continue; }
+    if ((m = l.match(/^(?:[-*•]|\d+[.)])\s+(.*)$/))) {
+      const t = /^\d/.test(l) ? "ol" : "ul";
+      finPara(); if (liste && liste.t !== t) finListe();
+      (liste ??= { t, items: [] }).items.push(m[1]); continue;
+    }
+    if (liste && /^\s{2,}/.test(brut)) { liste.items[liste.items.length - 1] += " " + l; continue; }
+    finListe(); para.push(l);
+  }
+  finPara(); finListe();
+  return out.join("");
+}
+
 // Résumé texte d'une réponse, pour l'historique envoyé au modèle (les cartes ne sont pas renvoyées en entier).
 const resumeCarte = (c) => (c.type === "fiche" ? `[Proposition : fiche « ${c.args.titre || "sans titre"} »${c.etat === "ajoute" ? ", ajoutée" : c.etat === "ignore" ? ", ignorée" : ""}]`
   : `[Proposition : ${c.args.seances?.length ?? 0} créneau(x) du cahier journal${c.etat === "ajoute" ? ", ajoutés" : c.etat === "ignore" ? ", ignorés" : ""}]`);
@@ -88,7 +115,7 @@ export function monterAssistant(ctx, opts) {
     ? ["Rédiger le déroulement", "Proposer une trace écrite", "Adapter pour un groupe de besoin", "Ajouter des critères de réussite"]
     : ["Préparer ma semaine", "Rédiger une fiche", "Créer une évaluation", "Idées de rituels", "Un mot aux parents"];
 
-  const creditsHTML = () => solde?.illimite ? `<span class="ia-credits" title="Accès sans limite de crédits">${picto("coins")} Sans limite</span>` : solde ? `<span class="ia-credits" title="Crédits restants ce mois-ci : ${solde.restant} sur ${solde.quota}">${picto("coins")} ${solde.restant}<span class="jauge" style="--v:${Math.round(100 * solde.restant / Math.max(1, solde.quota))}%"><i></i></span></span>` : "";
+  const creditsHTML = () => solde?.illimite || (solde && solde.restant == null) ? `<span class="ia-credits" title="Accès sans limite de crédits">${picto("coins")} Sans limite</span>` : solde ? `<span class="ia-credits" title="Crédits restants ce mois-ci : ${solde.restant} sur ${solde.quota}">${picto("coins")} ${solde.restant}<span class="jauge" style="--v:${Math.round(100 * solde.restant / Math.max(1, solde.quota))}%"><i></i></span></span>` : "";
   const titreConv = () => conv.titre || (conv.fantome ? "Sans historique" : "Nouvelle conversation");
 
   function carteHTML(c, mi, ci) {
@@ -127,8 +154,7 @@ export function monterAssistant(ctx, opts) {
   function messageHTML(m, mi) {
     if (m.role === "user") return `<div class="ia-moi">${esc(m.texte)}</div>`;
     const base = m.base?.length ? `<div class="ia-src">${picto("eye")} Basé sur ${m.base.map((b) => `<span>${esc(b)}</span>`).join("")}${m.cout ? `· ${m.cout} crédit${m.cout > 1 ? "s" : ""}` : ""}</div>` : "";
-    const paras = (m.texte || "").split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)
-      .map((p) => `<p>${esc(p).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>")}</p>`).join("");
+    const paras = markdown(m.texte || "");
     return `<div class="ia-lui"><span class="ia-av">${picto("sparkles")}</span><div class="ia-corps">${base}${paras}${(m.cartes ?? []).map((c, ci) => carteHTML(c, mi, ci)).join("")}</div></div>`;
   }
 
@@ -177,7 +203,7 @@ export function monterAssistant(ctx, opts) {
     return `<div class="ia-pop2 ia-pop-gear" role="dialog" aria-label="Réglages de la conversation"><h4>Cette conversation</h4><p class="s">L'assistant trouve seul ce qui sert à ta demande.</p>
       ${cx.map(([ic, t, s]) => `<div class="lg">${picto(ic)}<span>${esc(t)}<small>${esc(s)}</small></span></div>`).join("")}
       <hr><div class="lg">${picto("lock")}<span>Prénoms des élèves<small>Jamais envoyés, remplacés avant l'envoi</small></span></div>
-      <div class="lg">${picto("coins")}<span>${solde?.illimite ? `Sans limite de crédits<small>${solde.utilises} utilisés ce mois-ci</small>` : `${solde ? `${solde.restant} crédits sur ${solde.quota}` : "Crédits du mois"}<small>Ils reviennent le 1er du mois</small>`}</span></div>
+      <div class="lg">${picto("coins")}<span>${solde?.illimite || (solde && solde.restant == null) ? `Sans limite de crédits<small>${solde.utilises} utilisés ce mois-ci</small>` : `${solde ? `${solde.restant} crédits sur ${solde.quota}` : "Crédits du mois"}<small>Ils reviennent le 1er du mois</small>`}</span></div>
       ${conv.messages.length && !conv.fantome ? `<hr><button class="danger-l" data-act="suppr">${picto("x")} Supprimer cette conversation</button>` : ""}</div>`;
   }
 
