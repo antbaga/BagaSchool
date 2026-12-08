@@ -35,7 +35,7 @@ function bulles(liste, cote) {
   }).join("");
 }
 // Premier message de la conversation côté prof : affiché par l'app (rien en base), toujours en haut.
-const ACCUEIL = `<div class="bulle eux msg-accueil"><div class="bulle-t"><b>Salut !</b><br>Ici, tu m'écris directement, à moi, la développeuse de BagaSchool. Pas de service client, pas de robot : c'est moi qui lis et qui réponds.<br><br>Envoie-moi tout ce qui te passe par la tête : un bug, une critique, un outil qui manque, une idée de fonctionnalité, même toute petite. C'est comme ça que l'app avance.<br><br>Seule règle : pas de nom d'élève ici.</div><small>La développeuse</small></div>`;
+const ACCUEIL = `<div class="bulle eux msg-accueil"><div class="bulle-t"><b>Salut !</b><br>Ici, tu m'écris directement, à moi, la développeuse de BagaSchool.<br><br>Envoie-moi tout ce qui te passe par la tête : un bug, une critique, un outil qui manque, une idée de fonctionnalité, même toute petite.<br><br>Seule règle : pas d'info privée ni de nom d'élève ici.<br><br>Merci ! <span class="msg-coeur">${picto("heart")}</span></div><small>La développeuse</small></div>`;
 const zoneEcrire = (place) => `<form class="msg-ecrire">
     <textarea name="t" rows="2" maxlength="5000" required placeholder="${place}" aria-label="Message"></textarea>
     <button class="primary" aria-label="Envoyer">${picto("send")}<span class="pc-seul"> Envoyer</span></button>
