@@ -73,7 +73,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.178";
+export const VERSION = "0.179";
 
 // ---------- état ----------
 let state = {};
@@ -7902,6 +7902,22 @@ function ctxAssistant(extra = {}) {
     annulerApercu: (cles) => actionsIA.annuler(cles),
     refuserTout: () => actionsIA.refuserTout(),
     allerA: (hash) => { if (hash && location.hash !== hash) location.hash = hash; },
+    // v0.179 : modèles « À imprimer » réglés dans la conversation (aperçu, impression, ouverture pour ajuster)
+    detailsModeles: (ids) => (Array.isArray(ids) ? ids : []).slice(0, 4).map((id) => GENERATEURS.find((g) => g.id === String(id))).filter(Boolean).map((g) => {
+      const p = Object.fromEntries(g.params.map((x) => [x.key, Array.isArray(x.def) ? [...x.def] : x.def])); g.change?.(p);
+      return { id: g.id, nom: g.nom, reglages: reglagesModeleIA(g, p, false) }; }),
+    modeleRegle(id, reglages) { const m = modeleRegleIA(id, reglages); return m ? { nom: m.g.nom, aleatoire: !!m.g.aleatoire, lignes: m.lignes } : null; },
+    pagesModele: (id, reglages, seed) => pagesModeleIA(id, reglages, seed),
+    async imprimerModele(id, reglages, seed) {
+      const { nom, pages, paysage } = await pagesModeleIA(id, reglages, seed);
+      const boite = document.createElement("div"); boite.innerHTML = pages.join("");
+      imprimerFeuilles([...boite.querySelectorAll(":scope > .page")], { o: paysage ? "paysage" : "portrait" }, nom);
+    },
+    reglerModele(id, reglages, seed) { // ouvre la page du modèle avec ces réglages (ils remplacent ceux enregistrés pour ce modèle)
+      const m = modeleRegleIA(id, reglages); if (!m) return;
+      state.reglages.imprimer ??= {}; state.reglages.imprimer[id] = { ...m.p, _seed: seed }; save("reglages");
+      if (location.hash === `#/imprimer/${id}`) route(true); else location.hash = `#/imprimer/${id}`;
+    },
     // v0.177 : adresse que l'assistant propose d'ouvrir (page, outil du tableau, modèle à imprimer) ; renvoie son nom ou "".
     nomAdresse(h) {
       const m = /^#\/([a-z]+)(?:\/([\w-]+))?$/.exec(String(h ?? "")); if (!m || !(m[1] in TITLES) || ["assistant", "admin", "connexion", "inscription", "voir", "lier", "bienvenue"].includes(m[1])) return "";
@@ -7951,6 +7967,41 @@ function pageCouranteIA() {
     nom: TITLES[name] ?? "", rapides: RAPIDES_IA[name]?.(id) ?? (name === "fiches" && id ? undefined : ["Que peux-tu faire ici ?", "Préparer ma semaine", "Un mot aux parents"]),
   };
 }
+// Réglages d'un modèle « À imprimer » décrits à l'assistant : clé, libellé, valeur, choix possibles.
+// visibles : seulement ceux que le formulaire montre avec ces valeurs (si(p)) ; sinon tous, avec leur valeur par défaut.
+function reglagesModeleIA(g, p, visibles) {
+  return g.params.filter((x) => x.type !== "image" && (!visibles || !x.si || x.si(p))).map((x) => {
+    let opts = null; try { opts = typeof x.options === "function" ? x.options(p) : x.options; } catch { opts = null; }
+    const v = p[x.key];
+    return { cle: x.key, label: x.label, valeur: typeof v === "string" ? v.slice(0, visibles ? 1500 : 200) : v,
+      ...(opts ? { choix: opts.slice(0, 30).map(([val, l]) => (String(val) === String(l) ? String(val) : `${val} (${l})`)), ...(x.type === "multi" ? { plusieurs: true } : {}) } : x.type === "toggle" ? { choix: ["oui", "non"] } : typeof x.def === "number" ? { nombre: true } : {}) };
+  });
+}
+// v0.179 : un modèle réglé par l'assistant, sans toucher aux réglages enregistrés. Renvoie ses valeurs et ce qui a été réglé.
+function modeleRegleIA(id, reglages) {
+  const g = GENERATEURS.find((x) => x.id === id); if (!g) return null;
+  const p = Object.fromEntries(g.params.map((x) => [x.key, Array.isArray(x.def) ? [...x.def] : x.def]));
+  g.change?.(p);
+  const lignes = [];
+  for (const r of Array.isArray(reglages) ? reglages : []) {
+    const cle = String(r?.cle ?? "").trim().toLowerCase(), x = g.params.find((y) => y.key.toLowerCase() === cle || String(y.label).trim().toLowerCase() === cle);
+    if (!x || x.type === "image") continue;
+    try { p[x.key] = actionsIA.TYPES.imprimer.valeur(x, r.valeur, p); } catch { continue; }
+    g.change?.(p, x.key);
+    const opts = (() => { try { return (typeof x.options === "function" ? x.options(p) : x.options) ?? []; } catch { return []; } })();
+    const lib = (v) => opts.find(([val]) => String(val) === String(v))?.[1] ?? v;
+    lignes.push({ label: x.label, valeur: x.type === "toggle" ? (p[x.key] ? "oui" : "non") : Array.isArray(p[x.key]) ? p[x.key].map(lib).join(", ") : String(lib(p[x.key])) });
+  }
+  return { g, p, lignes };
+}
+async function pagesModeleIA(id, reglages, seed) {
+  const m = modeleRegleIA(id, reglages); if (!m) throw new Error("Modèle inconnu");
+  const { g, p } = m, ratio = g.cursive ? await cursiveRatio() : 0.42;
+  let prep = null;
+  if (g.prepare) { try { prep = await g.prepare(p, { rnd: seeded(seed) }); } catch (err) { prep = { erreur: err.message || String(err) }; } }
+  const pages = g.render(p, { rnd: seeded(seed), esc, eleves: elevesClasse(), xRatio: ratio, statutJour, prep });
+  return { nom: g.nom, pages, paysage: /^<div class="page [^"]*\bpaysage\b/.test(String(pages[0] ?? "").trim()) };
+}
 function pageIA() {
   const [, name = "accueil", id, sub] = location.hash.split("/");
   const out = { nom: TITLES[name] ?? name };
@@ -7968,16 +8019,25 @@ function pageIA() {
     const g = GENERATEURS.find((x) => x.id === id);
     if (g) {
       const p = { ...Object.fromEntries(g.params.map((x) => [x.key, x.def])), ...(state.reglages.imprimer?.[id] ?? {}) };
-      out.modeleOuvert = { id, nom: g.nom, reglages: g.params.filter((x) => x.type !== "image" && (!x.si || x.si(p))).map((x) => {
-        const opts = typeof x.options === "function" ? x.options(p) : x.options;
-        return { cle: x.key, label: x.label, valeur: typeof p[x.key] === "string" ? p[x.key].slice(0, 1500) : p[x.key], ...(opts ? { choix: opts.slice(0, 30).map(([v, l]) => (String(v) === String(l) ? String(v) : `${v} (${l})`)) } : x.type === "toggle" ? { choix: ["oui", "non"] } : {}) };
-      }) };
+      out.modeleOuvert = { id, nom: g.nom, reglages: reglagesModeleIA(g, p, true) };
     }
   }
   if (name === "programmations" && id) {
     const pr = state.programmations.find((x) => x.id === id), pi = Math.max(0, (+periodeCourante().slice(1) || 1) - 1);
     if (pr) out.programmationOuverte = { discipline: pr.discipline, niveau: pr.niveau, periode: pi + 1,
       sequences: (pr.periodes?.[pi] ?? []).map((sq, si) => ({ id: `${pr.id}:${pi}:${si}`, titre: sq.titre, seances: (sq.seances ?? []).map((se, k) => ({ id: `${pr.id}:${pi}:${si}:${k}`, titre: se.titre, ...(se.objectif ? { objectif: se.objectif } : {}) })) })) };
+  }
+  if (name === "programmations" && !id) {
+    // v0.179 : ce que la prof regarde (vue, période) et la charge de chaque semaine, pour que l'assistant agisse au bon endroit
+    const annee = anneeScolaire(), now = qMaintenant(annee), J = journalFaits(), vue = qVue ?? "annee";
+    const piAff = vue === "periode" ? (qViewPer ?? Math.max(0, now.pi)) : Math.max(0, now.pi);
+    const charge = (pi) => { const n = semainesPeriode(annee, pi).liste.length, c = Array(n).fill(0); let sans = 0;
+      state.programmations.filter((p) => p.annee === annee).forEach((p) => p.periodes[pi]?.forEach((sq, si) => sq.seances.forEach((se, k) => { if (qEtat(p, pi, si, se, k, J).fait) return; if (Number.isInteger(se.semaine) && se.semaine < n) c[se.semaine]++; else sans++; })));
+      return { periode: pi + 1, objectifsRestantsParSemaine: c, ...(sans ? { sansSemaine: sans } : {}) }; };
+    out.programmation = { vue: vue === "annee" ? "toute l'année" : vue === "periode" ? "une période, semaine par semaine" : "cette semaine", periodeAffichee: piAff + 1,
+      ...(now.pi >= 0 ? { periodeEnCours: now.pi + 1, ...(now.wi >= 0 ? { semaineEnCours: now.wi + 1 } : {}) } : {}),
+      ...(qDom ? { disciplineFiltree: state.programmations.find((p) => p.id === qDom)?.discipline } : {}),
+      charge: [...new Set([piAff, Math.min(4, piAff + 1)])].map(charge) };
   }
   if (!PAGES_SANS_TEXTE.includes(name)) {
     const t = (app.innerText || "").replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim();
@@ -8026,6 +8086,9 @@ actionsIA = creerActionsIA({
   anneeScolaire, nbSemaines: (annee, pi) => semainesPeriode(annee, pi).liste.length, objectifFait: (p, pi, si, se, k) => qEtat(p, pi, si, se, k, journalFaits()).fait, periodeIndex: () => Math.max(0, (+periodeCourante().slice(1) || 1) - 1),
   TYPES_DEVOIR: DV_TYPES.map((t) => t[0]), TYPES_EVT: Object.keys(TYPES_EVT), GENERATEURS: () => GENERATEURS, nouvelleFiche: ficheVierge, ficheDepuisIA, libItem: libItemIA,
   NOMS_CHAMPS_FICHE: { titre: "titre", discipline: "discipline", domaine: "domaine", niveau: "niveau", sequence: "séquence", numSeance: "numéro de séance", duree: "durée", objectif: "objectif", materiel: "matériel", traceEcrite: "trace écrite", phases: "déroulement" },
+  // v0.179 : en vue « période », on affiche la période où l'assistant a fait ses changements
+  montrer: ({ periodes }) => { if ((location.hash.split("/")[1] || "") !== "programmations" || qVue !== "periode" || !periodes.length) return;
+    const ici = qViewPer ?? Math.max(0, qMaintenant(anneeScolaire()).pi); if (!periodes.includes(ici)) qViewPer = Math.min(...periodes); },
   // La page affichée se redessine sans bouger (jamais la page Assistant IA, qui porte la conversation).
   redessiner: () => { if ((location.hash.split("/")[1] || "accueil") === "assistant") return; if (rafraichirPageIA) rafraichirPageIA(); else if (modal.hidden) route(true); },
 });

@@ -99,6 +99,7 @@ const resumeCarte = (c) => {
   if (c.type === "mot") return `[Proposition : mot aux familles « ${c.args.titre || ""} »${e}]\n${String(c.args.texte || "").slice(0, 600)}`;
   if (c.type === "evaluation") return `[Proposition : évaluation « ${c.args.titre || ""} » (${(c.args.items ?? []).length} compétences)${e}]`;
   if (c.type === "ouvrir") return `[Proposition : ouvrir ${c.nom}]`;
+  if (c.type === "impression") return `[Fiche à imprimer proposée : modèle ${c.args.modele} (${c.nom})${c.args.titre ? `, ${c.args.titre}` : ""}, réglages ${JSON.stringify(c.args.reglages).slice(0, 500)}]`;
   if (c.type === "changements") return `[Changements proposés sur la page${c.titre ? ` : ${c.titre}` : ""}]\n${(c.lignes ?? []).map((l) => `- ${VERBES[l.action] ?? l.action} ${l.lib}${l.apres ? ` : ${l.apres}` : ""} (${l.etat === "valide" ? "validé" : l.etat === "refuse" ? "refusé par la prof" : l.etat === "annule" ? "annulé" : l.etat === "erreur" ? `impossible : ${l.erreur}` : "en attente de validation"})`).join("\n").slice(0, 1500)}`;
   if (c.type === "devoirs") return `[Proposition : ${(c.args.devoirs ?? []).length} devoir(s)${e}]\n${(c.args.devoirs ?? []).map((d) => `${d.date} ${d.discipline || ""} : ${d.texte}`).join("\n").slice(0, 600)}`;
   return `[Proposition : ${c.args.seances?.length ?? 0} créneau(x) du cahier journal${e}]`;
@@ -188,6 +189,16 @@ export function monterAssistant(ctx, opts) {
     const actions = (oui, modif) => fait
       ? `<div class="ia-c-a"><span class="ia-ok">${picto("circle-check")} ${esc(c.fait || "Ajouté")}</span><span class="sp"></span>${c.voir ? `<button class="ghost small" data-k="${k}" data-act="voir">${esc(c.voir)}</button>` : ""}${annulations.has(c) ? `<button class="link" data-k="${k}" data-act="annuler">Annuler</button>` : ""}</div>`
       : `<div class="ia-c-a"><span class="colle"><button class="primary small" data-k="${k}" data-act="ajouter">${picto("plus")} ${oui}</button><button class="ghost small" data-k="${k}" data-act="modifier">${modif}</button></span><span class="sp"></span><button class="link" data-k="${k}" data-act="ignorer">Ignorer</button></div>`;
+    if (c.type === "impression") {
+      const m = ctx.modeleRegle?.(c.args.modele, c.args.reglages);
+      if (!m) return `<div class="ia-carte"><span class="ia-chg-rien">Ce modèle n'existe plus.</span></div>`;
+      return `<div class="ia-carte ia-imp">
+        <div class="ia-c-h"><span class="ia-chg-ic">${picto("printer")}</span> <span>${esc(m.nom)}${c.args.titre ? `<small class="ia-imp-t">${esc(c.args.titre)}</small>` : ""}</span></div>
+        <div class="ia-imp-ap no-ia" data-imp="${k}" data-seed="${c.seed}"><span class="ia-imp-att">Aperçu…</span></div>
+        ${m.lignes.length ? `<p class="ia-imp-r">${m.lignes.slice(0, 8).map((l) => `<span><i>${esc(l.label)}</i> ${esc(String(l.valeur).length > 60 ? String(l.valeur).slice(0, 58) + "…" : l.valeur)}</span>`).join("")}</p>` : ""}
+        <div class="ia-c-a"><span class="colle"><button class="primary small" data-k="${k}" data-act="imp-print">${picto("printer")} Imprimer</button><button class="ghost small" data-k="${k}" data-act="imp-regler" title="Ouvrir ce modèle avec ces réglages pour les ajuster">${picto("sliders-horizontal")} Ajuster</button>${m.aleatoire ? `<button class="ghost small" data-k="${k}" data-act="imp-serie" title="Nouvelle série" aria-label="Nouvelle série">${picto("shuffle")}</button>` : ""}</span></div>
+      </div>`;
+    }
     if (c.type === "ouvrir") return `<div class="ia-carte ia-ouvrir"><span class="ia-chg-ic">${picto("arrow-up-right")}</span><span class="t">${esc(c.nom)}${c.args.raison ? `<small>${esc(c.args.raison)}</small>` : ""}</span><button class="primary small" data-k="${k}" data-act="ouvrir">Ouvrir</button></div>`;
     if (c.type === "changements") {
       const L = c.lignes ?? [], vu = L.map((l, i) => ({ ...l, i, vif: ctx.etatApercu(`${conv.id}:${k}:${i}`) }));
@@ -315,6 +326,21 @@ export function monterAssistant(ctx, opts) {
       dessiner(); const t2 = el.querySelector("textarea"); t2.value = brouillon; t2.focus();
     };
     if (!enCours && matchMedia("(pointer:fine)").matches) ta.focus();
+    remplirApercus();
+  }
+  // Aperçu des fiches à imprimer proposées : première page, à l'échelle de la carte (gardé en mémoire par série).
+  const apercus = new Map();
+  function remplirApercus() {
+    for (const box of el.querySelectorAll("[data-imp]")) {
+      const [mi, ci] = box.dataset.imp.split(":").map(Number), c = conv.messages[mi]?.cartes?.[ci]; if (!c) continue;
+      const cle = `${conv.id}:${mi}:${ci}:${c.seed}`;
+      const poser = (r) => { if (!box.isConnected) return;
+        if (r.erreur) { box.innerHTML = `<span class="ia-imp-att">Aperçu impossible (${esc(r.erreur)}).</span>`; return; }
+        const w = (r.paysage ? 297 : 210) * 96 / 25.4, s = Math.min(1, (box.clientWidth || 300) / w);
+        box.innerHTML = `<div class="page-wrap${r.paysage ? " paysage" : ""}" style="--s:${s};width:${w * s}px;height:${(r.paysage ? 210 : 297) * 96 / 25.4 * s}px">${r.pages[0]}</div>${r.pages.length > 1 ? `<small>${r.pages.length} pages</small>` : ""}`; };
+      if (apercus.has(cle)) { poser(apercus.get(cle)); continue; }
+      Promise.resolve().then(() => ctx.pagesModele(c.args.modele, c.args.reglages, c.seed)).then((r) => r, (e) => ({ erreur: e?.message || "erreur" })).then((r) => { apercus.set(cle, r); poser(r); });
+    }
   }
 
   function statsHTML() {
@@ -389,9 +415,22 @@ export function monterAssistant(ctx, opts) {
       if (pj.length) t.pieces = pj.map((p) => ({ type: p.type, data: p.data }));
       return t;
     }).filter((m) => m.texte);
-    let r;
-    try { r = await ctx.invoquer({ messages, contexte: JSON.parse(masquer(JSON.stringify(cx.donnees))) }); }
-    catch (e) { r = { erreur: e?.code || "reseau" }; }
+    let r, cout = 0;
+    // v0.179 : l'assistant peut d'abord consulter les réglages de modèles « À imprimer » (outil consulter) : l'app les
+    // ajoute au contexte et redemande, deux fois au plus.
+    const consulte = { modeles: [] };
+    for (let tour = 0; tour < 3; tour++) {
+      try { r = await ctx.invoquer({ messages, contexte: { ...JSON.parse(masquer(JSON.stringify(cx.donnees))), ...(consulte.modeles.length ? { consulte } : {}) } }); }
+      catch (e) { r = { erreur: e?.code || "reseau" }; }
+      if (r.erreur) break;
+      cout += r.cout ?? 0;
+      const ids = (r.appels ?? []).filter((a) => a.nom === "consulter").flatMap((a) => (Array.isArray(a.args?.modeles) ? a.args.modeles : [])).map(String);
+      const neufs = (ctx.detailsModeles?.(ids.filter((id) => !consulte.modeles.some((m) => m.id === id))) ?? []);
+      r.appels = (r.appels ?? []).filter((a) => a.nom !== "consulter");
+      if (!neufs.length || r.appels.length || tour === 2) break;
+      consulte.modeles.push(...neufs);
+    }
+    if (!r.erreur) r.cout = cout;
     enCours = false;
     if (r.credits) { solde = r.credits; ecrireJSON(CLE_SOLDE, solde); }
     if (r.erreur) {
@@ -403,12 +442,14 @@ export function monterAssistant(ctx, opts) {
     }
     // Un outil qui touche la page ou un contenu existant devient des changements en aperçu ; sinon une carte à ajouter,
     // qui retient la fiche ou l'évaluation ouverte au moment de la demande (la prof peut changer de page ensuite).
-    const cartes = (r.appels ?? []).filter((a) => TYPE_OUTIL[a.nom] || a.nom === "proposer_changements" || a.nom === "proposer_ouverture").map((a) => {
+    const cartes = (r.appels ?? []).filter((a) => TYPE_OUTIL[a.nom] || a.nom === "proposer_changements" || a.nom === "proposer_ouverture" || a.nom === "proposer_impression").map((a) => {
       const args = demasquer(a.args ?? {}), ops = versChangements({ nom: a.nom, args }, pg);
+      if (a.nom === "proposer_impression") { const m = ctx.modeleRegle?.(String(args.modele ?? ""), args.reglages);
+        return { type: "impression", args: { modele: String(args.modele ?? ""), titre: String(args.titre ?? "").slice(0, 100), reglages: (Array.isArray(args.reglages) ? args.reglages : []).filter((x) => x && x.cle != null).slice(0, 30).map((x) => ({ cle: String(x.cle), valeur: x.valeur })) }, nom: m?.nom ?? "", seed: Math.floor(Math.random() * 1e9), etat: "" }; }
       if (a.nom === "proposer_ouverture") return { type: "ouvrir", args: { adresse: String(args.adresse ?? ""), raison: String(args.raison ?? "").slice(0, 120) }, nom: ctx.nomAdresse?.(args.adresse) ?? "", etat: "" };
       if (ops) return { type: "changements", titre: String(args.resume ?? args.titre ?? "").slice(0, 80), ops, lignes: [] };
       return { type: TYPE_OUTIL[a.nom], args, etat: "" };
-    }).filter((c) => (c.type === "ouvrir" ? c.nom : c.type === "changements" ? c.ops.length : c.type === "evaluation" ? c.args.items?.length : c.type === "mot" ? c.args.texte : true));
+    }).filter((c) => (c.type === "ouvrir" || c.type === "impression" ? c.nom : c.type === "changements" ? c.ops.length : c.type === "evaluation" ? c.args.items?.length : c.type === "mot" ? c.args.texte : true));
     // v0.178 : jamais de réponse vide. Des changements que la page ne sait pas lire sont dits, pas avalés.
     const perdus = (r.appels ?? []).some((a) => a.nom === "proposer_changements") && !cartes.some((c) => c.type === "changements");
     let reponse = demasquer(r.texte || "");
@@ -424,6 +465,12 @@ export function monterAssistant(ctx, opts) {
   async function agirCarte(k, act, ligne = null) {
     const [mi, ci] = k.split(":").map(Number), c = conv.messages[mi]?.cartes?.[ci]; if (!c) return;
     if (c.type === "ouvrir") return ctx.allerA(c.args.adresse);
+    if (c.type === "impression") {
+      if (act === "imp-print") return ctx.imprimerModele(c.args.modele, c.args.reglages, c.seed);
+      if (act === "imp-regler") return ctx.reglerModele(c.args.modele, c.args.reglages, c.seed);
+      if (act === "imp-serie") { c.seed = Math.floor(Math.random() * 1e9); garder(conv); return dessiner(); }
+      return;
+    }
     if (c.type === "changements") {
       const cle = (i) => `${conv.id}:${mi}:${ci}:${i}`, vif = (l, i, e) => l.etat === e && ctx.etatApercu(cle(i)) === e;
       const vises = (e) => c.lignes.map((l, i) => [l, i]).filter(([l, i]) => vif(l, i, e) && (ligne == null || i === +ligne));
