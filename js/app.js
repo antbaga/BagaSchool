@@ -72,7 +72,7 @@ import { monterAssistant, demanderAccord } from "./assistant-ia.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.169";
+export const VERSION = "0.170";
 
 // ---------- état ----------
 let state = {};
@@ -6170,10 +6170,11 @@ async function viewAdmin() {
   if (!compte.configure()) return pasConfigure();
   if (!(await compte.estAdmin())) { app.innerHTML = `<div class="sheet"><h2>Administration</h2><p>Réservé à l'administratrice. <a href="#/reglages">Retour</a></p></div>`; return; }
   app.innerHTML = `<p class="hint">Chargement…</p>`;
-  let inv = [], cpt = { complet: false, liste: [] }, avis = [], convs = null;
+  let inv = [], cpt = { complet: false, liste: [] }, avis = [], convs = null, iaSt = null;
   try {
-    [inv, cpt, avis, convs] = await Promise.all([compte.admin.invitations(), compte.admin.comptes(), compte.admin.avis(),
-      compte.messagerie.conversations().catch((e) => { if (compte.serveurAncien(e)) return null; throw e; })]);
+    [inv, cpt, avis, convs, iaSt] = await Promise.all([compte.admin.invitations(), compte.admin.comptes(), compte.admin.avis(),
+      compte.messagerie.conversations().catch((e) => { if (compte.serveurAncien(e)) return null; throw e; }),
+      compte.admin.iaStats(30).catch(() => null)]);
   }
   catch (e) { app.innerHTML = `<div class="sheet"><p class="err">${esc(compte.messageErreur(e))}</p></div>`; return; }
   // Messagerie en place : les avis envoyés avec un compte y sont copiés ; il ne reste ici que les anciens avis anonymes.
@@ -6202,6 +6203,7 @@ async function viewAdmin() {
       ${listeConversations(convs.slice(0, 8))}${convs.length > 8 ? `<p><a href="#/messages">Toutes les conversations (${convs.length})</a></p>` : ""}</div>`
     : `<div class="sheet adm-maj"><p>${picto("triangle-alert")} <b>Une étape côté serveur</b> pour activer la messagerie et les liens d'invitation créés par les profs : copie le script, colle-le dans l'éditeur SQL de Supabase, puis appuie sur Run. Il ajoute une colonne, deux tables et des fonctions, et copie les anciens avis dans la messagerie sans rien effacer.</p>
       <span class="colle"><button class="primary" id="admScriptMsg">${picto("copy")} Copier le script</button><a class="btn ghost" href="${LIEN_SQL}" target="_blank" rel="noopener">Ouvrir l'éditeur SQL</a><button class="ghost" id="admRech2">${picto("refresh-cw")} Recharger</button></span></div>`}
+    ${suiviIAHTML(iaSt, comptes)}
     <div class="sheet"><h2>${picto("users")} Comptes (${comptes.length})${aide(`Touche un compte pour l'aider à se connecter sur un autre appareil, le déconnecter, le désactiver ou le supprimer. Tu ne vois que l'e-mail et les dates : les données de classe restent sur les appareils de chacune.`)}</h2>
       <div class="adm-liste">${comptes.map((p) => `<button class="adm-c${p.desactive ? " off" : ""}" data-compte="${p.user_id}">
         <span class="adm-c-t"><b>${esc(p.email)}</b>${etatCompte(p)}</span>
@@ -6230,8 +6232,11 @@ async function viewAdmin() {
     const t = e.target.closest("button"); if (!t) return;
     if (t.id === "admScript") { try { const sql = await (await fetch(SCRIPT_ADMIN, { cache: "no-store" })).text(); await copier(t, sql, "Copie ce script :"); } catch (err) { alert(compte.messageErreur(err)); } return; }
     if (t.id === "admScriptMsg") { try { const sql = await (await fetch("supabase/messagerie.sql", { cache: "no-store" })).text(); await copier(t, sql, "Copie ce script :"); } catch (err) { alert(compte.messageErreur(err)); } return; }
-    if (t.id === "admRech" || t.id === "admRech2") return viewAdmin();
-    if (t.dataset.compte) { const p = comptes.find((x) => x.user_id === t.dataset.compte); if (p) gererCompte(p, { complet: cpt.complet, moi }); return; }
+    if (t.id === "admScriptIA") { try { const sql = await (await fetch("supabase/ia-suivi.sql", { cache: "no-store" })).text(); await copier(t, sql, "Copie ce script :"); } catch (err) { alert(compte.messageErreur(err)); } return; }
+    if (t.id === "admRech" || t.id === "admRech2" || t.id === "admRech3") return viewAdmin();
+    if (t.dataset.iamesure) { iaMesure = t.dataset.iamesure; $("#admIAGraph").innerHTML = graphiqueIA(iaSt.jours); app.querySelectorAll("[data-iamesure]").forEach((b) => { b.classList.toggle("on", b === t); b.setAttribute("aria-pressed", b === t); }); return; }
+    if (t.id === "admIADonner") { const id = $("#admIAQui").value; const p = comptes.find((x) => x.user_id === id); if (p) gererCompte(p, { complet: cpt.complet, moi, ia: iaSt, focusIA: true }); return; }
+    if (t.dataset.compte) { const p = comptes.find((x) => x.user_id === t.dataset.compte); if (p) gererCompte(p, { complet: cpt.complet, moi, ia: iaSt }); return; }
     if (t.dataset.copy) return copier(t, t.dataset.copy, "Copie ce lien :");
     if (t.dataset.msg) {
       const texte = messageInv(t.dataset.msg);
@@ -6245,7 +6250,55 @@ async function viewAdmin() {
   app.onchange = async (e) => { const id = e.target.dataset.avis; if (id) await compte.admin.marquerAvis(+id, e.target.checked).catch((err) => alert(compte.messageErreur(err))); };
 }
 // Fiche d'un compte : lien de connexion (un par appareil), mot de passe provisoire, déconnexion, désactivation, suppression.
-function gererCompte(p, { complet, moi }) {
+// ---------- Administration › Assistant IA : suivi de l'usage et accès anticipé (v0.170) ----------
+let iaMesure = "requetes";
+const usd = (n) => `${(n || 0).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: n > 0 && n < 0.01 ? 4 : 2 })} $`;
+const nbFr = (n) => Math.round(n || 0).toLocaleString("fr-FR");
+const accesIA = (c) => c.admin ? "admin, sans limite" : !c.acces ? "pas d'accès" : c.illimite ? "sans limite" : `${c.quota ?? 300} crédits / mois`;
+function graphiqueIA(jours) {
+  const val = (j) => iaMesure === "usd" ? j.usd : iaMesure === "tokens" ? j.tokens : j.requetes;
+  const fmt = (v) => iaMesure === "usd" ? usd(v) : iaMesure === "tokens" ? `${nbFr(v)} tokens` : `${v} requête${v > 1 ? "s" : ""}`;
+  const max = Math.max(...jours.map(val), iaMesure === "usd" ? 0.01 : 1);
+  const W = 600, H = 150, n = jours.length, pas = W / n, l = Math.max(2, pas - 2);
+  const jr = (d) => new Date(d + "T12:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  const barres = jours.map((j, i) => { const h = val(j) ? Math.max(3, (val(j) / max) * (H - 8)) : 0, x = i * pas + 1;
+    return `<g class="adm-ia-b" data-tip="${esc(jr(j.jour))} : ${esc(fmt(val(j)))}"><rect class="hit" x="${i * pas}" y="0" width="${pas}" height="${H}"></rect>${h ? `<path d="M${x},${H} v${-(h - 3)} q0,-3 3,-3 h${l - 6} q3,0 3,3 v${h - 3} z"></path>` : ""}</g>`; }).join("");
+  return `<div class="adm-ia-g"><span class="adm-ia-max">${esc(fmt(max))}</span>
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Usage par jour sur ${n} jours"><line x1="0" y1="${H - 0.5}" x2="${W}" y2="${H - 0.5}"></line>${barres}</svg>
+    <div class="adm-ia-x"><span>${jr(jours[0].jour)}</span><span>aujourd'hui</span></div><div class="adm-ia-tip" hidden></div></div>`;
+}
+function suiviIAHTML(st, comptes) {
+  if (!st) return `<div class="sheet adm-maj"><p>${picto("triangle-alert")} <b>Une étape côté serveur</b> pour suivre l'usage de l'assistant IA et donner l'accès anticipé à d'autres comptes : copie le script, colle-le dans l'éditeur SQL de Supabase, puis appuie sur Run. Il ajoute une table, une colonne et des fonctions, sans toucher aux données.</p>
+    <span class="colle"><button class="primary" id="admScriptIA">${picto("copy")} Copier le script</button><a class="btn ghost" href="${LIEN_SQL}" target="_blank" rel="noopener">Ouvrir l'éditeur SQL</a><button class="ghost" id="admRech3">${picto("refresh-cw")} Recharger</button></span></div>`;
+  const t = st.total, m = st.mois, moy = (x) => (t.requetes ? x / t.requetes : 0);
+  const tuile = (titre, grand, petit) => `<div class="adm-ia-tuile"><small>${titre}</small><b>${grand}</b><span>${petit}</span></div>`;
+  const sansAcces = comptes.filter((p) => !st.comptes.some((c) => c.user_id === p.user_id && (c.acces || c.admin)) && !p.desactive);
+  const lignes = st.comptes.map((c) => `<tr data-compte-ia="${c.user_id}"><td><button class="adm-lienb" data-compte="${c.user_id}">${esc(c.email)}</button></td><td>${accesIA(c)}</td><td class="adm-n">${c.requetes}</td><td class="adm-n">${c.utilises_mois ?? 0}</td><td class="adm-n">${nbFr(c.tokens)}</td><td class="adm-n">${usd(c.usd)}</td><td>${c.dernier ? new Date(c.dernier).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "jamais"}</td></tr>`).join("");
+  return `<div class="sheet adm-ia"><h2>${picto("sparkles")} Assistant IA${aide("Coût estimé à partir des tokens comptés par Gemini et du prix public du modèle (gemini-3.5-flash-lite : 0,30 $ par million de tokens en entrée, 2,50 $ en sortie). La facture Google fait foi. Le texte des conversations n'est jamais enregistré.")}</h2>
+    <div class="adm-ia-tuiles">
+      ${tuile("Ce mois-ci", usd(m.usd), `${m.requetes} requête${m.requetes > 1 ? "s" : ""} · ${nbFr(m.credits)} crédits`)}
+      ${tuile("Depuis le début", usd(t.usd), `${t.requetes} requête${t.requetes > 1 ? "s" : ""} · ${nbFr(t.te + t.ts)} tokens`)}
+      ${tuile("En moyenne par requête", usd(moy(t.usd)), `${nbFr(moy(t.te))} tokens en entrée · ${nbFr(moy(t.ts))} en sortie · ${moy(t.credits).toFixed(1).replace(".", ",")} crédits`)}
+    </div>
+    <div class="adm-ia-tete"><h3>30 derniers jours</h3><div class="seg mini" role="group" aria-label="Mesure">${[["requetes", "Requêtes"], ["usd", "Coût"], ["tokens", "Tokens"]].map(([k, l]) => `<button type="button" data-iamesure="${k}" class="${iaMesure === k ? "on" : ""}" aria-pressed="${iaMesure === k}">${l}</button>`).join("")}</div></div>
+    <div id="admIAGraph">${graphiqueIA(st.jours)}</div>
+    <h3>Par compte${aide("Comptes qui ont l'accès ou qui ont déjà utilisé l'assistant. Touche un compte pour changer son accès.")}</h3>
+    <table class="adm-t adm-ia-t"><thead><tr><th>Compte</th><th>Accès</th><th class="adm-n">Requêtes</th><th class="adm-n">Crédits ce mois</th><th class="adm-n">Tokens</th><th class="adm-n">Coût</th><th>Dernière</th></tr></thead><tbody>${lignes}</tbody></table>
+    ${sansAcces.length ? `<div class="barre adm-ia-donner"><span class="colle"><select id="admIAQui" aria-label="Compte">${sansAcces.map((p) => `<option value="${p.user_id}">${esc(p.email)}</option>`).join("")}</select><button class="primary" id="admIADonner">${picto("sparkles")} Donner l'accès anticipé</button></span></div>` : ""}
+  </div>`;
+}
+// Infobulle du graphique (survol ou toucher d'une barre).
+document.addEventListener("pointerover", (e) => {
+  const g = e.target.closest?.(".adm-ia-b"); const box = e.target.closest?.(".adm-ia-g"); if (!box) return;
+  const tip = box.querySelector(".adm-ia-tip"); box.querySelectorAll(".adm-ia-b.on").forEach((x) => x.classList.remove("on"));
+  if (!g) { tip.hidden = true; return; }
+  g.classList.add("on"); tip.textContent = g.dataset.tip; tip.hidden = false;
+  const r = g.getBoundingClientRect(), rb = box.getBoundingClientRect();
+  tip.style.left = `${Math.min(rb.width - tip.offsetWidth, Math.max(0, r.left - rb.left + r.width / 2 - tip.offsetWidth / 2))}px`;
+});
+document.addEventListener("pointerout", (e) => { const box = e.target.closest?.(".adm-ia-g"); if (box && !box.contains(e.relatedTarget)) { box.querySelector(".adm-ia-tip").hidden = true; box.querySelectorAll(".adm-ia-b.on").forEach((x) => x.classList.remove("on")); } });
+
+function gererCompte(p, { complet, moi, ia = null, focusIA = false }) {
   const soi = p.user_id === moi, protege = soi || p.admin;
   const date = (d) => d ? new Date(d).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" }) : "jamais";
   const inactif = complet ? "" : " disabled title=\"Script serveur à lancer (voir en haut de la page)\"";
@@ -6258,6 +6311,12 @@ function gererCompte(p, { complet, moi }) {
     </dl>
     <h3>${picto("monitor-smartphone")} Connecter un appareil${aide(`Un lien qui connecte un appareil à ce compte sans mot de passe. Il ne marche qu'une fois, pendant 24 heures : un lien par appareil. Le mot de passe ne change pas.`)}</h3>
     <div id="admLien"><button class="primary" id="admLienGo"${inactif}${p.desactive ? " disabled" : ""}>${picto("link")} Créer un lien de connexion</button></div>
+    ${ia ? (() => { const c = ia.comptes.find((x) => x.user_id === p.user_id) || {}; const mode = c.admin ? "admin" : !c.acces ? "aucun" : c.illimite ? "illimite" : "limite";
+      return `<h3 id="admIAh">${picto("sparkles")} Assistant IA${aide("Accès anticipé à l'assistant IA. Limité : un nombre de crédits par mois (1 crédit = 0,002 $ de coût Gemini, environ 2 crédits pour une semaine et une fiche). Sans limite : aucun plafond.")}</h3>
+      ${mode === "admin" ? `<p class="hint">Toujours ouvert et sans limite pour un compte administrateur.</p>` : `<div class="barre adm-ia-acces"><div class="seg mini" role="group" aria-label="Accès" id="admIAMode">${[["aucun", "Pas d'accès"], ["limite", "Limité"], ["illimite", "Sans limite"]].map(([k, l]) => `<button type="button" data-mode="${k}" class="${mode === k ? "on" : ""}" aria-pressed="${mode === k}">${l}</button>`).join("")}</div>
+        <label class="inline" id="admIAQuota"${mode === "limite" ? "" : " hidden"}><input type="number" min="1" max="100000" value="${c.quota ?? 300}" style="width:90px" aria-label="Crédits par mois"> crédits / mois</label>
+        <button class="primary" id="admIAOk">Enregistrer</button></div>`}
+      ${c.requetes ? `<p class="hint">${c.requetes} requête${c.requetes > 1 ? "s" : ""} au total · ${c.utilises_mois ?? 0} crédits ce mois-ci · ${usd(c.usd)}</p>` : ""}`; })() : ""}
     <h3>${picto("key-round")} Compte</h3>
     <div class="row wrap">
       <span class="colle"><button class="ghost" id="admMdp">${picto("key-round")} Mot de passe provisoire</button><button class="ghost" id="admOut"${inactif}>${picto("log-out")} Déconnecter ses appareils</button></span>
@@ -6282,6 +6341,19 @@ function gererCompte(p, { complet, moi }) {
       } catch (e) { err(e); }
     };
     $("#admLienGo", m).onclick = creerLien;
+    const modeIA = $("#admIAMode", m);
+    if (modeIA) {
+      let choisi = modeIA.querySelector(".on")?.dataset.mode;
+      modeIA.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; choisi = b.dataset.mode;
+        modeIA.querySelectorAll("button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); });
+        $("#admIAQuota", m).hidden = choisi !== "limite"; };
+      $("#admIAOk", m).onclick = async () => {
+        const q = Math.round(+$("#admIAQuota input", m).value);
+        if (choisi === "limite" && !(q >= 1)) return err("Indique un nombre de crédits.");
+        try { await compte.admin.iaAcces(p.user_id, choisi, choisi === "limite" ? q : null); closeModal(true); viewAdmin(); } catch (e) { err(e); }
+      };
+      if (focusIA) setTimeout(() => $("#admIAh", m)?.scrollIntoView({ block: "start" }), 50);
+    }
     $("#admMdp", m).onclick = async () => {
       if (!confirm(`Créer un mot de passe provisoire pour ${p.email} ? L'ancien ne marchera plus. Le lien de connexion est souvent plus simple.`)) return;
       try { const mdp = await compte.admin.motDePasseProvisoire(p.user_id); prompt(`Mot de passe provisoire pour ${p.email} (à lui transmettre ; elle pourra le changer dans Réglages) :`, mdp); }
@@ -7559,6 +7631,8 @@ let nonLusMessages = 0, pageAvantMessages = "#/accueil", navCourante = [];
 // Côté prof, l'entrée s'appelle « Support » (une seule conversation, avec l'administratrice) ; côté admin, « Messages ».
 // Le rôle est gardé sur l'appareil pour afficher le bon nom tout de suite, puis revérifié auprès du serveur.
 let adminConnu = localStorage.getItem("bagaschool-admin") === "1";
+// Accès anticipé à l'assistant IA (supabase/ia-suivi.sql), gardé sur l'appareil puis revérifié.
+let iaAccesConnu = localStorage.getItem("bagaschool-ia-acces") === "1";
 const nomMessages = () => (adminConnu ? "Messages" : "Support");
 function rafraichirNonLus() {
   if (!compte.configure()) return;
@@ -7568,6 +7642,11 @@ function rafraichirNonLus() {
     majNavigation(...navCourante);
     if (navCourante[0] === "messages") setTitle(nomMessages());
     if (navCourante[0] === "moi") route(true);
+  }).catch(() => {});
+  compte.iaMonAcces().then((a) => {
+    if (a === iaAccesConnu) return;
+    iaAccesConnu = a; localStorage.setItem("bagaschool-ia-acces", a ? "1" : "0");
+    majNavigation(...navCourante);
   }).catch(() => {});
   compte.messagerie.nonLus().then((n) => {
     if (n === nonLusMessages) return;
@@ -7629,7 +7708,7 @@ function viewPreparer() {
 // Étape 1 : réservé aux comptes administrateurs (la fonction le vérifie aussi). Le contexte envoyé est construit ici :
 // classe (nom, niveaux, nombre d'élèves, jamais les prénoms), période, créneaux de cette semaine et de la suivante,
 // séances de la progression prévues ces deux semaines, fiche ouverte. Les propositions ne sont écrites qu'au clic.
-const iaVisible = () => compte.configure() && adminConnu;
+const iaVisible = () => compte.configure() && (adminConnu || iaAccesConnu);
 const PAS_COURS = /r[ée]cr[ée]|pause|cantine|d[ée]jeuner|repas|accueil|sortie des/i;
 function semainesIA() {
   const t = isoLocal(new Date()), j = new Date(t + "T12:00").getDay();

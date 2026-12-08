@@ -1,7 +1,7 @@
 // BagaSchool : relais de l'assistant IA (page Assistant IA et panneau « Demander à l'IA » des fiches).
 // L'app envoie la conversation (texte seulement, prénoms déjà remplacés) et un petit contexte (classe, période,
 // créneaux et progression de la semaine, fiche ouverte). La fonction :
-//  1. vérifie la session et l'accès (pour l'instant : comptes administrateurs seulement, sauf secret IA_OUVERT=1) ;
+//  1. vérifie la session et l'accès (administratrice, accès anticipé de la table ia_acces, ou tous si secret IA_OUVERT=1) ;
 //  2. vérifie les crédits du mois (table ia_credits, remise à zéro au changement de mois) ;
 //  3. appelle Gemini avec la clé GEMINI_API_KEY (jamais dans l'app) et deux outils : proposer_fiche, proposer_semaine ;
 //  4. décompte les crédits d'après les tokens renvoyés par Gemini et note la demande dans ia_journal (sans le texte).
@@ -24,9 +24,10 @@ const MODELE = () => env("IA_MODELE", "gemini-3.5-flash-lite");
 const QUOTA = () => Math.round(nombre("IA_QUOTA", 300));
 const moisCourant = () => new Date().toISOString().slice(0, 7);
 // Prix par défaut : gemini-3.5-flash-lite, offre payante (vérifiés le 2026-12-08 sur ai.google.dev/gemini-api/docs/pricing).
+export const dollarsPour = (entree: number, sortie: number) =>
+  (entree * nombre("IA_PRIX_ENTREE", 0.30) + sortie * nombre("IA_PRIX_SORTIE", 2.50)) / 1e6;
 export function creditsPour(entree: number, sortie: number) {
-  const dollars = (entree * nombre("IA_PRIX_ENTREE", 0.30) + sortie * nombre("IA_PRIX_SORTIE", 2.50)) / 1e6;
-  return Math.max(1, Math.ceil(dollars / nombre("IA_DOLLARS_CREDIT", 0.002)));
+  return Math.max(1, Math.ceil(dollarsPour(entree, sortie) / nombre("IA_DOLLARS_CREDIT", 0.002)));
 }
 
 const PHASES = ["Rituel", "Rappel / réactivation", "Mise en situation", "Découverte", "Recherche", "Expérimentation", "Mise en commun",
@@ -123,11 +124,13 @@ Deno.serve(async (req) => {
   if (eu || !u?.user) return rep({ erreur: "session" }, 401);
   const uid = u.user.id;
 
-  if (env("IA_OUVERT") !== "1") {
-    const { data: a, error: ea } = await admin.from("admins").select("user_id").eq("user_id", uid).maybeSingle();
-    if (ea) { console.error("admins", ea.code, ea.message); return rep({ erreur: "base_non_prete" }, 503); }
-    if (!a) return rep({ erreur: "acces" }, 403);
-  }
+  // Accès : administratrice (sans limite), accès anticipé (table ia_acces, avec ou sans limite), ou tout le monde si IA_OUVERT=1.
+  const { data: a, error: ea } = await admin.from("admins").select("user_id").eq("user_id", uid).maybeSingle();
+  if (ea) { console.error("admins", ea.code, ea.message); return rep({ erreur: "base_non_prete" }, 503); }
+  const { data: acces, error: eacc } = await admin.from("ia_acces").select("illimite, quota").eq("user_id", uid).maybeSingle();
+  if (eacc) console.error("ia_acces", eacc.code, eacc.message); // script ia-suivi.sql pas encore lancé : admin seulement
+  if (!a && !acces && env("IA_OUVERT") !== "1") return rep({ erreur: "acces" }, 403);
+  const illimite = !!a || !!acces?.illimite;
 
   let corps: { action?: string; messages?: Tour[]; contexte?: unknown } = {};
   try { corps = await req.json(); } catch { /* corps vide */ }
@@ -137,11 +140,11 @@ Deno.serve(async (req) => {
   if (ec) { console.error("ia_credits", ec.code, ec.message); return rep({ erreur: "base_non_prete" }, 503); }
   const mois = moisCourant();
   let utilises = c && c.mois === mois ? c.utilises : 0;
-  const quota = c?.quota ?? QUOTA();
+  const quota = acces?.quota ?? c?.quota ?? QUOTA();
   if (!c || c.mois !== mois) await admin.from("ia_credits").upsert({ user_id: uid, mois, utilises: 0, quota, maj_le: new Date().toISOString() });
-  const solde = () => ({ quota, utilises, restant: Math.max(0, quota - utilises) });
+  const solde = () => ({ quota, utilises, restant: illimite ? null : Math.max(0, quota - utilises), illimite });
   if (corps.action === "solde") return rep({ credits: solde() });
-  if (utilises >= quota) return rep({ erreur: "credits", credits: solde() }, 402);
+  if (!illimite && utilises >= quota) return rep({ erreur: "credits", credits: solde() }, 402);
 
   const cle = env("GEMINI_API_KEY").replace(/\s+/g, "");
   if (!cle) return rep({ erreur: "ia_non_configuree" }, 503);
@@ -181,7 +184,9 @@ Deno.serve(async (req) => {
   const cout = creditsPour(entree, sortie);
   utilises += cout;
   await admin.from("ia_credits").update({ utilises, maj_le: new Date().toISOString() }).eq("user_id", uid);
-  await admin.from("ia_journal").insert({ user_id: uid, modele, tokens_entree: entree, tokens_sortie: sortie, credits: cout, outils: appels.map((a: { nom: string }) => a.nom) });
+  const ligne = { user_id: uid, modele, tokens_entree: entree, tokens_sortie: sortie, credits: cout, outils: appels.map((x: { nom: string }) => x.nom) };
+  const { error: ej } = await admin.from("ia_journal").insert({ ...ligne, cout_usd: Math.round(dollarsPour(entree, sortie) * 1e6) / 1e6 });
+  if (ej) await admin.from("ia_journal").insert(ligne); // colonne cout_usd pas encore ajoutée (ia-suivi.sql)
   if (!texte && !appels.length) return rep({ erreur: "ia_vide", cout, credits: solde() }, 502);
   return rep({ texte, appels, cout, credits: solde() });
 });

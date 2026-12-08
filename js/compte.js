@@ -208,6 +208,12 @@ export async function estAdmin() {
   const { data, error } = await c.rpc("est_admin");
   return !error && data === true;
 }
+// Assistant IA ouvert pour ce compte ? (administratrice ou accès anticipé ; false si le script n'est pas lancé)
+export async function iaMonAcces() {
+  const c = await client(); if (!c || !(await session())) return false;
+  const { data, error } = await c.rpc("ia_mon_acces");
+  return !error && data === true;
+}
 export const admin = {
   async invitations() { const c = await client(); return verif(await c.from("invitations").select("*").order("cree_le", { ascending: false })); },
   async creerInvitations(nombre, note, max, jours) { const c = await client(); return verif(await c.rpc("creer_invitations", { p_nombre: nombre, p_note: note, p_max: max, p_jours: jours || null })); },
@@ -228,6 +234,14 @@ export const admin = {
   async prolonger(code, jours) { const c = await client(); verif(await c.rpc("admin_prolonger_invitation", { p_code: code, p_jours: jours })); },
   async motDePasseProvisoire(userId) { const c = await client(); return verif(await c.rpc("reinitialiser_mot_de_passe", { p_user: userId })); },
   async avis() { const c = await client(); return verif(await c.from("avis").select("*").order("cree_le", { ascending: false }).limit(300)); },
+  // Assistant IA (supabase/ia-suivi.sql). Script pas encore lancé : iaStats renvoie null.
+  async iaStats(jours = 30) {
+    const c = await client(); const r = await c.rpc("admin_ia_stats", { p_jours: jours });
+    if (!r.error) return r.data;
+    if (/admin_ia_stats|PGRST202|does not exist|schema cache/i.test(r.error.message + " " + r.error.code)) return null;
+    throw r.error;
+  },
+  async iaAcces(userId, mode, quota = null) { const c = await client(); verif(await c.rpc("admin_ia_acces", { p_user: userId, p_mode: mode, p_quota: quota })); },
   async marquerAvis(id, traite) { const c = await client(); verif(await c.from("avis").update({ traite }).eq("id", id)); },
 };
 

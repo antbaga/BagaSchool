@@ -1245,6 +1245,31 @@ label.check input{margin-top:4px;flex:none}
 .adm-qr{width:150px;margin:0;flex:none}.adm-qr svg{width:100%;height:auto;display:block}
 .adm-plus{margin-top:10px}.adm-plus summary{cursor:pointer;color:var(--muted);font-weight:700}
 .adm-maj{border:2px solid #f3c06b;background:#fff8ea}
+/* v0.170 : Administration › Assistant IA */
+.adm-ia h3{margin:16px 0 6px;font-size:15px}
+.adm-ia-tuiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:8px}
+.adm-ia-tuile{border:1px solid var(--line);border-radius:14px;padding:10px 14px;display:flex;flex-direction:column;gap:2px}
+.adm-ia-tuile small{color:var(--muted);font-weight:700}
+.adm-ia-tuile b{font-size:26px;font-variant-numeric:tabular-nums}
+.adm-ia-tuile span{font-size:13px;color:var(--muted)}
+.adm-ia-tete{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px}
+.adm-ia-tete h3{margin:0}
+.adm-ia-g{position:relative;padding-top:20px}
+.adm-ia-g svg{display:block;width:100%;height:150px;overflow:visible}
+.adm-ia-g line{stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
+.adm-ia-b path{fill:var(--primary);opacity:.85}
+.adm-ia-b.on path{opacity:1}
+.adm-ia-b .hit{fill:transparent}
+.adm-ia-b.on .hit{fill:color-mix(in srgb,var(--ink) 5%,transparent)}
+.adm-ia-max{position:absolute;top:0;left:0;font-size:12px;color:var(--muted)}
+.adm-ia-x{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:4px}
+.adm-ia-tip{position:absolute;top:0;background:var(--ink);color:var(--panel);font-size:12px;font-weight:700;padding:3px 8px;border-radius:8px;white-space:nowrap;pointer-events:none}
+.adm-ia-t .adm-n{text-align:right;font-variant-numeric:tabular-nums}
+.adm-lienb{background:none;border:0;padding:0;min-height:0;color:var(--primary);font-weight:700;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.adm-ia-donner{margin-top:12px}.adm-ia-donner select{max-width:260px}
+.adm-ia-acces{align-items:center}
+.adm-ia-t th,.adm-ia-t td{white-space:nowrap}
+@media (max-width:700px){.adm-ia-tuile{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:2px 10px;padding:8px 12px}.adm-ia-tuile small{flex-basis:100%}.adm-ia-tuile b{font-size:20px}}
 
 /* ===== v0.8.1 : accueil des alpha-testeurs ===== */
 body[data-view=bienvenue] .tabbar,body[data-view=bienvenue] .sidebar,body[data-view=bienvenue] .subnav{display:none!important}
