@@ -7646,7 +7646,7 @@ function creneauxIA() {
       const c = state.journal[d]?.creneaux?.[s.id];
       const fiche = c?.ficheId && state.fiches.find((f) => f.id === c.ficheId);
       const contenu = (fiche?.titre || c?.notes || "").trim();
-      out.push({ id: `${d}|${s.id}`, date: d, debut: s.debut, fin: s.fin, discipline: s.discipline, ...(s.niveau ? { niveau: s.niveau } : {}), ...(contenu ? { contenu: contenu.slice(0, 120) } : {}) });
+      out.push({ id: `${d}|${s.id}`, date: d, debut: s.debut, fin: s.fin, discipline: s.discipline, ...(s.libelle ? { libelle: s.libelle } : {}), ...(s.niveau ? { niveau: s.niveau } : {}), ...(contenu ? { contenu: contenu.slice(0, 120) } : {}) });
     }
   }
   return out;
@@ -7660,7 +7660,7 @@ function contexteIA(ficheId) {
   const f = ficheId && state.fiches.find((x) => x.id === ficheId);
   const donnees = {
     aujourdhui: isoLocal(new Date()), classe: { nom: cl.nom, niveaux: state.reglages.niveaux ?? [], eleves: elevesClasse().length }, periode: periodeCourante(),
-    semaines: [l1, l2], creneaux: creneaux.map(({ id, debut, discipline, niveau, contenu }) => ({ id, debut, discipline, niveau, contenu })), progression,
+    semaines: [l1, l2], creneaux: creneaux.map(({ id, debut, fin, discipline, libelle, niveau, contenu }) => ({ id, debut, fin, discipline, libelle, niveau, contenu })), progression,
     ...(f ? { ficheOuverte: ficheIA(f) } : {}),
   };
   const base = [f && "Cette fiche", cl.nom, periodeCourante(), creneaux.length && "Cahier journal", progression.length && "Progression"].filter(Boolean);
