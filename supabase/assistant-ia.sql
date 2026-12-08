@@ -35,3 +35,9 @@ create policy ia_journal_lire on public.ia_journal for select using (user_id = a
 -- Aucune écriture depuis l'app : pas de policy insert/update/delete (la clé service passe outre la RLS).
 revoke insert, update, delete on public.ia_credits from anon, authenticated;
 revoke insert, update, delete on public.ia_journal from anon, authenticated;
+
+-- v0.169 : sur ce projet, les nouvelles tables ne donnent aucun droit à la clé service par défaut.
+-- Sans ces lignes, la fonction « assistant » ne peut lire ni admins ni les crédits (erreur 403 / 503).
+grant select on public.admins to service_role;
+grant select, insert, update on public.ia_credits to service_role;
+grant select, insert on public.ia_journal to service_role;

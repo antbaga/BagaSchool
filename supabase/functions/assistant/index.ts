@@ -108,6 +108,7 @@ Règles :
 - Dans le cahier journal, ne remplis que les créneaux vides (sans « contenu ») de la bonne discipline. Tiens compte du libellé du créneau (par exemple « Calcul mental ») et de sa durée : n'y mets pas une séance qui ne lui correspond pas.
 - Si la progression prévoit déjà quelque chose pour cette semaine dans la même discipline, signale-le en une phrase.
 - Les élèves sont désignés par « Élève 1 », « Élève 2 »… Garde exactement ces désignations.
+- Tu ne vois pas les résultats, évaluations ni le suivi des élèves : ces données restent sur l'appareil de la prof. Si on te demande quel élève est en difficulté ou un bilan d'élève, dis-le en une phrase et indique Mes élèves › Résultats et Mes élèves › Bilan de la classe dans BagaSchool ; tu peux proposer des pistes générales de différenciation.
 - Respecte les programmes officiels de l'Éducation nationale. Si tu n'es pas sûr d'un intitulé officiel, ne le cite pas.
 - Si la demande n'a rien à voir avec l'enseignement, dis-le gentiment en une phrase.`;
 
@@ -123,7 +124,8 @@ Deno.serve(async (req) => {
   const uid = u.user.id;
 
   if (env("IA_OUVERT") !== "1") {
-    const { data: a } = await admin.from("admins").select("user_id").eq("user_id", uid).maybeSingle();
+    const { data: a, error: ea } = await admin.from("admins").select("user_id").eq("user_id", uid).maybeSingle();
+    if (ea) { console.error("admins", ea.code, ea.message); return rep({ erreur: "base_non_prete" }, 503); }
     if (!a) return rep({ erreur: "acces" }, 403);
   }
 
@@ -132,7 +134,7 @@ Deno.serve(async (req) => {
 
   // Crédits du mois (ligne créée au premier usage, remise à zéro au changement de mois).
   const { data: c, error: ec } = await admin.from("ia_credits").select("mois, utilises, quota").eq("user_id", uid).maybeSingle();
-  if (ec) return rep({ erreur: "base_non_prete" }, 503);
+  if (ec) { console.error("ia_credits", ec.code, ec.message); return rep({ erreur: "base_non_prete" }, 503); }
   const mois = moisCourant();
   let utilises = c && c.mois === mois ? c.utilises : 0;
   const quota = c?.quota ?? QUOTA();
@@ -141,7 +143,7 @@ Deno.serve(async (req) => {
   if (corps.action === "solde") return rep({ credits: solde() });
   if (utilises >= quota) return rep({ erreur: "credits", credits: solde() }, 402);
 
-  const cle = env("GEMINI_API_KEY");
+  const cle = env("GEMINI_API_KEY").replace(/\s+/g, "");
   if (!cle) return rep({ erreur: "ia_non_configuree" }, 503);
 
   // Garde-fous de taille : 30 tours, 40 000 caractères de conversation, 24 000 de contexte.

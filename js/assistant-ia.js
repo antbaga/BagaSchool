@@ -138,7 +138,8 @@ export function monterAssistant(ctx, opts) {
       return `${bandeau}<div class="ia-vide"><span class="gros">${conv.fantome ? picto("ghost") : picto("sparkles")}</span>
         <h3>${opts.fiche ? "Que veux-tu faire avec cette fiche ?" : "Que veux-tu préparer ?"}</h3>
         <p>${opts.fiche ? "L'assistant voit cette fiche, ta classe et ta semaine." : "L'assistant voit ta classe, ta progression et ta semaine."}</p>
-        <div class="ia-rapides">${rapides.map((r) => `<button class="ghost" data-rapide="${esc(r)}">${esc(r)}</button>`).join("")}</div></div>`;
+        <div class="ia-rapides">${rapides.map((r) => `<button class="ghost" data-rapide="${esc(r)}">${esc(r)}</button>`).join("")}</div></div>`
+        + (erreur ? `<p class="ia-err">${picto("triangle-alert")} ${esc(erreur)}</p>` : "");
     }
     return bandeau + conv.messages.map(messageHTML).join("")
       + (enCours ? `<div class="ia-lui"><span class="ia-av">${picto("sparkles")}</span><div class="ia-corps"><p class="ia-attente"><i></i><i></i><i></i></p></div></div>` : "")
@@ -199,6 +200,7 @@ export function monterAssistant(ctx, opts) {
     if (r.erreur) {
       erreur = ERREURS[r.erreur] ?? ERREURS.ia_erreur;
       conv.messages.pop(); // la demande reste dans le champ pour réessayer
+      if (!conv.messages.length) conv.titre = "";
       dessiner(); el.querySelector("textarea").value = texte; return;
     }
     const cartes = (r.appels ?? []).map((a) => ({ type: a.nom === "proposer_fiche" ? "fiche" : "semaine", args: demasquer(a.args ?? {}), etat: "" }))
