@@ -2680,3 +2680,4 @@ button.as-anneau:hover svg,button.fa-anneau:hover svg,button.pct-q[aria-expanded
 }
 .bc-c[style]{color:rgb(43 37 64)}
 .msg-accueil .bulle-t{max-width:560px}
+.msg-coeur .pi{color:var(--danger);fill:currentColor}
