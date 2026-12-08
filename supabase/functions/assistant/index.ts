@@ -3,7 +3,7 @@
 // créneaux et progression de la semaine, fiche ouverte). La fonction :
 //  1. vérifie la session et l'accès (administratrice, accès anticipé de la table ia_acces, ou tous si secret IA_OUVERT=1) ;
 //  2. vérifie les crédits du mois (table ia_credits, remise à zéro au changement de mois) ;
-//  3. appelle Gemini avec la clé GEMINI_API_KEY (jamais dans l'app) et deux outils : proposer_fiche, proposer_semaine ;
+//  3. appelle Gemini avec la clé GEMINI_API_KEY (jamais dans l'app) et ses outils (proposer_fiche, proposer_semaine, proposer_mot, proposer_evaluation, proposer_devoirs) ;
 //  4. décompte les crédits d'après les tokens renvoyés par Gemini et note la demande dans ia_journal (sans le texte).
 // Secrets : GEMINI_API_KEY (obligatoire), IA_MODELE (défaut gemini-3.5-flash-lite), IA_OUVERT, IA_QUOTA (défaut 300),
 // IA_PRIX_ENTREE / IA_PRIX_SORTIE (dollars par million de tokens), IA_DOLLARS_CREDIT (défaut 0.002).
@@ -114,7 +114,7 @@ const OUTILS = [{
     },
     {
       name: "proposer_evaluation",
-      description: "Propose une évaluation à créer dans « Mes élèves › Évaluations » de BagaSchool : une liste de compétences évaluées (une ligne chacune) et une consigne générale. La prof y saisira ensuite les résultats.",
+      description: "Propose une évaluation à créer dans « Mes élèves › Évaluations » de BagaSchool : une liste de compétences évaluées (une ligne chacune) et une consigne générale. La prof y saisira ensuite les résultats. Quand une évaluation est ouverte dans le contexte (page.evaluationOuverte), l'outil la modifie : donne les champs à changer et, pour items, la liste complète voulue.",
       parameters: {
         type: "object",
         properties: {
@@ -127,16 +127,39 @@ const OUTILS = [{
         required: ["titre", "items"],
       },
     },
+    {
+      name: "proposer_devoirs",
+      description: "Propose des devoirs à ajouter dans « Aujourd'hui › Devoirs » de BagaSchool, chacun rangé au jour où il est à faire.",
+      parameters: {
+        type: "object",
+        properties: {
+          devoirs: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                date: S("Jour où le devoir est à faire, AAAA-MM-JJ, un jour de classe à venir"),
+                discipline: S("Discipline, par exemple Mathématiques, Français"),
+                texte: S("Le devoir tel que les élèves le copient, court"),
+              },
+              required: ["date", "texte"],
+            },
+          },
+        },
+        required: ["devoirs"],
+      },
+    },
   ],
 }];
-const NOMS_OUTILS = ["proposer_fiche", "proposer_semaine", "proposer_mot", "proposer_evaluation"];
+const NOMS_OUTILS = ["proposer_fiche", "proposer_semaine", "proposer_mot", "proposer_evaluation", "proposer_devoirs"];
 
 const CONSIGNES = `Tu es l'assistant de BagaSchool, une app pour les professeurs des écoles en France.
 Tu aides à préparer la classe : fiches de préparation, cahier journal, idées de séances, différenciation, rituels, mots aux familles.
 Règles :
 - Réponds en français, simplement et brièvement, en tutoyant la prof. Pas de formules creuses.
 - Appuie-toi sur le contexte fourni (classe, période, emploi du temps, progression, fiche ouverte). N'invente pas de séances ou de créneaux qui n'y sont pas.
-- Utilise les outils de BagaSchool plutôt que d'écrire le contenu dans la réponse : proposer_fiche (fiche de préparation), proposer_semaine (créneaux du cahier journal), proposer_mot (mot aux familles, que la prof imprime depuis l'app), proposer_evaluation (évaluation dans Mes élèves). Ne recopie pas en texte ce que contient l'outil. Tu peux appeler plusieurs outils dans la même réponse : si la prof demande une semaine et une fiche, propose les deux.
+- Utilise les outils de BagaSchool plutôt que d'écrire le contenu dans la réponse : proposer_fiche (fiche de préparation), proposer_semaine (créneaux du cahier journal), proposer_mot (mot aux familles, que la prof imprime depuis l'app), proposer_evaluation (évaluation dans Mes élèves), proposer_devoirs (devoirs à faire). Ne recopie pas en texte ce que contient l'outil. Tu peux appeler plusieurs outils dans la même réponse : si la prof demande une semaine et une fiche, propose les deux.
+- Le contexte « page » dit sur quelle page de l'app se trouve la prof et, quand c'est possible, ce qu'elle y voit (texte de la page). Quand elle dit « ici », « cette page », « ça », c'est cette page. Si elle demande un changement sur cette page, propose-le avec l'outil qui correspond (fiche ouverte, évaluation ouverte, créneaux de la semaine affichée, devoirs, mot aux familles). Si aucun outil ne permet ce changement, dis-le en une phrase et explique où le faire dans l'app, sans prétendre l'avoir fait.
 - S'il manque une information indispensable que le contexte ne donne pas, pose UNE question courte avant de produire, sans appeler d'outil. Exemples : « Un mot aux parents » sans sujet → demande le sujet (et s'il faut un coupon-réponse) ; une évaluation sans notion ni discipline et rien d'évident dans la progression → demande laquelle. Quand le contexte permet une déduction raisonnable (la prochaine séance prévue, la notion de la semaine), propose directement et dis sur quoi tu t'appuies.
 - Écris toujours une ou deux phrases pour présenter ta proposition, avant les outils. N'annonce jamais une fiche ou des créneaux sans appeler l'outil dans la même réponse : sans l'outil, la prof ne voit rien.
 - Dans le cahier journal, ne remplis que les créneaux vides (sans « contenu ») de la bonne discipline. Tiens compte du libellé du créneau (par exemple « Calcul mental ») et de sa durée : n'y mets pas une séance qui ne lui correspond pas.
@@ -258,10 +281,11 @@ Deno.serve(async (req) => {
   const veutSemaine = /cahier journal|cr[ée]neaux?|semaine|agenda|planning/i.test(demande) || /cahier journal|cr[ée]neaux?/i.test(texte);
   const veutMot = /\bmot\b|parents|familles/i.test(demande) || /chers parents/i.test(texte);
   const veutEval = /[ée]valuation/i.test(demande) || /\b[ée]valuation\b/i.test(texte);
+  const veutDevoirs = /devoirs?\b/i.test(demande) || /\bdevoirs?\b/i.test(texte);
   const annonce = /\b(voici|je te propose|propos(e|ition)|j'ai (pr[ée]par|plac|r[ée]dig|rempli)|ci-dessous)/i.test(texte) || /chers parents/i.test(texte);
   const question = /\?\s*$/.test(texte) || (/\?/.test(texte) && !annonce);
-  if (!appels.length && !question && (annonce || /\b(r[ée]dig|[ée]cri[st]|cr[ée]e|pr[ée]pare|remplis|recopie)/i.test(demande)) && (veutFiche || veutSemaine || veutMot || veutEval)) {
-    const noms = [veutFiche && "proposer_fiche", veutSemaine && "proposer_semaine", veutMot && "proposer_mot", veutEval && "proposer_evaluation"].filter(Boolean);
+  if (!appels.length && !question && (annonce || /\b(r[ée]dig|[ée]cri[st]|cr[ée]e|pr[ée]pare|remplis|recopie)/i.test(demande)) && (veutFiche || veutSemaine || veutMot || veutEval || veutDevoirs)) {
+    const noms = [veutFiche && "proposer_fiche", veutSemaine && "proposer_semaine", veutMot && "proposer_mot", veutEval && "proposer_evaluation", veutDevoirs && "proposer_devoirs"].filter(Boolean);
     contents.push({ role: "model", parts: [{ text: texte || "D'accord." }] });
     contents.push({ role: "user", parts: [{ text: "Tu n'as pas appelé l'outil : la proposition ne s'affiche pas. Appelle-le maintenant avec le contenu complet." }] });
     const r2 = await appeler({ functionCallingConfig: { mode: "ANY", allowedFunctionNames: noms } });
