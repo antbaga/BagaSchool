@@ -69,14 +69,17 @@ import { viewEditer } from "./editer.js";
 import { viewMessages, viewInviter, listeConversations } from "./messagerie.js";
 import { exempleComplet, DOCUMENTS_EXEMPLE } from "./demo.js";
 import { monterAssistant, demanderAccord } from "./assistant-ia.js";
+import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.174";
+export const VERSION = "0.176";
 
 // ---------- état ----------
 let state = {};
-const save = (coll) => { const p = db.set(coll, state[coll]); planifierBackup(); marquer(coll); return p; };
+// v0.176 : un changement de l'assistant IA encore en aperçu n'est jamais enregistré (copie « propre » de la collection).
+let actionsIA = null;
+const save = (coll) => { const p = db.set(coll, actionsIA?.propre(coll) ?? state[coll]); planifierBackup(); marquer(coll); return p; };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 // ---------- classes ----------
 // Plusieurs classes (v0.58) : reglages.classes = [{ id, nom }], chaque élève porte e.classe.
@@ -2460,11 +2463,9 @@ const ctxAteliers = () => ({ state, save, esc, $, $$, picto, uid, openModal, clo
   eleves: elevesClasse, niveauxDe, niveauxClasse, disciplinesElem, optsNiveau, lundiDe, anneeDeDate, texteSemaine, infoSemaine,
   periodeDe: (d) => semaineDans(lundiDe(d))?.periode ?? "", semaineSuivante });
 
-function newFiche(init = {}) {
-  const f = { id: uid(), titre: "Nouvelle fiche", discipline: "", domaine: "", niveau: "", date: "", duree: "45 min", periode: periodeCourante(), annee: anneeScolaire(), sequence: "", numSeance: "", typeSeance: "", objectif: "", competences: [], materiel: "",
-    phases: [{ type: "Découverte", titre: "", duree: "10 min", modalite: "Collectif", forme: "", deroulement: "" }], traceEcrite: "", bilan: "", ...init };
-  state.fiches.unshift(f); save("fiches"); return f;
-}
+const ficheVierge = (init = {}) => ({ id: uid(), titre: "Nouvelle fiche", discipline: "", domaine: "", niveau: "", date: "", duree: "45 min", periode: periodeCourante(), annee: anneeScolaire(), sequence: "", numSeance: "", typeSeance: "", objectif: "", competences: [], materiel: "",
+    phases: [{ type: "Découverte", titre: "", duree: "10 min", modalite: "Collectif", forme: "", deroulement: "" }], traceEcrite: "", bilan: "", ...init });
+function newFiche(init = {}) { const f = ficheVierge(init); state.fiches.unshift(f); save("fiches"); return f; }
 const reutiliserFiche = (f, titre = f.titre) => newFiche({ ...structuredClone(f), id: uid(), titre, date: "", annee: anneeScolaire(), bilan: "" });
 
 // Liste : mes fiches rangées par période, matière/domaine ou séquence, et l'onglet Modèles.
@@ -7711,6 +7712,7 @@ function semainesIA() {
   // v0.175 : depuis le cahier journal, la semaine affichée (et la suivante)
   const [, vue, id, sub] = location.hash.split("/"), vu = vue === "journal" ? (id === "semaine" ? sub : id) : "";
   if (/^\d{4}-\d{2}-\d{2}$/.test(vu ?? "")) { const l = lundiDe(vu); return [l, addDays(l, 7)]; }
+  if (vue === "edt" && edtDetail && edtLundi) return [edtLundi, addDays(edtLundi, 7)]; // v0.176 : semaine affichée dans l'emploi du temps détaillé
   const t = isoLocal(new Date()), j = new Date(t + "T12:00").getDay();
   const l = j === 0 || j === 6 ? addDays(lundiDe(t), 7) : lundiDe(t);
   return [l, addDays(l, 7)];
@@ -7735,12 +7737,15 @@ const ficheIA = (f) => ({ titre: f.titre, discipline: f.discipline, domaine: f.d
   traceEcrite: f.traceEcrite });
 function contexteIA(ficheId, avecPage = false) {
   const cl = classeActive(), [l1, l2] = semainesIA(), creneaux = creneauxIA();
-  const progression = [l1, l2].flatMap((l) => progressionSemaine(l).filter((x) => x.se).map((x) => ({ semaine: l, discipline: x.p.discipline, niveau: x.p.niveau, sequence: x.s.titre, seance: x.titre, ...(x.se.objectif ? { objectif: x.se.objectif } : {}) })));
+  const progression = [l1, l2].flatMap((l) => progressionSemaine(l).filter((x) => x.se).map((x) => ({ semaine: l, discipline: x.p.discipline, niveau: x.p.niveau, id: x.cle, sequence: x.s.titre, seance: x.titre, ...(x.se.objectif ? { objectif: x.se.objectif } : {}) })));
   const f = ficheId && state.fiches.find((x) => x.id === ficheId);
   const donnees = {
     aujourdhui: isoLocal(new Date()), classe: { nom: cl.nom, niveaux: state.reglages.niveaux ?? [], eleves: elevesClasse().length }, periode: periodeCourante(),
     semaines: [l1, l2], creneaux: creneaux.map(({ id, debut, fin, discipline, libelle, niveau, contenu }) => ({ id, debut, fin, discipline, libelle, niveau, contenu })), progression,
-    ...(f ? { ficheOuverte: ficheIA(f) } : {}),
+    ...(f ? { ficheOuverte: { id: f.id, ...ficheIA(f) } } : {}),
+    // v0.176 : ce que l'assistant peut modifier, avec les identifiants à reprendre dans ses changements
+    devoirs: Object.entries(state.devoirs).filter(([d]) => d >= isoLocal(new Date())).sort().flatMap(([d, L]) => L.filter((x) => x.texte?.trim()).map((x) => ({ id: x.id, date: d, discipline: x.discipline, texte: x.texte }))).slice(0, 30),
+    evenements: evenements().filter((e) => e.date >= isoLocal(new Date())).slice(0, 20).map((e) => ({ id: e.id, date: e.date, ...(e.heure ? { heure: e.heure } : {}), type: e.type, titre: evtTitre(e) })),
     ...(avecPage ? { page: pageIA() } : {}),
   };
   const nomPage = avecPage && !f && (TITLES[(location.hash.split("/")[1] || "accueil")] ?? "");
@@ -7865,6 +7870,14 @@ function ctxAssistant(extra = {}) {
         annuler: () => { for (const [date, x] of ajout) { state.devoirs[date] = (state.devoirs[date] ?? []).filter((y) => y !== x); if (!state.devoirs[date].length) delete state.devoirs[date]; } save("devoirs"); } };
     },
     apres: () => extra.apres?.(),
+    // v0.176 : changements en aperçu sur la page (js/ia-actions.js)
+    apercevoir: (cle, ops) => actionsIA.apercevoir(cle, ops),
+    etatApercu: (cle) => actionsIA.etat(cle),
+    validerApercu: (cles) => actionsIA.valider(cles),
+    refuserApercu: (cles) => actionsIA.refuser(cles),
+    annulerApercu: (cles) => actionsIA.annuler(cles),
+    refuserTout: () => actionsIA.refuserTout(),
+    allerA: (hash) => { if (hash && location.hash !== hash) location.hash = hash; },
     voir(c) {
       if (c.type === "fiche" && c.ref) { if (location.hash !== `#/fiches/${c.ref}`) location.hash = `#/fiches/${c.ref}`; }
       else if (c.type === "devoirs" && c.ref) location.hash = `#/devoirs/${c.ref}`;
@@ -7902,6 +7915,7 @@ function pageCouranteIA() {
   return {
     fiche: name === "fiches" && id && state.fiches.some((f) => f.id === id) ? id : null,
     evaluation: name === "evaluations" && id && state.evaluations.some((e) => e.id === id) ? id : null,
+    modele: name === "imprimer" && id ? id : null,
     nom: TITLES[name] ?? "", rapides: RAPIDES_IA[name]?.(id) ?? (name === "fiches" && id ? undefined : ["Que peux-tu faire ici ?", "Préparer ma semaine", "Un mot aux parents"]),
   };
 }
@@ -7909,14 +7923,30 @@ function pageIA() {
   const [, name = "accueil", id, sub] = location.hash.split("/");
   const out = { nom: TITLES[name] ?? name };
   const ev = name === "evaluations" && id && state.evaluations.find((x) => x.id === id);
-  if (ev) out.evaluationOuverte = { titre: ev.titre, discipline: ev.discipline, niveau: ev.niveau, consigne: ev.consigne, items: (ev.items ?? []).map(libItemIA),
+  if (ev) out.evaluationOuverte = { id: ev.id, titre: ev.titre, discipline: ev.discipline, niveau: ev.niveau, consigne: ev.consigne, items: (ev.items ?? []).map(libItemIA),
     resultatsSaisis: Object.values(ev.resultats ?? {}).some((r) => r && Object.keys(r).length) };
+  if (name === "fiches" && id && state.fiches.some((x) => x.id === id)) out.ficheOuverte = id;
   if (name === "journal") out.jourAffiche = (id === "semaine" ? sub : id) || isoLocal(new Date());
-  if (name === "devoirs") {
-    const l = lundiDe(id || isoLocal(new Date()));
-    out.devoirs = Array.from({ length: 14 }, (_, i) => addDays(l, i)).flatMap((d) => (state.devoirs[d] ?? []).filter((x) => x.texte?.trim()).map((x) => ({ date: d, discipline: x.discipline, texte: x.texte })));
+  if (name === "edt") {
+    const e = edtAffiche();
+    out.emploiDuTemps = { nom: e.nom, vue: edtDetail ? "semaine datée (les créneaux du cahier journal sont dans « creneaux »)" : "semaine type",
+      creneaux: slotsEdt(e.id).slice().sort((x, y) => JOURS.indexOf(x.jour) - JOURS.indexOf(y.jour) || parDebut(x, y)).map((x) => ({ id: x.id, jour: x.jour, debut: x.debut, fin: x.fin, discipline: x.discipline, ...(x.libelle ? { libelle: x.libelle } : {}), ...(x.niveau ? { niveau: x.niveau } : {}) })) };
   }
-  if (name === "imprimer" && id) { out.modele = id; if (id === "mot-parents" && state.reglages.imprimer?.["mot-parents"]) { const m = state.reglages.imprimer["mot-parents"]; out.motActuel = { titre: m.titre, texte: m.texte, signe: m.signe, coupon: m.avecCoupon ? m.coupon : "" }; } }
+  if (name === "imprimer" && id) {
+    const g = GENERATEURS.find((x) => x.id === id);
+    if (g) {
+      const p = { ...Object.fromEntries(g.params.map((x) => [x.key, x.def])), ...(state.reglages.imprimer?.[id] ?? {}) };
+      out.modeleOuvert = { id, nom: g.nom, reglages: g.params.filter((x) => x.type !== "image" && (!x.si || x.si(p))).map((x) => {
+        const opts = typeof x.options === "function" ? x.options(p) : x.options;
+        return { cle: x.key, label: x.label, valeur: typeof p[x.key] === "string" ? p[x.key].slice(0, 1500) : p[x.key], ...(opts ? { choix: opts.slice(0, 30).map(([v, l]) => (String(v) === String(l) ? String(v) : `${v} (${l})`)) } : x.type === "toggle" ? { choix: ["oui", "non"] } : {}) };
+      }) };
+    }
+  }
+  if (name === "programmations" && id) {
+    const pr = state.programmations.find((x) => x.id === id), pi = Math.max(0, (+periodeCourante().slice(1) || 1) - 1);
+    if (pr) out.programmationOuverte = { discipline: pr.discipline, niveau: pr.niveau, periode: pi + 1,
+      sequences: (pr.periodes?.[pi] ?? []).map((sq, si) => ({ id: `${pr.id}:${pi}:${si}`, titre: sq.titre, seances: (sq.seances ?? []).map((se, k) => ({ id: `${pr.id}:${pi}:${si}:${k}`, titre: se.titre, ...(se.objectif ? { objectif: se.objectif } : {}) })) })) };
+  }
   if (!PAGES_SANS_TEXTE.includes(name)) {
     const t = (app.innerText || "").replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim();
     if (t) out.texte = t.slice(0, 3500);
@@ -7930,6 +7960,9 @@ function bulleIAPermise() {
 }
 function majBulleIA() {
   const ok = bulleIAPermise();
+  // Un aperçu en attente a toujours son chat à côté : sinon le panneau s'ouvre sur sa conversation, ou l'aperçu est retiré.
+  const cv = actionsIA?.convEnAttente();
+  if (cv && !panneauIA && (location.hash.split("/")[1] || "accueil") !== "assistant") { if (ok) return ouvrirPanneauIA(cv); actionsIA.refuserTout(); }
   if (!ok && panneauIA) return fermerPanneauIA();
   if (panneauIA) finPanneauIA?.majPage?.();
   let b = $("#iaBulle");
@@ -7941,20 +7974,28 @@ function majBulleIA() {
   }
   if (b) b.hidden = !ok || !!panneauIA;
 }
-function ouvrirPanneauIA() {
+function ouvrirPanneauIA(conv = null) {
   if (panneauIA || !bulleIAPermise()) return;
   $(".fa-pan [data-fa-x]")?.click(); // l'assistant de fiche prend la même place
   panneauIA = document.createElement("aside");
   panneauIA.className = "ia-fpan ia-conv ia-glob no-print"; panneauIA.setAttribute("aria-label", "Assistant IA");
   document.body.append(panneauIA);
   finPanneauIA = monterAssistant(ctxAssistant({ page: true, apres: () => { if (rafraichirPageIA) rafraichirPageIA(); else if (modal.hidden) route(true); } }),
-    { el: panneauIA, panneau: true, fermer: fermerPanneauIA, page: pageCouranteIA });
+    { el: panneauIA, panneau: true, fermer: fermerPanneauIA, page: pageCouranteIA, conv: typeof conv === "string" ? conv : null });
   majBulleIA(); rafraichirPageIA?.();
 }
 function fermerPanneauIA() {
+  actionsIA?.refuserTout(); // fermer le chat retire les aperçus non validés
   finPanneauIA?.(); finPanneauIA = null; panneauIA?.remove(); panneauIA = null;
   majBulleIA(); rafraichirPageIA?.();
 }
+actionsIA = creerActionsIA({
+  state: () => state, sauver: (c) => save(c), uid, auj: () => isoLocal(new Date()), app, DISCIPLINES, JOURS, jourDe, creneauxDuJour, edtAffiche,
+  TYPES_DEVOIR: DV_TYPES.map((t) => t[0]), TYPES_EVT: Object.keys(TYPES_EVT), GENERATEURS: () => GENERATEURS, nouvelleFiche: ficheVierge, ficheDepuisIA, libItem: libItemIA,
+  NOMS_CHAMPS_FICHE: { titre: "titre", discipline: "discipline", domaine: "domaine", niveau: "niveau", sequence: "séquence", numSeance: "numéro de séance", duree: "durée", objectif: "objectif", materiel: "matériel", traceEcrite: "trace écrite", phases: "déroulement" },
+  // La page affichée se redessine sans bouger (jamais la page Assistant IA, qui porte la conversation).
+  redessiner: () => { if ((location.hash.split("/")[1] || "accueil") === "assistant") return; if (rafraichirPageIA) rafraichirPageIA(); else if (modal.hidden) route(true); },
+});
 document.addEventListener("fullscreenchange", majBulleIA); document.addEventListener("webkitfullscreenchange", majBulleIA);
 new MutationObserver(majBulleIA).observe(document.body, { attributes: true, attributeFilter: ["class"] });
 function viewMoi() {
@@ -8097,7 +8138,7 @@ function route(doux = false) {
   // route est aussi appelé par hashchange avec l'événement en argument : seul route(true) est un redessin doux.
   if (grille) { if (doux === true) calme(app); else cascade(app); }
   else if (!doux && !(name === "outils" && id) && name !== "montableau") entree(app);
-  majBulleIA();
+  majBulleIA(); actionsIA?.apresRoute();
 }
 initInstallation();
 initAnimations();

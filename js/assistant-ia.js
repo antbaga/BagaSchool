@@ -98,11 +98,30 @@ const resumeCarte = (c) => {
   if (c.type === "fiche") return `[Proposition : fiche « ${c.args.titre || "sans titre"} »${e}]`;
   if (c.type === "mot") return `[Proposition : mot aux familles « ${c.args.titre || ""} »${e}]\n${String(c.args.texte || "").slice(0, 600)}`;
   if (c.type === "evaluation") return `[Proposition : évaluation « ${c.args.titre || ""} » (${(c.args.items ?? []).length} compétences)${e}]`;
+  if (c.type === "changements") return `[Changements proposés sur la page${c.titre ? ` : ${c.titre}` : ""}]\n${(c.lignes ?? []).map((l) => `- ${VERBES[l.action] ?? l.action} ${l.lib}${l.apres ? ` : ${l.apres}` : ""} (${l.etat === "valide" ? "validé" : l.etat === "refuse" ? "refusé par la prof" : l.etat === "annule" ? "annulé" : l.etat === "erreur" ? `impossible : ${l.erreur}` : "en attente de validation"})`).join("\n").slice(0, 1500)}`;
   if (c.type === "devoirs") return `[Proposition : ${(c.args.devoirs ?? []).length} devoir(s)${e}]\n${(c.args.devoirs ?? []).map((d) => `${d.date} ${d.discipline || ""} : ${d.texte}`).join("\n").slice(0, 600)}`;
   return `[Proposition : ${c.args.seances?.length ?? 0} créneau(x) du cahier journal${e}]`;
 };
+const VERBES = { creer: "Ajout", modifier: "Modification", supprimer: "Suppression", vider: "Vidé" };
+// Les outils de l'IA deviennent, quand ils touchent quelque chose qui existe ou la page affichée, des changements
+// { type, action, id, champs } appliqués en aperçu sur la page (js/ia-actions.js). Sinon (null) : une carte à ajouter.
+function versChangements(a, pg) {
+  const g = a.args ?? {};
+  if (a.nom === "proposer_changements") return (Array.isArray(g.changements) ? g.changements : []).filter((x) => x && x.type && x.action);
+  if (a.nom === "proposer_semaine") return (g.seances ?? []).filter((x) => x?.creneau && x.contenu).map((x) => ({ type: "journal", action: "modifier", id: x.creneau, champs: { contenu: x.contenu, objectif: x.objectif } }));
+  if (a.nom === "proposer_devoirs") return (g.devoirs ?? []).filter((x) => x?.texte).map((x) => ({ type: "devoir", action: "creer", champs: x }));
+  if (a.nom === "proposer_fiche" && pg.fiche) return [{ type: "fiche", action: "modifier", id: pg.fiche, champs: g }];
+  if (a.nom === "proposer_evaluation" && pg.evaluation) return [{ type: "evaluation", action: "modifier", id: pg.evaluation, champs: g }];
+  if (a.nom === "proposer_mot" && pg.modele === "mot-parents") {
+    const coupon = COUPON[g.coupon] ? g.coupon : "";
+    return [{ type: "imprimer", action: "modifier", id: "mot-parents", champs: { reglages: [["titre", g.titre], ["texte", g.texte], ["signe", g.signe], ["avecCoupon", coupon ? "oui" : "non"], ...(coupon ? [["coupon", coupon], ["objet", g.objet], ["avant", g.avant]] : [])]
+      .filter(([, v]) => v != null && v !== "").map(([cle, valeur]) => ({ cle, valeur })) } }];
+  }
+  return null;
+}
 const TYPE_OUTIL = { proposer_fiche: "fiche", proposer_semaine: "semaine", proposer_mot: "mot", proposer_evaluation: "evaluation", proposer_devoirs: "devoirs" };
 const IGNORE = { fiche: "Fiche ignorée", semaine: "Créneaux ignorés", mot: "Mot ignoré", evaluation: "Évaluation ignorée", devoirs: "Devoirs ignorés" };
+// (les cartes « devoirs » et « semaine » d'avant la v0.176 restent lisibles dans l'historique)
 const COUPON = { autorisation: "Autorisation", presence: "Présence", question: "Oui ou non", lu: "Lu et pris connaissance", libre: "Réponse libre" };
 const texteTour = (m) => (m.role === "user"
   ? [m.texte, ...(m.pieces ?? []).filter((p) => !p.data).map((p) => `[Pièce jointe « ${p.nom} », plus disponible]`)].filter(Boolean).join("\n")
@@ -148,7 +167,8 @@ const groupeDate = (t) => { const d = new Date(t), now = new Date(); return d.to
 export function monterAssistant(ctx, opts) {
   const { el } = opts;
   const page = () => opts.page?.() ?? { fiche: opts.fiche };
-  let conv = nouvelleConv();
+  let conv = (opts.conv && convs().find((c) => c.id === opts.conv)) || nouvelleConv();
+  if (opts.conv && conv.id !== opts.conv) ctx.refuserTout?.(); // aperçu d'une conversation qui n'existe plus
   let enCours = false, pop = null, erreur = "", pieces = [], erreurPJ = "", stats = null;
   let solde = lireJSON(CLE_SOLDE, null);
   const annulations = new Map(); // carte -> fonction d'annulation (en mémoire seulement)
@@ -167,6 +187,29 @@ export function monterAssistant(ctx, opts) {
     const actions = (oui, modif) => fait
       ? `<div class="ia-c-a"><span class="ia-ok">${picto("circle-check")} ${esc(c.fait || "Ajouté")}</span><span class="sp"></span>${c.voir ? `<button class="ghost small" data-k="${k}" data-act="voir">${esc(c.voir)}</button>` : ""}${annulations.has(c) ? `<button class="link" data-k="${k}" data-act="annuler">Annuler</button>` : ""}</div>`
       : `<div class="ia-c-a"><span class="colle"><button class="primary small" data-k="${k}" data-act="ajouter">${picto("plus")} ${oui}</button><button class="ghost small" data-k="${k}" data-act="modifier">${modif}</button></span><span class="sp"></span><button class="link" data-k="${k}" data-act="ignorer">Ignorer</button></div>`;
+    if (c.type === "changements") {
+      const L = c.lignes ?? [], vu = L.map((l, i) => ({ ...l, i, vif: ctx.etatApercu(`${conv.id}:${k}:${i}`) }));
+      const attente = vu.filter((l) => l.etat === "attente" && l.vif === "attente"), perdus = vu.filter((l) => l.etat === "attente" && !l.vif);
+      const valides = vu.filter((l) => l.etat === "valide"), defaisables = valides.filter((l) => l.vif === "valide");
+      const ailleurs = attente.find((l) => l.hash && l.hash !== location.hash) ?? (attente.length ? null : valides.find((l) => l.hash && l.hash !== location.hash));
+      const ligne = (l) => {
+        const cl = l.etat === "erreur" ? "err" : l.etat === "refuse" || l.etat === "annule" ? "non" : l.etat === "valide" ? "ok" : l.vif ? "vif" : "perdu";
+        const fin = l.etat === "erreur" ? `<small>${esc(l.erreur || "Impossible")}</small>` : l.etat === "refuse" ? `<small>Refusé</small>` : l.etat === "annule" ? `<small>Annulé</small>`
+          : l.etat === "valide" ? `<span class="ia-ok">${picto("check")}</span>`
+          : l.vif ? `<span class="colle"><button class="ghost small" data-k="${k}" data-l="${l.i}" data-act="chg-ok" title="Valider ce changement" aria-label="Valider ce changement">${picto("check")}</button><button class="ghost small" data-k="${k}" data-l="${l.i}" data-act="chg-non" title="Refuser ce changement" aria-label="Refuser ce changement">${picto("x")}</button></span>` : `<small>Non appliqué</small>`;
+        return `<div class="ia-chg-x ${cl}"><span class="g g-${esc(l.action)}" title="${esc(VERBES[l.action] ?? "")}">${picto(l.action === "creer" ? "plus" : l.action === "modifier" ? "pencil" : "trash-2")}</span>
+          <span class="t"><b>${esc(l.lib || "")}</b>${l.avant && l.action !== "creer" ? `<del>${esc(l.avant)}</del>` : ""}${l.apres ? `<span>${esc(l.apres)}</span>` : ""}</span>${fin}</div>`;
+      };
+      return `<div class="ia-carte ia-chg ${attente.length ? "ia-vivant" : valides.length ? "fait" : ""}">
+        <div class="ia-c-h"><span class="ia-chg-ic">${picto("sparkles")}</span> <span>${attente.length ? "Aperçu sur la page" : "Changements"}${c.titre ? ` · ${esc(c.titre)}` : ""}</span><span class="sp"></span><small>${L.length} changement${L.length > 1 ? "s" : ""}</small></div>
+        <div class="ia-chg-l">${vu.map(ligne).join("")}</div>
+        ${attente.length ? `<p class="ia-note">${picto("info")} Rien n'est enregistré tant que tu n'as pas validé.</p>` : ""}
+        <div class="ia-c-a">${attente.length ? `<span class="colle"><button class="primary small" data-k="${k}" data-act="chg-ok">${picto("check")} Valider${attente.length > 1 ? " tout" : ""}</button><button class="ghost small" data-k="${k}" data-act="chg-non">Refuser</button></span>`
+          : perdus.length ? `<button class="ghost small" data-k="${k}" data-act="chg-revoir">${picto("sparkles")} Revoir l'aperçu</button>`
+          : valides.length ? `<span class="ia-ok">${picto("circle-check")} ${valides.length > 1 ? `${valides.length} changements validés` : "Changement validé"}</span>` : `<span class="ia-chg-rien">Aucun changement appliqué</span>`}
+          <span class="sp"></span>${ailleurs ? `<button class="ghost small" data-k="${k}" data-act="chg-voir">Voir sur la page</button>` : ""}${!attente.length && defaisables.length ? `<button class="link" data-k="${k}" data-act="chg-annuler">Annuler</button>` : ""}</div>
+      </div>`;
+    }
     if (c.type === "fiche") {
       const a = c.args, ph = Array.isArray(a.phases) ? a.phases : [];
       const sur = c.fiche ? "Mettre dans la fiche" : "Créer la fiche";
@@ -315,6 +358,15 @@ export function monterAssistant(ctx, opts) {
   async function envoyer(texte) {
     texte = String(texte ?? "").trim();
     if ((!texte && !pieces.length) || enCours) return;
+    // « oui », « valide », « non »… tapés pendant qu'un aperçu attend : la réponse s'applique à l'aperçu, sans appeler l'IA.
+    const enAttente = conv.messages.flatMap((m, mi) => (m.cartes ?? []).map((c, ci) => [c, `${mi}:${ci}`])).filter(([c, k]) => c.type === "changements" && c.lignes.some((l, i) => l.etat === "attente" && ctx.etatApercu(`${conv.id}:${k}:${i}`) === "attente"));
+    const oui = /^(oui|ok|okay|d'accord|valide|valid[ée]|je valide|parfait|c'est bon|c bon|go|vas-y|confirme|je confirme|nickel|top)[\s.!]*$/i.test(texte), non = /^(non|refuse|je refuse|annule|laisse tomber|pas [çc]a)[\s.!]*$/i.test(texte);
+    if (enAttente.length && !pieces.length && (oui || non)) {
+      conv.messages.push({ role: "user", texte });
+      for (const [, k] of enAttente) await agirCarte(k, oui ? "chg-ok" : "chg-non");
+      conv.messages.push({ role: "model", texte: oui ? "C'est validé et enregistré." : "D'accord, j'ai retiré ces changements.", cartes: [] });
+      garder(conv); return dessiner();
+    }
     if (!(await ctx.accord())) return;
     erreur = ""; erreurPJ = ""; pop = null;
     const jointes = pieces; pieces = [];
@@ -346,17 +398,34 @@ export function monterAssistant(ctx, opts) {
       if (!conv.messages.length) conv.titre = "";
       dessiner(); el.querySelector("textarea").value = texte; return;
     }
-    // La carte retient la fiche ou l'évaluation ouverte au moment de la demande (la prof peut changer de page ensuite).
-    const cartes = (r.appels ?? []).filter((a) => TYPE_OUTIL[a.nom]).map((a) => ({ type: TYPE_OUTIL[a.nom], args: demasquer(a.args ?? {}), etat: "" }))
-      .map((c) => (c.type === "devoirs" ? { ...c, args: { ...c.args, devoirs: (c.args.devoirs ?? []).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d?.date ?? "") && d.date >= aujourdhui() && String(d.texte ?? "").trim()) } } : c))
-      .map((c) => (c.type === "fiche" && pg.fiche ? { ...c, fiche: pg.fiche } : c.type === "evaluation" && pg.evaluation ? { ...c, evaluation: pg.evaluation } : c))
-      .filter((c) => (c.type === "semaine" ? c.args.seances?.length : c.type === "evaluation" ? c.args.items?.length || c.evaluation : c.type === "mot" ? c.args.texte : c.type === "devoirs" ? c.args.devoirs?.length : true));
+    // Un outil qui touche la page ou un contenu existant devient des changements en aperçu ; sinon une carte à ajouter,
+    // qui retient la fiche ou l'évaluation ouverte au moment de la demande (la prof peut changer de page ensuite).
+    const cartes = (r.appels ?? []).filter((a) => TYPE_OUTIL[a.nom] || a.nom === "proposer_changements").map((a) => {
+      const args = demasquer(a.args ?? {}), ops = versChangements({ nom: a.nom, args }, pg);
+      if (ops) return { type: "changements", titre: String(args.resume ?? args.titre ?? "").slice(0, 80), ops, lignes: [] };
+      return { type: TYPE_OUTIL[a.nom], args, etat: "" };
+    }).filter((c) => (c.type === "changements" ? c.ops.length : c.type === "evaluation" ? c.args.items?.length : c.type === "mot" ? c.args.texte : true));
     conv.messages.push({ role: "model", texte: demasquer(r.texte || ""), cartes, base: cx.base, cout: r.cout });
+    const mi = conv.messages.length - 1;
+    cartes.forEach((c, ci) => { if (c.type === "changements") c.lignes = ctx.apercevoir(`${conv.id}:${mi}:${ci}`, c.ops); });
     garder(conv); dessiner();
   }
 
-  async function agirCarte(k, act) {
+  async function agirCarte(k, act, ligne = null) {
     const [mi, ci] = k.split(":").map(Number), c = conv.messages[mi]?.cartes?.[ci]; if (!c) return;
+    if (c.type === "changements") {
+      const cle = (i) => `${conv.id}:${mi}:${ci}:${i}`, vif = (l, i, e) => l.etat === e && ctx.etatApercu(cle(i)) === e;
+      const vises = (e) => c.lignes.map((l, i) => [l, i]).filter(([l, i]) => vif(l, i, e) && (ligne == null || i === +ligne));
+      if (act === "chg-ok") { const L = vises("attente"); ctx.validerApercu(L.map(([, i]) => cle(i))); L.forEach(([l]) => { l.etat = "valide"; }); }
+      else if (act === "chg-non") { const L = vises("attente"); ctx.refuserApercu(L.map(([, i]) => cle(i))); L.forEach(([l]) => { l.etat = "refuse"; }); }
+      else if (act === "chg-annuler") { const L = vises("valide"); ctx.annulerApercu(L.map(([, i]) => cle(i))); L.forEach(([l]) => { l.etat = "annule"; }); }
+      else if (act === "chg-revoir") {
+        const perdu = c.lignes.map((l, i) => l.etat === "attente" && !ctx.etatApercu(cle(i)));
+        const res = ctx.apercevoir(`${conv.id}:${mi}:${ci}`, c.ops.map((o, i) => (perdu[i] ? o : null)));
+        c.lignes = c.lignes.map((l, i) => (perdu[i] ? res[i] : l));
+      } else if (act === "chg-voir") return ctx.allerA((c.lignes.find((l, i) => vif(l, i, "attente") && l.hash) ?? c.lignes.find((l) => l.etat === "valide" && l.hash))?.hash);
+      garder(conv); return dessiner();
+    }
     if (act === "ignorer") c.etat = "ignore";
     else if (act === "retablir") c.etat = "";
     else if (act === "annuler") { annulations.get(c)?.(); annulations.delete(c); c.etat = ""; delete c.ref; ctx.apres?.(c); }
@@ -380,11 +449,11 @@ export function monterAssistant(ctx, opts) {
     if (!t) { if (pop && !e.target.closest(".ia-pop2")) { pop = null; dessiner(); } return; }
     if (t.dataset.rapide) return envoyer(t.dataset.rapide);
     if (t.dataset.retirer) { const brouillon = el.querySelector("textarea").value; pieces.splice(+t.dataset.retirer, 1); erreurPJ = ""; dessiner(); el.querySelector("textarea").value = brouillon; return; }
-    if (t.dataset.conv) { const c = convs().find((x) => x.id === t.dataset.conv); if (c) { conv = c; pop = null; erreur = ""; annulations.clear(); dessiner(); } return; }
-    if (t.dataset.k) return agirCarte(t.dataset.k, t.dataset.act);
+    if (t.dataset.conv) { const c = convs().find((x) => x.id === t.dataset.conv); if (c) { ctx.refuserTout?.(); conv = c; pop = null; erreur = ""; annulations.clear(); dessiner(); } return; }
+    if (t.dataset.k) return agirCarte(t.dataset.k, t.dataset.act, t.dataset.l ?? null);
     const act = t.dataset.act;
-    if (act === "nouvelle") { conv = nouvelleConv(); pop = null; erreur = ""; annulations.clear(); return dessiner(); }
-    if (act === "fantome") { conv = nouvelleConv(!conv.fantome || !!conv.messages.length); pop = null; erreur = ""; return dessiner(); }
+    if (act === "nouvelle") { ctx.refuserTout?.(); conv = nouvelleConv(); pop = null; erreur = ""; annulations.clear(); return dessiner(); }
+    if (act === "fantome") { ctx.refuserTout?.(); conv = nouvelleConv(!conv.fantome || !!conv.messages.length); pop = null; erreur = ""; return dessiner(); }
     if (act === "hist" || act === "gear") { pop = pop === act ? null : act; return dessiner(); }
     if (act === "credits") {
       pop = pop === "credits" ? null : "credits"; dessiner();
@@ -395,7 +464,7 @@ export function monterAssistant(ctx, opts) {
       }).catch(() => { stats = { erreur: "reseau" }; if (pop === "credits") dessiner(); });
       return;
     }
-    if (act === "suppr") { supprimerConv(conv.id); conv = nouvelleConv(); pop = null; return dessiner(); }
+    if (act === "suppr") { ctx.refuserTout?.(); supprimerConv(conv.id); conv = nouvelleConv(); pop = null; return dessiner(); }
     if (act === "fermer") return opts.fermer();
     if (pop && !t.closest(".ia-pop2")) { pop = null; dessiner(); }
   };
