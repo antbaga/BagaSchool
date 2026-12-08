@@ -73,7 +73,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.179";
+export const VERSION = "0.180";
 
 // ---------- état ----------
 let state = {};
@@ -7905,16 +7905,16 @@ function ctxAssistant(extra = {}) {
     // v0.179 : modèles « À imprimer » réglés dans la conversation (aperçu, impression, ouverture pour ajuster)
     detailsModeles: (ids) => (Array.isArray(ids) ? ids : []).slice(0, 4).map((id) => GENERATEURS.find((g) => g.id === String(id))).filter(Boolean).map((g) => {
       const p = Object.fromEntries(g.params.map((x) => [x.key, Array.isArray(x.def) ? [...x.def] : x.def])); g.change?.(p);
-      return { id: g.id, nom: g.nom, reglages: reglagesModeleIA(g, p, false) }; }),
-    modeleRegle(id, reglages) { const m = modeleRegleIA(id, reglages); return m ? { nom: m.g.nom, aleatoire: !!m.g.aleatoire, lignes: m.lignes } : null; },
-    pagesModele: (id, reglages, seed) => pagesModeleIA(id, reglages, seed),
-    async imprimerModele(id, reglages, seed) {
-      const { nom, pages, paysage } = await pagesModeleIA(id, reglages, seed);
+      return { id: g.id, nom: g.nom, reglages: reglagesModeleIA(g, p, false).filter((r) => !estCorrigeIA(g.params.find((x) => x.key === r.cle))) }; }),
+    modeleRegle(id, reglages) { const m = modeleRegleIA(id, reglages); return m ? { nom: m.g.nom, aleatoire: !!m.g.aleatoire, aCorrige: m.aCorrige, lignes: m.lignes } : null; },
+    pagesModele: (id, reglages, seed, corrige) => pagesModeleIA(id, reglages, seed, corrige),
+    async imprimerModele(id, reglages, seed, corrige) {
+      const { nom, pages, paysage } = await pagesModeleIA(id, reglages, seed, corrige);
       const boite = document.createElement("div"); boite.innerHTML = pages.join("");
       imprimerFeuilles([...boite.querySelectorAll(":scope > .page")], { o: paysage ? "paysage" : "portrait" }, nom);
     },
-    reglerModele(id, reglages, seed) { // ouvre la page du modèle avec ces réglages (ils remplacent ceux enregistrés pour ce modèle)
-      const m = modeleRegleIA(id, reglages); if (!m) return;
+    reglerModele(id, reglages, seed, corrige) { // ouvre la page du modèle avec ces réglages (ils remplacent ceux enregistrés pour ce modèle)
+      const m = modeleRegleIA(id, reglages, corrige); if (!m) return;
       state.reglages.imprimer ??= {}; state.reglages.imprimer[id] = { ...m.p, _seed: seed }; save("reglages");
       if (location.hash === `#/imprimer/${id}`) route(true); else location.hash = `#/imprimer/${id}`;
     },
@@ -7978,24 +7978,27 @@ function reglagesModeleIA(g, p, visibles) {
   });
 }
 // v0.179 : un modèle réglé par l'assistant, sans toucher aux réglages enregistrés. Renvoie ses valeurs et ce qui a été réglé.
-function modeleRegleIA(id, reglages) {
+// Le corrigé n'est jamais choisi par l'assistant : la fiche proposée est celle de l'élève, la prof demande le corrigé sur la carte.
+const estCorrigeIA = (x) => x.type === "toggle" && (x.key === "corrige" || x.key === "solution");
+function modeleRegleIA(id, reglages, corrige = false) {
   const g = GENERATEURS.find((x) => x.id === id); if (!g) return null;
   const p = Object.fromEntries(g.params.map((x) => [x.key, Array.isArray(x.def) ? [...x.def] : x.def]));
   g.change?.(p);
   const lignes = [];
   for (const r of Array.isArray(reglages) ? reglages : []) {
     const cle = String(r?.cle ?? "").trim().toLowerCase(), x = g.params.find((y) => y.key.toLowerCase() === cle || String(y.label).trim().toLowerCase() === cle);
-    if (!x || x.type === "image") continue;
+    if (!x || x.type === "image" || estCorrigeIA(x)) continue;
     try { p[x.key] = actionsIA.TYPES.imprimer.valeur(x, r.valeur, p); } catch { continue; }
     g.change?.(p, x.key);
     const opts = (() => { try { return (typeof x.options === "function" ? x.options(p) : x.options) ?? []; } catch { return []; } })();
     const lib = (v) => opts.find(([val]) => String(val) === String(v))?.[1] ?? v;
     lignes.push({ label: x.label, valeur: x.type === "toggle" ? (p[x.key] ? "oui" : "non") : Array.isArray(p[x.key]) ? p[x.key].map(lib).join(", ") : String(lib(p[x.key])) });
   }
-  return { g, p, lignes };
+  for (const x of g.params) if (estCorrigeIA(x)) p[x.key] = !!corrige;
+  return { g, p, lignes, aCorrige: g.params.some(estCorrigeIA) };
 }
-async function pagesModeleIA(id, reglages, seed) {
-  const m = modeleRegleIA(id, reglages); if (!m) throw new Error("Modèle inconnu");
+async function pagesModeleIA(id, reglages, seed, corrige) {
+  const m = modeleRegleIA(id, reglages, corrige); if (!m) throw new Error("Modèle inconnu");
   const { g, p } = m, ratio = g.cursive ? await cursiveRatio() : 0.42;
   let prep = null;
   if (g.prepare) { try { prep = await g.prepare(p, { rnd: seeded(seed) }); } catch (err) { prep = { erreur: err.message || String(err) }; } }
