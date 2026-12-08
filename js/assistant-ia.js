@@ -196,7 +196,7 @@ export function monterAssistant(ctx, opts) {
         <div class="ia-c-h"><span class="ia-chg-ic">${picto("printer")}</span> <span>${esc(m.nom)}${c.args.titre ? `<small class="ia-imp-t">${esc(c.args.titre)}</small>` : ""}</span></div>
         <div class="ia-imp-ap no-ia" data-imp="${k}" data-seed="${c.seed}"><span class="ia-imp-att">Aperçu…</span></div>
         ${m.lignes.length ? `<p class="ia-imp-r">${m.lignes.slice(0, 8).map((l) => `<span><i>${esc(l.label)}</i> ${esc(String(l.valeur).length > 60 ? String(l.valeur).slice(0, 58) + "…" : l.valeur)}</span>`).join("")}</p>` : ""}
-        <div class="ia-c-a"><span class="colle"><button class="primary small" data-k="${k}" data-act="imp-print">${picto("printer")} Imprimer</button><button class="ghost small" data-k="${k}" data-act="imp-regler" title="Ouvrir ce modèle avec ces réglages pour les ajuster">${picto("sliders-horizontal")} Ajuster</button>${m.aleatoire ? `<button class="ghost small" data-k="${k}" data-act="imp-serie" title="Nouvelle série" aria-label="Nouvelle série">${picto("shuffle")}</button>` : ""}</span></div>
+        <div class="ia-c-a"><span class="colle"><button class="primary small" data-k="${k}" data-act="imp-print">${picto("printer")} Imprimer</button><button class="ghost small" data-k="${k}" data-act="imp-regler" title="Ouvrir ce modèle avec ces réglages pour les ajuster">${picto("sliders-horizontal")} Ajuster</button>${m.aCorrige ? `<button class="ghost small${c.corrige ? " on" : ""}" data-k="${k}" data-act="imp-corrige" aria-pressed="${!!c.corrige}" title="${c.corrige ? "Revenir à la fiche élève" : "Voir et imprimer le corrigé"}">${picto("circle-check")} Corrigé</button>` : ""}${m.aleatoire ? `<button class="ghost small" data-k="${k}" data-act="imp-serie" title="Nouvelle série" aria-label="Nouvelle série">${picto("shuffle")}</button>` : ""}</span></div>
       </div>`;
     }
     if (c.type === "ouvrir") return `<div class="ia-carte ia-ouvrir"><span class="ia-chg-ic">${picto("arrow-up-right")}</span><span class="t">${esc(c.nom)}${c.args.raison ? `<small>${esc(c.args.raison)}</small>` : ""}</span><button class="primary small" data-k="${k}" data-act="ouvrir">Ouvrir</button></div>`;
@@ -333,13 +333,13 @@ export function monterAssistant(ctx, opts) {
   function remplirApercus() {
     for (const box of el.querySelectorAll("[data-imp]")) {
       const [mi, ci] = box.dataset.imp.split(":").map(Number), c = conv.messages[mi]?.cartes?.[ci]; if (!c) continue;
-      const cle = `${conv.id}:${mi}:${ci}:${c.seed}`;
+      const cle = `${conv.id}:${mi}:${ci}:${c.seed}:${c.corrige ? 1 : 0}`;
       const poser = (r) => { if (!box.isConnected) return;
         if (r.erreur) { box.innerHTML = `<span class="ia-imp-att">Aperçu impossible (${esc(r.erreur)}).</span>`; return; }
         const w = (r.paysage ? 297 : 210) * 96 / 25.4, s = Math.min(1, (box.clientWidth || 300) / w);
         box.innerHTML = `<div class="page-wrap${r.paysage ? " paysage" : ""}" style="--s:${s};width:${w * s}px;height:${(r.paysage ? 210 : 297) * 96 / 25.4 * s}px">${r.pages[0]}</div>${r.pages.length > 1 ? `<small>${r.pages.length} pages</small>` : ""}`; };
       if (apercus.has(cle)) { poser(apercus.get(cle)); continue; }
-      Promise.resolve().then(() => ctx.pagesModele(c.args.modele, c.args.reglages, c.seed)).then((r) => r, (e) => ({ erreur: e?.message || "erreur" })).then((r) => { apercus.set(cle, r); poser(r); });
+      Promise.resolve().then(() => ctx.pagesModele(c.args.modele, c.args.reglages, c.seed, !!c.corrige)).then((r) => r, (e) => ({ erreur: e?.message || "erreur" })).then((r) => { apercus.set(cle, r); poser(r); });
     }
   }
 
@@ -466,8 +466,9 @@ export function monterAssistant(ctx, opts) {
     const [mi, ci] = k.split(":").map(Number), c = conv.messages[mi]?.cartes?.[ci]; if (!c) return;
     if (c.type === "ouvrir") return ctx.allerA(c.args.adresse);
     if (c.type === "impression") {
-      if (act === "imp-print") return ctx.imprimerModele(c.args.modele, c.args.reglages, c.seed);
-      if (act === "imp-regler") return ctx.reglerModele(c.args.modele, c.args.reglages, c.seed);
+      if (act === "imp-print") return ctx.imprimerModele(c.args.modele, c.args.reglages, c.seed, !!c.corrige);
+      if (act === "imp-regler") return ctx.reglerModele(c.args.modele, c.args.reglages, c.seed, !!c.corrige);
+      if (act === "imp-corrige") { c.corrige = !c.corrige; garder(conv); return dessiner(); }
       if (act === "imp-serie") { c.seed = Math.floor(Math.random() * 1e9); garder(conv); return dessiner(); }
       return;
     }
