@@ -1,0 +1,269 @@
+// v0.167 : Assistant IA (page #/assistant et panneau « Demander à l'IA » d'une fiche de prép).
+// L'app parle à la fonction Supabase « assistant » (clé Gemini côté serveur, crédits du mois). Ce module ne touche pas
+// directement aux données : il reçoit de js/app.js un ctx qui sait construire le contexte et appliquer les propositions.
+// Règles : rien n'est écrit sans clic (cartes Ajouter / Modifier / Ignorer) ; les prénoms des élèves sont remplacés par
+// « Élève 1 », « Élève 2 »… avant l'envoi et remis dans la réponse ; conversations gardées sur l'appareil seulement,
+// sauf en mode « sans historique » (fantôme) où rien n'est gardé.
+import { picto } from "./pictos.js";
+
+const CLE_CONVS = "bagaschool-ia-convs", CLE_ACCORD = "bagaschool-ia-accord", CLE_SOLDE = "bagaschool-ia-solde";
+const MAX_CONVS = 40;
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const lireJSON = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || "null") ?? d; } catch { return d; } };
+const ecrireJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* stockage plein */ } };
+const ico = (c) => `<img class="ico" src="img/ico/${c}.webp" alt="" draggable="false">`;
+// Crayon avec un + : nouvelle conversation.
+const NOUVELLE = `<svg class="pi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="M6 2v7M2.5 5.5h7"/></svg>`;
+
+const ERREURS = {
+  session: "Connecte-toi à ton compte pour utiliser l'assistant.",
+  acces: "L'assistant n'est pas encore ouvert sur ce compte.",
+  credits: "Tu as utilisé tous tes crédits du mois. Ils reviennent le 1er.",
+  base_non_prete: "L'assistant n'est pas encore installé sur le serveur.",
+  ia_non_configuree: "L'assistant n'est pas encore relié à l'IA.",
+  ia_occupee: "L'IA est très demandée en ce moment. Réessaie dans une minute.",
+  ia_injoignable: "L'IA ne répond pas. Réessaie dans un moment.",
+  ia_erreur: "L'IA n'a pas pu répondre. Réessaie.",
+  ia_vide: "L'IA n'a rien proposé. Reformule ta demande.",
+  trop_long: "La conversation est trop longue : commence-en une nouvelle.",
+  reseau: "Pas de connexion internet.",
+};
+
+// ---------- prénoms : remplacés avant l'envoi, remis à l'arrivée ----------
+// « Élève N » suit l'ordre de la liste des élèves : le même élève garde le même numéro dans toute la conversation.
+export function masqueur(prenoms) {
+  const liste = [];
+  prenoms.forEach((p, i) => {
+    const t = String(p ?? "").trim(); if (!t) return;
+    const alias = `Élève ${i + 1}`;
+    liste.push([t, alias]);
+    const premier = t.split(/\s+/)[0];
+    if (premier !== t && premier.length >= 3) liste.push([premier, alias]);
+  });
+  liste.sort((a, b) => b[0].length - a[0].length);
+  const res = liste.map(([nom, alias]) => [new RegExp(`(?<![\\p{L}\\p{N}])${nom.normalize("NFC").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "giu"), alias]);
+  const masquer = (texte) => { let out = String(texte ?? "").normalize("NFC"); for (const [re, alias] of res) out = out.replace(re, alias); return out; };
+  const noms = new Map(prenoms.map((p, i) => [String(i + 1), String(p ?? "").trim()]));
+  const demasquer = (texte) => texte.replace(/[ÉE]l[èe]ve (\d+)/g, (m, n) => noms.get(n) || m);
+  const profond = (v) => (typeof v === "string" ? demasquer(v) : Array.isArray(v) ? v.map(profond) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, profond(x)])) : v);
+  return { masquer, demasquer: profond };
+}
+
+// ---------- conversations (sur l'appareil) ----------
+const convs = () => lireJSON(CLE_CONVS, []);
+function garder(conv) {
+  if (conv.fantome || !conv.messages.length) return;
+  const l = convs().filter((c) => c.id !== conv.id);
+  l.unshift({ ...conv, maj: Date.now() });
+  ecrireJSON(CLE_CONVS, l.slice(0, MAX_CONVS));
+}
+const supprimerConv = (id) => ecrireJSON(CLE_CONVS, convs().filter((c) => c.id !== id));
+const nouvelleConv = (fantome = false) => ({ id: uid(), titre: "", messages: [], fantome, maj: Date.now() });
+
+// Résumé texte d'une réponse, pour l'historique envoyé au modèle (les cartes ne sont pas renvoyées en entier).
+const resumeCarte = (c) => (c.type === "fiche" ? `[Proposition : fiche « ${c.args.titre || "sans titre"} »${c.etat === "ajoute" ? ", ajoutée" : c.etat === "ignore" ? ", ignorée" : ""}]`
+  : `[Proposition : ${c.args.seances?.length ?? 0} créneau(x) du cahier journal${c.etat === "ajoute" ? ", ajoutés" : c.etat === "ignore" ? ", ignorés" : ""}]`);
+const texteTour = (m) => (m.role === "user" ? m.texte : [m.texte, ...(m.cartes ?? []).map(resumeCarte)].filter(Boolean).join("\n"));
+
+// Date courte : « 11:20 », « lun. », « 28 nov. »
+function quand(t) {
+  const d = new Date(t), now = new Date();
+  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  if (now - d < 6 * 864e5) return d.toLocaleDateString("fr-FR", { weekday: "short" });
+  return d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+}
+const groupeDate = (t) => { const d = new Date(t), now = new Date(); return d.toDateString() === now.toDateString() ? "Aujourd'hui" : now - d < 7 * 864e5 ? "Cette semaine" : "Plus ancien"; };
+
+// ---------- l'interface ----------
+// ctx : voir js/app.js (ctxAssistant). opts : { el, panneau (true dans le panneau d'une fiche), fiche (id), fermer }
+export function monterAssistant(ctx, opts) {
+  const { el } = opts;
+  let conv = nouvelleConv();
+  let enCours = false, pop = null, erreur = "";
+  let solde = lireJSON(CLE_SOLDE, null);
+  const annulations = new Map(); // carte -> fonction d'annulation (en mémoire seulement)
+
+  const rapides = opts.fiche
+    ? ["Rédiger le déroulement", "Proposer une trace écrite", "Adapter pour un groupe de besoin", "Ajouter des critères de réussite"]
+    : ["Préparer ma semaine", "Rédiger une fiche", "Créer une évaluation", "Idées de rituels", "Un mot aux parents"];
+
+  const creditsHTML = () => solde ? `<span class="ia-credits" title="Crédits restants ce mois-ci : ${solde.restant} sur ${solde.quota}">${picto("coins")} ${solde.restant}<span class="jauge" style="--v:${Math.round(100 * solde.restant / Math.max(1, solde.quota))}%"><i></i></span></span>` : "";
+  const titreConv = () => conv.titre || (conv.fantome ? "Sans historique" : "Nouvelle conversation");
+
+  function carteHTML(c, mi, ci) {
+    const k = `${mi}:${ci}`, fait = c.etat === "ajoute", ignore = c.etat === "ignore";
+    if (ignore) return `<div class="ia-carte ia-ignoree"><span>${c.type === "fiche" ? "Fiche ignorée" : "Créneaux ignorés"}</span><button class="link" data-k="${k}" data-act="retablir">Afficher</button></div>`;
+    const actions = (oui, modif) => fait
+      ? `<div class="ia-c-a"><span class="ia-ok">${picto("circle-check")} ${esc(c.fait || "Ajouté")}</span><span class="sp"></span>${c.voir ? `<button class="ghost small" data-k="${k}" data-act="voir">${esc(c.voir)}</button>` : ""}${annulations.has(c) ? `<button class="link" data-k="${k}" data-act="annuler">Annuler</button>` : ""}</div>`
+      : `<div class="ia-c-a"><span class="colle"><button class="primary small" data-k="${k}" data-act="ajouter">${picto("plus")} ${oui}</button><button class="ghost small" data-k="${k}" data-act="modifier">${modif}</button></span><span class="sp"></span><button class="link" data-k="${k}" data-act="ignorer">Ignorer</button></div>`;
+    if (c.type === "fiche") {
+      const a = c.args, ph = Array.isArray(a.phases) ? a.phases : [];
+      const sur = opts.fiche ? "Mettre dans la fiche" : "Créer la fiche";
+      const det = [a.numSeance && `Séance ${a.numSeance}`, a.duree].filter(Boolean).join(" · ");
+      return `<div class="ia-carte ${fait ? "fait" : ""}">
+        <div class="ia-c-h">${ico("fiches")} <span>${opts.fiche ? "Pour cette fiche" : "Fiche de prép"}${a.titre ? ` · ${esc(a.titre)}` : ""}</span><span class="sp"></span><small>${esc(det)}</small></div>
+        ${a.objectif ? `<p class="ia-obj">${picto("target")}${esc(a.objectif)}</p>` : ""}
+        ${ph.length ? `<div class="ia-fiche">${ph.map((p, i) => `<b>${i + 1}</b><span>${esc([p.type, p.titre].filter(Boolean).join(" : "))}${p.deroulement ? `<small class="ia-der">${esc(p.deroulement)}</small>` : ""}</span><small>${esc(p.duree || "")}</small>`).join("")}</div>` : ""}
+        ${a.traceEcrite ? `<div class="ia-trace"><b>Trace écrite</b>${esc(a.traceEcrite)}</div>` : ""}
+        ${a.materiel ? `<p class="ia-mat">${picto("package")} ${esc(a.materiel)}</p>` : ""}
+        ${actions(sur, "Modifier")}
+      </div>`;
+    }
+    // semaine du cahier journal : une colonne par jour
+    const lignes = (c.args.seances ?? []).map((s) => ({ ...s, cr: ctx.creneau(s.creneau) })).filter((s) => s.cr);
+    const jours = [...new Set(lignes.map((s) => s.cr.date))].sort();
+    const deja = lignes.filter((s) => s.cr.contenu).length;
+    if (!lignes.length) return `<div class="ia-carte ia-ignoree"><span>${picto("info")} Les créneaux proposés n'existent pas dans ton emploi du temps.</span></div>`;
+    return `<div class="ia-carte ${fait ? "fait" : ""}">
+      <div class="ia-c-h">${ico("journal")} <span>Cahier journal${c.args.titre ? ` · ${esc(c.args.titre)}` : ""}</span><span class="sp"></span><small>${lignes.length} créneau${lignes.length > 1 ? "x" : ""}</small></div>
+      <div class="ia-sem" style="--n:${Math.max(1, jours.length)}">${jours.map((d) => `<div><b>${esc(ctx.jourCourt(d))}</b>${lignes.filter((s) => s.cr.date === d).map((s) => `<span class="${s.cr.contenu && !fait ? "deja" : "new"}"><em>${esc(s.cr.debut || "")} · ${esc(s.cr.discipline || "")}</em>${esc(s.contenu)}</span>`).join("")}</div>`).join("")}</div>
+      ${deja && !fait ? `<p class="ia-note">${picto("info")} ${deja} créneau${deja > 1 ? "x ont" : " a"} déjà un contenu : ${deja > 1 ? "ils seront gardés" : "il sera gardé"}.</p>` : ""}
+      ${lignes.length < (c.args.seances?.length ?? 0) ? `<p class="ia-note">${picto("info")} Certains créneaux proposés n'existent pas dans ton emploi du temps : ils sont laissés de côté.</p>` : ""}
+      ${actions(`Ajouter<span class="pc-seul"> au cahier journal</span>`, "Modifier")}
+    </div>`;
+  }
+
+  function messageHTML(m, mi) {
+    if (m.role === "user") return `<div class="ia-moi">${esc(m.texte)}</div>`;
+    const base = m.base?.length ? `<div class="ia-src">${picto("eye")} Basé sur ${m.base.map((b) => `<span>${esc(b)}</span>`).join("")}${m.cout ? `· ${m.cout} crédit${m.cout > 1 ? "s" : ""}` : ""}</div>` : "";
+    const paras = (m.texte || "").split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)
+      .map((p) => `<p>${esc(p).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>")}</p>`).join("");
+    return `<div class="ia-lui"><span class="ia-av">${picto("sparkles")}</span><div class="ia-corps">${base}${paras}${(m.cartes ?? []).map((c, ci) => carteHTML(c, mi, ci)).join("")}</div></div>`;
+  }
+
+  function filHTML() {
+    const bandeau = conv.fantome ? `<div class="ia-fantome">${picto("ghost")} Sans historique : cette conversation disparaît quand tu la fermes.</div>` : "";
+    if (!conv.messages.length) {
+      return `${bandeau}<div class="ia-vide"><span class="gros">${conv.fantome ? picto("ghost") : picto("sparkles")}</span>
+        <h3>${opts.fiche ? "Que veux-tu faire avec cette fiche ?" : "Que veux-tu préparer ?"}</h3>
+        <p>${opts.fiche ? "L'assistant voit cette fiche, ta classe et ta semaine." : "L'assistant voit ta classe, ta progression et ta semaine."}</p>
+        <div class="ia-rapides">${rapides.map((r) => `<button class="ghost" data-rapide="${esc(r)}">${esc(r)}</button>`).join("")}</div></div>`;
+    }
+    return bandeau + conv.messages.map(messageHTML).join("")
+      + (enCours ? `<div class="ia-lui"><span class="ia-av">${picto("sparkles")}</span><div class="ia-corps"><p class="ia-attente"><i></i><i></i><i></i></p></div></div>` : "")
+      + (erreur ? `<p class="ia-err">${picto("triangle-alert")} ${esc(erreur)}</p>` : "");
+  }
+
+  function dessiner() {
+    const tete = `<div class="ia-tete">
+      <span class="colle ia-ico-btns"><button class="ghost" data-act="nouvelle" title="Nouvelle conversation" aria-label="Nouvelle conversation">${NOUVELLE}</button><button class="ghost ${pop === "hist" ? "on" : ""}" data-act="hist" title="Historique" aria-label="Historique">${picto("clock")}</button><button class="ghost ${conv.fantome ? "on" : ""}" data-act="fantome" title="Conversation sans historique" aria-label="Conversation sans historique" aria-pressed="${conv.fantome}">${picto("ghost")}</button></span>
+      <span class="ti">${opts.panneau ? "" : `<b>${esc(titreConv())}</b>`}</span>
+      ${creditsHTML()}<button class="ia-gear ${pop === "gear" ? "on" : ""}" data-act="gear" title="Réglages de la conversation" aria-label="Réglages de la conversation">${picto("settings")}</button>
+      ${opts.fermer ? `<button class="ghost fa-x" data-act="fermer" title="Fermer" aria-label="Fermer">${picto("x")}</button>` : ""}</div>`;
+    el.innerHTML = `${tete}<div class="ia-fil">${filHTML()}</div>
+      <form class="ia-in"><div class="ia-champ"><textarea rows="1" placeholder="Demande à l'assistant…" aria-label="Demande à l'assistant" ${enCours ? "disabled" : ""}></textarea><button class="primary ronde" type="submit" title="Envoyer" aria-label="Envoyer" ${enCours ? "disabled" : ""}>${picto("send")}</button></div>
+      ${opts.panneau ? "" : `<div class="ia-sous">${picto("lock")} Les prénoms des élèves ne quittent jamais l'appareil. Rien n'est écrit sans ton clic.</div>`}</form>
+      ${pop ? popHTML() : ""}`;
+    // Après une réponse, on montre la demande en haut et le début de la réponse dessous (pas la fin de la dernière carte).
+    const fil = el.querySelector(".ia-fil"), moi = [...fil.querySelectorAll(".ia-moi")].pop();
+    fil.scrollTop = moi && !enCours ? moi.offsetTop - fil.offsetTop - 8 : fil.scrollHeight;
+    const ta = el.querySelector("textarea");
+    ta.oninput = () => { ta.style.height = "auto"; ta.style.height = Math.min(160, ta.scrollHeight) + "px"; };
+    ta.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); envoyer(ta.value); } };
+    el.querySelector("form").onsubmit = (e) => { e.preventDefault(); envoyer(ta.value); };
+    if (!enCours && matchMedia("(pointer:fine)").matches) ta.focus();
+  }
+
+  function popHTML() {
+    if (pop === "hist") {
+      const l = convs();
+      let g = "";
+      const lignes = l.map((c) => { const gr = groupeDate(c.maj); const h = gr !== g ? `<h5>${gr}</h5>` : ""; g = gr; return `${h}<button class="h ${c.id === conv.id ? "on" : ""}" data-conv="${c.id}"><span>${esc(c.titre || "Conversation")}</span><small>${quand(c.maj)}</small></button>`; }).join("");
+      return `<div class="ia-pop2 ia-pop-hist" role="dialog" aria-label="Historique"><div class="ia-hist">${lignes || `<p class="s">Pas encore de conversation gardée.</p>`}</div></div>`;
+    }
+    const cx = ctx.resume(opts.fiche);
+    return `<div class="ia-pop2 ia-pop-gear" role="dialog" aria-label="Réglages de la conversation"><h4>Cette conversation</h4><p class="s">L'assistant trouve seul ce qui sert à ta demande.</p>
+      ${cx.map(([ic, t, s]) => `<div class="lg">${picto(ic)}<span>${esc(t)}<small>${esc(s)}</small></span></div>`).join("")}
+      <hr><div class="lg">${picto("lock")}<span>Prénoms des élèves<small>Jamais envoyés, remplacés avant l'envoi</small></span></div>
+      <div class="lg">${picto("coins")}<span>${solde ? `${solde.restant} crédits sur ${solde.quota}` : "Crédits du mois"}<small>Ils reviennent le 1er du mois</small></span></div>
+      ${conv.messages.length && !conv.fantome ? `<hr><button class="danger-l" data-act="suppr">${picto("x")} Supprimer cette conversation</button>` : ""}</div>`;
+  }
+
+  async function envoyer(texte) {
+    texte = String(texte ?? "").trim();
+    if (!texte || enCours) return;
+    if (!(await ctx.accord())) return;
+    erreur = ""; pop = null;
+    conv.messages.push({ role: "user", texte });
+    if (!conv.titre) conv.titre = texte.length > 48 ? texte.slice(0, 46).trim() + "…" : texte;
+    enCours = true; dessiner();
+    const { masquer, demasquer } = masqueur(ctx.prenoms());
+    const cx = ctx.contexte(opts.fiche);
+    const messages = conv.messages.map((m) => ({ role: m.role, texte: masquer(texteTour(m)) })).filter((m) => m.texte);
+    let r;
+    try { r = await ctx.invoquer({ messages, contexte: JSON.parse(masquer(JSON.stringify(cx.donnees))) }); }
+    catch (e) { r = { erreur: e?.code || "reseau" }; }
+    enCours = false;
+    if (r.credits) { solde = r.credits; ecrireJSON(CLE_SOLDE, solde); }
+    if (r.erreur) {
+      erreur = ERREURS[r.erreur] ?? ERREURS.ia_erreur;
+      conv.messages.pop(); // la demande reste dans le champ pour réessayer
+      dessiner(); el.querySelector("textarea").value = texte; return;
+    }
+    const cartes = (r.appels ?? []).map((a) => ({ type: a.nom === "proposer_fiche" ? "fiche" : "semaine", args: demasquer(a.args ?? {}), etat: "" }))
+      .filter((c) => c.type === "fiche" || c.args.seances?.length);
+    conv.messages.push({ role: "model", texte: demasquer(r.texte || ""), cartes, base: cx.base, cout: r.cout });
+    garder(conv); dessiner();
+  }
+
+  async function agirCarte(k, act) {
+    const [mi, ci] = k.split(":").map(Number), c = conv.messages[mi]?.cartes?.[ci]; if (!c) return;
+    if (act === "ignorer") c.etat = "ignore";
+    else if (act === "retablir") c.etat = "";
+    else if (act === "annuler") { annulations.get(c)?.(); annulations.delete(c); c.etat = ""; delete c.ref; }
+    else if (act === "voir") return ctx.voir(c);
+    else if (act === "ajouter" || act === "modifier") {
+      const r = c.type === "fiche" ? (opts.fiche ? ctx.completerFiche(opts.fiche, c.args) : ctx.creerFiche(c.args)) : ctx.remplirCreneaux(c.args.seances);
+      if (!r) return;
+      c.etat = "ajoute"; c.ref = r.ref; c.fait = r.fait; c.voir = r.voir;
+      if (r.annuler) annulations.set(c, r.annuler);
+      garder(conv);
+      if (act === "modifier") { dessiner(); return ctx.voir(c); }
+    }
+    garder(conv); dessiner();
+  }
+
+  el.onclick = (e) => {
+    const t = e.target.closest("button");
+    if (!t) { if (pop && !e.target.closest(".ia-pop2")) { pop = null; dessiner(); } return; }
+    if (t.dataset.rapide) return envoyer(t.dataset.rapide);
+    if (t.dataset.conv) { const c = convs().find((x) => x.id === t.dataset.conv); if (c) { conv = c; pop = null; erreur = ""; annulations.clear(); dessiner(); } return; }
+    if (t.dataset.k) return agirCarte(t.dataset.k, t.dataset.act);
+    const act = t.dataset.act;
+    if (act === "nouvelle") { conv = nouvelleConv(); pop = null; erreur = ""; annulations.clear(); return dessiner(); }
+    if (act === "fantome") { conv = nouvelleConv(!conv.fantome || !!conv.messages.length); pop = null; erreur = ""; return dessiner(); }
+    if (act === "hist" || act === "gear") { pop = pop === act ? null : act; return dessiner(); }
+    if (act === "suppr") { supprimerConv(conv.id); conv = nouvelleConv(); pop = null; return dessiner(); }
+    if (act === "fermer") return opts.fermer();
+    if (pop && !t.closest(".ia-pop2")) { pop = null; dessiner(); }
+  };
+  const echap = (e) => { if (e.key === "Escape" && pop) { pop = null; dessiner(); } };
+  document.addEventListener("keydown", echap);
+
+  dessiner();
+  // Solde à jour en arrivant (ne consomme rien).
+  ctx.invoquer({ action: "solde" }).then((r) => { if (r?.credits) { solde = r.credits; ecrireJSON(CLE_SOLDE, solde); dessiner(); } else if (r?.erreur && ["session", "acces", "base_non_prete"].includes(r.erreur)) { erreur = ERREURS[r.erreur]; if (!conv.messages.length) dessiner(); } }).catch(() => {});
+  return () => { document.removeEventListener("keydown", echap); };
+}
+
+// Accord la première fois : ce qui part, ce qui ne part jamais.
+export function demanderAccord(openModal, closeModal) {
+  if (localStorage.getItem(CLE_ACCORD) === "1") return Promise.resolve(true);
+  return new Promise((ok) => {
+    let fini = false;
+    const bloc = (ic, cl, titre, texte) => `<div class="bloc"><span class="ic ${cl}">${picto(ic)}</span><div><b>${titre}</b><p>${texte}</p></div></div>`;
+    openModal(`<div class="ia-accord"><h2>${picto("sparkles")} Avant d'utiliser l'assistant IA</h2>
+      <p class="hint" style="margin:-4px 0 6px">Partout ailleurs, tes données restent sur cet appareil. Ici, ta demande part sur internet pour obtenir une réponse.</p>
+      ${bloc("send", "", "Ce qui est envoyé", "Ta demande et ce qui lui sert : ta classe, ta progression, ta semaine, la fiche ouverte.")}
+      ${bloc("lock", "vert", "Ce qui n'est jamais envoyé", "Les prénoms des élèves : ils sont remplacés avant l'envoi et reviennent dans la réponse sur ton appareil.")}
+      ${bloc("globe", "", "Qui le reçoit", "Gemini, l'IA de Google, en offre payante : Google ne s'en sert pas pour améliorer ses produits.")}
+      ${bloc("square-check", "", "Tu gardes la main", "L'assistant propose. Rien n'est ajouté à tes fiches ou à ton cahier journal sans ton clic.")}
+      <label class="coche"><input type="checkbox" id="iaOk"> J'ai compris ce qui est envoyé</label>
+      <div class="actions"><button class="ghost" data-close>Plus tard</button><button class="primary" id="iaGo" disabled>${picto("sparkles")} Activer l'assistant</button></div></div>`, (m) => {
+      const cb = m.querySelector("#iaOk"), go = m.querySelector("#iaGo");
+      cb.onchange = () => { go.disabled = !cb.checked; };
+      go.onclick = () => { localStorage.setItem(CLE_ACCORD, "1"); fini = true; closeModal(true); ok(true); };
+    }, () => { if (!fini) ok(false); });
+  });
+}

@@ -68,10 +68,11 @@ import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewEditer } from "./editer.js";
 import { viewMessages, viewInviter, listeConversations } from "./messagerie.js";
 import { exempleComplet, DOCUMENTS_EXEMPLE } from "./demo.js";
+import { monterAssistant, demanderAccord } from "./assistant-ia.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.166";
+export const VERSION = "0.167";
 
 // ---------- état ----------
 let state = {};
@@ -2686,6 +2687,14 @@ function viewFiche(id) {
   const ouverts = new Set(); // champs facultatifs dépliés à la demande : "k:champ"
   // assistant de fiche (v0.157) : panneau ouvert ou non (mémorisé), propositions ignorées, puces de matériel décochées
   let faOuvert = !modele && localStorage.getItem("bagaschool-fa") === "1", faAvant = null, tFA = 0;
+  // v0.167 : panneau « Demander à l'IA » (hors de #app : il reste ouvert quand la fiche se redessine)
+  let iaPan = null, finIA = null;
+  const fermerIA = () => { finIA?.(); finIA = null; iaPan?.remove(); iaPan = null; };
+  const ouvrirIA = () => {
+    iaPan = document.createElement("aside"); iaPan.className = "ia-fpan ia-conv no-print"; document.body.append(iaPan);
+    finIA = monterAssistant(ctxAssistant({ apresFiche: () => draw() }), { el: iaPan, panneau: true, fiche: f.id, fermer: () => { fermerIA(); draw(); } });
+  };
+  toolCleanup = fermerIA;
   const faNon = new Set(), faOff = new Set();
   const panneauFA = () => {
     const L = propositionsFiche(f).filter((p) => !faNon.has(p.id)), A = L.filter((p) => p.faire);
@@ -2762,7 +2771,7 @@ function viewFiche(id) {
     const ancien = ["criteresReussite", "criteresRealisation", "differenciation"].filter((c) => f[c]?.trim());
     app.innerHTML = `
       <div class="toolbar no-print"><a href="#/fiches" class="ghost btn">← ${modele ? "Modèles" : "Fiches"}</a><span class="grow hint">${modele ? "" + picto("star") + " Modèle · " : ""}Enregistrement automatique</span>
-        ${modele ? `<button class="primary" id="use">Utiliser ce modèle</button>` : `<button class="${faOuvert ? "primary" : "ghost fa-attire"}" id="faOuvrir" aria-pressed="${faOuvert}">${picto("sparkles")} Assistant</button>`}<span class="colle">${modele ? "" : `<button class="ghost" id="dup">Dupliquer</button><button class="ghost" id="mod" title="Enregistrer comme modèle">${picto("star")} <span class="pc-seul">Enregistrer comme modèle</span><span class="tel-seul">Modèle</span></button>`}<button class="ghost" id="imp">${picto("printer")} Imprimer<span class="pc-seul"> ou PDF</span></button></span><button class="danger" id="del" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}<span class="pc-seul"> Supprimer</span></button></div>
+        ${modele ? `<button class="primary" id="use">Utiliser ce modèle</button>` : `${iaVisible() ? `<span class="colle"><button class="${iaPan ? "primary" : "ia-btn-ia"}" id="iaOuvrir" aria-pressed="${!!iaPan}">${picto("sparkles")} Demander à l'IA</button>` : ""}<button class="${faOuvert ? "primary" : "ghost fa-attire"}" id="faOuvrir" aria-pressed="${faOuvert}">${picto("sparkles")} Assistant</button>${iaVisible() ? "</span>" : ""}`}<span class="colle">${modele ? "" : `<button class="ghost" id="dup">Dupliquer</button><button class="ghost" id="mod" title="Enregistrer comme modèle">${picto("star")} <span class="pc-seul">Enregistrer comme modèle</span><span class="tel-seul">Modèle</span></button>`}<button class="ghost" id="imp">${picto("printer")} Imprimer<span class="pc-seul"> ou PDF</span></button></span><button class="danger" id="del" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}<span class="pc-seul"> Supprimer</span></button></div>
       ${!modele && an !== anneeScolaire() ? `<p class="notice no-print">Fiche de l'année ${esc(an)}. <button class="ghost small" id="reuse">${picto("recycle")} La réutiliser cette année</button> <span class="hint">(copie sans la date ni le bilan)</span></p>` : ""}
       <form class="sheet fiche no-print" id="f" autocomplete="off" style="--dc:${discCoul(f.discipline)}">
         <input class="title-input" name="titre" value="${esc(f.titre)}" aria-label="Titre de la séance" placeholder="Titre de la séance">
@@ -2812,6 +2821,8 @@ function viewFiche(id) {
   };
   app.onclick = (e) => {
     const t = e.target.closest("button, a"); if (!t) return;
+    if (t.id === "iaOuvrir") { if (iaPan) fermerIA(); else { if (faOuvert) { faOuvert = false; localStorage.setItem("bagaschool-fa", "0"); } ouvrirIA(); } return draw(); }
+    if (t.id === "faOuvrir" && iaPan && !faOuvert) fermerIA();
     if (t.id === "faOuvrir" || t.closest(".fa-pan")) return clicFA(t);
     const ph = (k) => f.phases[+k];
     const bouge = (k, d) => { const [x] = f.phases.splice(k, 1); f.phases.splice(k + d, 0, x); sauver(); draw(); };
@@ -7573,7 +7584,12 @@ function majNavigation(page, id) {
   const lien = (s, court) => `<a href="#/${s.accueil}" class="${s === sec ? "on" : ""}"><span>${s.ico}</span>${esc(court && s.court || s.nom)}${s.id === "moi" && s !== sec ? pastille(nonLusMessages) : ""}</a>`;
   // Sous les sections : l'aide (guides et vidéos du site), dans un nouvel onglet. Sur téléphone : carte « Aide » dans Moi.
   $("#sidebar").innerHTML = SECTIONS.map((s) => lien(s) + (s === sec ? `<div class="nav-sub">${pagesDe(s).map(([p, nom]) => `<a href="#/${p}" class="${p === page ? "on" : ""}">${esc(p === "messages" ? nomMessages() : nom)}${p === "messages" ? pastille(nonLusMessages) : ""}</a>`).join("")}</div>` : "")).join("")
+    + (iaVisible() ? `<div class="ia-sep"></div><a href="#/assistant" class="${page === "assistant" ? "on" : ""}"><span class="ia-secico">${picto("sparkles")}</span>Assistant IA</a>` : "")
     + `<a href="site/aide/" target="_blank" rel="noopener" title="Guides et vidéos, dans un nouvel onglet"><span>${ico("fiche-lecture")}</span>Aide</a>`;
+  // Téléphone : la barre du bas a déjà 6 entrées, l'assistant a son bouton dans la barre du haut.
+  let bIA = $("#iaTel");
+  if (iaVisible() && !bIA) { bIA = document.createElement("a"); bIA.id = "iaTel"; bIA.href = "#/assistant"; bIA.className = "btn ia-btn-ia ia-tel-btn no-print"; bIA.innerHTML = `${picto("sparkles")} IA`; $(".topbar").append(bIA); }
+  if (bIA) { bIA.hidden = !iaVisible() || page === "assistant"; }
   $("#tabbar").innerHTML = SECTIONS.map((s) => lien(s, true)).join("");
   // Onglets en haut de page : sur les listes de la section, pas dans un outil ou une fiche ouverte.
   const sn = $("#subnav");
@@ -7608,6 +7624,122 @@ function viewPreparer() {
       ${aMaternelle() ? bigCard("#/fiches/ateliers", ico("groupes"), "Ateliers de la semaine", ateliersDe(lundiAPreparer()) ? `Semaine ${texteSemaine(lundiAPreparer())} : prête` : "Ateliers tournants, groupes, rotation", "#ece8ff") : ""}
       ${bigCard("#/imprimer", ico("imprimer"), "À imprimer", "Des exercices prêts en un clic", "#e6f7e3")}
     </div>`;  $("#asOuvrir").onclick = () => assistantSemaine(lundiP);
+}
+// ---------- v0.167 : Assistant IA (js/assistant-ia.js, fonction Supabase « assistant ») ----------
+// Étape 1 : réservé aux comptes administrateurs (la fonction le vérifie aussi). Le contexte envoyé est construit ici :
+// classe (nom, niveaux, nombre d'élèves, jamais les prénoms), période, créneaux de cette semaine et de la suivante,
+// séances de la progression prévues ces deux semaines, fiche ouverte. Les propositions ne sont écrites qu'au clic.
+const iaVisible = () => compte.configure() && adminConnu;
+const PAS_COURS = /r[ée]cr[ée]|pause|cantine|d[ée]jeuner|repas|accueil|sortie des/i;
+function semainesIA() {
+  const t = isoLocal(new Date()), j = new Date(t + "T12:00").getDay();
+  const l = j === 0 || j === 6 ? addDays(lundiDe(t), 7) : lundiDe(t);
+  return [l, addDays(l, 7)];
+}
+function creneauxIA() {
+  const out = [];
+  for (const l of semainesIA()) for (let i = 0; i < 6; i++) {
+    const d = addDays(l, i);
+    if (statutJour(d)) continue;
+    for (const s of creneauxDuJour(d)) {
+      if (!s.discipline || PAS_COURS.test(s.discipline) || s.ferie) continue;
+      const c = state.journal[d]?.creneaux?.[s.id];
+      const fiche = c?.ficheId && state.fiches.find((f) => f.id === c.ficheId);
+      const contenu = (fiche?.titre || c?.notes || "").trim();
+      out.push({ id: `${d}|${s.id}`, date: d, debut: s.debut, fin: s.fin, discipline: s.discipline, ...(s.niveau ? { niveau: s.niveau } : {}), ...(contenu ? { contenu: contenu.slice(0, 120) } : {}) });
+    }
+  }
+  return out;
+}
+const ficheIA = (f) => ({ titre: f.titre, discipline: f.discipline, domaine: f.domaine, niveau: f.niveau, sequence: f.sequence, numSeance: f.numSeance, duree: f.duree, objectif: f.objectif, materiel: f.materiel,
+  phases: (f.phases ?? []).map((p) => ({ type: p.type, titre: p.titre, duree: p.duree, modalite: p.modalite, deroulement: p.deroulement, criteresReussite: p.criteresReussite, differenciation: p.differenciation })),
+  traceEcrite: f.traceEcrite });
+function contexteIA(ficheId) {
+  const cl = classeActive(), [l1, l2] = semainesIA(), creneaux = creneauxIA();
+  const progression = [l1, l2].flatMap((l) => progressionSemaine(l).filter((x) => x.se).map((x) => ({ semaine: l, discipline: x.p.discipline, niveau: x.p.niveau, sequence: x.s.titre, seance: x.titre, ...(x.se.objectif ? { objectif: x.se.objectif } : {}) })));
+  const f = ficheId && state.fiches.find((x) => x.id === ficheId);
+  const donnees = {
+    aujourdhui: isoLocal(new Date()), classe: { nom: cl.nom, niveaux: state.reglages.niveaux ?? [], eleves: elevesClasse().length }, periode: periodeCourante(),
+    semaines: [l1, l2], creneaux: creneaux.map(({ id, debut, discipline, niveau, contenu }) => ({ id, debut, discipline, niveau, contenu })), progression,
+    ...(f ? { ficheOuverte: ficheIA(f) } : {}),
+  };
+  const base = [f && "Cette fiche", cl.nom, periodeCourante(), creneaux.length && "Cahier journal", progression.length && "Progression"].filter(Boolean);
+  return { donnees, base };
+}
+const PHASES_NOMS = PHASE_TYPES.map((x) => x.nom);
+const txtIA = (v, max = 4000) => String(v ?? "").trim().slice(0, max);
+function ficheDepuisIA(a, partiel = false) {
+  const o = {};
+  for (const k of ["titre", "discipline", "domaine", "niveau", "sequence", "numSeance", "duree", "objectif", "materiel", "traceEcrite"]) if (txtIA(a[k])) o[k] = txtIA(a[k]);
+  if (Array.isArray(a.phases) && a.phases.length) o.phases = a.phases.slice(0, 15).map((p) => ({
+    type: PHASES_NOMS.includes(p?.type) ? p.type : "Découverte", titre: txtIA(p?.titre, 200), duree: txtIA(p?.duree, 20) || "10 min",
+    modalite: MODALITES.includes(p?.modalite) ? p.modalite : "Collectif", forme: "", deroulement: txtIA(p?.deroulement),
+    ...(txtIA(p?.criteresReussite) ? { criteresReussite: txtIA(p.criteresReussite) } : {}), ...(txtIA(p?.differenciation) ? { differenciation: txtIA(p.differenciation) } : {}),
+  }));
+  if (!partiel) { o.titre ??= "Fiche de l'assistant"; o.niveau ??= niveauxClasse()[0] ?? ""; }
+  return o;
+}
+function ctxAssistant(extra = {}) {
+  let derniers = new Map();
+  const ctx = {
+    prenoms: () => (state.eleves ?? []).map((e) => e.prenom),
+    contexte: (ficheId) => { const c = contexteIA(ficheId); derniers = new Map(creneauxIA().map((x) => [x.id, x])); return c; },
+    creneau: (id) => derniers.get(id) ?? creneauxIA().find((x) => x.id === id),
+    jourCourt: (d) => new Date(d + "T12:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" }),
+    resume: (ficheId) => {
+      const cl = classeActive(), [l1] = semainesIA(), f = ficheId && state.fiches.find((x) => x.id === ficheId);
+      return [["users", cl.nom, `${elevesClasse().length} élèves${state.reglages.niveaux?.length ? ` · ${state.reglages.niveaux.join(", ")}` : ""}`],
+        ["calendar-range", `${periodeCourante() ? `Période ${periodeCourante().slice(1)}, s` : "S"}emaine du ${fmtCourt(l1)}`, "Et la semaine suivante"],
+        ["list-ordered", "Emploi du temps, cahier journal, progression", "Lus à chaque demande"],
+        ...(f ? [["file-text", `Fiche « ${f.titre} »`, "Ouverte à côté"]] : [])];
+    },
+    accord: () => demanderAccord(openModal, closeModal),
+    async invoquer(body) {
+      if (!navigator.onLine) return { erreur: "reseau" };
+      if (!(await compte.session().catch(() => null))) return { erreur: "session" };
+      const c = await compte.client();
+      const { data, error } = await c.functions.invoke("assistant", { body });
+      if (!error) return data;
+      try { const j = await error.context?.json?.(); if (j?.erreur) return j; } catch { /* réponse illisible */ }
+      return { erreur: navigator.onLine ? "ia_erreur" : "reseau" };
+    },
+    creerFiche(a) {
+      const f = newFiche(ficheDepuisIA(a));
+      return { ref: f.id, fait: "Fiche créée", voir: "Ouvrir la fiche", annuler: () => { state.fiches = state.fiches.filter((x) => x !== f); save("fiches"); } };
+    },
+    completerFiche(id, a) {
+      const f = state.fiches.find((x) => x.id === id); if (!f) return null;
+      const avant = structuredClone(f);
+      Object.assign(f, ficheDepuisIA(a, true)); save("fiches"); extra.apresFiche?.();
+      return { ref: id, fait: "Mis dans la fiche", annuler: () => { for (const k of Object.keys(f)) delete f[k]; Object.assign(f, avant); save("fiches"); extra.apresFiche?.(); } };
+    },
+    remplirCreneaux(seances) {
+      const avant = {}; let n = 0, premier = "";
+      for (const s of seances ?? []) {
+        const cr = ctx.creneau(s?.creneau); if (!cr || !txtIA(s.contenu)) continue;
+        const [d, sid] = cr.id.split("|");
+        if (!(d in avant)) avant[d] = state.journal[d] ? structuredClone(state.journal[d]) : null;
+        const J = (state.journal[d] ??= { creneaux: {}, notes: "" }); J.creneaux ??= {};
+        const c = (J.creneaux[sid] ??= {});
+        if (!contenuVide(c)) continue;
+        c.notes = txtIA(s.contenu, 500); if (txtIA(s.objectif) && !c.objectif?.trim()) c.objectif = txtIA(s.objectif, 500);
+        n++; if (!premier || d < premier) premier = d;
+      }
+      if (!n) return { ref: "", fait: "Rien à ajouter : ces créneaux sont déjà remplis" };
+      save("journal");
+      return { ref: premier, fait: `Ajouté au cahier journal (${n} créneau${n > 1 ? "x" : ""})`, voir: "Voir la semaine",
+        annuler: () => { for (const [d, v] of Object.entries(avant)) { if (v) state.journal[d] = v; else delete state.journal[d]; } save("journal"); } };
+    },
+    voir(c) {
+      if (c.type === "fiche" && c.ref && !extra.apresFiche) location.hash = `#/fiches/${c.ref}`;
+      else if (c.type === "semaine" && c.ref) location.hash = `#/journal/${c.ref}`;
+    },
+  };
+  return ctx;
+}
+function viewAssistant() {
+  app.innerHTML = `<div class="ia-page"><section class="ia-conv" id="iaConv"></section></div>`;
+  toolCleanup = monterAssistant(ctxAssistant(), { el: $("#iaConv") });
 }
 function viewMoi() {
   app.innerHTML = `<div class="big-cards">
@@ -7689,7 +7821,7 @@ function verifierTableauSeance() {
   if (auto) setTimeout(() => { if (propoTableau?.el === el) fermerPropoTableau(); }, 30000);
 }
 // ---------- routeur ----------
-const TITLES = { accueil: "Aujourd'hui", outils: "Au tableau", montableau: "Mon tableau", imprimer: "À imprimer", edt: "Emploi du temps", programmations: "Programmation", fiches: "Fiches de préparation", evaluations: "Évaluations", classe: "Mes élèves", competences: "Compétences", reglages: "Réglages", journal: "Cahier journal", appel: "Appel et cantine", calendrier: "Calendrier", telecommande: "Télécommande", lier: "Lier un appareil", devoirs: "Devoirs", suivi: "Résultats de la classe", comportement: "Comportement", preparer: "Préparer", moi: "Moi", apc: "APC", aide: "Installer et projeter", credits: "Crédits et sources", remplacements: "Mes remplacements", ressources: "Mes documents", numeriser: "Numériser un document", editer: "Éditer un document", partager: "Partager ma journée", voir: "Journée de classe", connexion: "Se connecter", inscription: "Créer mon compte", bienvenue: "Bienvenue", admin: "Administration", messages: "Messages", inviter: "Inviter des collègues" };
+const TITLES = { assistant: "Assistant IA", accueil: "Aujourd'hui", outils: "Au tableau", montableau: "Mon tableau", imprimer: "À imprimer", edt: "Emploi du temps", programmations: "Programmation", fiches: "Fiches de préparation", evaluations: "Évaluations", classe: "Mes élèves", competences: "Compétences", reglages: "Réglages", journal: "Cahier journal", appel: "Appel et cantine", calendrier: "Calendrier", telecommande: "Télécommande", lier: "Lier un appareil", devoirs: "Devoirs", suivi: "Résultats de la classe", comportement: "Comportement", preparer: "Préparer", moi: "Moi", apc: "APC", aide: "Installer et projeter", credits: "Crédits et sources", remplacements: "Mes remplacements", ressources: "Mes documents", numeriser: "Numériser un document", editer: "Éditer un document", partager: "Partager ma journée", voir: "Journée de classe", connexion: "Se connecter", inscription: "Créer mon compte", bienvenue: "Bienvenue", admin: "Administration", messages: "Messages", inviter: "Inviter des collègues" };
 function setTitle(t) { $("#viewTitle").textContent = t; document.title = `${t} · BagaSchool`; }
 function notFound() { app.innerHTML = `<p>Élément introuvable. <a href="#/accueil">Retour</a></p>`; }
 function route(doux = false) {
@@ -7737,6 +7869,7 @@ function route(doux = false) {
     editer: () => { toolCleanup = viewEditer(app, id); },
     messages: () => { toolCleanup = viewMessages(app, { pageAvant: () => pageAvantMessages, version: VERSION, surLu: rafraichirNonLus }, id); },
     inviter: () => viewInviter(app),
+    assistant: viewAssistant,
   };
   if (name !== "messages") pageAvantMessages = location.hash || "#/accueil";
   document.body.dataset.view = name;
