@@ -54,6 +54,7 @@ import { proposerOutils, modeleProbable } from "./suggestions-outils.js";
 import { critere, aide as aidePhase, phaseDuGroupe, planTrace } from "./assistant-fiche.js";
 import { grilleHTML, brancherGrille, appliquer as appliquerGrille, enMinutes, NOUVEAU as COPIE_GRILLE, PAS as PAS_GRILLE, estAncre } from "./edt-grille.js";
 import { proposerGroupes, dejaEnApc } from "./besoins.js";
+import { SEUILS, tendance, repereLecture, signauxEleve, attention, etatProgression } from "./bilan-classe.js";
 import { repartir, compterCours } from "./progression-auto.js";
 import { lireHTML, lireDuTexte, lireFichier, isoDe } from "./progression-import.js";
 import { NIVEAUX_MAT, DISCIPLINES_MAT, domaineMat, sousPartiesMat, MOMENTS_MAT, ORGANISATIONS, MODELES_EDT_MAT, FREQUENCES_MAT, AUTRES_REPERES_MAT, SOURCE_MATERNELLE } from "./data/maternelle.js";
@@ -70,7 +71,7 @@ import { exempleComplet, DOCUMENTS_EXEMPLE } from "./demo.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.160";
+export const VERSION = "0.161";
 
 // ---------- état ----------
 let state = {};
@@ -3042,6 +3043,7 @@ const IMPRESSIONS = {
   apc: (id) => imprimerApc(id),
   eval: (arg) => imprimerEval(arg),
   devoirs: (lundi) => imprimerDevoirs(lundi),
+  bilanClasse: () => imprimerBilanClasse(),
 };
 // Petits morceaux communs aux documents imprimés
 const epSection = (titre, corps, cls = "") => `<section class="ep-sec ${cls}">${titre ? `<h2>${titre}</h2>` : ""}${corps}</section>`;
@@ -3250,6 +3252,7 @@ function viewClasse() {
   app.innerHTML = `
     <div class="classes-bar">
       ${plusieurs ? `<div class="seg" role="tablist" aria-label="Mes classes">${liste.map((c) => `<button type="button" role="tab" data-classe="${c.id}" class="${c.id === cl.id ? "on" : ""}" aria-selected="${c.id === cl.id}">${esc(c.nom)} <span class="cl-n">${nb(c)}</span></button>`).join("")}</div>` : `<b class="cl-nom">${picto("users")} ${esc(cl.nom)}</b>`}
+      ${els.length ? `<button type="button" class="bc-ouvrir" id="clBilan" title="Bilan de la classe : avance ou retard, acquis, élèves à suivre">${picto("chart-pie")} Bilan de la classe</button>` : ""}
       <span class="grow"></span>
       <span class="colle"><button type="button" class="ghost small" id="clRen" title="Renommer la classe" aria-label="Renommer la classe">${picto("pencil")}<span class="lbl">Renommer</span></button>
       ${plusieurs ? `<button type="button" class="ghost small" id="clDel" title="Supprimer la classe" aria-label="Supprimer la classe">${picto("trash-2")}<span class="lbl">Supprimer</span></button>` : ""}
@@ -3297,6 +3300,7 @@ function viewClasse() {
     const t = e.target.closest("button"); if (!t) return;
     if (t.dataset.classe) return choisirClasse(t.dataset.classe);
     if (t.id === "clAjout") return ajouter();
+    if (t.id === "clBilan") return bilanClasse();
     if (t.id === "pfEdit") return ouvrirProfil();
     if (t.dataset.rm) { const el = state.eleves.find((x) => x.id === t.dataset.rm); if (el && confirm(`Retirer ${el.prenom} ?`)) { state.eleves = state.eleves.filter((x) => x !== el); save("eleves"); viewClasse(); } return; }
     if (t.id === "clAdd") return nommerClasse(null);
@@ -3324,6 +3328,176 @@ function nommerClasse(c) {
       if (c) { const x = l.find((y) => y.id === c.id); if (x) x.nom = nom; save("reglages"); closeModal(true); route(true); return; }
       const n = { id: uid(), nom }; l.push(n); save("reglages"); closeModal(true); choisirClasse(n.id);
     };
+  });
+}
+
+// ---------- v0.161 : Bilan de la classe (Mes élèves) ----------
+// Une fenêtre façon panneau de jeu de gestion : avance ou retard sur les progressions, acquis par matière, élèves à
+// suivre, compétences à reprendre, et la classe en un coup d'oeil. Tout est calculé sur l'appareil (règles de
+// js/bilan-classe.js), à partir de données déjà saisies : rien n'est envoyé, rien n'est écrit.
+function fenetreBilan() {
+  const annee = anneeScolaire(), cal = calendrierPour(annee), today = isoLocal(new Date());
+  if (!cal) return { debut: "", fin: today, nom: "depuis le début", annee, cal, now: { pi: -1, wi: -1 } };
+  const now = qMaintenant(annee);
+  // en période : la période en cours ; pendant des vacances : la période qui vient de finir ; sinon depuis la rentrée
+  const pi = !now.avant && now.pi >= 0 ? now.pi : now.avant && now.pi > 0 ? now.pi - 1 : now.avant && now.pi < 0 && today > cal.periodes.at(-1).fin ? cal.periodes.length - 1 : -1;
+  const p = cal.periodes[pi];
+  return p ? { debut: p.debut, fin: today, nom: `${PERIODES[pi].toLowerCase()} (depuis le ${fmtCourt(p.debut)})`, court: `P${pi + 1}`, annee, cal, now, pi }
+    : { debut: cal.periodes[0].debut, fin: today, nom: `depuis la rentrée (${fmtCourt(cal.periodes[0].debut)})`, court: "Année", annee, cal, now, pi };
+}
+function analyseClasse() {
+  const F = fenetreBilan(), els = elevesClasse(), ids = new Set(els.map((e) => e.id)), today = isoLocal(new Date());
+  const dans = (d) => !!d && d.slice(0, 10) >= F.debut && d.slice(0, 10) <= F.fin;
+  // --- progressions de l'année (niveaux de la classe) ---
+  const nivs = niveauxClasse(), J = journalFaits(), now = F.now;
+  const progs = state.programmations.filter((p) => p.annee === F.annee && (!nivs.length || !nivsProg(p).length || nivsProg(p).some((n) => nivs.includes(n))));
+  const P = now.avant ? (now.pi < 0 ? (F.cal && today > F.cal.periodes.at(-1).fin ? 5 : 0) : now.pi) : now.pi; // périodes avant P : entièrement dues
+  const parProg = progs.map((p) => {
+    const obj = [];
+    p.periodes.forEach((seqs, pi) => seqs.forEach((s, si) => s.seances.forEach((se, k) => {
+      const e = qEtat(p, pi, si, se, k, J), sem = Number.isInteger(se.semaine) ? se.semaine : null;
+      const du = pi < P || (!now.avant && pi === now.pi && sem != null && sem < now.wi);
+      const futur = pi > now.pi || (pi === now.pi && (now.avant || sem == null || sem > now.wi));
+      obj.push({ du, fait: e.fait, avance: e.fait && !du && futur && now.pi >= 0, titre: se.titre, retard: du && !e.fait });
+    })));
+    return { p, nom: nomProg(p), coul: qCouleur(p), obj, ...etatProgression(obj), enRetard: obj.filter((o) => o.retard).map((o) => o.titre) };
+  }).filter((x) => x.obj.length);
+  const prog = etatProgression(parProg.flatMap((x) => x.obj));
+  // --- résultats (dernier résultat par compétence, comme la page Résultats) ---
+  const comps = resultatsParCompetence(null);
+  const discs = [...new Set(comps.map((c) => c.discipline))].sort((a, b) => (DISCIPLINES.indexOf(a) + 1 || 99) - (DISCIPLINES.indexOf(b) + 1 || 99) || a.localeCompare(b, "fr"));
+  const parDisc = discs.map((d) => { const t = vide4(), el = {}; for (const c of comps.filter((x) => x.discipline === d)) for (const [id, r] of Object.entries(c.res)) { t[r.code]++; (el[id] ??= vide4())[r.code]++; } return { d, t, pct: pctAcquis(t), el, coul: discCoul(d) }; }).filter((x) => nb4(x.t));
+  const tot = somme4(parDisc.map((x) => x.t));
+  const reprendre = comps.map((c) => { const t = vide4(); for (const r of Object.values(c.res)) t[r.code]++; return { c, t, n: nb4(t), besoin: t.NA + t.PA }; })
+    .filter((x) => x.n >= 3 && x.besoin / x.n > 0.5).sort((a, b) => b.besoin / b.n - a.besoin / a.n || b.t.NA - a.t.NA);
+  // % d'acquis de chaque évaluation, par élève, dans l'ordre des dates (pour l'évolution)
+  // (écart à la moyenne de la classe sur chaque évaluation : une évaluation plus difficile ne compte pas comme une baisse)
+  const evs = state.evaluations.filter((ev) => ev.items.length).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+  const scoreEv = (ev, id) => { const r = ev.resultats[id]; if (!r) return null; const v = ev.items.map((_, k) => r[k]).filter(Boolean); return v.length ? (100 * v.filter(ACQUIS).length) / v.length : null; };
+  const moyEv = new Map(evs.map((ev) => { const l = els.map((e) => scoreEv(ev, e.id)).filter((x) => x != null); return [ev, l.length ? l.reduce((t, x) => t + x, 0) / l.length : null]; }));
+  // --- appel, comportement, lecture, APC sur la fenêtre ---
+  const jours = Object.keys(state.appel ?? {}).filter(dans).sort();
+  const compo = (state.comportement ?? []).filter((c) => dans(c.date) && ids.has(c.el));
+  const apc = (state.apc ?? []).filter((a) => dans(a.date));
+  const eleves = els.map((e) => {
+    const t = somme4(parDisc.map((x) => x.el[e.id] ?? vide4()));
+    const scores = evs.map((ev) => { const v = scoreEv(ev, e.id); return v == null ? null : v - moyEv.get(ev); }).filter((x) => x != null);
+    let abs = 0, ret = 0; for (const d of jours) for (const k of ["matin", "aprem"]) { const v = state.appel[d]?.[k]?.[e.id]; if (v === "A") abs++; if (v === "R") ret++; }
+    const fl = (state.fluence ?? []).filter((r) => r.eleveId === e.id).sort((a, b) => a.date.localeCompare(b.date)).at(-1);
+    const x = { e, t, pct: pctAcquis(t), nbRes: nb4(t), tend: tendance(scores), nbEv: scores.length, abs, ret, demis: jours.length * 2,
+      neg: compo.filter((c) => c.el === e.id && c.signe === "-").length, pos: compo.filter((c) => c.el === e.id && c.signe === "+").length,
+      mclm: fl?.mclm ?? null, repere: fl ? repereLecture(fl.niveau, new Date(fl.date)) : null, apc: apc.filter((a) => a.eleves.includes(e.id)).length };
+    x.signaux = signauxEleve(x); x.niv = attention(x.signaux);
+    return x;
+  });
+  const absTot = eleves.reduce((n, x) => n + x.abs, 0), demis = jours.length * 2 * els.length;
+  const lus = eleves.filter((x) => x.mclm != null && x.repere);
+  return { F, els, parProg, prog, parDisc, tot, pct: pctAcquis(tot), reprendre, eleves, jours, presence: demis ? Math.round(100 - (100 * absTot) / demis) : null, absTot,
+    compo: { pos: compo.filter((c) => c.signe === "+").length, neg: compo.filter((c) => c.signe === "-").length }, lus, sousRepere: lus.filter((x) => x.mclm < x.repere * SEUILS.lecture).length,
+    surveiller: eleves.filter((x) => x.niv === 2), suivre: eleves.filter((x) => x.niv === 1), apc, nbEvals: evs.length };
+}
+// Petits morceaux du bilan, partagés entre la fenêtre et l'impression
+const plB = (n, s, p = s + "s") => `${n} ${n > 1 ? p : s}`;
+const bcEtat = (pr) => (!pr.dus && !pr.avance ? "" : pr.ecart > 0 ? `En avance de ${plB(pr.ecart, "objectif")}` : pr.ecart < 0 ? `En retard de ${plB(-pr.ecart, "objectif")}` : "Dans les temps");
+function bcPhrase(B) {
+  const L = [];
+  const e = bcEtat(B.prog); if (e) L.push(`${e} sur tes progressions.`);
+  if (B.surveiller.length) L.push(`${plB(B.surveiller.length, "élève")} à surveiller.`); else if (B.eleves.some((x) => x.nbRes || x.abs || x.mclm != null)) L.push("Aucun élève en décrochage repéré.");
+  return L.join(" ") || "Pas encore assez de données pour un bilan.";
+}
+function bilanClasse() {
+  const B = analyseClasse(), F = B.F;
+  const anneau = () => {
+    const v = B.prog.pct ?? B.pct, lab = B.prog.pct != null ? "progression à jour" : "d'acquis";
+    const C = 2 * Math.PI * 62, arc = `stroke-dasharray="${(C * (v ?? 0)) / 100} ${C}"`;
+    const expl = B.prog.pct != null
+      ? `<b>Progression à jour à ${v} %</b><br>${B.prog.faits} objectifs faits sur ${B.prog.dus} prévus avant cette semaine dans tes progressions.${B.prog.avance ? ` ${plB(B.prog.avance, "objectif")} des semaines à venir ${B.prog.avance > 1 ? "sont" : "est"} déjà fait${B.prog.avance > 1 ? "s" : ""} (avance).` : ""}<p class="pct-ap">Un objectif est fait quand son cours est marqué « fait » dans le cahier journal, ou coché dans Programmations.</p>`
+      : `<b>${v ?? 0} % d'acquis</b><br>Part des résultats « atteint » ou « dépassé » (dernier résultat de chaque élève pour chaque compétence).<p class="pct-ap">Ajoute des objectifs semaine par semaine dans tes progressions pour suivre ton avance ou ton retard.</p>`;
+    return `<button type="button" class="as-anneau pct-q" title="${esc(`${v ?? 0} % ${lab}. Clique pour le détail.`)}" aria-label="${esc(`${v ?? 0} % ${lab}, voir le détail`)}" aria-expanded="false"><svg viewBox="0 0 150 150" aria-hidden="true"><circle cx="75" cy="75" r="62" class="as-fond"/>${v ? `<circle cx="75" cy="75" r="62" class="as-fait${v >= 100 ? " plein" : ""}" ${arc}/>` : ""}</svg>
+      <div><b>${v == null ? "—" : v + "%"}</b><small>${B.prog.pct != null ? "progression<br>à jour" : lab}</small></div></button><template>${expl}</template>`;
+  };
+  // tuile : icône, libellé, valeur, barre, ligne sous la valeur, explication au clic
+  const tuile = (icone, lab, val, sous, pct, cls, expl) => `<div class="bc-t"><button type="button" class="as-st pct-q" title="${esc(lab)} : clique pour le détail" aria-expanded="false"><span class="as-st-h">${icone}${esc(lab)}</span><b>${val}</b>${sous ? `<small class="bc-sous ${cls}">${sous}</small>` : ""}<i class="as-barre ${cls}"><i style="width:${Math.max(0, Math.min(100, pct ?? 0))}%"></i></i></button><template>${expl}</template></div>`;
+  const S = SEUILS, n = B.els.length;
+  const tuiles = () => `<div class="as-stats bc-stats">
+    ${tuile(ico("programmations"), "Progression", B.prog.dus ? `${B.prog.faits}<small> / ${B.prog.dus}</small>` : "—", bcEtat(B.prog) || "Pas de semaine prévue", B.prog.pct, !B.prog.dus ? "" : B.prog.ecart < 0 ? "rouge" : "vert",
+      `<b>Objectifs de tes progressions</b><br>${B.prog.dus ? `${B.prog.faits} faits sur ${B.prog.dus} prévus avant cette semaine, ${B.prog.retard} en retard, ${B.prog.avance} fait${B.prog.avance > 1 ? "s" : ""} en avance.` : "Aucun objectif n'est encore placé sur une semaine passée."}<p class="pct-ap">Écart = objectifs faits en avance moins objectifs en retard.</p>`)}
+    ${tuile(ico("resultats"), "Acquis", B.pct == null ? "—" : `${B.pct}%`, B.nbEvals ? plB(B.nbEvals, "évaluation") : "Aucune évaluation", B.pct, B.pct == null ? "" : B.pct < S.acquis ? "rouge" : B.pct < 70 ? "orange" : "vert",
+      `<b>Compétences atteintes ou dépassées</b><br>${nb4(B.tot) ? `${B.tot.A + B.tot.D} résultats sur ${nb4(B.tot)} : ${B.tot.D} dépassé, ${B.tot.A} atteint, ${B.tot.PA} partiellement, ${B.tot.NA} non atteint.` : "Pas encore de résultat saisi."}<p class="pct-ap">Dernier résultat de chaque élève pour chaque compétence, comme la page Résultats.</p>`)}
+    ${tuile(ico("sec-eleves"), "À surveiller", `${B.surveiller.length}<small> / ${n}</small>`, B.suivre.length ? `et ${B.suivre.length} à suivre` : "", n ? (100 * B.surveiller.length) / n : 0, B.surveiller.length ? "rouge" : "vert",
+      `<b>Élèves à surveiller</b><br>Au moins deux signaux, ou un signal fort (moins de ${S.acquisBas} % d'acquis, ${2 * S.absences} demi-journées d'absence ou plus). Un seul signal : « à suivre ».${explSignaux(F)}`)}
+    ${tuile(ico("appel"), "Présence", B.presence == null ? "—" : `${B.presence}%`, B.jours.length ? `${plB(B.absTot, "demi-journée")} d'absence` : "Pas d'appel", B.presence, B.presence == null ? "" : B.presence < 90 ? "orange" : "vert",
+      `<b>Présence, ${esc(F.nom)}</b><br>${B.jours.length ? `${plB(B.jours.length, "jour")} d'appel, ${B.absTot} demi-journée${B.absTot > 1 ? "s" : ""} d'absence en tout.` : "Aucun appel enregistré sur cette période."}<p class="pct-ap">Calcul : demi-journées sans absence sur demi-journées d'appel.</p>`)}
+    ${tuile(`<span class="bc-pi">${picto("smile")}</span>`, "Comportement", `<span class="bc-pos">+${B.compo.pos}</span> <span class="bc-neg">−${B.compo.neg}</span>`, "", B.compo.pos + B.compo.neg ? (100 * B.compo.pos) / (B.compo.pos + B.compo.neg) : 0, B.compo.neg > B.compo.pos ? "orange" : "vert",
+      `<b>Cahier de comportement, ${esc(F.nom)}</b><br>${B.compo.pos} remarque${B.compo.pos > 1 ? "s" : ""} positive${B.compo.pos > 1 ? "s" : ""}, ${B.compo.neg} négative${B.compo.neg > 1 ? "s" : ""}. La barre montre la part de positif.`)}
+    ${tuile(ico("fluence"), "Lecture", B.lus.length ? `${B.sousRepere}<small> / ${B.lus.length}</small>` : "—", B.lus.length ? "sous le repère" : "Pas de lecture chronométrée", B.lus.length ? (100 * (B.lus.length - B.sousRepere)) / B.lus.length : 0, !B.lus.length ? "" : B.sousRepere ? "orange" : "vert",
+      `<b>Lecture chronométrée</b><br>Élèves dont la dernière lecture est sous ${Math.round(S.lecture * 100)} % du repère attendu à sa date (repère de début d'année des évaluations nationales, de fin d'année Eduscol, entre les deux au prorata).`)}
+  </div>`;
+  const barreProg = (x) => `<div class="bc-l"><span class="bc-nom" style="--c:${x.coul}">${esc(x.nom)}</span><span class="bc-v">${x.dus ? `${x.faits} / ${x.dus}` : "—"}</span>
+    <i class="as-barre ${x.ecart < 0 ? "rouge" : "vert"}"><i style="width:${x.pct ?? 0}%"></i></i>
+    ${x.retard > x.avance ? `<span class="as-tag rouge" title="${esc(x.enRetard.slice(0, 5).join(" · "))}">${x.retard} en retard</span>` : x.avance ? `<span class="as-tag vert">+${x.avance} d'avance</span>` : x.dus ? `<span class="as-tag gris">à jour</span>` : `<span class="as-tag gris">à venir</span>`}</div>`;
+  const barreDisc = (x) => { const t = nb4(x.t); return `<div class="bc-l"><span class="bc-nom" style="--c:${x.coul}">${esc(x.d)}</span><span class="bc-v">${x.pct} %</span>
+    <span class="gbar bc-gbar" title="${esc(CODES.slice(1).map((c) => `${c.label} : ${x.t[c.code]}`).join(" · "))}">${["D", "A", "PA", "NA"].map((k) => x.t[k] ? `<span class="r-${k}" style="width:${(x.t[k] / t) * 100}%"></span>` : "").join("")}</span></div>`; };
+  const ligneEleve = (x) => `<div class="as-q bc-el"><span class="as-q-ic bc-av ${x.niv === 2 ? "rouge" : "jaune"}">${esc(x.e.prenom.slice(0, 1).toUpperCase())}</span><div><b>${esc(x.e.prenom)}</b><small>${x.signaux.map((s) => esc(s.txt)).join(" · ")}${x.niv === 2 && !x.apc ? " · pas d'APC sur la période" : ""}</small></div><span class="as-tag ${x.niv === 2 ? "rouge" : "jaune"}">${x.niv === 2 ? "À surveiller" : "À suivre"}</span><button type="button" class="ghost small" data-suivi="${x.e.id}">Suivi</button></div>`;
+  const carte = () => {
+    if (!n) return `<p class="hint">Pas encore d'élève dans cette classe.</p>`;
+    const cols = B.parDisc;
+    const cell = (p, title) => `<span class="bc-c" style="background:${teinte(p)}" title="${esc(title)}">${p == null ? "" : p}</span>`;
+    return `<div class="bc-carte" style="--n:${cols.length}"><span></span>${cols.map((c) => `<b title="${esc(c.d)}">${esc(abregeDisc(c.d))}</b>`).join("")}<b title="Demi-journées d'absence">Abs.</b><b title="Comportement : positif et négatif">Comp.</b><b title="Lecture : mots correctement lus par minute">Lect.</b>
+      ${[...B.eleves].sort((a, b) => a.e.prenom.localeCompare(b.e.prenom, "fr")).map((x) => `<button type="button" class="bc-p link${x.niv ? ` n${x.niv}` : ""}" data-suivi="${x.e.id}">${esc(x.e.prenom)}</button>${cols.map((c) => { const t = c.el[x.e.id]; return t ? cell(pctAcquis(t), `${x.e.prenom}, ${c.d} : ${pctAcquis(t)} % d'acquis (${t.A + t.D}/${nb4(t)})`) : `<span class="bc-c vide"></span>`; }).join("")}
+        <span class="bc-c${x.signaux.some((s) => s.k === "abs") ? " alerte" : ""}" title="${x.abs} demi-journée(s) d'absence, ${x.ret} retard(s)">${B.jours.length ? x.abs : ""}</span>
+        <span class="bc-c${x.signaux.some((s) => s.k === "compo") ? " alerte" : ""}" title="${x.pos} positif(s), ${x.neg} négatif(s)">${x.pos || x.neg ? `<i class="bc-pos">${x.pos}</i>/<i class="bc-neg">${x.neg}</i>` : ""}</span>
+        <span class="bc-c${x.signaux.some((s) => s.k === "lecture") ? " alerte" : ""}" title="${x.mclm != null ? `${x.mclm} mots/min, repère ${x.repere ?? "—"}` : "Pas de lecture chronométrée"}">${x.mclm ?? ""}</span>`).join("")}</div>
+      <div class="as-leg"><span><i style="background:${teinte(20)}"></i>Peu acquis</span><span><i style="background:${teinte(60)}"></i>En cours</span><span><i style="background:${teinte(95)}"></i>Acquis</span><span><i class="bc-leg-al"></i>Signal</span></div>`;
+  };
+  const sec = (titre, corps, aideTxt = "") => `<section class="as-bloc"><h4>${titre}${aideTxt ? aide(aideTxt) : ""}</h4>${corps}</section>`;
+  const corps = () => `<div class="as-hero">${anneau()}<div><h3>${esc(bcPhrase(B))}</h3><p class="hint">${esc(capit(F.nom))} · d'après tes progressions, évaluations, appel, comportement et lectures${aide("Rien n'est envoyé : tout est calculé sur cet appareil avec des règles simples, expliquées dans chaque « ? ». Le bilan aide à repérer, il ne remplace pas ton regard sur tes élèves.")}</p></div>${tuiles()}</div>
+    <div class="as-cols">
+      <div class="bc-pile">${sec("Progression par matière", B.parProg.length ? B.parProg.map(barreProg).join("") : `<p class="hint">Pas encore de progression avec des objectifs pour cette année.</p><button type="button" class="ghost small" data-va="#/programmations">${picto("plus")} Mes programmations</button>`, "Objectifs faits sur objectifs prévus avant cette semaine. Survole « en retard » pour voir lesquels.")}
+      ${sec("Acquis par matière", B.parDisc.length ? B.parDisc.map(barreDisc).join("") + `<p class="as-leg">${CODES.slice(1).reverse().map((c) => `<span><i class="r-${c.code}"></i>${c.label}</span>`).join("")}</p>` : `<p class="hint">Pas encore de résultat d'évaluation.</p>`, "Dernier résultat de chaque élève pour chaque compétence.")}</div>
+      <div class="bc-pile">${sec(`Élèves à suivre <small class="bc-n">${B.surveiller.length + B.suivre.length}</small>`, B.surveiller.length + B.suivre.length ? [...B.surveiller, ...B.suivre].map(ligneEleve).join("") : `<p class="as-vide">${picto("circle-check")} Aucun signal pour l'instant.</p>`, `Signaux sur ${esc(F.nom)}.${explSignaux(F)}`)}
+      ${sec("Compétences à reprendre en classe", B.reprendre.length ? B.reprendre.slice(0, 6).map((x) => `<div class="as-q"><span class="as-q-ic" style="background:${teinte(pctAcquis(x.t))}">${picto("target")}</span><div><b>${esc(x.c.texte)}</b><small>${esc(x.c.discipline)} · ${x.besoin} élève${x.besoin > 1 ? "s" : ""} sur ${x.n} pas encore à l'aise</small></div><span class="as-tag ${x.t.NA * 2 > x.n ? "rouge" : "jaune"}">${Math.round((100 * x.besoin) / x.n)} %</span></div>`).join("") : B.parDisc.length ? `<p class="as-vide">${picto("circle-check")} Aucune compétence ratée par plus de la moitié de la classe.</p>` : `<p class="hint">Pas encore de résultat d'évaluation.</p>`, "Compétences où plus de la moitié des élèves évalués sont en « non atteint » ou « partiellement atteint » : mieux vaut les reprendre avec toute la classe qu'en APC.")}</div>
+    </div>
+    ${sec("La classe en un coup d'oeil", carte(), "Une ligne par élève : % d'acquis par matière, demi-journées d'absence, remarques de comportement (positif/négatif) et dernière lecture chronométrée. Touche un prénom pour ouvrir son suivi.")}`;
+  openModal(`<div class="as bc" id="bc">
+      <div class="as-tete">${ico("resultats")}<h2>Bilan de la classe</h2><span class="hint">${esc(nomClasseImp() || classeActive().nom)} · ${esc(aujourdhuiTxt())}</span>
+        <span class="as-nav"><button type="button" class="ghost small" data-imprimer="bilanClasse">${picto("printer")} <span class="lbl">Imprimer ou PDF</span></button></span>
+        <button type="button" class="as-x" data-close aria-label="Fermer">${picto("x")}</button></div>
+      <div class="as-corps">${corps()}</div></div>`, (m) => {
+    m.classList.add("modal-large", "modal-semaine"); modal.scrollTop = 0;
+    m.onclick = (e) => {
+      const t = e.target.closest("button"); if (!t) return;
+      if (t.dataset.suivi) { closeModal(true); location.hash = `#/classe/${t.dataset.suivi}`; }
+      if (t.dataset.va) { closeModal(true); location.hash = t.dataset.va; }
+    };
+  });
+}
+const abregeDisc = (d) => ({ "Français": "Fr.", "Mathématiques": "Maths", "Questionner le monde": "QLM", "Histoire-Géographie": "HG", "Histoire-géographie": "HG", "Sciences et technologie": "Sciences", "Langues vivantes": "LV", "Anglais": "Angl.", "Enseignement moral et civique": "EMC", "Éducation physique et sportive": "EPS", "Arts plastiques": "Arts", "Éducation musicale": "Musique" }[d] ?? (d.length > 9 ? d.slice(0, 8) + "." : d));
+const explSignaux = (F) => `<p class="pct-ap">Signaux : moins de ${SEUILS.acquis} % d'acquis (sur ${SEUILS.minResultats} résultats ou plus) · en baisse de ${SEUILS.baisse} points ou plus par rapport à la classe (deux dernières évaluations comparées aux précédentes) · ${SEUILS.absences} demi-journées d'absence ou plus · ${SEUILS.negatifs} remarques négatives ou plus au comportement, plus que de positives · lecture sous ${Math.round(SEUILS.lecture * 100)} % du repère. Absences et comportement : ${esc(F.nom)}.</p>`;
+function imprimerBilanClasse() {
+  const B = analyseClasse(), F = B.F;
+  imprimerDocument({
+    kind: "bilanClasse", titre: "Imprimer le bilan de la classe", doc: "Bilan de la classe",
+    sous: [nomClasseImp(), `au ${aujourdhuiTxt()}`, capit(F.nom)].filter(Boolean).join(" · "),
+    defauts: { o: "portrait", chiffres: true, prog: true, acquis: true, eleves: true, reprendre: true, carte: true },
+    champs: [{ t: "bascules", label: "Afficher", items: [["chiffres", "Chiffres clés"], ["prog", "Progression par matière"], ["acquis", "Acquis par matière"], ["eleves", "Élèves à suivre"], ["reprendre", "Compétences à reprendre"], ["carte", "La classe en un coup d'oeil"]] }],
+    blocs: (c) => {
+      const out = [];
+      const ch = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`;
+      if (c.chiffres) out.push(epSection("", `<p class="ep-texte"><b>${esc(bcPhrase(B))}</b></p><div class="ep-chiffres">
+        ${ch(B.prog.dus ? `${B.prog.faits} / ${B.prog.dus}` : "—", B.prog.dus ? `objectifs faits (${B.prog.pct} %)${bcEtat(B.prog) ? ` · ${esc(bcEtat(B.prog).toLowerCase())}` : ""}` : "pas d'objectif prévu sur une semaine passée")}
+        ${ch(B.pct == null ? "—" : `${B.pct} %`, B.pct == null ? "pas de résultat" : `d'acquis (${B.tot.A + B.tot.D} résultats sur ${nb4(B.tot)}, ${plB(B.nbEvals, "évaluation")})`)}
+        ${ch(`${B.surveiller.length} / ${B.els.length}`, `élèves à surveiller, ${B.suivre.length} à suivre`)}
+        ${ch(B.presence == null ? "—" : `${B.presence} %`, B.presence == null ? "pas d'appel" : `de présence · ${plB(B.absTot, "demi-journée")} d'absence sur ${plB(B.jours.length, "jour")} d'appel`)}
+        ${ch(`+${B.compo.pos} / −${B.compo.neg}`, "remarques de comportement")}
+        ${ch(B.lus.length ? `${B.sousRepere} / ${B.lus.length}` : "—", B.lus.length ? "élèves sous le repère de lecture" : "pas de lecture chronométrée")}</div>`));
+      if (c.prog && B.parProg.length) out.push(epSection("Progression par matière", `<table class="ep-tab"><thead><tr><th>Matière</th><th>Faits / prévus</th><th>En retard</th><th>En avance</th></tr></thead><tbody>${B.parProg.map((x) => `<tr><td>${esc(x.nom)}${x.enRetard.length ? `<div class="ep-leg">${esc(x.enRetard.slice(0, 4).join(" ; "))}${x.enRetard.length > 4 ? "…" : ""}</div>` : ""}</td><td class="ep-num-col">${x.faits} / ${x.dus}</td><td class="ep-num-col">${x.retard || ""}</td><td class="ep-num-col">${x.avance || ""}</td></tr>`).join("")}</tbody></table>`));
+      if (c.acquis && B.parDisc.length) out.push(epSection("Acquis par matière", `<table class="ep-tab"><thead><tr><th>Matière</th><th>Acquis</th><th>D</th><th>A</th><th>PA</th><th>NA</th></tr></thead><tbody>${B.parDisc.map((x) => `<tr><td>${esc(x.d)}</td><td class="ep-num-col"><b>${x.pct} %</b></td>${["D", "A", "PA", "NA"].map((k) => `<td class="ep-num-col">${x.t[k]}</td>`).join("")}</tr>`).join("")}</tbody></table>`));
+      if (c.eleves) { const L = [...B.surveiller, ...B.suivre]; out.push(epSection("Élèves à suivre", L.length ? `<table class="ep-tab"><tbody>${L.map((x) => `<tr><th>${esc(x.e.prenom)}</th><td>${x.niv === 2 ? "<b>À surveiller</b>" : "À suivre"}</td><td>${x.signaux.map((s) => esc(s.txt)).join(" ; ")}</td></tr>`).join("")}</tbody></table>` : `<p class="ep-texte">Aucun signal pour l'instant.</p>`)); }
+      if (c.reprendre && B.reprendre.length) out.push(epSection("Compétences à reprendre en classe", `<table class="ep-tab"><tbody>${B.reprendre.slice(0, 10).map((x) => `<tr><td>${esc(x.c.texte)} <small>${esc(x.c.discipline)}</small></td><td class="ep-num-col">${x.besoin} / ${x.n}</td></tr>`).join("")}</tbody></table>`));
+      if (c.carte && B.els.length) out.push(epSection("La classe en un coup d'oeil", `<table class="ep-tab bc-imp"><thead><tr><th>Élève</th>${B.parDisc.map((x) => `<th>${esc(abregeDisc(x.d))}</th>`).join("")}<th>Abs.</th><th>Comp. + / −</th><th>Lecture</th></tr></thead><tbody>${[...B.eleves].sort((a, b) => a.e.prenom.localeCompare(b.e.prenom, "fr")).map((x) => `<tr><th>${esc(x.e.prenom)}${x.niv === 2 ? " *" : ""}</th>${B.parDisc.map((d) => { const t = d.el[x.e.id]; return `<td style="background:${t ? teinte(pctAcquis(t)) : "transparent"}">${t ? pctAcquis(t) : ""}</td>`; }).join("")}<td>${B.jours.length ? x.abs : ""}</td><td>${x.pos || x.neg ? `${x.pos} / ${x.neg}` : ""}</td><td>${x.mclm ?? ""}</td></tr>`).join("")}</tbody></table><p class="ep-leg">% d'acquis par matière (dernier résultat par compétence). * élève à surveiller. Absences et comportement : ${esc(F.nom)}.</p>`));
+      return out.length ? out : [`<p class="ep-vide">Rien à imprimer avec ces choix.</p>`];
+    },
   });
 }
 
