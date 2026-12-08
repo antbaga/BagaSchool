@@ -2315,7 +2315,9 @@ button.aide-q:active{transform:none}
 @media (max-width:600px){.edt-sem{width:100%}.edt-sem-txt{flex:1;text-align:center;white-space:normal}}
 /* v0.116 Programmation : tableau de l'année (domaines × périodes), compétences cochables, panneau des objectifs */
 .q-wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
-.q-wrap.avec-panneau .q-main{padding-right:min(360px,30vw)}
+/* le tableau prend toute la largeur de l'écran, jusqu'au panneau quand il est ouvert (v0.171) */
+main:has(.q-wrap){max-width:none}
+.q-wrap.avec-panneau .q-main{padding-right:calc(min(360px,30vw) + 4px)}
 .q-barre{flex-wrap:wrap}.q-filtre{width:auto;min-width:190px}
 .q-grid{display:grid;grid-template-columns:minmax(150px,190px) repeat(5,minmax(150px,1fr));gap:8px;overflow-x:auto;padding-bottom:6px}
 .q-ph{padding:6px 10px;display:flex;flex-direction:column;gap:1px;border-radius:12px}.q-ph b{font-size:15px}.q-ph .hint{font-size:12px}
