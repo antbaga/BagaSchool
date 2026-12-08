@@ -31,9 +31,11 @@ function bulles(liste, cote) {
     const moi = cote === "admin" ? m.de_admin : !m.de_admin;
     const ctx = cote === "admin" && !m.de_admin ? [m.page, m.version_app && "v" + m.version_app].filter(Boolean).join(" · ") : "";
     return `<div class="bulle ${moi ? "moi" : "eux"}"><div class="bulle-t">${texteHTML(m.texte)}</div>
-      <small>${!moi && cote === "prof" ? "L'équipe BagaSchool · " : ""}${quand(m.cree_le)}${ctx ? ` · ${esc(ctx)}` : ""}</small></div>`;
+      <small>${!moi && cote === "prof" ? "La développeuse · " : ""}${m.cree_le ? quand(m.cree_le) : ""}${ctx ? ` · ${esc(ctx)}` : ""}</small></div>`;
   }).join("");
 }
+// Premier message de la conversation côté prof : affiché par l'app (rien en base), toujours en haut.
+const ACCUEIL = `<div class="bulle eux msg-accueil"><div class="bulle-t"><b>Salut !</b><br>Ici, tu m'écris directement, à moi, la développeuse de BagaSchool. Pas de service client, pas de robot : c'est moi qui lis et qui réponds.<br><br>Envoie-moi tout ce qui te passe par la tête : un bug, une critique, un outil qui manque, une idée de fonctionnalité, même toute petite. C'est comme ça que l'app avance.<br><br>Seule règle : pas de nom d'élève ici.</div><small>La développeuse</small></div>`;
 const zoneEcrire = (place) => `<form class="msg-ecrire">
     <textarea name="t" rows="2" maxlength="5000" required placeholder="${place}" aria-label="Message"></textarea>
     <button class="primary" aria-label="Envoyer">${picto("send")}<span class="pc-seul"> Envoyer</span></button>
@@ -83,13 +85,13 @@ async function conversationProf(app, ctx, fini) {
   catch (e) { if (!compte.serveurAncien(e)) throw e; pret = false; }
   const page = ctx.pageAvant();
   app.innerHTML = `<div class="sheet msg">
-      <div class="msg-tete"><h2>${picto("message-circle")} Écrire à l'équipe<span class="pc-seul"> BagaSchool</span>${aide(`Un bug, une idée, un outil qui manque, une question : écris ici, on te répond dans cette conversation et tu reçois un mail à chaque réponse.<br><br>Avec ton message, on reçoit la page où tu étais (${esc(page)}), la version de l'app et le type d'appareil. Merci de ne jamais écrire de nom d'élève.`)}</h2></div>
-      <div class="msg-fil" id="msgFil">${liste.length ? bulles(liste, "prof") : `<div class="msg-vide"><p><b>Une question, un bug, une idée ?</b></p><p>Écris-nous, on te répond ici.</p></div>`}</div>
+      <div class="msg-tete"><h2>${picto("message-circle")} Écrire à la développeuse${aide(`Un bug, une idée, un outil qui manque, une question : écris ici, je te réponds dans cette conversation et tu reçois un mail à chaque réponse.<br><br>Avec ton message, je reçois la page où tu étais (${esc(page)}), la version de l'app et le type d'appareil. Merci de ne jamais écrire de nom d'élève.`)}</h2></div>
+      <div class="msg-fil" id="msgFil">${ACCUEIL}${bulles(liste, "prof")}</div>
       ${pret ? "" : serveurPasPret("La conversation")}
       ${zoneEcrire("Ton message (sans nom d'élève)")}
     </div>`;
   const fil = app.querySelector("#msgFil"); enBas(fil);
-  const dessiner = (l) => { liste = l; fil.innerHTML = bulles(l, "prof"); enBas(fil); };
+  const dessiner = (l) => { liste = l; fil.innerHTML = ACCUEIL + bulles(l, "prof"); enBas(fil); };
   brancherEcrire(app.querySelector(".msg-ecrire"), async (t) => {
     const r = await compte.messagerie.envoyer({ texte: t, page, version: ctx.version });
     if (r.ancien) { fil.insertAdjacentHTML("beforeend", bulles([{ texte: t, de_admin: false, cree_le: new Date().toISOString() }], "prof")); enBas(fil); return; }
@@ -177,7 +179,7 @@ export function viewInviter(app) {
         return `<div class="inv-l ${e}"><span class="inv-n"><b>${esc(i.note || "Sans nom")}</b><small>${ETATS[e]}${e === "attente" ? ` · jusqu'au ${new Date(i.expire_le).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}` : ""}</small></span>
           ${e === "attente" ? `<span class="colle"><button class="mini" data-cp="${esc(i.code)}">${picto("copy")}<span class="pc-seul"> Lien</span></button><button class="mini" data-pt="${esc(i.code)}">${picto("share")}<span class="pc-seul"> ${navigator.share ? "Partager" : "Message"}</span></button><button class="mini" data-qr="${esc(i.code)}" aria-label="QR code">${picto("qr-code")}</button><button class="mini" data-an="${esc(i.code)}" aria-label="Annuler">${picto("x")}</button></span>` : ""}</div>`; };
       app.innerHTML = `<div class="sheet inviter">
-          <h2>${picto("user-plus")} Inviter des collègues${aide("Crée un lien pour chaque collègue : il sert une seule fois, à créer un compte, pendant 30 jours. Tu peux avoir 5 liens en attente à la fois.<br><br>L'équipe BagaSchool voit qui a créé chaque lien. Le compte de ta collègue est le sien : tu ne vois pas ses données, et elle ne voit pas les tiennes.")}</h2>
+          <h2>${picto("user-plus")} Inviter des collègues${aide("Crée un lien pour chaque collègue : il sert une seule fois, à créer un compte, pendant 30 jours. Tu peux avoir 5 liens en attente à la fois.<br><br>La développeuse de BagaSchool voit qui a créé chaque lien. Le compte de ta collègue est le sien : tu ne vois pas ses données, et elle ne voit pas les tiennes.")}</h2>
           ${pret ? `<form class="barre" id="invF"><input name="note" maxlength="80" placeholder="Pour qui ? (prénom, facultatif)" aria-label="Pour qui"><button class="primary">${picto("plus")} Créer un lien</button></form>` : serveurPasPret("La création de liens")}
           <div id="invCree">${cree ? carteCree(cree) : ""}</div>
           ${enAttente.length ? `<h3>En attente</h3><div class="inv-liste">${enAttente.map(ligne).join("")}</div>` : ""}

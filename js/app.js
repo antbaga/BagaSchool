@@ -71,7 +71,7 @@ import { exempleComplet, DOCUMENTS_EXEMPLE } from "./demo.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.162";
+export const VERSION = "0.163";
 
 // ---------- état ----------
 let state = {};
@@ -5858,7 +5858,7 @@ async function remplirCompte(box) {
   }
   const admin = await compte.estAdmin();
   if (!box.isConnected) return;
-  box.innerHTML = `<p>Connectée avec <b>${esc(u.email)}</b>.${aide("Le compte sert à la télécommande, au partage de ta journée, aux messages avec l'équipe et aux invitations. Tes données ne sont pas envoyées sur le serveur : elles restent sur cet appareil. Pour les copier sur un autre appareil, utilise l'export ci-dessus.")}</p>
+  box.innerHTML = `<p>Connectée avec <b>${esc(u.email)}</b>.${aide("Le compte sert à la télécommande, au partage de ta journée, au Support (écrire à la développeuse) et aux invitations. Tes données ne sont pas envoyées sur le serveur : elles restent sur cet appareil. Pour les copier sur un autre appareil, utilise l'export ci-dessus.")}</p>
     <div class="row"><button class="primary" id="cQR">${picto("monitor-smartphone")} Relier mon ${autreAppareil()} (QR code)</button><button class="ghost" id="cScan">${picto("camera")} Scanner un QR code</button><button class="danger" id="cDel">${picto("trash-2")} Supprimer mon compte</button></div>
     <div class="row"><button class="ghost" id="cMdp">Changer de mot de passe</button><button class="ghost" id="cOut">Se déconnecter</button>${admin ? `<a class="btn ghost" href="#/admin">${picto("settings")} Administration</a>` : ""}</div>`;
 }
@@ -7504,7 +7504,7 @@ function visiteApp() {
     { cible: nav("ressources"), icone: ico("documents"), titre: "Mes documents", texte: "Tes PDF, images et vidéos de classe, rangés en dossiers. Ajoute un fichier ou numérise une feuille ; les logos sur chaque document disent s'il s'ouvre au tableau." },
     { cible: nav("preparer"), icone: ico("sec-preparer"), titre: "Préparer", texte: "Programmations, emploi du temps, fiches de préparation et exercices à imprimer." },
     { cible: nav("classe"), icone: ico("sec-eleves"), titre: "Mes élèves", texte: "La liste de ta classe, les évaluations, les résultats, le comportement et les APC." },
-    { cible: nav("moi"), icone: ico("sec-moi"), titre: "Moi", texte: "Tes réglages et ton compte, le lien avec ton autre appareil, le calendrier, les messages avec l'équipe et les invitations pour tes collègues." },
+    { cible: nav("moi"), icone: ico("sec-moi"), titre: "Moi", texte: "Tes réglages et ton compte, le lien avec ton autre appareil, le calendrier, le Support pour écrire à la développeuse et les invitations pour tes collègues." },
     { icone: ico("fete"), titre: "À toi de jouer", texte: "Tu peux revoir cette visite quand tu veux : Moi › Revoir la visite." },
   ], { libelleFin: "Terminer" });
 }

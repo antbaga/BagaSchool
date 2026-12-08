@@ -79,9 +79,9 @@ Deno.serve(async (req) => {
     to = emailProf;
     const lien = `${APP}#/messages`;
     sujet = "BagaSchool : tu as une réponse";
-    corpsTexte = `L'équipe BagaSchool t'a répondu :\n\n${m.texte}\n\nVoir la conversation et répondre : ${lien}\n\nPour répondre, passe par l'app (Moi › Support) plutôt que par ce mail.`;
-    corpsHtml = html("Tu as une réponse", "L'équipe BagaSchool t'a répondu dans la messagerie de l'app.", m.texte, lien, "Voir la conversation",
-      "Pour répondre, passe par l'app (Moi › Support) plutôt que par ce mail. Tu reçois ce mail parce que tu as écrit à l'équipe BagaSchool.");
+    corpsTexte = `La développeuse de BagaSchool t'a répondu :\n\n${m.texte}\n\nVoir la conversation et répondre : ${lien}\n\nPour répondre, passe par l'app (Moi › Support) plutôt que par ce mail.`;
+    corpsHtml = html("Tu as une réponse", "La développeuse de BagaSchool t'a répondu dans la messagerie de l'app.", m.texte, lien, "Voir la conversation",
+      "Pour répondre, passe par l'app (Moi › Support) plutôt que par ce mail. Tu reçois ce mail parce que tu as écrit à la développeuse de BagaSchool.");
   }
 
   try {
