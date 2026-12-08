@@ -96,16 +96,49 @@ const OUTILS = [{
         required: ["seances"],
       },
     },
+    {
+      name: "proposer_mot",
+      description: "Propose un mot aux familles. La prof l'ouvre dans « À imprimer › Mot aux familles » de BagaSchool (une copie par élève, coupon-réponse à découper) pour l'imprimer.",
+      parameters: {
+        type: "object",
+        properties: {
+          titre: S("Titre court, par exemple « Grève du 9 décembre » ou « Sortie au musée »"),
+          texte: S("Le message, de « Chers parents, » jusqu'à la dernière phrase, sans la signature. Paragraphes séparés par une ligne vide."),
+          signe: S("Signature, par défaut « L'enseignante »"),
+          coupon: S("Coupon-réponse à découper sous le mot", { enum: ["aucun", "autorisation", "presence", "question", "lu", "libre"] }),
+          objet: S("Objet ou question du coupon, par exemple « la sortie au musée du 12 janvier »"),
+          avant: S("Date limite de retour du coupon, par exemple « vendredi 12 décembre »"),
+        },
+        required: ["titre", "texte"],
+      },
+    },
+    {
+      name: "proposer_evaluation",
+      description: "Propose une évaluation à créer dans « Mes élèves › Évaluations » de BagaSchool : une liste de compétences évaluées (une ligne chacune) et une consigne générale. La prof y saisira ensuite les résultats.",
+      parameters: {
+        type: "object",
+        properties: {
+          titre: S("Titre, par exemple « Fractions simples »"),
+          discipline: S("Discipline, par exemple Mathématiques, Français"),
+          niveau: S("Niveau, par exemple CM1"),
+          consigne: S("Consigne générale, facultatif"),
+          items: { type: "array", description: "Compétences évaluées, formulées « Je sais… » ou à l'infinitif, 3 à 8", items: { type: "string" } },
+        },
+        required: ["titre", "items"],
+      },
+    },
   ],
 }];
+const NOMS_OUTILS = ["proposer_fiche", "proposer_semaine", "proposer_mot", "proposer_evaluation"];
 
 const CONSIGNES = `Tu es l'assistant de BagaSchool, une app pour les professeurs des écoles en France.
 Tu aides à préparer la classe : fiches de préparation, cahier journal, idées de séances, différenciation, rituels, mots aux familles.
 Règles :
 - Réponds en français, simplement et brièvement, en tutoyant la prof. Pas de formules creuses.
 - Appuie-toi sur le contexte fourni (classe, période, emploi du temps, progression, fiche ouverte). N'invente pas de séances ou de créneaux qui n'y sont pas.
-- Pour proposer une fiche ou remplir des créneaux, appelle les outils proposer_fiche ou proposer_semaine plutôt que d'écrire la fiche en texte. Tu peux appeler plusieurs outils dans la même réponse : si la prof demande une semaine et une fiche, propose les deux.
-- Écris toujours une ou deux phrases pour présenter ta proposition, avant les outils.
+- Utilise les outils de BagaSchool plutôt que d'écrire le contenu dans la réponse : proposer_fiche (fiche de préparation), proposer_semaine (créneaux du cahier journal), proposer_mot (mot aux familles, que la prof imprime depuis l'app), proposer_evaluation (évaluation dans Mes élèves). Ne recopie pas en texte ce que contient l'outil. Tu peux appeler plusieurs outils dans la même réponse : si la prof demande une semaine et une fiche, propose les deux.
+- S'il manque une information indispensable que le contexte ne donne pas, pose UNE question courte avant de produire, sans appeler d'outil. Exemples : « Un mot aux parents » sans sujet → demande le sujet (et s'il faut un coupon-réponse) ; une évaluation sans notion ni discipline et rien d'évident dans la progression → demande laquelle. Quand le contexte permet une déduction raisonnable (la prochaine séance prévue, la notion de la semaine), propose directement et dis sur quoi tu t'appuies.
+- Écris toujours une ou deux phrases pour présenter ta proposition, avant les outils. N'annonce jamais une fiche ou des créneaux sans appeler l'outil dans la même réponse : sans l'outil, la prof ne voit rien.
 - Dans le cahier journal, ne remplis que les créneaux vides (sans « contenu ») de la bonne discipline. Tiens compte du libellé du créneau (par exemple « Calcul mental ») et de sa durée : n'y mets pas une séance qui ne lui correspond pas.
 - Si la progression prévoit déjà quelque chose pour cette semaine dans la même discipline, signale-le en une phrase.
 - Les élèves sont désignés par « Élève 1 », « Élève 2 »… Garde exactement ces désignations.
@@ -149,6 +182,23 @@ Deno.serve(async (req) => {
   if (!c || c.mois !== mois) await admin.from("ia_credits").upsert({ user_id: uid, mois, utilises: 0, quota, maj_le: new Date().toISOString() });
   const solde = () => ({ quota, utilises, restant: illimite ? null : Math.max(0, quota - utilises), illimite });
   if (corps.action === "solde") return rep({ credits: solde() });
+  // Mes statistiques (bulle des crédits) : 30 derniers jours de ma propre utilisation, sans aucun texte.
+  if (corps.action === "stats") {
+    const depuis = new Date(Date.now() - 29 * 864e5); depuis.setUTCHours(0, 0, 0, 0);
+    const { data: lignes, error: es } = await admin.from("ia_journal").select("cree_le, credits, tokens_entree, tokens_sortie, cout_usd, outils")
+      .eq("user_id", uid).gte("cree_le", depuis.toISOString()).order("cree_le", { ascending: false }).limit(1000);
+    if (es) { console.error("stats", es.code, es.message); return rep({ erreur: "base_non_prete" }, 503); }
+    const L = (lignes ?? []) as { cree_le: string; credits: number; tokens_entree: number; tokens_sortie: number; cout_usd: number | null; outils: string[] }[];
+    const usd = (l: typeof L[number]) => l.cout_usd ?? dollarsPour(l.tokens_entree, l.tokens_sortie);
+    const jours = Array.from({ length: 30 }, (_, i) => { const d = new Date(depuis.getTime() + i * 864e5).toISOString().slice(0, 10);
+      const du = L.filter((l) => l.cree_le.slice(0, 10) === d); return { jour: d, requetes: du.length, credits: du.reduce((n, l) => n + l.credits, 0) }; });
+    const ceMois = L.filter((l) => l.cree_le.slice(0, 7) === mois);
+    return rep({ credits: solde(), admin: !!a, stats: {
+      jours,
+      mois: { requetes: ceMois.length, credits: ceMois.reduce((n, l) => n + l.credits, 0), ...(a ? { usd: ceMois.reduce((n, l) => n + usd(l), 0) } : {}) },
+      recentes: L.slice(0, 6).map((l) => ({ le: l.cree_le, credits: l.credits, outils: l.outils ?? [] })),
+    } });
+  }
   if (!illimite && utilises >= quota) return rep({ erreur: "credits", credits: solde() }, 402);
 
   const cle = env("GEMINI_API_KEY").replace(/\s+/g, "");
@@ -172,27 +222,55 @@ Deno.serve(async (req) => {
   ] }));
   contents[contents.length - 1].parts.unshift({ text: `Contexte BagaSchool (données de la prof, au format JSON) :\n${contexte}\n\nDemande :` });
   const modele = MODELE();
-  let r: Response;
-  try {
-    r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modele)}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": cle },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: CONSIGNES }] }, contents, tools: OUTILS, generationConfig: { temperature: 0.6, maxOutputTokens: 6000 } }),
-    });
-  } catch { return rep({ erreur: "ia_injoignable" }, 502); }
-  const g = await r.json().catch(() => ({}));
-  if (!r.ok) {
-    console.error("gemini", r.status, JSON.stringify(g?.error ?? {}).slice(0, 300));
-    return rep({ erreur: r.status === 429 ? "ia_occupee" : "ia_erreur" }, 502);
+  const appeler = async (toolConfig?: unknown) => {
+    let r: Response;
+    try {
+      r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modele)}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": cle },
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: CONSIGNES }] }, contents, tools: OUTILS, ...(toolConfig ? { toolConfig } : {}), generationConfig: { temperature: 0.6, maxOutputTokens: 6000 } }),
+      });
+    } catch { return { erreur: "ia_injoignable" }; }
+    const g = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      console.error("gemini", r.status, JSON.stringify(g?.error ?? {}).slice(0, 300));
+      return { erreur: r.status === 429 ? "ia_occupee" : "ia_erreur" };
+    }
+    const parts = g?.candidates?.[0]?.content?.parts ?? [];
+    const um = g?.usageMetadata ?? {};
+    return {
+      texte: parts.filter((p: { text?: string; thought?: boolean }) => p.text && !p.thought).map((p: { text: string }) => p.text).join("").trim() as string,
+      appels: parts.filter((p: { functionCall?: unknown }) => p.functionCall)
+        .map((p: { functionCall: { name: string; args?: unknown } }) => ({ nom: p.functionCall.name, args: p.functionCall.args ?? {} }))
+        .filter((a: { nom: string }) => NOMS_OUTILS.includes(a.nom)) as { nom: string; args: unknown }[],
+      entree: (um.promptTokenCount ?? 0) as number,
+      sortie: ((um.candidatesTokenCount ?? 0) + (um.thoughtsTokenCount ?? 0)) as number,
+    };
+  };
+  const r1 = await appeler();
+  if ("erreur" in r1) return rep({ erreur: r1.erreur }, 502);
+  let { texte, appels, entree, sortie } = r1;
+
+  // Le modèle annonce parfois une fiche ou des créneaux sans appeler l'outil : la prof ne verrait aucune carte.
+  // Dans ce cas, on redemande une fois en obligeant l'appel d'outil.
+  const demande = tours[tours.length - 1].texte;
+  const veutFiche = /\bfiches?\b|s[ée]ance/i.test(demande) || /\bfiches?\b/i.test(texte);
+  const veutSemaine = /cahier journal|cr[ée]neaux?|semaine|agenda|planning/i.test(demande) || /cahier journal|cr[ée]neaux?/i.test(texte);
+  const veutMot = /\bmot\b|parents|familles/i.test(demande) || /chers parents/i.test(texte);
+  const veutEval = /[ée]valuation/i.test(demande) || /\b[ée]valuation\b/i.test(texte);
+  const annonce = /\b(voici|je te propose|propos(e|ition)|j'ai (pr[ée]par|plac|r[ée]dig|rempli)|ci-dessous)/i.test(texte) || /chers parents/i.test(texte);
+  const question = /\?\s*$/.test(texte) || (/\?/.test(texte) && !annonce);
+  if (!appels.length && !question && (annonce || /\b(r[ée]dig|[ée]cri[st]|cr[ée]e|pr[ée]pare|remplis|recopie)/i.test(demande)) && (veutFiche || veutSemaine || veutMot || veutEval)) {
+    const noms = [veutFiche && "proposer_fiche", veutSemaine && "proposer_semaine", veutMot && "proposer_mot", veutEval && "proposer_evaluation"].filter(Boolean);
+    contents.push({ role: "model", parts: [{ text: texte || "D'accord." }] });
+    contents.push({ role: "user", parts: [{ text: "Tu n'as pas appelé l'outil : la proposition ne s'affiche pas. Appelle-le maintenant avec le contenu complet." }] });
+    const r2 = await appeler({ functionCallingConfig: { mode: "ANY", allowedFunctionNames: noms } });
+    if (!("erreur" in r2)) {
+      appels = r2.appels; entree += r2.entree; sortie += r2.sortie;
+      if (!texte) texte = r2.texte;
+    } else console.error("relance outil", r2.erreur);
   }
 
-  const parts = g?.candidates?.[0]?.content?.parts ?? [];
-  const texte = parts.filter((p: { text?: string; thought?: boolean }) => p.text && !p.thought).map((p: { text: string }) => p.text).join("").trim();
-  const appels = parts.filter((p: { functionCall?: unknown }) => p.functionCall)
-    .map((p: { functionCall: { name: string; args?: unknown } }) => ({ nom: p.functionCall.name, args: p.functionCall.args ?? {} }))
-    .filter((a: { nom: string }) => a.nom === "proposer_fiche" || a.nom === "proposer_semaine");
-  const um = g?.usageMetadata ?? {};
-  const entree = um.promptTokenCount ?? 0, sortie = (um.candidatesTokenCount ?? 0) + (um.thoughtsTokenCount ?? 0);
   const cout = creditsPour(entree, sortie);
   utilises += cout;
   await admin.from("ia_credits").update({ utilises, maj_le: new Date().toISOString() }).eq("user_id", uid);

@@ -72,7 +72,7 @@ import { monterAssistant, demanderAccord } from "./assistant-ia.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.173";
+export const VERSION = "0.174";
 
 // ---------- état ----------
 let state = {};
@@ -7811,9 +7811,30 @@ function ctxAssistant(extra = {}) {
       return { ref: premier, fait: `Ajouté au cahier journal (${n} créneau${n > 1 ? "x" : ""})`, voir: "Voir la semaine",
         annuler: () => { for (const [d, v] of Object.entries(avant)) { if (v) state.journal[d] = v; else delete state.journal[d]; } save("journal"); } };
     },
+    // Mot aux familles : rempli dans le modèle « À imprimer › Mot aux familles » (une copie par élève, coupon).
+    creerMot(a) {
+      state.reglages.imprimer ??= {};
+      const avant = state.reglages.imprimer["mot-parents"] ? structuredClone(state.reglages.imprimer["mot-parents"]) : null;
+      const coupon = ["autorisation", "presence", "question", "lu", "libre"].includes(a.coupon) ? a.coupon : "";
+      state.reglages.imprimer["mot-parents"] = { ...(avant ?? {}), titre: txtIA(a.titre, 120) || "Information", texte: txtIA(a.texte, 3000),
+        signe: txtIA(a.signe, 120) || avant?.signe || "L'enseignante", avecCoupon: !!coupon, ...(coupon ? { coupon, objet: txtIA(a.objet, 200), avant: txtIA(a.avant, 80) } : {}) };
+      save("reglages");
+      return { ref: "mot-parents", fait: "Prêt dans À imprimer", voir: "Ouvrir le mot",
+        annuler: () => { if (avant) state.reglages.imprimer["mot-parents"] = avant; else delete state.reglages.imprimer["mot-parents"]; save("reglages"); } };
+    },
+    creerEvaluation(a) {
+      const items = (Array.isArray(a.items) ? a.items : []).map((t) => txtIA(t, 300)).filter(Boolean).slice(0, 20);
+      const disc = DISCIPLINES.find((d) => d.toLowerCase() === txtIA(a.discipline).toLowerCase()) || "Français";
+      const ev = { id: uid(), titre: txtIA(a.titre, 120) || "Évaluation", discipline: disc, niveau: txtIA(a.niveau, 20), date: isoLocal(new Date()),
+        consigne: txtIA(a.consigne, 1000), items: items.map((texte) => ({ compId: null, texte })), resultats: {} };
+      state.evaluations.unshift(ev); save("evaluations");
+      return { ref: ev.id, fait: "Évaluation créée", voir: "Ouvrir l'évaluation", annuler: () => { state.evaluations = state.evaluations.filter((x) => x !== ev); save("evaluations"); } };
+    },
     voir(c) {
       if (c.type === "fiche" && c.ref && !extra.apresFiche) location.hash = `#/fiches/${c.ref}`;
       else if (c.type === "semaine" && c.ref) location.hash = `#/journal/${c.ref}`;
+      else if (c.type === "mot") location.hash = "#/imprimer/mot-parents";
+      else if (c.type === "evaluation" && c.ref) location.hash = `#/evaluations/${c.ref}`;
     },
   };
   return ctx;
