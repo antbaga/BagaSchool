@@ -71,7 +71,7 @@ import { exempleComplet, DOCUMENTS_EXEMPLE } from "./demo.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.164";
+export const VERSION = "0.165";
 
 // ---------- état ----------
 let state = {};
@@ -1573,7 +1573,7 @@ function viewProgList() {
       <span class="seg q-vues">${[["annee", "L'année"], ["periode", "Une période"], ["semaine", "Cette semaine"]].map(([k, l]) => `<button data-qvue="${k}" class="${qVue === k ? "on" : ""}">${l}</button>`).join("")}</span>
       ${progs.length > 1 ? `<select id="qDom" aria-label="Domaine affiché" class="q-filtre"><option value="">Tous les domaines</option>${progs.map((p) => `<option value="${p.id}" ${qDom === p.id ? "selected" : ""}>${esc(courtProg(p))}${!qNiv && niveaux.length > 1 ? ` · ${esc(p.niveau)}` : ""}</option>`).join("")}</select>` : ""}
       <span class="grow"></span>
-      <span class="colle"><button id="add">${picto("plus")}<span class="pc-seul"> Domaine</span></button><button id="imp">${picto("upload")}<span class="pc-seul"> Importer</span></button><a class="btn" href="#/progressions">${picto("calendar-days")}<span class="pc-seul"> Progressions</span></a></span>
+      <span class="colle"><button id="add">${picto("plus")}<span class="pc-seul"> Domaine</span></button><button id="imp">${picto("upload")}<span class="pc-seul"> Importer</span></button>${progs.length ? `<button id="qPrint" title="Imprimer ou enregistrer en PDF ce qui est affiché">${picto("printer")}<span class="pc-seul"> Imprimer</span></button>` : ""}<a class="btn" href="#/progressions">${picto("calendar-days")}<span class="pc-seul"> Progressions</span></a></span>
     </div>
     ${corps}
     ${autres.length ? `<details class="q-autres"><summary>Autres années · ${autres.length}</summary><div class="cards">${autres.map((p) => `<a class="card" href="#/programmations/${p.id}"><strong>${esc(nomProg(p))}</strong><span>${esc(p.niveau)} · ${esc(p.annee)}</span><span class="hint">${nbObjectifs(p)}</span></a>`).join("")}</div></details>` : ""}
@@ -1593,6 +1593,7 @@ function viewProgList() {
     const su = t.closest("[data-qsuppr]"); if (su) { const p = prog(su); if (p && confirm(`Supprimer la programmation « ${nomProg(p)} · ${p.niveau} » et tout son contenu ?`)) { state.programmations = state.programmations.filter((x) => x !== p); save("programmations"); qDom = ""; qSel = null; return redraw(); } return; }
     if (t.closest("#add, #add2")) return nouvelleProg();
     if (t.closest("#imp, #imp2")) return importerProgression();
+    if (t.closest("#qPrint")) return imprimerVueProg({ vue: qVue, groupes, annee, J, now, per: qViewPer ?? piVue, niv: qNiv || (niveaux.length > 1 ? "" : niveaux[0] ?? ""), unDom: !!qDom });
     const ad = t.closest("[data-qadd]"); if (ad) { const [pid, pi] = ad.dataset.qadd.split(":"); const p = state.programmations.find((x) => x.id === pid);
       const s = { id: uid(), titre: "", competences: [], seances: [] }; p.periodes[+pi].push(s); save("programmations"); qSel = { pid, pi: +pi, sid: s.id, nouveau: true }; return ouvrirComp(); }
     const op = t.closest("[data-qopen]"); if (op) { const [pid, pi, sid] = op.dataset.qopen.split(":"); qSel = qSel?.sid === sid && large ? null : { pid, pi: +pi, sid }; return ouvrirComp(); }
@@ -2007,6 +2008,63 @@ function imprimerProg(p, quoi) {
       const pers = (c.periodes ?? []).map(Number).sort().filter((i) => c.vides || p.periodes[i]?.length);
       if (!pers.length) return { tete, blocs: [`<p class="hint">Aucune période à imprimer.</p>`] };
       return { classe: "ep-prog", tete, blocs: c.quoi === "semaines" ? pers.map((i) => progSemainesImprimable(p, i, c)) : progAnneeImprimable(p, pers, c) };
+    },
+  });
+}
+// Impression de la vue entière du tableau des programmations (v0.165) : l'année, une période ou cette semaine,
+// avec les filtres actifs (niveau, domaine). Une ligne par programmation, dans l'ordre et les groupes du tableau.
+function imprimerVueProg({ vue, groupes, annee, J, now, per, niv, unDom }) {
+  const cal = calendrierPour(annee);
+  const lignes = groupes.flatMap((g) => g.ps.map((p) => ({ p, g })));
+  const plusNiv = new Set(lignes.map(({ p }) => p.niveau)).size > 1;
+  const nomL = ({ p, g }) => `${g.d ? `<span class="ep-grp">${esc(g.d.nom)}</span>` : ""}<b>${titreLigne(p, g)}</b>${plusNiv ? `<small>${esc(p.niveau)}</small>` : ""}`;
+  const coche = (fait) => `<i class="ep-ck${fait ? " on" : ""}">${fait ? picto("check") : ""}</i>`;
+  const qui = [niv, unDom && lignes.length === 1 ? courtProg(lignes[0].p) : ""].filter(Boolean).join(" · ");
+  const sem = vue === "semaine" && now.pi >= 0 && now.wi >= 0 ? semainesPeriode(annee, now.pi).liste[now.wi] : null;
+  const K = { annee: "progVueAnnee", periode: "progVuePeriode", semaine: "progVueSemaine" }[vue];
+  const defTitre = vue === "annee" ? `Programmation ${annee}` : vue === "periode" ? `Programmation · ${PERIODES[per]}` : `Cette semaine${sem ? ` · ${fmtCourt(sem.du)} → ${fmtCourt(sem.au)}` : ""}`;
+  const defSous = [qui, vue === "annee" ? "" : annee].filter(Boolean).join(" · ");
+  const semTxt = (se) => (Number.isInteger(se.semaine) ? `S${se.semaine + 1}` : "");
+  const objectifs = (p, pi, s, si, c) => c.objectifs && s.seances.length ? `<ul>${s.seances.map((se, k) => { const f = qEtat(p, pi, si, se, k, J).fait;
+    return `<li>${c.etat ? coche(f) : ""}<span>${c.semaines && semTxt(se) ? `<span class="ep-t">${semTxt(se)}</span> ` : ""}${esc(se.titre || `Objectif ${k + 1}`)}</span></li>`; }).join("")}</ul>` : "";
+  const compet = (p, pi, s, si, c) => { const et = s.seances.map((se, k) => qEtat(p, pi, si, se, k, J).fait), n = et.filter(Boolean).length, fini = et.length > 0 && n === et.length;
+    return `<div class="ep-qc${c.etat && fini ? " fait" : ""}">${c.etat ? coche(fini) : ""}<b>${esc(s.titre || "Sans titre")}</b>${c.etat && et.length && !fini && n ? ` <span class="ep-t">${n}/${et.length}</span>` : ""}${objectifs(p, pi, s, si, c)}</div>`; };
+  const cellule = (p, pi, c) => p.periodes[pi].map((s, si) => compet(p, pi, s, si, c)).join("") || `<span class="ep-vide">—</span>`;
+  const champs = [
+    { t: "texte", k: "titre", label: "Titre", placeholder: defTitre },
+    { t: "texte", k: "sous", label: "Sous-titre", placeholder: defSous || `ex. ${annee} · Mme Martin` },
+  ];
+  if (vue === "annee") champs.push({ t: "cases", k: "periodes", label: "Périodes", options: PERIODES.map((n, i) => [String(i), n.replace("Période ", "P")]) });
+  if (vue === "periode") champs.push({ t: "seg", k: "per", label: "Période", options: PERIODES.map((n, i) => [String(i), n.replace("Période ", "P")]) });
+  champs.push({ t: "bascules", label: "Afficher", items: [["objectifs", "Objectifs", () => vue !== "semaine"], ["semaines", "Semaines des objectifs", (c) => vue === "periode" && c.objectifs], ["etat", "Fait / à faire"], ["dates", "Dates des périodes", () => vue === "annee"], ["retard", "Objectifs en retard", () => vue === "semaine"]] });
+  ouvrirImpression({
+    kind: K, titre: vue === "annee" ? "Imprimer l'année" : vue === "periode" ? "Imprimer la période" : "Imprimer la semaine",
+    defauts: { periodes: ["0", "1", "2", "3", "4"], objectifs: vue !== "annee", semaines: true, etat: true, dates: true, retard: true },
+    force: vue === "periode" ? { per: String(per) } : {},
+    nom: (c) => vue === "annee" ? `Programmation ${annee}${qui ? ` ${qui}` : ""}` : vue === "periode" ? `Programmation P${+c.per + 1} ${annee}${qui ? ` ${qui}` : ""}` : `Programmation semaine ${sem ? sem.du : ""}${qui ? ` ${qui}` : ""}`,
+    champs,
+    feuille: (c) => {
+      const pi = vue === "periode" ? +c.per : now.pi;
+      const titre = c.titre || (vue === "periode" ? `Programmation · ${PERIODES[pi]}` : defTitre);
+      const tete = `<h1>${esc(titre)}</h1>${c.sous || defSous ? `<p>${esc(c.sous || defSous)}</p>` : ""}`;
+      if (vue === "annee") {
+        const pers = (c.periodes ?? []).map(Number).sort();
+        if (!pers.length) return { tete, blocs: [`<p class="hint">Aucune période à imprimer.</p>`] };
+        const th = (i) => `<th class="ep-p${i}">${PERIODES[i]}${c.dates && cal?.periodes[i] ? `<small>${fmtCourt(cal.periodes[i].debut)} → ${fmtCourt(cal.periodes[i].fin)}</small>` : ""}</th>`;
+        return { classe: "ep-prog ep-qvue", tete, blocs: [`<table class="ep-tab ep-qan" style="--n:${pers.length}"><thead><tr><th class="ep-qdom"></th>${pers.map(th).join("")}</tr></thead>
+          <tbody>${lignes.map((l) => `<tr style="--c:${qCouleur(l.p)}"><th class="ep-qdom">${nomL(l)}</th>${pers.map((i) => `<td>${cellule(l.p, i, c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`] };
+      }
+      if (vue === "periode") {
+        const per2 = cal?.periodes[pi], nb = semainesPeriode(annee, pi).liste.length;
+        return { classe: "ep-prog ep-qvue", tete, blocs: [`<table class="ep-tab ep-qper"><thead><tr><th class="ep-qdom"></th><th class="ep-p${pi}">${PERIODES[pi]}<small>${per2 ? `${fmtCourt(per2.debut)} → ${fmtCourt(per2.fin)} · ` : ""}${nb} semaines</small></th></tr></thead>
+          <tbody>${lignes.map((l) => `<tr style="--c:${qCouleur(l.p)}"><th class="ep-qdom">${nomL(l)}</th><td><div class="ep-qcs">${cellule(l.p, pi, c)}</div></td></tr>`).join("")}</tbody></table>`] };
+      }
+      if (!sem) return { tete, blocs: [`<p>Pas de semaine de classe en cours.</p>`] };
+      const L = lignes.map((l) => ({ ...l, it: l.p.periodes[pi].flatMap((s, si) => s.seances.map((se, k) => ({ s, se, k, ...qEtat(l.p, pi, si, se, k, J) })))
+        .filter((x) => x.se.semaine === now.wi || (c.retard && Number.isInteger(x.se.semaine) && x.se.semaine < now.wi && !x.fait)) })).filter((l) => l.it.length);
+      if (!L.length) return { tete, blocs: [`<p>Rien n'est placé cette semaine.</p>`] };
+      return { classe: "ep-prog ep-qvue", tete, blocs: [`<table class="ep-tab ep-qsem"><thead><tr><th class="ep-qdom">Domaine</th><th>Compétence</th><th>Objectif</th></tr></thead>
+        <tbody>${L.flatMap((l) => l.it.map((x, j) => `<tr style="--c:${qCouleur(l.p)}">${j ? "" : `<th class="ep-qdom" rowspan="${l.it.length}">${nomL(l)}</th>`}<td>${esc(x.s.titre)}</td><td>${c.etat ? coche(x.fait) : ""}${esc(x.se.titre || `Objectif ${x.k + 1}`)}${x.se.semaine < now.wi && !x.fait ? ` <span class="ep-t ep-retard">en retard</span>` : ""}</td></tr>`)).join("")}</tbody></table>`] };
     },
   });
 }
@@ -2908,7 +2966,7 @@ function ficheBlocs(f, { o, comp: avecComp = true, boites: avecBoites = true, ou
 //    PDF = fenêtre d'impression du navigateur, avec un nom de fichier prêt.
 // Les choix sont mémorisés par type de document dans reglages.impression[kind].
 // Champs : { t: "seg"|"texte"|"cases"|"bascules", k, label, options: [[v, libellé]] | items: [[k, libellé]], si?(c) }
-const IMP_DEF = { fiche: { o: "portrait", s: "couleur" }, journal: { o: "portrait", s: "couleur" }, prog: { o: "paysage", s: "couleur" }, edt: { o: "paysage", s: "couleur" }, edtMat: { o: "paysage", s: "couleur" }, ateliers: { o: "paysage", s: "couleur" } };
+const IMP_DEF = { fiche: { o: "portrait", s: "couleur" }, journal: { o: "portrait", s: "couleur" }, prog: { o: "paysage", s: "couleur" }, progVueAnnee: { o: "paysage", s: "couleur" }, progVuePeriode: { o: "portrait", s: "couleur" }, progVueSemaine: { o: "portrait", s: "couleur" }, edt: { o: "paysage", s: "couleur" }, edtMat: { o: "paysage", s: "couleur" }, ateliers: { o: "paysage", s: "couleur" } };
 const MM = 96 / 25.4;
 function ouvrirImpression(cfg) {
   const r = (state.reglages.impression ??= {});

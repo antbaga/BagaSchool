@@ -1807,6 +1807,26 @@ body.projection .ec-space{max-height:calc(100vh - 120px)}
 .ep-puce{display:inline-block;margin:.4mm 1.5mm .4mm 0;padding:.3mm 2mm;border-radius:1.5mm;background:color-mix(in srgb,var(--c) 65%,#fff)}
 .ep-note{font-size:.88em;color:#55506b;margin-top:.6mm;white-space:pre-wrap}
 .ep-reste{margin:2mm 0 0}
+/* vue entière du tableau des programmations (v0.165) */
+.ep-qvue .ep-tab{font-size:.9em}
+.ep-qvue .ep-tab thead th{text-align:left}
+.ep-qvue .ep-tab thead th small{display:block;font-size:.78em;font-weight:700;color:#6b6585}
+.ep-qvue thead th.ep-p0,.ep-qvue thead th.ep-p1,.ep-qvue thead th.ep-p2,.ep-qvue thead th.ep-p3,.ep-qvue thead th.ep-p4{background:var(--pc)}
+.ep-qvue tbody th.ep-qdom{white-space:normal;width:30mm;border-left:1.6mm solid var(--c);background:color-mix(in srgb,var(--c) 22%,#fff)}
+.ep-qvue th.ep-qdom small{display:block;font-weight:700;color:#6b6585}
+.ep-qvue .ep-grp{display:block;font-size:.8em;font-weight:800;color:#6b6585}
+.ep-qvue .sous-dom{display:block;font-size:.85em;font-weight:700}
+.ep-qan{table-layout:fixed}
+.ep-qc{margin:0 0 1.4mm;break-inside:avoid}.ep-qc:last-child{margin-bottom:0}
+.ep-qc>b{font-weight:800}
+.ep-qc ul{margin:.6mm 0 0;padding-left:0;list-style:none}.ep-qc li{margin:.3mm 0;display:flex;align-items:flex-start}.ep-qc li>.ep-ck{flex:none;margin-top:.3mm}
+.ep-qc.fait>b{color:#6b6585}
+.ep-qcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(52mm,1fr));gap:1.4mm 4mm}.ep-qcs .ep-qc{margin:0}
+.ep-ck{display:inline-flex;align-items:center;justify-content:center;width:3mm;height:3mm;border:.3mm solid #8a84a0;border-radius:.6mm;margin-right:1.2mm;vertical-align:-.4mm}
+.ep-ck.on{background:#2f8f5b;border-color:#2f8f5b;color:#fff}.ep-ck svg{width:2.6mm;height:2.6mm;stroke-width:3.5}
+.ep-qvue .ep-t{font-size:.85em;font-weight:700;color:#6b6585}.ep-retard{color:#b4561e!important}
+.ep-sobre.ep-qvue tbody th.ep-qdom{background:none;border-left:.3mm solid #dcd8e6}.ep-sobre.ep-qvue thead th{background:none}
+.ep-sobre .ep-ck.on{background:none;border-color:#444;color:#222}
 /* style sobre : pas d'aplats de couleur */
 .ep-sobre h2{background:none;border-bottom:.4mm solid #444;border-radius:0}
 .ep-sobre .ep-slot{background:var(--panel);border-color:#777!important;border-width:.3mm!important}
