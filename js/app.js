@@ -73,7 +73,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.176";
+export const VERSION = "0.177";
 
 // ---------- état ----------
 let state = {};
@@ -7746,6 +7746,8 @@ function contexteIA(ficheId, avecPage = false) {
     // v0.176 : ce que l'assistant peut modifier, avec les identifiants à reprendre dans ses changements
     devoirs: Object.entries(state.devoirs).filter(([d]) => d >= isoLocal(new Date())).sort().flatMap(([d, L]) => L.filter((x) => x.texte?.trim()).map((x) => ({ id: x.id, date: d, discipline: x.discipline, texte: x.texte }))).slice(0, 30),
     evenements: evenements().filter((e) => e.date >= isoLocal(new Date())).slice(0, 20).map((e) => ({ id: e.id, date: e.date, ...(e.heure ? { heure: e.heure } : {}), type: e.type, titre: evtTitre(e) })),
+    // v0.177 : ce que l'assistant peut ouvrir (identifiant:nom)
+    outils: OUTILS.map((o) => `${o.id}:${o.nom}`).join("|"), modeles: GENERATEURS.map((g) => `${g.id}:${g.nom}`).join("|"),
     ...(avecPage ? { page: pageIA() } : {}),
   };
   const nomPage = avecPage && !f && (TITLES[(location.hash.split("/")[1] || "accueil")] ?? "");
@@ -7878,6 +7880,14 @@ function ctxAssistant(extra = {}) {
     annulerApercu: (cles) => actionsIA.annuler(cles),
     refuserTout: () => actionsIA.refuserTout(),
     allerA: (hash) => { if (hash && location.hash !== hash) location.hash = hash; },
+    // v0.177 : adresse que l'assistant propose d'ouvrir (page, outil du tableau, modèle à imprimer) ; renvoie son nom ou "".
+    nomAdresse(h) {
+      const m = /^#\/([a-z]+)(?:\/([\w-]+))?$/.exec(String(h ?? "")); if (!m || !(m[1] in TITLES) || ["assistant", "admin", "connexion", "inscription", "voir", "lier", "bienvenue"].includes(m[1])) return "";
+      if (!m[2]) return TITLES[m[1]];
+      if (m[1] === "outils") return OUTILS.find((o) => o.id === m[2])?.nom ?? "";
+      if (m[1] === "imprimer") return GENERATEURS.find((g) => g.id === m[2])?.nom ?? "";
+      return "";
+    },
     voir(c) {
       if (c.type === "fiche" && c.ref) { if (location.hash !== `#/fiches/${c.ref}`) location.hash = `#/fiches/${c.ref}`; }
       else if (c.type === "devoirs" && c.ref) location.hash = `#/devoirs/${c.ref}`;

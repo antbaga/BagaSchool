@@ -230,3 +230,7 @@ html.sombre .ia-apercu{background-image:linear-gradient(105deg,transparent 35%,r
 tr.ia-apercu{outline-offset:-2px}
 @media (prefers-reduced-motion:reduce){.ia-apercu,.ia-carte.ia-vivant{animation:none}}
 @media print{.ia-apercu{outline:0;box-shadow:none;background-image:none;animation:none}}
+/* v0.177 : proposition d'ouvrir une page, un outil, un modèle */
+.ia-carte.ia-ouvrir{display:flex;align-items:center;gap:10px;padding:10px 12px}
+.ia-ouvrir .t{flex:1;min-width:0;display:flex;flex-direction:column;font-weight:800;font-size:14.5px}
+.ia-ouvrir .t small{color:var(--muted);font-weight:600;font-size:12.5px}

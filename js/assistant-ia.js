@@ -98,6 +98,7 @@ const resumeCarte = (c) => {
   if (c.type === "fiche") return `[Proposition : fiche « ${c.args.titre || "sans titre"} »${e}]`;
   if (c.type === "mot") return `[Proposition : mot aux familles « ${c.args.titre || ""} »${e}]\n${String(c.args.texte || "").slice(0, 600)}`;
   if (c.type === "evaluation") return `[Proposition : évaluation « ${c.args.titre || ""} » (${(c.args.items ?? []).length} compétences)${e}]`;
+  if (c.type === "ouvrir") return `[Proposition : ouvrir ${c.nom}]`;
   if (c.type === "changements") return `[Changements proposés sur la page${c.titre ? ` : ${c.titre}` : ""}]\n${(c.lignes ?? []).map((l) => `- ${VERBES[l.action] ?? l.action} ${l.lib}${l.apres ? ` : ${l.apres}` : ""} (${l.etat === "valide" ? "validé" : l.etat === "refuse" ? "refusé par la prof" : l.etat === "annule" ? "annulé" : l.etat === "erreur" ? `impossible : ${l.erreur}` : "en attente de validation"})`).join("\n").slice(0, 1500)}`;
   if (c.type === "devoirs") return `[Proposition : ${(c.args.devoirs ?? []).length} devoir(s)${e}]\n${(c.args.devoirs ?? []).map((d) => `${d.date} ${d.discipline || ""} : ${d.texte}`).join("\n").slice(0, 600)}`;
   return `[Proposition : ${c.args.seances?.length ?? 0} créneau(x) du cahier journal${e}]`;
@@ -187,6 +188,7 @@ export function monterAssistant(ctx, opts) {
     const actions = (oui, modif) => fait
       ? `<div class="ia-c-a"><span class="ia-ok">${picto("circle-check")} ${esc(c.fait || "Ajouté")}</span><span class="sp"></span>${c.voir ? `<button class="ghost small" data-k="${k}" data-act="voir">${esc(c.voir)}</button>` : ""}${annulations.has(c) ? `<button class="link" data-k="${k}" data-act="annuler">Annuler</button>` : ""}</div>`
       : `<div class="ia-c-a"><span class="colle"><button class="primary small" data-k="${k}" data-act="ajouter">${picto("plus")} ${oui}</button><button class="ghost small" data-k="${k}" data-act="modifier">${modif}</button></span><span class="sp"></span><button class="link" data-k="${k}" data-act="ignorer">Ignorer</button></div>`;
+    if (c.type === "ouvrir") return `<div class="ia-carte ia-ouvrir"><span class="ia-chg-ic">${picto("arrow-up-right")}</span><span class="t">${esc(c.nom)}${c.args.raison ? `<small>${esc(c.args.raison)}</small>` : ""}</span><button class="primary small" data-k="${k}" data-act="ouvrir">Ouvrir</button></div>`;
     if (c.type === "changements") {
       const L = c.lignes ?? [], vu = L.map((l, i) => ({ ...l, i, vif: ctx.etatApercu(`${conv.id}:${k}:${i}`) }));
       const attente = vu.filter((l) => l.etat === "attente" && l.vif === "attente"), perdus = vu.filter((l) => l.etat === "attente" && !l.vif);
@@ -400,11 +402,12 @@ export function monterAssistant(ctx, opts) {
     }
     // Un outil qui touche la page ou un contenu existant devient des changements en aperçu ; sinon une carte à ajouter,
     // qui retient la fiche ou l'évaluation ouverte au moment de la demande (la prof peut changer de page ensuite).
-    const cartes = (r.appels ?? []).filter((a) => TYPE_OUTIL[a.nom] || a.nom === "proposer_changements").map((a) => {
+    const cartes = (r.appels ?? []).filter((a) => TYPE_OUTIL[a.nom] || a.nom === "proposer_changements" || a.nom === "proposer_ouverture").map((a) => {
       const args = demasquer(a.args ?? {}), ops = versChangements({ nom: a.nom, args }, pg);
+      if (a.nom === "proposer_ouverture") return { type: "ouvrir", args: { adresse: String(args.adresse ?? ""), raison: String(args.raison ?? "").slice(0, 120) }, nom: ctx.nomAdresse?.(args.adresse) ?? "", etat: "" };
       if (ops) return { type: "changements", titre: String(args.resume ?? args.titre ?? "").slice(0, 80), ops, lignes: [] };
       return { type: TYPE_OUTIL[a.nom], args, etat: "" };
-    }).filter((c) => (c.type === "changements" ? c.ops.length : c.type === "evaluation" ? c.args.items?.length : c.type === "mot" ? c.args.texte : true));
+    }).filter((c) => (c.type === "ouvrir" ? c.nom : c.type === "changements" ? c.ops.length : c.type === "evaluation" ? c.args.items?.length : c.type === "mot" ? c.args.texte : true));
     conv.messages.push({ role: "model", texte: demasquer(r.texte || ""), cartes, base: cx.base, cout: r.cout });
     const mi = conv.messages.length - 1;
     cartes.forEach((c, ci) => { if (c.type === "changements") c.lignes = ctx.apercevoir(`${conv.id}:${mi}:${ci}`, c.ops); });
@@ -413,6 +416,7 @@ export function monterAssistant(ctx, opts) {
 
   async function agirCarte(k, act, ligne = null) {
     const [mi, ci] = k.split(":").map(Number), c = conv.messages[mi]?.cartes?.[ci]; if (!c) return;
+    if (c.type === "ouvrir") return ctx.allerA(c.args.adresse);
     if (c.type === "changements") {
       const cle = (i) => `${conv.id}:${mi}:${ci}:${i}`, vif = (l, i, e) => l.etat === e && ctx.etatApercu(cle(i)) === e;
       const vises = (e) => c.lignes.map((l, i) => [l, i]).filter(([l, i]) => vif(l, i, e) && (ligne == null || i === +ligne));
