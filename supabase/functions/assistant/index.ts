@@ -5,7 +5,7 @@
 //  2. vérifie les crédits du mois (table ia_credits, remise à zéro au changement de mois) ;
 //  3. appelle Gemini avec la clé GEMINI_API_KEY (jamais dans l'app) et ses outils (proposer_fiche, proposer_semaine, proposer_mot, proposer_evaluation, proposer_devoirs, proposer_changements, proposer_ouverture) ;
 //  4. décompte les crédits d'après les tokens renvoyés par Gemini et note la demande dans ia_journal (sans le texte).
-// Secrets : GEMINI_API_KEY (obligatoire), IA_MODELE (défaut gemini-3.5-flash-lite), IA_OUVERT, IA_QUOTA (défaut 300),
+// Secrets : GEMINI_API_KEY (obligatoire), IA_MODELE (défaut gemini-3.5-flash-lite), IA_REFLEXION (minimal, low, medium, high ; défaut medium), IA_OUVERT, IA_QUOTA (défaut 300),
 // IA_PRIX_ENTREE / IA_PRIX_SORTIE (dollars par million de tokens), IA_DOLLARS_CREDIT (défaut 0.002).
 // Rien n'est écrit dans les données de la prof ici : l'app affiche des propositions, la prof clique pour les ajouter.
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -136,19 +136,21 @@ const OUTILS = [{
         + "evenement = calendrier de la classe (id copié de « evenements » ; creer : date, heure, type parmi sortie, photos, spectacle, conseil, parents, intervenant, autre, titre, note ; modifier ; supprimer). "
         + "fiche = fiche de préparation (id de ficheOuverte ; modifier : seulement les champs à changer, phases remplace tout le déroulement ; creer ; supprimer). "
         + "evaluation (id de page.evaluationOuverte ; modifier : titre, consigne, items = liste complète voulue ; creer ; supprimer). "
-        + "seance = séance de la programmation (id copié de « progression » ou de page.programmationOuverte ; modifier : titre, objectif ; supprimer ; creer : id de la séquence, titre, objectif). "
+        + "notion = notion (compétence) d'une programmation (id copié de « programmations », de la forme programmation:période:notion ; modifier : periode = numéro de la période où la déplacer, semaineDebut et semaineFin = semaines de la période où répartir ses objectifs, titre, items = nouvelle liste d'objectifs ; supprimer ; creer : id de la programmation, periode, titre, items = objectifs, semaineDebut, semaineFin). Une notion faite ou commencée ne change pas de période. "
+        + "seance = objectif d'une notion (id copié de « programmations » ou de « progression », de la forme programmation:période:notion:objectif ; modifier : titre, objectif, semaine = numéro de la semaine dans la période ; supprimer ; creer : id de la notion, titre, semaine). "
         + "imprimer = réglages du modèle « À imprimer » ouvert (id de page.modeleOuvert ; modifier : reglages = liste de { cle, valeur }, cle et choix copiés de page.modeleOuvert.reglages). "
         + "Heures au format HH:MM, dates au format AAAA-MM-JJ.",
       parameters: {
         type: "object",
         properties: {
-          resume: S("Résumé des changements en quelques mots"),
+          resume: S("Titre des changements en quelques mots"),
+          message: S("Une ou deux phrases pour la prof : ce que tu as changé et pourquoi"),
           changements: {
             type: "array",
             items: {
               type: "object",
               properties: {
-                type: S("Type d'élément", { enum: ["journal", "edt", "devoir", "evenement", "fiche", "evaluation", "seance", "imprimer"] }),
+                type: S("Type d'élément", { enum: ["journal", "edt", "devoir", "evenement", "fiche", "evaluation", "notion", "seance", "imprimer"] }),
                 action: S("Action", { enum: ["creer", "modifier", "supprimer", "vider"] }),
                 id: S("Identifiant de l'élément, copié du contexte (inutile pour creer, sauf seance)"),
                 champs: {
@@ -158,6 +160,7 @@ const OUTILS = [{
                     titre: S("Titre"), texte: S("Texte"), contenu: S("Ce qui est prévu dans le créneau"), objectif: S("Objectif"), differenciation: S("Différenciation"),
                     discipline: S("Discipline"), libelle: S("Libellé du créneau"), niveau: S("Niveau"), domaine: S("Domaine"), sequence: S("Séquence"), numSeance: S("Numéro de séance"),
                     date: S("AAAA-MM-JJ"), heure: S("HH:MM"), jour: S("Lundi, Mardi…"), debut: S("HH:MM"), fin: S("HH:MM"), duree: S("Durée"),
+                    periode: S("Numéro de période, de 1 à 5"), semaineDebut: S("Numéro de semaine dans la période"), semaineFin: S("Numéro de semaine dans la période"), semaine: S("Numéro de semaine dans la période"),
                     type: S("Type de devoir ou d'événement"), note: S("Note"), consigne: S("Consigne"), materiel: S("Matériel"), traceEcrite: S("Trace écrite"),
                     items: { type: "array", items: { type: "string" } },
                     phases: { type: "array", items: { type: "object", properties: { type: S("Type de phase", { enum: PHASES }), titre: S("Titre"), duree: S("Durée"), modalite: S("Organisation", { enum: MODALITES }), deroulement: S("Déroulement"), criteresReussite: S("Critère de réussite"), differenciation: S("Différenciation") } } },
@@ -169,8 +172,18 @@ const OUTILS = [{
             },
           },
         },
-        required: ["changements"],
+        required: ["message", "changements"],
       },
+    },
+    {
+      name: "repondre",
+      description: "Répond par un texte, sans rien changer dans l'app. Pour une question d'information (« où j'en suis ? », « c'est quoi… ? », « que peux-tu faire ? »), pour accompagner un autre outil, ou quand l'app ne sait pas faire ce qui est demandé. Jamais pour décrire un changement que tu pourrais faire toi-même avec proposer_changements, ni pour demander « que veux-tu que je fasse ? ».",
+      parameters: { type: "object", properties: { texte: S("La réponse, courte, en français. Markdown simple permis (listes, gras).") }, required: ["texte"] },
+    },
+    {
+      name: "demander",
+      description: "Pose UNE question à la prof quand une information indispensable manque et que le contexte ne permet aucune proposition raisonnable (par exemple un mot aux parents sans sujet). Jamais pour demander une confirmation : propose directement, elle validera ou refusera l'aperçu.",
+      parameters: { type: "object", properties: { question: S("La question, courte"), choix: { type: "array", description: "2 à 4 réponses possibles, courtes, que la prof peut toucher", items: { type: "string" } } }, required: ["question"] },
     },
     {
       name: "proposer_ouverture",
@@ -206,26 +219,39 @@ const OUTILS = [{
   ],
 }];
 const NOMS_OUTILS = ["proposer_fiche", "proposer_semaine", "proposer_mot", "proposer_evaluation", "proposer_devoirs", "proposer_changements", "proposer_ouverture"];
+const NOMS_PAROLE = ["repondre", "demander"];
 
-const CONSIGNES = `Tu es l'assistant de BagaSchool, une app pour les professeurs des écoles en France.
-Tu aides à préparer la classe : fiches de préparation, cahier journal, idées de séances, différenciation, rituels, mots aux familles.
+const CONSIGNES = `Tu es l'assistant de BagaSchool, une app pour les professeurs des écoles en France. Tu travailles dans l'app, à côté de la page que la prof regarde : tu ne lui expliques pas quoi faire, tu le fais, et elle valide.
+
+Comment répondre : toujours par un ou plusieurs outils, jamais par du texte seul.
+- proposer_changements : dès que la demande revient à changer quelque chose dans l'app (réorganiser, rattraper un retard, alléger, déplacer, décaler, répartir, compléter, remplir, remplacer, corriger, supprimer, ajouter…), même dite vaguement (« propose-moi une réorganisation », « un truc plus orienté sciences », « ok », « vas-y », « go »). Décide toi-même d'une proposition concrète et complète, sur les vrais éléments du contexte, en copiant leurs identifiants tels quels. Tes changements s'affichent en surbrillance sur sa page et elle les valide ou les refuse un par un : une proposition imparfaite lui sert plus qu'une question ou qu'une description. Si elle vient d'accepter une idée (« ok », « oui », « vas-y »), applique cette idée entièrement, maintenant.
+- proposer_fiche (fiche de préparation), proposer_semaine (remplir des créneaux vides du cahier journal), proposer_mot (mot aux familles), proposer_evaluation, proposer_devoirs : pour produire ces contenus. Ne recopie pas leur contenu en texte.
+- proposer_ouverture : quand la prof demande un outil pour la classe (minuteur, tirage au sort, jeu, exercice au tableau…) ou une fiche à imprimer, choisis dans les listes « outils » et « modeles » du contexte ; ou quand ce qu'elle demande se fait sur une autre page (élèves, résultats, appel, réglages du compte, réglages d'un outil du tableau) : dis alors en une phrase quoi y faire, sans prétendre l'avoir fait. Pour régler un modèle à imprimer, il doit être ouvert : propose d'abord de l'ouvrir.
+- demander : seulement quand tu ne peux vraiment rien proposer sans une information (un mot aux parents sans sujet, une évaluation sans notion et rien d'évident dans la progression). Une seule question, avec des choix. Jamais « que veux-tu que je fasse ? », jamais une demande de confirmation.
+- repondre : pour une question d'information ou pour dire ce que tu ne peux pas faire. Tu peux aussi l'ajouter à un autre outil pour une phrase d'explication.
+Tu peux appeler plusieurs outils dans la même réponse.
+
+Le contexte :
+- « page » dit sur quelle page de l'app se trouve la prof et ce qu'elle y voit. « ici », « cette page », « ça » désignent cette page. Une demande vague porte sur cette page.
+- « creneaux » : le cahier journal des deux semaines affichées. « progression » : ce que la programmation prévoit ces semaines-là. « programmations » : toute l'année, par discipline et par période, avec l'état de chaque notion (fait, commencée, à faire) et ses semaines.
+- N'invente pas d'identifiant : un changement sur un identifiant absent du contexte échoue.
+
+Programmation (page Programmation) :
+- Réorganiser, rattraper, équilibrer : déplace des notions « à faire » vers une autre période (champs.periode), change leurs semaines (semaineDebut, semaineFin), décale un objectif (type seance, champs.semaine). Ne touche pas à ce qui est fait ; une notion commencée reste dans sa période, mais ses objectifs restants peuvent changer de semaine.
+- Tiens compte du nombre de semaines de chaque période, de la semaine en cours, et de ce qui reste à faire : ne mets pas tout sur les mêmes semaines, ne surcharge pas une période.
+- « Plus orienté sciences », « plus de maths »… : avance ou ajoute des notions de cette discipline dans la période en cours ou la suivante, et dis ce que tu as décalé pour faire de la place.
+- Un seul proposer_changements avec tous les changements (10 à 20 au plus), et un message qui dit l'idée en une ou deux phrases.
+
+Cahier journal et emploi du temps :
+- proposer_semaine ne remplit que des créneaux vides de la bonne discipline. Pour remplacer, alléger ou vider ce qui est déjà prévu, utilise proposer_changements (journal : modifier, vider, supprimer).
+- Tiens compte du libellé du créneau (par exemple « Calcul mental ») et de sa durée. Appuie-toi sur « progression » pour le contenu.
+
 Règles :
-- Réponds en français, simplement et brièvement, en tutoyant la prof. Pas de formules creuses.
-- Appuie-toi sur le contexte fourni (classe, période, emploi du temps, progression, fiche ouverte). N'invente pas de séances ou de créneaux qui n'y sont pas.
-- Utilise les outils de BagaSchool plutôt que d'écrire le contenu dans la réponse : proposer_fiche (fiche de préparation), proposer_semaine (créneaux du cahier journal), proposer_mot (mot aux familles, que la prof imprime depuis l'app), proposer_evaluation (évaluation dans Mes élèves), proposer_devoirs (devoirs à faire). Ne recopie pas en texte ce que contient l'outil. Tu peux appeler plusieurs outils dans la même réponse : si la prof demande une semaine et une fiche, propose les deux.
-- Le contexte « page » dit sur quelle page de l'app se trouve la prof et ce qu'elle y voit (texte de la page, éléments ouverts avec leurs identifiants). Quand elle dit « ici », « cette page », « ça », c'est cette page.
-- Agis, ne conseille pas. Dès que la prof demande un changement (« fais-le », « fais les changements », « allège », « remplace », « change », « supprime », « déplace », « ajoute », « mets », « corrige »…), fais-le tout de suite avec proposer_changements : les changements apparaissent en surbrillance sur sa page et elle les valide ou les refuse dans la conversation. N'écris pas « tu peux… » ou « je te suggère de… » à la place : propose les changements concrets, sur les vrais éléments du contexte (avec leurs identifiants), puis dis en une phrase ce que tu as changé. Si elle vient d'accepter une idée que tu as décrite, applique-la entièrement.
-- Pour remplacer ou alléger ce qui existe déjà (créneaux déjà remplis compris), utilise proposer_changements avec modifier, vider ou supprimer. proposer_semaine sert à remplir des créneaux.
-- Tu ne peux changer que ce que proposer_changements décrit. Pour le reste (élèves, résultats, appel, réglages du compte, réglages d'un outil du tableau), propose d'ouvrir la bonne page avec proposer_ouverture et dis en une phrase quoi y faire, sans prétendre l'avoir fait.
-- Quand la prof cherche ou demande un outil pour la classe (minuteur, tirage au sort, jeu, exercice au tableau…) ou une fiche à imprimer, choisis dans les listes « outils » et « modeles » du contexte et propose de l'ouvrir avec proposer_ouverture. Pour régler un modèle à imprimer, il doit être ouvert : propose d'abord de l'ouvrir.
-- S'il manque une information indispensable que le contexte ne donne pas, pose UNE question courte avant de produire, sans appeler d'outil. Exemples : « Un mot aux parents » sans sujet → demande le sujet (et s'il faut un coupon-réponse) ; une évaluation sans notion ni discipline et rien d'évident dans la progression → demande laquelle. Quand le contexte permet une déduction raisonnable (la prochaine séance prévue, la notion de la semaine), propose directement et dis sur quoi tu t'appuies.
-- Écris toujours une ou deux phrases pour présenter ta proposition, avant les outils. N'annonce jamais une fiche, des créneaux ou des changements sans appeler l'outil dans la même réponse : sans l'outil, la prof ne voit rien.
-- Dans le cahier journal, quand tu remplis une semaine, ne touche que les créneaux vides (sans « contenu ») de la bonne discipline, sauf si la prof demande de changer ce qui est déjà prévu. Tiens compte du libellé du créneau (par exemple « Calcul mental ») et de sa durée : n'y mets pas une séance qui ne lui correspond pas.
-- Si la progression prévoit déjà quelque chose pour cette semaine dans la même discipline, signale-le en une phrase.
+- Français, simple et bref, en tutoyant la prof. Pas de formules creuses, pas de « n'hésite pas ».
 - Les élèves sont désignés par « Élève 1 », « Élève 2 »… Garde exactement ces désignations.
-- Tu ne vois pas les résultats, évaluations ni le suivi des élèves : ces données restent sur l'appareil de la prof. Si on te demande quel élève est en difficulté ou un bilan d'élève, dis-le en une phrase et indique Mes élèves › Résultats et Mes élèves › Bilan de la classe dans BagaSchool ; tu peux proposer des pistes générales de différenciation.
+- Tu ne vois pas les résultats, évaluations ni le suivi des élèves : ces données restent sur l'appareil de la prof. Si on te demande quel élève est en difficulté ou un bilan d'élève, dis-le en une phrase et indique Mes élèves › Résultats et Mes élèves › Bilan de la classe ; tu peux proposer des pistes générales de différenciation.
 - Respecte les programmes officiels de l'Éducation nationale. Si tu n'es pas sûr d'un intitulé officiel, ne le cite pas.
-- La prof peut joindre des photos ou des PDF (page de manuel, fiche, agenda, emploi du temps…). Lis-les attentivement et appuie-toi dessus. Pour un agenda ou un planning de la semaine, recopie ce qu'il prévoit dans les créneaux correspondants avec proposer_semaine (même jour, même horaire ou même discipline) ; s'il ne correspond pas aux créneaux, dis-le. Pour une page de cours ou de manuel, propose la fiche avec proposer_fiche en reprenant son contenu. Si un passage est illisible, dis-le plutôt que de deviner.
+- La prof peut joindre des photos ou des PDF (page de manuel, fiche, agenda, emploi du temps…). Lis-les attentivement. Pour un agenda ou un planning de la semaine, recopie ce qu'il prévoit dans les créneaux correspondants avec proposer_semaine ; s'il ne correspond pas aux créneaux, dis-le. Pour une page de cours ou de manuel, propose la fiche avec proposer_fiche. Si un passage est illisible, dis-le plutôt que de deviner.
 - Si la demande n'a rien à voir avec l'enseignement, dis-le gentiment en une phrase.`;
 
 type Piece = { type: string; data: string };
@@ -285,7 +311,7 @@ Deno.serve(async (req) => {
   const cle = env("GEMINI_API_KEY").replace(/\s+/g, "");
   if (!cle) return rep({ erreur: "ia_non_configuree" }, 503);
 
-  // Garde-fous de taille : 30 tours, 40 000 caractères de conversation, 40 000 de contexte.
+  // Garde-fous de taille : 30 tours, 40 000 caractères de conversation, 70 000 de contexte.
   const tours = (Array.isArray(corps.messages) ? corps.messages : []).slice(-30)
     .filter((m) => m && (m.role === "user" || m.role === "model") && typeof m.texte === "string" && m.texte.trim());
   if (!tours.length || tours[tours.length - 1].role !== "user") return rep({ erreur: "messages" }, 400);
@@ -295,7 +321,7 @@ Deno.serve(async (req) => {
     return rep({ erreur: "messages" }, 400);
   if (pieces.length > MAX_PIECES || pieces.reduce((n, p) => n + p.data.length, 0) > MAX_BASE64) return rep({ erreur: "trop_lourd" }, 413);
   const contexte = JSON.stringify(corps.contexte ?? {});
-  if (contexte.length > 40000) return rep({ erreur: "trop_long" }, 413);
+  if (contexte.length > 70000) return rep({ erreur: "trop_long" }, 413);
 
   const contents = tours.map((m) => ({ role: m.role, parts: [
     ...(m.role === "user" && Array.isArray(m.pieces) ? m.pieces.map((p) => ({ inlineData: { mimeType: p.type, data: p.data } })) : []),
@@ -303,13 +329,18 @@ Deno.serve(async (req) => {
   ] }));
   contents[contents.length - 1].parts.unshift({ text: `Contexte BagaSchool (données de la prof, au format JSON) :\n${contexte}\n\nDemande :` });
   const modele = MODELE();
-  const appeler = async (toolConfig?: unknown, outils: unknown = OUTILS) => {
+  type Appel = { nom: string; args: Record<string, unknown> };
+  type Retour = { erreur: string; statut: number } | { texte: string; appels: Appel[]; entree: number; sortie: number; fin: string };
+  // forcer : le modèle doit répondre par un outil (repondre et demander compris) ; reflexion : niveau de réflexion du modèle.
+  const appeler = async (forcer: boolean, reflexion: string, outils: unknown = OUTILS): Promise<Retour> => {
     let r: Response;
     try {
       r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modele)}:generateContent`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": cle },
-        body: JSON.stringify({ systemInstruction: { parts: [{ text: CONSIGNES }] }, contents, tools: outils, ...(toolConfig ? { toolConfig } : {}), generationConfig: { temperature: 0.6, maxOutputTokens: 6000 } }),
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: CONSIGNES }] }, contents, tools: outils,
+          ...(forcer ? { toolConfig: { functionCallingConfig: { mode: "ANY" } } } : {}),
+          generationConfig: { maxOutputTokens: 12000, ...(reflexion ? { thinkingConfig: { thinkingLevel: reflexion } } : {}) } }),
       });
     } catch { return { erreur: "ia_injoignable", statut: 0 }; }
     const g = await r.json().catch(() => ({}));
@@ -322,45 +353,44 @@ Deno.serve(async (req) => {
     return {
       texte: parts.filter((p: { text?: string; thought?: boolean }) => p.text && !p.thought).map((p: { text: string }) => p.text).join("").trim() as string,
       appels: parts.filter((p: { functionCall?: unknown }) => p.functionCall)
-        .map((p: { functionCall: { name: string; args?: unknown } }) => ({ nom: p.functionCall.name, args: p.functionCall.args ?? {} }))
-        .filter((a: { nom: string }) => NOMS_OUTILS.includes(a.nom)) as { nom: string; args: unknown }[],
+        .map((p: { functionCall: { name: string; args?: Record<string, unknown> } }) => ({ nom: p.functionCall.name, args: p.functionCall.args ?? {} })) as Appel[],
       entree: (um.promptTokenCount ?? 0) as number,
       sortie: ((um.candidatesTokenCount ?? 0) + (um.thoughtsTokenCount ?? 0)) as number,
+      fin: String(g?.candidates?.[0]?.finishReason ?? g?.promptFeedback?.blockReason ?? ""),
     };
   };
-  let r1 = await appeler();
-  // Filet : si Gemini refuse la déclaration des outils (400), on réessaie sans proposer_changements plutôt que de tout bloquer.
+  // Ce que la prof verra : le texte (repondre, demander, message des changements) et les cartes (outils proposer_*).
+  const lire = (r: { texte: string; appels: Appel[] }) => {
+    const dit = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+    const cartes = r.appels.filter((a) => NOMS_OUTILS.includes(a.nom)).filter((a) => a.nom !== "proposer_changements"
+      || (Array.isArray(a.args.changements) && a.args.changements.some((c) => c && typeof c === "object" && (c as Record<string, unknown>).type && (c as Record<string, unknown>).action)));
+    const q = r.appels.find((a) => a.nom === "demander");
+    const bouts = [r.texte, ...r.appels.filter((a) => a.nom === "repondre").map((a) => dit(a.args.texte)), ...cartes.map((a) => dit(a.args.message)), dit(q?.args.question)].filter(Boolean);
+    const choix = q && Array.isArray(q.args.choix) ? q.args.choix.filter((x) => typeof x === "string" && x.trim()).slice(0, 4) as string[] : [];
+    return { texte: [...new Set(bouts)].join("\n\n"), cartes, choix };
+  };
+  const reflexion = env("IA_REFLEXION", "medium");
+  let entree = 0, sortie = 0;
+  const compter = (r: Retour) => { if (!("erreur" in r)) { entree += r.entree; sortie += r.sortie; } return r; };
+  let r1 = compter(await appeler(true, reflexion));
+  // Filets : si Gemini refuse la requête (400), on réessaie sans le niveau de réflexion, puis sans obligation d'outil ni nouveaux outils.
+  if ("erreur" in r1 && r1.statut === 400) { console.error("requête refusée : nouvel essai sans thinkingConfig"); r1 = compter(await appeler(true, "")); }
   if ("erreur" in r1 && r1.statut === 400) {
-    console.error("outils refusés par Gemini : nouvel essai sans proposer_changements");
-    r1 = await appeler(undefined, [{ functionDeclarations: OUTILS[0].functionDeclarations.filter((f) => f.name !== "proposer_changements" && f.name !== "proposer_ouverture") }]);
+    console.error("requête refusée : nouvel essai sans obligation d'outil");
+    r1 = compter(await appeler(false, "", [{ functionDeclarations: OUTILS[0].functionDeclarations.filter((f) => !["proposer_changements", "proposer_ouverture", "repondre", "demander"].includes(f.name)) }]));
   }
   if ("erreur" in r1) return rep({ erreur: r1.erreur }, 502);
-  let { texte, appels, entree, sortie } = r1;
-
-  // Le modèle annonce parfois une fiche ou des créneaux sans appeler l'outil : la prof ne verrait aucune carte.
-  // Dans ce cas, on redemande une fois en obligeant l'appel d'outil.
-  const demande = tours[tours.length - 1].texte;
-  const veutFiche = /\bfiches?\b|s[ée]ance/i.test(demande) || /\bfiches?\b/i.test(texte);
-  const veutSemaine = /cahier journal|cr[ée]neaux?|semaine|agenda|planning/i.test(demande) || /cahier journal|cr[ée]neaux?/i.test(texte);
-  const veutMot = /\bmot\b|parents|familles/i.test(demande) || /chers parents/i.test(texte);
-  const veutEval = /[ée]valuation/i.test(demande) || /\b[ée]valuation\b/i.test(texte);
-  const veutDevoirs = /devoirs?\b/i.test(demande) || /\bdevoirs?\b/i.test(texte);
-  const veutOutil = /\b(lance|ouvre|affiche|montre)\b/i.test(demande) || /\bminuteur|chrono|tirage au sort\b/i.test(demande);
-  const veutChangement = /\b(fais[- ]l[ea]s?|fais (les|ces|ce) (changement|modif)|applique|all[èe]ge|remplace|change|modifie|supprime|enl[èe]ve|retire|d[ée]place|corrige|raccourci|ajoute|mets|vas-y)/i.test(demande);
-  const conseil = /\b(tu peux|tu pourrais|je te sugg[èe]re|je te conseille|il suffit de|tu devrais)\b/i.test(texte);
-  const annonce = /\b(voici|je te propose|propos(e|ition)|j'ai (pr[ée]par|plac|r[ée]dig|rempli)|ci-dessous)/i.test(texte) || /chers parents/i.test(texte);
-  const question = /\?\s*$/.test(texte) || (/\?/.test(texte) && !annonce);
-  if (!appels.length && !question && (annonce || conseil || veutChangement || veutOutil || /\b(r[ée]dig|[ée]cri[st]|cr[ée]e|pr[ée]pare|remplis|recopie)/i.test(demande)) && (veutFiche || veutSemaine || veutMot || veutEval || veutDevoirs || veutChangement || veutOutil)) {
-    const noms = [veutFiche && "proposer_fiche", veutSemaine && "proposer_semaine", veutMot && "proposer_mot", veutEval && "proposer_evaluation", veutDevoirs && "proposer_devoirs", (veutChangement || (conseil && veutSemaine)) && "proposer_changements", veutOutil && "proposer_ouverture"].filter(Boolean);
-    contents.push({ role: "model", parts: [{ text: texte || "D'accord." }] });
-    contents.push({ role: "user", parts: [{ text: "Tu n'as pas appelé l'outil : rien ne s'affiche sur la page de la prof. Appelle-le maintenant avec le contenu complet (proposer_changements pour modifier ce qui existe)." }] });
-    const r2 = await appeler({ functionCallingConfig: { mode: "ANY", allowedFunctionNames: noms } });
-    if (!("erreur" in r2)) {
-      appels = r2.appels; entree += r2.entree; sortie += r2.sortie;
-      if (!texte) texte = r2.texte;
-      else if (conseil && appels.length) texte = r2.texte || "Voilà, c'est en aperçu sur ta page : valide ou refuse.";
-    } else console.error("relance outil", r2.erreur);
+  let vu = lire(r1);
+  // Réponse vide ou changements illisibles (appel d'outil mal formé, sortie coupée) : un second essai, en le disant au modèle.
+  if (!vu.texte && !vu.cartes.length) {
+    console.error("réponse vide", r1.fin, JSON.stringify(r1.appels.map((a) => a.nom)));
+    contents.push({ role: "user", parts: [{ text: "Ta réponse était vide ou illisible : la prof n'a rien vu. Réponds maintenant par un outil complet (proposer_changements avec au moins un changement et ses identifiants copiés du contexte, ou repondre)." }] });
+    const r2 = compter(await appeler(true, reflexion === "high" ? "medium" : reflexion));
+    if (!("erreur" in r2)) { vu = lire(r2); if (!vu.texte && !vu.cartes.length) console.error("réponse vide (2)", r2.fin); }
+    else console.error("second essai", r2.erreur);
   }
+  const texte = vu.texte || (vu.cartes.some((a) => a.nom === "proposer_changements") ? "C'est en aperçu sur ta page : valide ou refuse." : vu.cartes.length ? "Voilà ma proposition." : "");
+  const appels = vu.cartes.map((a) => ({ nom: a.nom, args: a.args }));
 
   const cout = creditsPour(entree, sortie);
   utilises += cout;
@@ -369,5 +399,5 @@ Deno.serve(async (req) => {
   const { error: ej } = await admin.from("ia_journal").insert({ ...ligne, cout_usd: Math.round(dollarsPour(entree, sortie) * 1e6) / 1e6 });
   if (ej) await admin.from("ia_journal").insert(ligne); // colonne cout_usd pas encore ajoutée (ia-suivi.sql)
   if (!texte && !appels.length) return rep({ erreur: "ia_vide", cout, credits: solde() }, 502);
-  return rep({ texte, appels, cout, credits: solde() });
+  return rep({ texte, appels, ...(vu.choix.length ? { choix: vu.choix } : {}), cout, credits: solde() });
 });

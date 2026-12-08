@@ -73,7 +73,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.177";
+export const VERSION = "0.178";
 
 // ---------- état ----------
 let state = {};
@@ -7735,6 +7735,26 @@ function creneauxIA() {
 const ficheIA = (f) => ({ titre: f.titre, discipline: f.discipline, domaine: f.domaine, niveau: f.niveau, sequence: f.sequence, numSeance: f.numSeance, duree: f.duree, objectif: f.objectif, materiel: f.materiel,
   phases: (f.phases ?? []).map((p) => ({ type: p.type, titre: p.titre, duree: p.duree, modalite: p.modalite, deroulement: p.deroulement, criteresReussite: p.criteresReussite, differenciation: p.differenciation })),
   traceEcrite: f.traceEcrite });
+// v0.178 : les programmations de l'année pour l'assistant. Identifiants « programmation:période:notion » (et « :objectif »),
+// les mêmes que dans le cahier journal. Hors de la page Programmation : seulement les titres, pour rester léger.
+function programmationsIA(detail) {
+  const annee = anneeScolaire(), J = journalFaits(), now = qMaintenant(annee);
+  return state.programmations.filter((p) => p.annee === annee).map((p) => ({
+    id: p.id, discipline: p.discipline, niveau: p.niveau,
+    periodes: p.periodes.map((seqs, pi) => ({
+      periode: pi + 1, semaines: semainesPeriode(annee, pi).liste.length,
+      etat: now.pi < 0 ? "" : pi < now.pi ? "terminée" : pi > now.pi ? "à venir" : `en cours${now.wi >= 0 ? `, semaine ${now.wi + 1}` : ""}`,
+      notions: seqs.map((sq, si) => {
+        const et = sq.seances.map((se, k) => ({ se, k, fait: qEtat(p, pi, si, se, k, J).fait })), n = et.filter((x) => x.fait).length;
+        const sems = et.map((x) => x.se.semaine).filter(Number.isInteger);
+        const fini = et.length > 0 && n === et.length;
+        return { id: `${p.id}:${pi}:${si}`, titre: sq.titre, etat: fini ? "fait" : n ? `${n}/${et.length} faits` : "à faire",
+          ...(sems.length ? { semaines: `${Math.min(...sems) + 1}-${Math.max(...sems) + 1}` } : {}),
+          ...(detail && !fini && pi >= now.pi ? { objectifs: et.map((x) => ({ id: `${p.id}:${pi}:${si}:${x.k}`, titre: (x.se.titre || "").slice(0, 90), ...(Number.isInteger(x.se.semaine) ? { semaine: x.se.semaine + 1 } : {}), ...(x.fait ? { fait: true } : {}) })) } : { objectifs: et.length }) };
+      }),
+    })),
+  }));
+}
 function contexteIA(ficheId, avecPage = false) {
   const cl = classeActive(), [l1, l2] = semainesIA(), creneaux = creneauxIA();
   const progression = [l1, l2].flatMap((l) => progressionSemaine(l).filter((x) => x.se).map((x) => ({ semaine: l, discipline: x.p.discipline, niveau: x.p.niveau, id: x.cle, sequence: x.s.titre, seance: x.titre, ...(x.se.objectif ? { objectif: x.se.objectif } : {}) })));
@@ -7748,6 +7768,8 @@ function contexteIA(ficheId, avecPage = false) {
     evenements: evenements().filter((e) => e.date >= isoLocal(new Date())).slice(0, 20).map((e) => ({ id: e.id, date: e.date, ...(e.heure ? { heure: e.heure } : {}), type: e.type, titre: evtTitre(e) })),
     // v0.177 : ce que l'assistant peut ouvrir (identifiant:nom)
     outils: OUTILS.map((o) => `${o.id}:${o.nom}`).join("|"), modeles: GENERATEURS.map((g) => `${g.id}:${g.nom}`).join("|"),
+    // v0.178 : les programmations (notions par période), détaillées sur la page Programmation
+    ...(avecPage ? { programmations: programmationsIA((location.hash.split("/")[1] || "") === "programmations") } : {}),
     ...(avecPage ? { page: pageIA() } : {}),
   };
   const nomPage = avecPage && !f && (TITLES[(location.hash.split("/")[1] || "accueil")] ?? "");
@@ -7909,13 +7931,13 @@ function viewAssistant() {
 let panneauIA = null, finPanneauIA = null, rafraichirPageIA = null;
 const VUES_SANS_BULLE = ["assistant", "voir", "connexion", "inscription", "bienvenue", "lier", "telecommande", "montableau"];
 // Pages dont le texte n'est pas envoyé (élèves, résultats, compte) : seulement leur nom, et des données choisies.
-const PAGES_SANS_TEXTE = ["accueil", "classe", "suivi", "evaluations", "comportement", "appel", "apc", "messages", "admin", "reglages", "inviter", "lier", "partager", "fiches", "assistant"];
+const PAGES_SANS_TEXTE = ["accueil", "classe", "suivi", "evaluations", "comportement", "appel", "apc", "messages", "admin", "reglages", "inviter", "lier", "partager", "fiches", "assistant", "programmations"];
 const RAPIDES_IA = {
   evaluations: (id) => (id ? ["Ajouter des compétences", "Reformuler les compétences", "Proposer une consigne"] : ["Créer une évaluation"]),
   journal: () => ["Remplir les créneaux vides", "Un mot aux parents"],
   devoirs: () => ["Proposer les devoirs de la semaine", "Des devoirs pour demain"],
   imprimer: (id) => (id === "mot-parents" ? ["Reformuler ce mot", "Plus court", "Ajouter un coupon-réponse"] : undefined),
-  programmations: () => ["Préparer la semaine prochaine", "Résumer cette période"],
+  programmations: () => ["Où en est ma programmation ?", "Rattraper le retard de cette période", "Équilibrer les périodes à venir"],
   outils: () => ["Quel outil pour ma séance ?"],
 };
 // Une ligne d'évaluation liée à une compétence n'a pas de texte : son intitulé vient du référentiel.
@@ -8001,6 +8023,7 @@ function fermerPanneauIA() {
 }
 actionsIA = creerActionsIA({
   state: () => state, sauver: (c) => save(c), uid, auj: () => isoLocal(new Date()), app, DISCIPLINES, JOURS, jourDe, creneauxDuJour, edtAffiche,
+  anneeScolaire, nbSemaines: (annee, pi) => semainesPeriode(annee, pi).liste.length, objectifFait: (p, pi, si, se, k) => qEtat(p, pi, si, se, k, journalFaits()).fait, periodeIndex: () => Math.max(0, (+periodeCourante().slice(1) || 1) - 1),
   TYPES_DEVOIR: DV_TYPES.map((t) => t[0]), TYPES_EVT: Object.keys(TYPES_EVT), GENERATEURS: () => GENERATEURS, nouvelleFiche: ficheVierge, ficheDepuisIA, libItem: libItemIA,
   NOMS_CHAMPS_FICHE: { titre: "titre", discipline: "discipline", domaine: "domaine", niveau: "niveau", sequence: "séquence", numSeance: "numéro de séance", duree: "durée", objectif: "objectif", materiel: "matériel", traceEcrite: "trace écrite", phases: "déroulement" },
   // La page affichée se redessine sans bouger (jamais la page Assistant IA, qui porte la conversation).
