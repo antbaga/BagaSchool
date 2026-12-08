@@ -25,7 +25,8 @@ p{margin:0}
 .logo span{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:var(--pink-soft)}
 .logo img{width:24px;height:24px}
 .nav-liens{display:flex;gap:4px;margin-left:auto}
-.nav-liens a{color:var(--ink);text-decoration:none;font-weight:700;font-size:15px;padding:8px 12px;border-radius:999px}
+.nav-liens a{color:var(--ink);text-decoration:none;font-weight:700;font-size:15px;padding:8px 12px;border-radius:999px;white-space:nowrap}
+@media (max-width:920px){.nav .wrap{gap:14px}.nav-liens{gap:0}.nav-liens a{padding:8px 8px;font-size:14px}}
 .nav-liens a:hover{background:#fff}
 .nav-liens a[aria-current]{color:var(--primary)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:800 16px var(--font);padding:13px 24px;border-radius:999px;text-decoration:none;border:0;cursor:pointer;transition:transform .12s,background .15s,box-shadow .15s;white-space:nowrap}
@@ -216,3 +217,12 @@ a:focus-visible,button:focus-visible{outline:3px solid #7a6cf066;outline-offset:
   .manifeste span{color:var(--ink)}
 }
 @media (max-width:480px){.onglets button{padding:10px 12px;font-size:15px;white-space:nowrap;gap:6px}.onglets{max-width:100%}}
+
+/* ---------- à propos : la lettre ---------- */
+.lettre-sec{padding:10px 0 clamp(80px,10vw,130px)}
+.lettre{max-width:680px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:28px;padding:clamp(28px,5vw,56px);box-shadow:0 30px 60px -36px #3b335544}
+.lettre-image{margin:calc(-1*clamp(28px,5vw,56px)) calc(-1*clamp(28px,5vw,56px)) clamp(24px,4vw,40px);border-radius:28px 28px 0 0;overflow:hidden}
+.lettre-image img{width:100%}
+.lettre p{font-size:clamp(18px,1.7vw,20px);font-weight:600}
+.lettre p+p{margin-top:16px}
+.lettre .signature{margin-top:28px;font-weight:900;font-size:22px;color:var(--primary)}
