@@ -234,3 +234,6 @@ tr.ia-apercu{outline-offset:-2px}
 .ia-carte.ia-ouvrir{display:flex;align-items:center;gap:10px;padding:10px 12px}
 .ia-ouvrir .t{flex:1;min-width:0;display:flex;flex-direction:column;font-weight:800;font-size:14.5px}
 .ia-ouvrir .t small{color:var(--muted);font-weight:600;font-size:12.5px}
+
+/* v0.178 : réponses proposées sous une question de l'assistant */
+.ia-choix{justify-content:flex-start;margin-top:8px}

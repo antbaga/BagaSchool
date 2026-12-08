@@ -269,7 +269,8 @@ export function monterAssistant(ctx, opts) {
     if (m.role === "user") return `${m.pieces?.length ? `<div class="ia-pj ia-pj-moi">${piecesHTML(m.pieces, false)}</div>` : ""}<div class="ia-moi">${esc(m.texte)}</div>`;
     const base = m.base?.length ? `<div class="ia-src">${picto("eye")} Basé sur ${m.base.map((b) => `<span>${esc(b)}</span>`).join("")}${m.cout ? `· ${m.cout} crédit${m.cout > 1 ? "s" : ""}` : ""}</div>` : "";
     const paras = markdown(m.texte || "");
-    return `<div class="ia-lui"><span class="ia-av">${picto("sparkles")}</span><div class="ia-corps">${base}${paras}${(m.cartes ?? []).map((c, ci) => carteHTML(c, mi, ci)).join("")}</div></div>`;
+    const choix = m.choix?.length && mi === conv.messages.length - 1 && !enCours ? `<div class="ia-rapides ia-choix">${m.choix.map((r) => `<button class="ghost" data-rapide="${esc(r)}">${esc(r)}</button>`).join("")}</div>` : "";
+    return `<div class="ia-lui"><span class="ia-av">${picto("sparkles")}</span><div class="ia-corps">${base}${paras}${(m.cartes ?? []).map((c, ci) => carteHTML(c, mi, ci)).join("")}${choix}</div></div>`;
   }
 
   function filHTML() {
@@ -408,7 +409,13 @@ export function monterAssistant(ctx, opts) {
       if (ops) return { type: "changements", titre: String(args.resume ?? args.titre ?? "").slice(0, 80), ops, lignes: [] };
       return { type: TYPE_OUTIL[a.nom], args, etat: "" };
     }).filter((c) => (c.type === "ouvrir" ? c.nom : c.type === "changements" ? c.ops.length : c.type === "evaluation" ? c.args.items?.length : c.type === "mot" ? c.args.texte : true));
-    conv.messages.push({ role: "model", texte: demasquer(r.texte || ""), cartes, base: cx.base, cout: r.cout });
+    // v0.178 : jamais de réponse vide. Des changements que la page ne sait pas lire sont dits, pas avalés.
+    const perdus = (r.appels ?? []).some((a) => a.nom === "proposer_changements") && !cartes.some((c) => c.type === "changements");
+    let reponse = demasquer(r.texte || "");
+    if (perdus && !cartes.length) reponse = "Je n'ai pas réussi à préparer ces changements. Redis-moi ce que tu veux changer, en nommant l'élément.";
+    if (!reponse && !cartes.length) { r = { erreur: "ia_vide" }; erreur = ERREURS.ia_vide; conv.messages.pop(); pieces = jointes; if (!conv.messages.length) conv.titre = ""; dessiner(); el.querySelector("textarea").value = texte; return; }
+    const choix = (Array.isArray(r.choix) ? r.choix : []).map((x) => demasquer(String(x)).slice(0, 80)).filter(Boolean).slice(0, 4);
+    conv.messages.push({ role: "model", texte: reponse, cartes, base: cx.base, cout: r.cout, ...(choix.length ? { choix } : {}) });
     const mi = conv.messages.length - 1;
     cartes.forEach((c, ci) => { if (c.type === "changements") c.lignes = ctx.apercevoir(`${conv.id}:${mi}:${ci}`, c.ops); });
     garder(conv); dessiner();

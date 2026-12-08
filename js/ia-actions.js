@@ -67,6 +67,30 @@ export function creerActionsIA(d) {
   const libCreneau = (date, s) => `${jourCourt(date)} ${s.debut} · ${s.discipline || s.libelle || "Créneau"}`;
   const viderCreneau = (R, c) => { for (const k of ["notes", "objectif", "differenciation", "ficheId", "seance", "competences", "supports"]) R.del(c, k); };
 
+  // ----- programmations -----
+  // Les identifiants du contexte sont des positions (« programmation:période:notion:objectif »). Une série de changements
+  // peut déplacer des notions : les positions sont donc lues une fois, au début de la série (reperes), puis on suit les objets.
+  let reperes = null;
+  const lireReperes = () => { const m = new Map(); for (const p of S().programmations ?? []) (p.periodes ?? []).forEach((seqs, pi) => seqs.forEach((s, si) => { m.set(`${p.id}:${pi}:${si}`, { p, s }); (s.seances ?? []).forEach((se, k) => m.set(`${p.id}:${pi}:${si}:${k}`, { p, s, se })); })); return m; };
+  const ouNotion = (p, s) => { for (let pi = 0; pi < p.periodes.length; pi++) { const si = p.periodes[pi].indexOf(s); if (si >= 0) return { pi, si }; } return refus("Notion inconnue"); };
+  const notionDe = (id) => { const x = (reperes ?? lireReperes()).get(txt(id).split(":").slice(0, 3).join(":")); (x && S().programmations.includes(x.p)) || refus("Notion inconnue"); ouNotion(x.p, x.s); return x; };
+  const objectifDe = (id) => { const x = (reperes ?? lireReperes()).get(txt(id)); (x?.se && x.s.seances.includes(x.se)) || refus("Objectif inconnu"); ouNotion(x.p, x.s); return x; };
+  const periodeDe = (p, v) => { const n = parseInt(String(v).replace(/\D+/g, ""), 10); (n >= 1 && n <= p.periodes.length) || refus("Période inconnue"); return n - 1; };
+  const borne = (v, max) => { if (v == null || v === "") return null; const n = parseInt(String(v).replace(/\D+/g, ""), 10); return Number.isFinite(n) ? Math.min(max, Math.max(1, n)) - 1 : null; };
+  const placeNotion = (p, s) => { const { pi } = ouNotion(p, s), sems = s.seances.map((se) => se.semaine).filter(Number.isInteger);
+    return `Période ${pi + 1}${sems.length ? `, sem. ${Math.min(...sems) + 1}${Math.max(...sems) > Math.min(...sems) ? `-${Math.max(...sems) + 1}` : ""}` : ""} · ${s.seances.length} objectif${s.seances.length > 1 ? "s" : ""}`; };
+  // Le cahier journal désigne un objectif par sa position : quand des notions bougent, ses liens suivent.
+  const clesObjectifs = (p) => { const m = new Map(); p.periodes.forEach((seqs, pi) => seqs.forEach((s, si) => s.seances.forEach((se, k) => m.set(se, `${p.id}:${pi}:${si}:${k}`)))); return m; };
+  function relier(R, p, fn) {
+    const avant = clesObjectifs(p); fn(); const apres = clesObjectifs(p), vers = new Map();
+    for (const [se, k] of avant) if (apres.get(se) !== k) vers.set(k, apres.get(se) ?? null);
+    if (!vers.size) return;
+    for (const J of Object.values(S().journal ?? {})) for (const c of Object.values(J?.creneaux ?? {})) {
+      if (!c?.seance || !vers.has(c.seance)) continue;
+      const n = vers.get(c.seance); if (n) R.set(c, "seance", n); else R.del(c, "seance");
+    }
+  }
+
   const TYPES = {
     journal: {
       nom: "créneau du cahier journal",
@@ -255,31 +279,80 @@ export function creerActionsIA(d) {
       },
     },
 
-    // Séance d'une programmation : identifiant « programmation:période:séquence:séance ».
-    seance: {
-      nom: "séance de la programmation",
-      trouver(id) {
-        const [pid, pi, si, k] = txt(id).split(":"), p = S().programmations.find((x) => x.id === pid), s = p?.periodes?.[+pi]?.[+si], se = s?.seances?.[+k];
-        return se ? { p, s, se, pi: +pi, si: +si } : refus("Séance inconnue");
-      },
+    // Notion (compétence) d'une programmation : identifiant « programmation:période:notion », tel que donné dans le contexte.
+    // Déplacer vers une autre période, changer ses semaines, son titre ou ses objectifs ; créer ; supprimer.
+    notion: {
+      nom: "notion de la programmation",
       modifier(R, { id, champs: c }) {
-        const { p, s, se } = this.trouver(id), avant = se.titre || "";
-        if (a(c, "titre")) R.set(se, "titre", txt(c.titre, 200));
-        if (a(c, "objectif")) R.set(se, "objectif", txt(c.objectif, 500));
-        (a(c, "titre") || a(c, "objectif")) || refus("Rien à changer");
-        return { lib: `${p.discipline} · ${court(s.titre, 40)}`, avant, apres: se.titre || txt(c.objectif), hash: `#/programmations/${p.id}`, colls: ["programmations"] };
+        const { p, s } = notionDe(id), o = ouNotion(p, s), av = placeNotion(p, s);
+        const faits = s.seances.map((se, k) => d.objectifFait(p, o.pi, o.si, se, k));
+        const bouge = a(c, "periode") && periodeDe(p, c.periode) !== o.pi;
+        (a(c, "titre") || a(c, "periode") || a(c, "semaineDebut") || a(c, "semaineFin") || Array.isArray(c.items)) || refus("Rien à changer");
+        relier(R, p, () => {
+          if (a(c, "titre")) R.set(s, "titre", txt(c.titre, 200));
+          if (Array.isArray(c.items)) {
+            faits.some(Boolean) && refus("Des objectifs sont déjà faits : ajoute ou modifie-les un par un");
+            const L = c.items.map((t) => txt(t, 300)).filter(Boolean).slice(0, 12); L.length || refus("Objectifs manquants");
+            R.set(s, "seances", L.map((t) => ({ id: d.uid(), titre: t, objectif: "" })));
+          }
+          if (bouge) {
+            (faits.length && faits.every(Boolean)) && refus("Cette notion est déjà faite");
+            faits.some(Boolean) && refus("Cette notion est commencée : elle reste dans sa période");
+            const np = periodeDe(p, c.periode), de = p.periodes[o.pi], vers = p.periodes[np];
+            R.rem(() => de, s); R.ins(() => vers, vers.length, s);
+          }
+          const pi = ouNotion(p, s).pi, max = Math.max(1, d.nbSemaines(p.annee, pi));
+          if (a(c, "semaineDebut") || a(c, "semaineFin") || Array.isArray(c.items)) {
+            const sems = s.seances.map((se) => se.semaine).filter(Number.isInteger);
+            const deb = borne(c.semaineDebut, max) ?? (sems.length ? Math.min(...sems) : null), fin = Math.max(deb ?? 0, borne(c.semaineFin, max) ?? (sems.length ? Math.max(...sems) : deb ?? 0));
+            if (deb != null) { const L = s.seances.filter((se, k) => !faits[k] || Array.isArray(c.items)); L.forEach((se, k) => R.set(se, "semaine", Math.min(max - 1, deb + Math.floor((k * (fin - deb + 1)) / L.length)))); }
+          } else if (bouge) for (const se of s.seances) if (Number.isInteger(se.semaine) && se.semaine > max - 1) R.set(se, "semaine", max - 1);
+        });
+        return { lib: `${p.discipline} · ${court(s.titre, 50)}`, avant: av, apres: placeNotion(p, s), hash: "#/programmations", colls: ["programmations", "journal"] };
       },
-      creer(R, { id, champs: c }) { // id : « programmation:période:séquence » ; la séance s'ajoute à la fin de la séquence
-        const [pid, pi, si] = txt(id).split(":"), p = S().programmations.find((x) => x.id === pid), s = p?.periodes?.[+pi]?.[+si] ?? refus("Séquence inconnue");
+      creer(R, { id, champs: c }) {
+        const annee = d.anneeScolaire(), pid = txt(id).split(":")[0];
+        const p = S().programmations.find((x) => x.id === pid) ?? S().programmations.find((x) => x.annee === annee && txt(x.discipline).toLowerCase() === txt(c.discipline).toLowerCase() && (!a(c, "niveau") || txt(x.niveau) === txt(c.niveau)))
+          ?? refus("Programmation inconnue");
         txt(c.titre) || refus("Titre manquant");
-        const se = { titre: txt(c.titre, 200), ...(txt(c.objectif) ? { objectif: txt(c.objectif, 500) } : {}) };
-        R.ins(() => s.seances, s.seances.length, se);
-        return { lib: `${p.discipline} · ${court(s.titre, 40)}`, apres: se.titre, hash: `#/programmations/${p.id}`, colls: ["programmations"] };
+        const pi = a(c, "periode") ? periodeDe(p, c.periode) : d.periodeIndex(), max = Math.max(1, d.nbSemaines(p.annee, pi));
+        const L = (Array.isArray(c.items) ? c.items : []).map((t) => txt(t, 300)).filter(Boolean).slice(0, 12);
+        const deb = borne(c.semaineDebut, max), fin = Math.max(deb ?? 0, borne(c.semaineFin, max) ?? deb ?? 0);
+        const s = { id: d.uid(), titre: txt(c.titre, 200), competences: [], seances: L.map((t, k) => ({ id: d.uid(), titre: t, objectif: "", ...(deb != null ? { semaine: Math.min(max - 1, deb + Math.floor((k * (fin - deb + 1)) / L.length)) } : {}) })) };
+        R.ins(() => p.periodes[pi], p.periodes[pi].length, s);
+        return { lib: `${p.discipline} · ${court(s.titre, 50)}`, apres: placeNotion(p, s), hash: "#/programmations", colls: ["programmations"] };
       },
       supprimer(R, { id }) {
-        const { p, s, se } = this.trouver(id);
-        R.rem(() => s.seances, se);
-        return { lib: `${p.discipline} · ${court(s.titre, 40)}`, avant: se.titre, hash: `#/programmations/${p.id}`, colls: ["programmations"] };
+        const { p, s } = notionDe(id), o = ouNotion(p, s), av = placeNotion(p, s);
+        s.seances.some((se, k) => d.objectifFait(p, o.pi, o.si, se, k)) && refus("Des objectifs sont déjà faits");
+        relier(R, p, () => R.rem(() => p.periodes[o.pi], s));
+        return { lib: `${p.discipline} · ${court(s.titre, 50)}`, avant: av, hash: "#/programmations", colls: ["programmations", "journal"] };
+      },
+    },
+
+    // Objectif (séance) d'une notion : identifiant « programmation:période:notion:objectif ».
+    seance: {
+      nom: "objectif de la programmation",
+      modifier(R, { id, champs: c }) {
+        const { p, s, se } = objectifDe(id), avant = se.titre || "", pi = ouNotion(p, s).pi, max = Math.max(1, d.nbSemaines(p.annee, pi));
+        if (a(c, "titre")) R.set(se, "titre", txt(c.titre, 200));
+        if (a(c, "objectif")) R.set(se, "objectif", txt(c.objectif, 500));
+        if (a(c, "semaine")) R.set(se, "semaine", borne(c.semaine, max) ?? refus("Semaine incorrecte"));
+        (a(c, "titre") || a(c, "objectif") || a(c, "semaine")) || refus("Rien à changer");
+        return { lib: `${p.discipline} · ${court(s.titre, 40)}`, avant, apres: `${se.titre || txt(c.objectif)}${a(c, "semaine") ? ` (semaine ${se.semaine + 1})` : ""}`, hash: "#/programmations", colls: ["programmations"] };
+      },
+      creer(R, { id, champs: c }) { // id : la notion ; l'objectif s'ajoute à la fin
+        const { p, s } = notionDe(id), pi = ouNotion(p, s).pi, max = Math.max(1, d.nbSemaines(p.annee, pi));
+        txt(c.titre) || refus("Titre manquant");
+        const se = { id: d.uid(), titre: txt(c.titre, 200), objectif: txt(c.objectif, 500), ...(a(c, "semaine") && borne(c.semaine, max) != null ? { semaine: borne(c.semaine, max) } : {}) };
+        R.ins(() => s.seances, s.seances.length, se);
+        return { lib: `${p.discipline} · ${court(s.titre, 40)}`, apres: se.titre, hash: "#/programmations", colls: ["programmations"] };
+      },
+      supprimer(R, { id }) {
+        const { p, s, se } = objectifDe(id), o = ouNotion(p, s);
+        d.objectifFait(p, o.pi, o.si, se, s.seances.indexOf(se)) && refus("Cet objectif est déjà fait");
+        relier(R, p, () => R.rem(() => s.seances, se));
+        return { lib: `${p.discipline} · ${court(s.titre, 40)}`, avant: se.titre, hash: "#/programmations", colls: ["programmations", "journal"] };
       },
     },
 
@@ -344,7 +417,7 @@ export function creerActionsIA(d) {
     const u = new Map();
     for (const [el, k] of candidats()) {
       const b = el.closest(BLOCS), bloc = b && b !== d.app && d.app.contains(b) ? b : el;
-      u.set(bloc, (u.get(bloc) ?? "") + "¦" + k);
+      u.set(bloc, (u.get(bloc) ?? (bloc.dataset?.q ? `§${bloc.dataset.q.split(":").slice(0, 2).join(":")}` : "")) + "¦" + k);
     }
     return u;
   }
@@ -381,7 +454,8 @@ export function creerActionsIA(d) {
   // ----- ce que le chat appelle -----
   // Applique des changements en aperçu. Renvoie une ligne par changement : { type, action, lib, avant, apres, hash, etat, erreur }.
   function apercevoir(cle, ops) {
-    const out = (Array.isArray(ops) ? ops : []).slice(0, 40).map((o, i) => {
+    reperes = lireReperes();
+    const out = (Array.isArray(ops) ? ops : []).slice(0, 60).map((o, i) => {
       const R = enregistreur(), T = TYPES[o?.type], action = txt(o?.action);
       try {
         (T && typeof T[action] === "function" && ["creer", "modifier", "supprimer", "vider"].includes(action)) || refus("Ce changement n'est pas possible ici");
@@ -393,6 +467,7 @@ export function creerActionsIA(d) {
         return { type: txt(o?.type), action, lib: T?.nom ?? "Changement", etat: "erreur", erreur: e instanceof Error && e.message ? e.message : "Impossible" };
       }
     });
+    reperes = null;
     rafraichir();
     return out;
   }
