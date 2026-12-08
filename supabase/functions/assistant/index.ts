@@ -3,7 +3,7 @@
 // créneaux et progression de la semaine, fiche ouverte). La fonction :
 //  1. vérifie la session et l'accès (administratrice, accès anticipé de la table ia_acces, ou tous si secret IA_OUVERT=1) ;
 //  2. vérifie les crédits du mois (table ia_credits, remise à zéro au changement de mois) ;
-//  3. appelle Gemini avec la clé GEMINI_API_KEY (jamais dans l'app) et ses outils (proposer_fiche, proposer_semaine, proposer_mot, proposer_evaluation, proposer_devoirs, proposer_changements, proposer_ouverture) ;
+//  3. appelle Gemini avec la clé GEMINI_API_KEY (jamais dans l'app) et ses outils (proposer_fiche, proposer_semaine, proposer_mot, proposer_evaluation, proposer_devoirs, proposer_changements, proposer_ouverture, proposer_impression, consulter) ;
 //  4. décompte les crédits d'après les tokens renvoyés par Gemini et note la demande dans ia_journal (sans le texte).
 // Secrets : GEMINI_API_KEY (obligatoire), IA_MODELE (défaut gemini-3.5-flash-lite), IA_REFLEXION (minimal, low, medium, high ; défaut medium), IA_OUVERT, IA_QUOTA (défaut 300),
 // IA_PRIX_ENTREE / IA_PRIX_SORTIE (dollars par million de tokens), IA_DOLLARS_CREDIT (défaut 0.002).
@@ -186,6 +186,24 @@ const OUTILS = [{
       parameters: { type: "object", properties: { question: S("La question, courte"), choix: { type: "array", description: "2 à 4 réponses possibles, courtes, que la prof peut toucher", items: { type: "string" } } }, required: ["question"] },
     },
     {
+      name: "consulter",
+      description: "Demande à l'app les réglages possibles de modèles « À imprimer » (clés, choix, valeurs par défaut), avant proposer_impression. L'app te renvoie aussitôt la même demande avec ces réglages dans « consulte.modeles » du contexte. Inutile pour un modèle déjà présent dans « consulte » ou dans page.modeleOuvert. Appelle-le seul, sans autre outil.",
+      parameters: { type: "object", properties: { modeles: { type: "array", description: "1 à 3 identifiants copiés de la liste « modeles » du contexte", items: { type: "string" } } }, required: ["modeles"] },
+    },
+    {
+      name: "proposer_impression",
+      description: "Propose une fiche prête à imprimer, faite avec un modèle « À imprimer » de BagaSchool réglé par toi : la prof voit l'aperçu dans la conversation et l'imprime d'un clic. À utiliser dès qu'elle demande des exercices, une fiche d'entraînement, un jeu ou un document à imprimer. Les réglages viennent de « consulte.modeles » (clé et valeur copiées des choix) : appelle d'abord consulter si le modèle n'y est pas. Un appel par fiche ; plusieurs appels pour proposer plusieurs fiches.",
+      parameters: {
+        type: "object",
+        properties: {
+          modele: S("Identifiant du modèle, copié de « modeles »"),
+          titre: S("En quelques mots, ce que contient cette fiche (par exemple « Tables de 6 à 9, 40 calculs »)"),
+          reglages: { type: "array", description: "Les réglages à changer par rapport aux valeurs par défaut", items: { type: "object", properties: { cle: S("Clé du réglage, copiée de consulte.modeles"), valeur: S("Valeur : un des choix (sa partie avant la parenthèse), un nombre, oui ou non, ou un texte ; plusieurs choix séparés par des virgules quand « plusieurs » est vrai") }, required: ["cle", "valeur"] } },
+        },
+        required: ["modele", "titre"],
+      },
+    },
+    {
       name: "proposer_ouverture",
       description: "Propose d'ouvrir une page, un outil du tableau ou un modèle à imprimer de BagaSchool (un bouton « Ouvrir » s'affiche). Adresses : #/outils/<identifiant> pour un outil de la liste « outils » du contexte (minuteur, horloge, tirage au sort…), #/imprimer/<identifiant> pour un modèle de la liste « modeles », ou une page : #/accueil, #/journal, #/devoirs, #/appel, #/outils, #/montableau, #/ressources, #/programmations, #/edt, #/fiches, #/imprimer, #/classe, #/evaluations, #/suivi, #/apc, #/calendrier, #/competences, #/remplacements, #/reglages. À utiliser quand la prof demande un outil (« lance un minuteur », « il me faut un jeu sur les fractions ») ou quand ce qu'elle demande se fait sur une autre page.",
       parameters: {
@@ -218,7 +236,7 @@ const OUTILS = [{
     },
   ],
 }];
-const NOMS_OUTILS = ["proposer_fiche", "proposer_semaine", "proposer_mot", "proposer_evaluation", "proposer_devoirs", "proposer_changements", "proposer_ouverture"];
+const NOMS_OUTILS = ["proposer_fiche", "proposer_semaine", "proposer_mot", "proposer_evaluation", "proposer_devoirs", "proposer_changements", "proposer_ouverture", "proposer_impression", "consulter"];
 const NOMS_PAROLE = ["repondre", "demander"];
 
 const CONSIGNES = `Tu es l'assistant de BagaSchool, une app pour les professeurs des écoles en France. Tu travailles dans l'app, à côté de la page que la prof regarde : tu ne lui expliques pas quoi faire, tu le fais, et elle valide.
@@ -226,7 +244,8 @@ const CONSIGNES = `Tu es l'assistant de BagaSchool, une app pour les professeurs
 Comment répondre : toujours par un ou plusieurs outils, jamais par du texte seul.
 - proposer_changements : dès que la demande revient à changer quelque chose dans l'app (réorganiser, rattraper un retard, alléger, déplacer, décaler, répartir, compléter, remplir, remplacer, corriger, supprimer, ajouter…), même dite vaguement (« propose-moi une réorganisation », « un truc plus orienté sciences », « ok », « vas-y », « go »). Décide toi-même d'une proposition concrète et complète, sur les vrais éléments du contexte, en copiant leurs identifiants tels quels. Tes changements s'affichent en surbrillance sur sa page et elle les valide ou les refuse un par un : une proposition imparfaite lui sert plus qu'une question ou qu'une description. Si elle vient d'accepter une idée (« ok », « oui », « vas-y »), applique cette idée entièrement, maintenant.
 - proposer_fiche (fiche de préparation), proposer_semaine (remplir des créneaux vides du cahier journal), proposer_mot (mot aux familles), proposer_evaluation, proposer_devoirs : pour produire ces contenus. Ne recopie pas leur contenu en texte.
-- proposer_ouverture : quand la prof demande un outil pour la classe (minuteur, tirage au sort, jeu, exercice au tableau…) ou une fiche à imprimer, choisis dans les listes « outils » et « modeles » du contexte ; ou quand ce qu'elle demande se fait sur une autre page (élèves, résultats, appel, réglages du compte, réglages d'un outil du tableau) : dis alors en une phrase quoi y faire, sans prétendre l'avoir fait. Pour régler un modèle à imprimer, il doit être ouvert : propose d'abord de l'ouvrir.
+- proposer_impression : quand la prof demande des exercices, une fiche d'entraînement, un jeu ou tout document à imprimer. Choisis le ou les modèles qui conviennent dans « modeles », appelle consulter pour connaître leurs réglages, puis propose la fiche réglée pour sa classe (niveau, notion en cours dans « progression », difficulté). Ne renvoie pas vers la page À imprimer et n'écris pas les exercices en texte : la fiche se prépare ici, avec le modèle.
+- proposer_ouverture : quand la prof demande un outil pour la classe à projeter (minuteur, tirage au sort, jeu ou exercice au tableau…), choisis dans la liste « outils » du contexte ; ou quand ce qu'elle demande se fait sur une autre page (élèves, résultats, appel, réglages du compte, réglages d'un outil du tableau) : dis alors en une phrase quoi y faire, sans prétendre l'avoir fait. Quand un modèle à imprimer est ouvert (page.modeleOuvert), change ses réglages avec proposer_changements (type imprimer).
 - demander : seulement quand tu ne peux vraiment rien proposer sans une information (un mot aux parents sans sujet, une évaluation sans notion et rien d'évident dans la progression). Une seule question, avec des choix. Jamais « que veux-tu que je fasse ? », jamais une demande de confirmation.
 - repondre : pour une question d'information ou pour dire ce que tu ne peux pas faire. Tu peux aussi l'ajouter à un autre outil pour une phrase d'explication.
 Tu peux appeler plusieurs outils dans la même réponse.
@@ -237,6 +256,8 @@ Le contexte :
 - N'invente pas d'identifiant : un changement sur un identifiant absent du contexte échoue.
 
 Programmation (page Programmation) :
+- « page.programmation » dit ce que la prof regarde : la vue, la période affichée, la semaine en cours, et la charge (objectifs restants par semaine). Agis d'abord sur la période affichée. Si elle est presque terminée et qu'il n'y a rien d'utile à y changer, dis-le dans le message et travaille sur la période suivante.
+- Une réorganisation est un vrai travail sur toutes les disciplines de la période, pas deux retouches : repère les semaines trop chargées et les semaines vides dans « charge », les objectifs en retard (semaine passée, pas faits) et les notions sans semaine, puis répartis pour que chaque semaine restante ait une charge proche. Les objectifs en retard vont sur la semaine en cours ou la suivante.
 - Réorganiser, rattraper, équilibrer : déplace des notions « à faire » vers une autre période (champs.periode), change leurs semaines (semaineDebut, semaineFin), décale un objectif (type seance, champs.semaine). Ne touche pas à ce qui est fait ; une notion commencée reste dans sa période, mais ses objectifs restants peuvent changer de semaine.
 - Tiens compte du nombre de semaines de chaque période, de la semaine en cours, et de ce qui reste à faire : ne mets pas tout sur les mêmes semaines, ne surcharge pas une période.
 - « Plus orienté sciences », « plus de maths »… : avance ou ajoute des notions de cette discipline dans la période en cours ou la suivante, et dis ce que tu as décalé pour faire de la place.
@@ -389,7 +410,7 @@ Deno.serve(async (req) => {
     if (!("erreur" in r2)) { vu = lire(r2); if (!vu.texte && !vu.cartes.length) console.error("réponse vide (2)", r2.fin); }
     else console.error("second essai", r2.erreur);
   }
-  const texte = vu.texte || (vu.cartes.some((a) => a.nom === "proposer_changements") ? "C'est en aperçu sur ta page : valide ou refuse." : vu.cartes.length ? "Voilà ma proposition." : "");
+  const texte = vu.texte || (vu.cartes.some((a) => a.nom === "proposer_changements") ? "C'est en aperçu sur ta page : valide ou refuse." : vu.cartes.some((a) => a.nom !== "consulter") ? "Voilà ma proposition." : "");
   const appels = vu.cartes.map((a) => ({ nom: a.nom, args: a.args }));
 
   const cout = creditsPour(entree, sortie);

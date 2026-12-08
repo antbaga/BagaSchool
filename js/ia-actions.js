@@ -73,6 +73,7 @@ export function creerActionsIA(d) {
   let reperes = null;
   const lireReperes = () => { const m = new Map(); for (const p of S().programmations ?? []) (p.periodes ?? []).forEach((seqs, pi) => seqs.forEach((s, si) => { m.set(`${p.id}:${pi}:${si}`, { p, s }); (s.seances ?? []).forEach((se, k) => m.set(`${p.id}:${pi}:${si}:${k}`, { p, s, se })); })); return m; };
   const ouNotion = (p, s) => { for (let pi = 0; pi < p.periodes.length; pi++) { const si = p.periodes[pi].indexOf(s); if (si >= 0) return { pi, si }; } return refus("Notion inconnue"); };
+  const ouNotionSur = (p, s) => { for (let pi = 0; pi < p.periodes.length; pi++) if (p.periodes[pi].includes(s)) return pi; return null; };
   const notionDe = (id) => { const x = (reperes ?? lireReperes()).get(txt(id).split(":").slice(0, 3).join(":")); (x && S().programmations.includes(x.p)) || refus("Notion inconnue"); ouNotion(x.p, x.s); return x; };
   const objectifDe = (id) => { const x = (reperes ?? lireReperes()).get(txt(id)); (x?.se && x.s.seances.includes(x.se)) || refus("Objectif inconnu"); ouNotion(x.p, x.s); return x; };
   const periodeDe = (p, v) => { const n = parseInt(String(v).replace(/\D+/g, ""), 10); (n >= 1 && n <= p.periodes.length) || refus("Période inconnue"); return n - 1; };
@@ -308,7 +309,7 @@ export function creerActionsIA(d) {
             if (deb != null) { const L = s.seances.filter((se, k) => !faits[k] || Array.isArray(c.items)); L.forEach((se, k) => R.set(se, "semaine", Math.min(max - 1, deb + Math.floor((k * (fin - deb + 1)) / L.length)))); }
           } else if (bouge) for (const se of s.seances) if (Number.isInteger(se.semaine) && se.semaine > max - 1) R.set(se, "semaine", max - 1);
         });
-        return { lib: `${p.discipline} · ${court(s.titre, 50)}`, avant: av, apres: placeNotion(p, s), hash: "#/programmations", colls: ["programmations", "journal"] };
+        return { lib: `${p.discipline} · ${court(s.titre, 50)}`, avant: av, apres: placeNotion(p, s), hash: "#/programmations", pi: ouNotionSur(p, s), colls: ["programmations", "journal"] };
       },
       creer(R, { id, champs: c }) {
         const annee = d.anneeScolaire(), pid = txt(id).split(":")[0];
@@ -320,13 +321,13 @@ export function creerActionsIA(d) {
         const deb = borne(c.semaineDebut, max), fin = Math.max(deb ?? 0, borne(c.semaineFin, max) ?? deb ?? 0);
         const s = { id: d.uid(), titre: txt(c.titre, 200), competences: [], seances: L.map((t, k) => ({ id: d.uid(), titre: t, objectif: "", ...(deb != null ? { semaine: Math.min(max - 1, deb + Math.floor((k * (fin - deb + 1)) / L.length)) } : {}) })) };
         R.ins(() => p.periodes[pi], p.periodes[pi].length, s);
-        return { lib: `${p.discipline} · ${court(s.titre, 50)}`, apres: placeNotion(p, s), hash: "#/programmations", colls: ["programmations"] };
+        return { lib: `${p.discipline} · ${court(s.titre, 50)}`, apres: placeNotion(p, s), hash: "#/programmations", pi: ouNotionSur(p, s), colls: ["programmations"] };
       },
       supprimer(R, { id }) {
         const { p, s } = notionDe(id), o = ouNotion(p, s), av = placeNotion(p, s);
         s.seances.some((se, k) => d.objectifFait(p, o.pi, o.si, se, k)) && refus("Des objectifs sont déjà faits");
         relier(R, p, () => R.rem(() => p.periodes[o.pi], s));
-        return { lib: `${p.discipline} · ${court(s.titre, 50)}`, avant: av, hash: "#/programmations", colls: ["programmations", "journal"] };
+        return { lib: `${p.discipline} · ${court(s.titre, 50)}`, avant: av, hash: "#/programmations", pi: ouNotionSur(p, s), colls: ["programmations", "journal"] };
       },
     },
 
@@ -339,20 +340,20 @@ export function creerActionsIA(d) {
         if (a(c, "objectif")) R.set(se, "objectif", txt(c.objectif, 500));
         if (a(c, "semaine")) R.set(se, "semaine", borne(c.semaine, max) ?? refus("Semaine incorrecte"));
         (a(c, "titre") || a(c, "objectif") || a(c, "semaine")) || refus("Rien à changer");
-        return { lib: `${p.discipline} · ${court(s.titre, 40)}`, avant, apres: `${se.titre || txt(c.objectif)}${a(c, "semaine") ? ` (semaine ${se.semaine + 1})` : ""}`, hash: "#/programmations", colls: ["programmations"] };
+        return { lib: `${p.discipline} · ${court(s.titre, 40)}`, avant, apres: `${se.titre || txt(c.objectif)}${a(c, "semaine") ? ` (semaine ${se.semaine + 1})` : ""}`, hash: "#/programmations", pi: ouNotionSur(p, s), colls: ["programmations"] };
       },
       creer(R, { id, champs: c }) { // id : la notion ; l'objectif s'ajoute à la fin
         const { p, s } = notionDe(id), pi = ouNotion(p, s).pi, max = Math.max(1, d.nbSemaines(p.annee, pi));
         txt(c.titre) || refus("Titre manquant");
         const se = { id: d.uid(), titre: txt(c.titre, 200), objectif: txt(c.objectif, 500), ...(a(c, "semaine") && borne(c.semaine, max) != null ? { semaine: borne(c.semaine, max) } : {}) };
         R.ins(() => s.seances, s.seances.length, se);
-        return { lib: `${p.discipline} · ${court(s.titre, 40)}`, apres: se.titre, hash: "#/programmations", colls: ["programmations"] };
+        return { lib: `${p.discipline} · ${court(s.titre, 40)}`, apres: se.titre, hash: "#/programmations", pi: ouNotionSur(p, s), colls: ["programmations"] };
       },
       supprimer(R, { id }) {
         const { p, s, se } = objectifDe(id), o = ouNotion(p, s);
         d.objectifFait(p, o.pi, o.si, se, s.seances.indexOf(se)) && refus("Cet objectif est déjà fait");
         relier(R, p, () => R.rem(() => s.seances, se));
-        return { lib: `${p.discipline} · ${court(s.titre, 40)}`, avant: se.titre, hash: "#/programmations", colls: ["programmations", "journal"] };
+        return { lib: `${p.discipline} · ${court(s.titre, 40)}`, avant: se.titre, hash: "#/programmations", pi: ouNotionSur(p, s), colls: ["programmations", "journal"] };
       },
     },
 
@@ -361,7 +362,7 @@ export function creerActionsIA(d) {
       nom: "modèle à imprimer",
       valeur(x, v, p) {
         const opts = (typeof x.options === "function" ? x.options(p) : x.options) ?? [], s = txt(v);
-        const dans = (t) => opts.find(([val, lab]) => String(val).toLowerCase() === t.toLowerCase() || String(lab).toLowerCase() === t.toLowerCase())?.[0];
+        const dans = (t) => opts.find(([val, lab]) => [String(val), String(lab), `${val} (${lab})`].some((c) => c.toLowerCase() === t.toLowerCase()))?.[0];
         if (x.type === "toggle") return /^(true|oui|1|vrai)$/i.test(s);
         if (x.type === "seg" || x.type === "select") return dans(s) ?? refus(`« ${s} » n'est pas un choix de « ${x.label} »`);
         if (x.type === "multi") return (Array.isArray(v) ? v : s.split(/[,;]/)).map((t) => dans(txt(t))).filter((t) => t != null);
@@ -401,7 +402,7 @@ export function creerActionsIA(d) {
   }
 
   // ----- surbrillance : textes de la page sans / avec les changements -----
-  const BLOCS = ".eg-b, .dv-item, .evt-ligne, .q, .item, .ox-mot, li, tr, .today-what, .fa-c, .ph, .phase, label, .field";
+  const BLOCS = ".eg-b, .dv-item, .evt-ligne, .q, .qs-chip, .item, .ox-mot, li, tr, .today-what, .fa-c, .ph, .phase, label, .field";
   function* candidats() {
     for (const el of d.app.querySelectorAll("*")) {
       if (el.closest(".no-ia, script, style")) continue;
@@ -417,7 +418,7 @@ export function creerActionsIA(d) {
     const u = new Map();
     for (const [el, k] of candidats()) {
       const b = el.closest(BLOCS), bloc = b && b !== d.app && d.app.contains(b) ? b : el;
-      u.set(bloc, (u.get(bloc) ?? (bloc.dataset?.q ? `§${bloc.dataset.q.split(":").slice(0, 2).join(":")}` : "")) + "¦" + k);
+      u.set(bloc, (u.get(bloc) ?? (bloc.dataset?.q ? `§${bloc.dataset.q.split(":").slice(0, 2).join(":")}` : bloc.classList?.contains("qs-chip") ? `§${bloc.closest("[data-qdrop]")?.dataset.qdrop ?? ""}` : "")) + "¦" + k);
     }
     return u;
   }
@@ -455,12 +456,14 @@ export function creerActionsIA(d) {
   // Applique des changements en aperçu. Renvoie une ligne par changement : { type, action, lib, avant, apres, hash, etat, erreur }.
   function apercevoir(cle, ops) {
     reperes = lireReperes();
+    const periodes = new Set();
     const out = (Array.isArray(ops) ? ops : []).slice(0, 60).map((o, i) => {
       const R = enregistreur(), T = TYPES[o?.type], action = txt(o?.action);
       try {
         (T && typeof T[action] === "function" && ["creer", "modifier", "supprimer", "vider"].includes(action)) || refus("Ce changement n'est pas possible ici");
         const r = T[action](R, { id: txt(o.id, 200), champs: o.champs && typeof o.champs === "object" ? o.champs : {} });
         lignes.set(`${cle}:${i}`, { R, colls: r.colls, etat: "attente", hash: r.hash });
+        if (Number.isInteger(r.pi)) periodes.add(r.pi);
         return { type: o.type, action, lib: r.lib, avant: court(r.avant), apres: court(r.apres), hash: r.hash, etat: "attente" };
       } catch (e) {
         R.annuler();
@@ -468,6 +471,7 @@ export function creerActionsIA(d) {
       }
     });
     reperes = null;
+    if (periodes.size) d.montrer?.({ periodes: [...periodes] });
     rafraichir();
     return out;
   }

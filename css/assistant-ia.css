@@ -237,3 +237,15 @@ tr.ia-apercu{outline-offset:-2px}
 
 /* v0.178 : réponses proposées sous une question de l'assistant */
 .ia-choix{justify-content:flex-start;margin-top:8px}
+
+/* v0.179 : l'en-tête d'une carte ne déborde plus */
+.ia-chg .ia-c-h{flex-wrap:wrap}.ia-chg .ia-c-h>span:not(.sp):not(.ia-chg-ic){min-width:0;flex:1 1 60%}.ia-chg .ia-c-h .sp{display:none}.ia-chg .ia-c-h small{margin-left:34px}
+
+/* v0.179 : fiche à imprimer proposée dans la conversation */
+.ia-imp-t{display:block;color:var(--muted);font-weight:700;font-size:12.5px}
+.ia-imp-ap{margin:10px 0 8px;border-radius:10px;background:var(--bg);padding:8px;display:flex;flex-direction:column;align-items:center;gap:6px;overflow:hidden;max-height:340px}
+.ia-imp-ap .page-wrap{flex:none;background:#fff;box-shadow:0 2px 12px #3b335522;overflow:hidden}
+.ia-imp-ap .page-wrap>.page{box-shadow:none;border-radius:0}
+.ia-imp-ap small,.ia-imp-att{color:var(--muted);font-size:12px;font-weight:700}
+.ia-imp-r{display:flex;flex-wrap:wrap;gap:4px 6px;margin:0 0 8px;font-size:12.5px}
+.ia-imp-r span{background:var(--bg);border-radius:8px;padding:2px 8px}.ia-imp-r i{font-style:normal;color:var(--muted)}
