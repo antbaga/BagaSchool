@@ -2636,3 +2636,46 @@ button.as-anneau:hover svg,button.fa-anneau:hover svg,button.pct-q[aria-expanded
 .anim-reduites #faOuvrir.fa-attire::after,.anim-reduites #faOuvrir.fa-attire .pi{animation:none}
 .anim-reduites #faOuvrir.fa-attire::after{display:none}
 .as-hero [data-imprimer-sem]{margin:12px 0 14px}
+/* ----- v0.161 : Bilan de la classe (Mes élèves) ----- */
+.bc-ouvrir{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:6px 14px;border-radius:14px;font-weight:800;background:linear-gradient(120deg,color-mix(in srgb,var(--primary) 16%,var(--panel)),color-mix(in srgb,var(--pink) 14%,var(--panel)));color:var(--primary);box-shadow:var(--shadow)}
+.bc-ouvrir .pi{width:18px;height:18px}
+.bc .as-tete .as-nav{margin-left:auto}
+.bc-t{display:flex;min-width:0}
+.bc-t>button.as-st{width:100%;text-align:left;border:0;min-height:0;color:inherit;cursor:help;font:inherit;align-items:stretch}
+.bc-t>button.as-st:active{transform:none}
+.bc-t>button.as-st:hover,.bc-t>button.as-st[aria-expanded="true"]{box-shadow:0 0 0 2px color-mix(in srgb,var(--primary) 30%,transparent),var(--shadow)}
+.bc-sous{font-size:12px;font-weight:800;color:var(--muted);line-height:1.2;margin:-2px 0 4px}
+.bc-sous.rouge{color:var(--danger)}.bc-sous.vert{color:#2a7a50}.bc-sous.orange{color:#a05a12}
+.bc-pi{display:inline-grid;place-items:center;width:18px;height:18px;color:var(--primary)}.bc-pi .pi{width:17px;height:17px}
+.bc-pos{color:#2a7a50;font-style:normal}.bc-neg{color:var(--danger);font-style:normal}
+.bc-pile{display:flex;flex-direction:column;gap:14px;min-width:0}
+.bc-l{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n v" "b t";gap:3px 10px;align-items:center;padding:7px 0;border-top:1.5px solid var(--line)}
+.bc-l:first-of-type{border-top:0}
+.bc-nom{grid-area:n;font-weight:800;font-size:14px;border-left:4px solid var(--c,#ccc);padding-left:7px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bc-v{grid-area:v;font-weight:800;font-size:13px;color:var(--muted)}
+.bc-l>.as-barre,.bc-l>.bc-gbar{grid-area:b}
+.bc-l>.as-tag{grid-area:t;justify-self:end}
+.bc-gbar{display:flex;height:12px;border-radius:7px;overflow:hidden;grid-column:1/-1;background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.bc-gbar>span{display:block;height:100%}
+.as-leg i.r-NA,.as-leg i.r-PA,.as-leg i.r-A,.as-leg i.r-D{width:12px;height:12px;border-radius:4px}
+.bc-n{font-size:13px;color:var(--muted);font-weight:800;margin-left:4px}
+.bc-av{font-weight:900;font-size:16px}.bc-av.rouge{background:#ffe3e6;color:#b23a4c}.bc-av.jaune{background:#fff0c2;color:#7a5a00}
+.bc-el small{overflow-wrap:anywhere}
+.bc-carte{display:grid;grid-template-columns:minmax(80px,130px) repeat(calc(var(--n) + 3),minmax(46px,92px));gap:3px;font-size:12.5px;font-weight:800;overflow-x:auto}
+.bc-carte>b{text-align:center;color:var(--muted);padding:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bc-p{justify-self:start;text-align:left;padding:3px 6px;min-height:0;font-weight:800;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;border-radius:7px}
+.bc-p.n2{background:#ffe3e6;color:#b23a4c}.bc-p.n1{background:#fff0c2;color:#7a5a00}
+.bc-c{display:flex;align-items:center;justify-content:center;gap:1px;min-height:26px;white-space:nowrap;border-radius:7px;background:color-mix(in srgb,var(--ink) 4%,var(--panel));color:var(--ink)}
+.bc-c.vide{background:none;border:1.5px dashed var(--line)}
+.bc-c.alerte,.as-leg .bc-leg-al{box-shadow:inset 0 0 0 2px var(--danger)}
+.as-leg .bc-leg-al{background:var(--panel)}
+.bc-imp td{text-align:center}
+@media (max-width:820px){
+  .bc-ouvrir{min-height:36px;padding:5px 11px}
+  .bc .as-tete .lbl,.bc .as-tete>.hint{display:none}
+  .bc .as-anneau small{font-size:9.5px}
+  .bc-carte{grid-template-columns:76px repeat(calc(var(--n) + 3),minmax(40px,1fr));font-size:12px}
+  .bc-carte>.bc-p{position:sticky;left:0;z-index:1}.bc-carte>.bc-p:not(.n1):not(.n2){background:var(--panel)}
+  .bc-stats .bc-sous{font-size:11.5px}
+}
+.bc-c[style]{color:rgb(43 37 64)}
