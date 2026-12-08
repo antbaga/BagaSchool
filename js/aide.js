@@ -80,7 +80,7 @@ export function installerAides() {
   new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) collerTout(n.parentElement ?? n); })
     .observe(document.body, { childList: true, subtree: true });
   document.addEventListener("click", (e) => {
-    const btn = e.target.closest?.(".aide-q");
+    const btn = e.target.closest?.(".aide-q, .pct-q"); // .pct-q : bulle au clic seulement (au survol, un simple title)
     if (btn) {
       e.preventDefault(); e.stopPropagation(); // ne coche pas la case du <label> qui le contient, ne déclenche pas l'action de la carte
       if (bouton === btn && epingle) fermer(); else ouvrir(btn, true);
