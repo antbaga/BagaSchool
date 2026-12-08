@@ -2613,3 +2613,26 @@ body.mt-on .propo-tableau{bottom:auto;top:12px}
 .fa-els{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 8px}.fa-els span{background:#ffe3e6;color:#b23a4c;border-radius:999px;padding:1px 9px;font-size:12.5px;font-weight:800}
 .fa-pied{display:flex;align-items:center;gap:8px;padding:10px 12px;border-top:1.5px solid var(--line)}.fa-pied .hint{flex:1;font-size:12.5px;margin:0}
 .fa-glow{box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 40%,transparent)!important;transition:box-shadow .3s}
+
+/* v0.160 : % expliqués (bulle au clic), imprimer ma semaine, bouton Assistant qui attire l'œil */
+button.as-anneau,button.fa-anneau{display:block;background:none;border:0;padding:0;min-height:0;border-radius:50%;color:inherit;cursor:help;box-shadow:none}
+button.as-anneau:active,button.fa-anneau:active{transform:none}
+button.as-anneau:hover svg,button.fa-anneau:hover svg,button.pct-q[aria-expanded="true"] svg{filter:drop-shadow(0 0 6px color-mix(in srgb,var(--primary) 35%,transparent))}
+.pct-l,.pct-ph{display:flex;flex-wrap:wrap;gap:2px 12px;margin:8px 0 0}
+.pct-ph i{flex-basis:100%;font-style:normal;font-weight:700;font-size:13px}
+.pct-c{display:inline-flex;gap:4px;align-items:center;color:var(--muted);font-size:13.5px}.pct-c .pi{width:14px;height:14px}
+.pct-c.ok{color:var(--ink)}.pct-c.ok .pi{color:var(--primary)}
+.pct-j{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:4px 12px;margin:8px 0 0}.pct-j span{display:flex;gap:6px}.pct-j i{font-style:normal;color:var(--muted)}.pct-j em{font-style:normal;color:var(--primary);font-weight:700}
+.pct-ap{margin:8px 0 0;font-size:13px;color:var(--muted)}
+.sem-quoi{display:flex;flex-direction:column;gap:8px;margin:0 0 12px}
+.sem-apercu{align-items:stretch}
+.sem-t{margin:6px 0 0;font-size:14px;color:var(--muted);text-align:center}
+.sem-pages{display:flex;flex-direction:column;align-items:center;gap:12px}
+#faOuvrir.fa-attire{position:relative;overflow:hidden;isolation:isolate}
+#faOuvrir.fa-attire::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(110deg,transparent 30%,color-mix(in srgb,var(--primary) 26%,transparent) 50%,transparent 70%);transform:translateX(-120%);animation:fa-reflet 5s ease-in-out 1.2s infinite}
+#faOuvrir.fa-attire .pi{color:var(--primary);animation:fa-etincelle 5s ease-in-out 1.2s infinite}
+@keyframes fa-reflet{0%{transform:translateX(-120%)}22%,100%{transform:translateX(120%)}}
+@keyframes fa-etincelle{0%,100%{transform:none}6%{transform:rotate(-14deg) scale(1.18)}12%{transform:rotate(10deg) scale(1.1)}18%{transform:none}}
+.anim-reduites #faOuvrir.fa-attire::after,.anim-reduites #faOuvrir.fa-attire .pi{animation:none}
+.anim-reduites #faOuvrir.fa-attire::after{display:none}
+.as-hero [data-imprimer-sem]{margin:12px 0 14px}
