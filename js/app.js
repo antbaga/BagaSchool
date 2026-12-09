@@ -75,7 +75,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.199";
+export const VERSION = "0.200";
 
 // ---------- état ----------
 let state = {};
@@ -3683,6 +3683,7 @@ function viewPreferences() {
           <textarea data-pref-txt="habitudes" rows="3" maxlength="600" placeholder="Méthode syllabique, rituels le matin, groupes de couleur…">${esc(p.habitudes)}</textarea></label>
       </section>
       <section class="sheet pref-sec"><h2>${picto("calendar-days")} Préparer et m'organiser</h2>
+        ${ligne("J'écris mes journées", "Là où Turing montre ce qu'il change dans ta semaine. Les deux pages lisent les mêmes créneaux.", segP("journees", [["journal", "Cahier journal"], ["edt", "Emploi du temps détaillé"]]))}
         ${ligne("Je prépare", "La vue qui s'ouvre d'abord dans Progression.", segP("rythmePrep", [["semaine", "À la semaine"], ["periode", "À la période"]]))}
         ${ligne("Semaine suivante dès le", "À partir de ce jour, les ateliers et la préparation de la semaine proposent la semaine qui vient.", segP("jourPrep", [["mercredi", "Mercredi"], ["vendredi", "Vendredi"], ["samedi", "Samedi"]]))}
         ${ligne("Durée d'une séance", "Durée de départ d'une fiche vierge.", segP("duree", [["30", "30 min"], ["45", "45 min"], ["60", "1 h"]]))}
@@ -7887,8 +7888,8 @@ function programmationsIA(detail) {
 }
 // v0.199 : ce que Turing peut demander à l'app quand une information lui manque (outil consulter, « donnees »).
 // Jamais les résultats ni le suivi des élèves. Les identifiants sont ceux de ses changements.
-const DONNEES_IA = ["fiches", "evaluations", "programmations", "tableaux", "journal"];
-function donneesIA(noms, semaine) {
+const DONNEES_IA = ["fiches", "evaluations", "programmations", "tableaux", "journal", "competences"];
+function donneesIA(noms, semaine, q = {}) {
   const out = {};
   for (const n of [...new Set((Array.isArray(noms) ? noms : []).map((x) => String(x).trim().toLowerCase()))]) {
     if (n === "fiches") {
@@ -7905,6 +7906,18 @@ function donneesIA(noms, semaine) {
     else if (n === "journal") {
       const l = lundiDe(/^\d{4}-\d{2}-\d{2}$/.test(String(semaine ?? "")) ? semaine : isoLocal(new Date()));
       out.journal = { semaine: l, creneaux: creneauxIA([l]).map(({ id, debut, fin, discipline, libelle, niveau, contenu }) => ({ id, debut, fin, discipline, libelle, niveau, contenu })) };
+    } else if (n === "competences") {
+      // v0.200 : les compétences des programmes rangées dans l'app (page Compétences), pour une discipline et un niveau.
+      const bas = (t) => String(t ?? "").trim().toLowerCase(), disc = [...new Set(ALL_COMP.map((c) => c.discipline))].find((x) => bas(x) === bas(q.discipline));
+      const niv = niveauxDe(q.niveau).length ? niveauxDe(q.niveau) : niveauxClasse();
+      if (!disc) { out.competences = { erreur: "Discipline inconnue : redemande avec une de ces disciplines", disciplines: [...new Set(ALL_COMP.filter((c) => !niv.length || niv.includes(c.niveau)).map((c) => c.discipline))] }; continue; }
+      const toutes = ALL_COMP.filter((c) => c.discipline === disc && (!niv.length || niv.includes(c.niveau)));
+      const mots = String(q.recherche ?? "").trim();
+      const proches = mots ? suggerer(ALL_COMP, { discipline: disc, niveaux: niv, domaine: mots, texte: mots, annee: anneeScolaire() }, 12) : [];
+      const L = proches.length ? proches : toutes.slice(0, 60);
+      out.competences = { discipline: disc, niveaux: niv, ...(mots ? { recherche: mots, resultat: proches.length ? "les plus proches de la recherche" : "rien de proche : voici le début de la liste" } : {}),
+        ...(toutes.length ? {} : { vide: "L'app n'a pas de compétences du programme pour cette discipline et ce niveau." }),
+        liste: L.map((c) => ({ id: c.id, niveau: c.niveau, domaine: [c.domaine, c.sousDomaine].filter(Boolean).join(" › "), texte: c.texte })) };
     }
   }
   return out;
@@ -8058,9 +8071,19 @@ function ctxAssistant(extra = {}) {
     refuserApercu: (cles) => actionsIA.refuser(cles),
     annulerApercu: (cles) => actionsIA.annuler(cles),
     refuserTout: () => actionsIA.refuserTout(),
-    allerA: (hash) => { if (hash && location.hash !== hash) location.hash = hash; },
+    // v0.200 : un changement daté se montre dans l'emploi du temps détaillé quand la prof y est, ou quand elle y écrit ses journées (préférence).
+    allerA: (hash) => {
+      const m = /^#\/journal\/(\d{4}-\d\d-\d\d)$/.exec(hash ?? ""), [, ici = "accueil", sous] = location.hash.split("/");
+      if (m && (ici === "edt" || pref("journees") === "edt")) {
+        const l = lundiDe(m[1]), surEdt = ici === "edt" && !sous, deja = surEdt && edtDetail && edtLundi === l;
+        edtDetail = true; localStorage.setItem("bagaschool-edt-detail", "1"); edtLundi = l;
+        if (!surEdt) location.hash = "#/edt"; else if (!deja) route(true);
+        return;
+      }
+      if (hash && location.hash !== hash) location.hash = hash; },
+    journees: () => pref("journees"),
     // v0.179 : modèles « À imprimer » réglés dans la conversation (aperçu, impression, ouverture pour ajuster)
-    detailsDonnees: (noms, semaine) => donneesIA(noms, semaine),
+    detailsDonnees: (noms, semaine, q) => donneesIA(noms, semaine, q),
     detailsModeles: (ids) => (Array.isArray(ids) ? ids : []).slice(0, 4).map((id) => GENERATEURS.find((g) => g.id === String(id))).filter(Boolean).map((g) => {
       const p = Object.fromEntries(g.params.map((x) => [x.key, defParam(g, x)])); g.change?.(p);
       return { id: g.id, nom: g.nom, reglages: reglagesModeleIA(g, p, false).filter((r) => !estCorrigeIA(g.params.find((x) => x.key === r.cle))) }; }),
@@ -8215,7 +8238,7 @@ function pageIA() {
   }
   if (name === "edt") {
     const e = edtAffiche();
-    out.emploiDuTemps = { nom: e.nom, vue: edtDetail ? "semaine datée (les créneaux du cahier journal sont dans « creneaux »)" : "semaine type",
+    out.emploiDuTemps = { nom: e.nom, vue: edtDetail ? "Détaillé : semaine datée (ses créneaux sont dans « creneaux », type journal)" : "Simplifié : semaine type (un changement pour certains jours seulement se fait avec le type journal : la page passe alors en Détaillé sur la semaine changée)",
       creneaux: slotsEdt(e.id).slice().sort((x, y) => JOURS.indexOf(x.jour) - JOURS.indexOf(y.jour) || parDebut(x, y)).map((x) => ({ id: x.id, jour: x.jour, debut: x.debut, fin: x.fin, discipline: x.discipline, ...(x.libelle ? { libelle: x.libelle } : {}), ...(x.niveau ? { niveau: x.niveau } : {}) })) };
   }
   if (name === "imprimer" && id) {
@@ -8313,7 +8336,7 @@ actionsIA = creerActionsIA({
   TYPES_DEVOIR: DV_TYPES.map((t) => t[0]), TYPES_EVT: Object.keys(TYPES_EVT), GENERATEURS: () => GENERATEURS, nouvelleFiche: ficheVierge, ficheDepuisIA, libItem: libItemIA,
   NOMS_CHAMPS_FICHE: { titre: "titre", discipline: "discipline", domaine: "domaine", niveau: "niveau", sequence: "séquence", numSeance: "numéro de séance", duree: "durée", objectif: "objectif", materiel: "matériel", traceEcrite: "trace écrite", phases: "déroulement" },
   // v0.179 : en vue « période », on affiche la période où l'assistant a fait ses changements
-  nomOutil: (id) => OUTILS.find((o) => o.id === id)?.nom ?? "", matieres: matieresEdt, nouveauTableau, arbreZones, rondsTableau, resumeTableau,
+  nomOutil: (id) => OUTILS.find((o) => o.id === id)?.nom ?? "", competence: (id) => compById[id], matieres: matieresEdt, nouveauTableau, arbreZones, rondsTableau, resumeTableau,
   montrer: ({ periodes, tableau }) => {
     // v0.183 : sur Mon tableau, on affiche le tableau que Turing vient de créer ou de changer
     if (tableau && (location.hash.split("/")[1] || "") === "montableau") tableauAMontrer = tableau;
