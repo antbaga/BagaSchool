@@ -75,7 +75,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.197";
+export const VERSION = "0.198";
 
 // ---------- état ----------
 let state = {};
@@ -1539,7 +1539,7 @@ function viewProgList() {
   if (!progs.some((p) => p.id === qDom)) qDom = "";
   const large = matchMedia("(min-width: 1100px)").matches;
   if (pageProg() === "progression") { if (qVue !== "periode" && qVue !== "semaine") qVue = vueProgression(); } else qVue = "annee";
-  const prog = qVue !== "annee";
+  const estProg = qVue !== "annee";
   const etroit = matchMedia("(max-width: 700px)").matches; // téléphone : la programmation se lit une période à la fois
   const piVue = now.pi >= 0 ? now.pi : 0;
   const groupes = groupesProg(progs.filter((p) => !qDom || p.id === qDom)), lignes = groupes.flatMap((g) => g.ps);
@@ -1605,24 +1605,24 @@ function viewProgList() {
     return `${zone}${banniere}<div class="qs-liste">${groupes.map((g) => enteteGroupe(g) + g.ps.map((p) => { const L = ligne(p);
       return `<section class="q-carte qs-carte" style="--c:${qCouleur(p)}">${tete(p, g, repBtn(L))}${cellTray(L)}${liste.map((w, wi) => cellSem(L, w, wi, true)).join("")}</section>`; }).join("")).join("")}</div>`;
   };
-  const corps = !progs.length && prog ? vide(ico("programmations"), `La progression se construit à partir de la programmation : écris d'abord les compétences et objectifs de chaque période.`, `<a class="btn primary" href="#/programmations">${picto("list-checks")} Ma programmation</a>`)
+  const corps = !progs.length && estProg ? vide(ico("programmations"), `La progression se construit à partir de la programmation : écris d'abord les compétences et objectifs de chaque période.`, `<a class="btn primary" href="#/programmations">${picto("list-checks")} Ma programmation</a>`)
     : !progs.length ? vide(ico("programmations"), `Pas encore de programmation pour ${esc(annee)}. Ajoute un domaine ou une discipline, ou importe ta programmation déjà faite.`,
       `<span class="colle"><button class="primary" id="add2">${picto("plus")} Domaine ou discipline</button><button id="imp2">${picto("upload")} Importer</button></span>`)
     : qVue === "semaine" ? semaine()
     : qVue === "periode" ? vuePeriode()
     : etroit ? `<div class="q-tel">${groupes.map((g) => enteteGroupe(g) + g.ps.map((p) => `<div class="q-tel-l">${tete(p, g)}${cellule(p, piP)}</div>`).join("")).join("")}</div>`
     : `<div class="q-grid" style="--n:${lignes.length}"><div></div>${PERIODES.map((_, i) => enTetePer(i)).join("")}${groupes.map((g) => enteteGroupe(g) + g.ps.map((p) => tete(p, g) + PERIODES.map((_, pi) => cellule(p, pi)).join("")).join("")).join("")}</div>`;
-  const intro = prog
+  const intro = estProg
     ? `<p class="intro">La progression : les objectifs de ta <a href="#/programmations">programmation</a> placés semaine par semaine. Glisse un objectif dans une semaine, ou « Répartir auto ». Un objectif se coche quand il est fait dans le cahier journal.</p>`
     : `<p class="intro">La programmation : pour chaque domaine, les compétences et leurs objectifs de chaque période. Touche une période pour la voir semaine par semaine dans la <a href="#/progression">progression</a>.</p>`;
-  app.innerHTML = `${intro}<div class="q-wrap${prog ? " q-prog" : ""}${qSel && large ? " avec-panneau" : ""}"><div class="q-main">
+  app.innerHTML = `${intro}<div class="q-wrap${estProg ? " q-prog" : ""}${qSel && large ? " avec-panneau" : ""}"><div class="q-main">
     <div class="toolbar q-barre">
       ${niveaux.length > 1 ? `<span class="seg q-nivs">${["", ...niveaux].map((n) => `<button data-qniv="${esc(n)}" class="${qNiv === n ? "on" : ""}">${n ? esc(n) : "Tous"}</button>`).join("")}</span>` : ""}
-      ${prog ? `<span class="seg q-vues">${[["periode", "Semaine par semaine"], ["semaine", "Cette semaine"]].map(([k, l]) => `<button data-qvue="${k}" class="${qVue === k ? "on" : ""}">${l}</button>`).join("")}</span>` : ""}
+      ${estProg ? `<span class="seg q-vues">${[["periode", "Semaine par semaine"], ["semaine", "Cette semaine"]].map(([k, l]) => `<button data-qvue="${k}" class="${qVue === k ? "on" : ""}">${l}</button>`).join("")}</span>` : ""}
       ${qVue === "periode" || (qVue === "annee" && etroit) ? `<span class="seg q-pers">${PERIODES.map((n, i) => `<button data-qper="${i}" class="${i === piP ? "on" : ""}" title="${n} · ${semainesPeriode(annee, i).liste.length} semaines">${n.replace("Période ", "P")}</button>`).join("")}</span>` : ""}
       ${progs.length > 1 ? `<select id="qDom" aria-label="Domaine affiché" class="q-filtre"><option value="">Tous les domaines</option>${progs.map((p) => `<option value="${p.id}" ${qDom === p.id ? "selected" : ""}>${esc(courtProg(p))}${!qNiv && niveaux.length > 1 ? ` · ${esc(p.niveau)}` : ""}</option>`).join("")}</select>` : ""}
       <span class="grow"></span>
-      <span class="colle">${qVue === "periode" && progs.length ? `<button id="qRep" title="Répartir les objectifs de la période dans les semaines">${picto("sparkles")}<span class="pc-seul"> Répartir auto</span></button>` : ""}${prog ? `<a class="btn" href="#/programmations" title="Les compétences et objectifs de chaque période">${picto("list-checks")}<span class="pc-seul"> Programmation</span></a>` : `<button id="add">${picto("plus")}<span class="pc-seul"> Domaine</span></button><button id="imp">${picto("upload")}<span class="pc-seul"> Importer</span></button>`}${progs.length ? `<button id="qPrint" title="Imprimer ou enregistrer en PDF ce qui est affiché">${picto("printer")}<span class="pc-seul"> Imprimer</span></button>` : ""}</span>
+      <span class="colle">${qVue === "periode" && progs.length ? `<button id="qRep" title="Répartir les objectifs de la période dans les semaines">${picto("sparkles")}<span class="pc-seul"> Répartir auto</span></button>` : ""}${estProg ? `<a class="btn" href="#/programmations" title="Les compétences et objectifs de chaque période">${picto("list-checks")}<span class="pc-seul"> Programmation</span></a>` : `<button id="add">${picto("plus")}<span class="pc-seul"> Domaine</span></button><button id="imp">${picto("upload")}<span class="pc-seul"> Importer</span></button>`}${progs.length ? `<button id="qPrint" title="Imprimer ou enregistrer en PDF ce qui est affiché">${picto("printer")}<span class="pc-seul"> Imprimer</span></button>` : ""}</span>
     </div>
     ${qAnnee ? `<div class="banner-soft q-annee no-print">${picto("calendar")} Année ${esc(annee)} <button class="link" id="qAnneeRet">Revenir à ${esc(anneeScolaire())}</button></div>` : ""}
     ${corps}
@@ -3668,7 +3668,7 @@ function viewPreferences() {
       <section class="sheet pref-sec"><h2>${picto("file-text")} Feuilles pour les élèves</h2>
         ${ligne("Police", "<p>Fiches d'exercices de « À imprimer », nouveaux documents et documents préparés par Turing.</p><p>Très lisible : Atkinson Hyperlegible, dessinée pour les lecteurs fragiles, utile aux élèves dys.</p>", segP("police", POLICES_ELEVES.map(([k, n, f]) => [k, n, `font-family:${f}`]), "pref-polices"))}
         ${ligne("Majuscules en cursive", "Modèle d'écriture, Mon prénom, étiquettes. Les fiches de lettres et de tracé de maternelle restent en bâton.", segP("maj", [["cursives", "Liées"], ["baton", "Bâton"]]))}
-        ${ligne("Lignes Seyès", `Feuilles lignées et Modèle d'écriture. « Selon la classe » : ${nivs.length ? esc(nivs.join(", ")) : "aucun niveau choisi"}, donc ${auto}.`, segP("seyes", [["auto", "Selon la classe"], ["4", "4 mm"], ["3", "3 mm"], ["2.5", "2,5"], ["2", "2 mm"]]))}
+        ${ligne("Lignes Seyès", `Feuilles lignées et Modèle d'écriture. « Selon la classe » : ${nivs.length ? esc(nivs.join(", ")) : "aucun niveau choisi"}, donc ${auto}.`, segP("seyes", [["auto", `<span class="pc-seul">Selon la classe</span><span class="tel-seul">Auto</span>`], ["4", "4 mm"], ["3", "3 mm"], ["2.5", "2,5"], ["2", "2 mm"]]))}
         ${ligne("En-tête", "La ligne en haut des fiches d'exercices.", segP("entete", [["prenom-date", "Prénom et date"], ["prenom", "Prénom"], ["aucun", "Aucun"]]))}
         ${ligne("Impression", "Noir et blanc : les couleurs des modèles sont coupées au départ et les fenêtres d'impression s'ouvrent en style sobre. Chaque document reste modifiable.", segP("encre", [["couleur", `${picto("palette")} Couleurs`], ["nb", `${picto("printer")} Noir et blanc`]]))}
       </section>
@@ -3687,7 +3687,7 @@ function viewPreferences() {
         ${ligne("Semaine suivante dès le", "À partir de ce jour, les ateliers et la préparation de la semaine proposent la semaine qui vient.", segP("jourPrep", [["mercredi", "Mercredi"], ["vendredi", "Vendredi"], ["samedi", "Samedi"]]))}
         ${ligne("Durée d'une séance", "Durée de départ d'une fiche vierge.", segP("duree", [["30", "30 min"], ["45", "45 min"], ["60", "1 h"]]))}
         ${ligne("Modèle de fiche", "Mis en premier quand tu crées une fiche.", sel("modeleFiche", fiches, "Modèle de fiche"))}
-        ${ligne("Répartir les objectifs", "Choix de départ de « Répartir auto » dans la progression.", segP("repartition", [["etaler", "Étalés"], ["suite", "À la suite"]]))}
+        ${ligne("Répartir les objectifs", "Choix de départ de « Répartir auto » dans la progression.", segP("repartition", [["etaler", "Étaler"], ["suite", "Au fil des cours"]]))}
       </section>
     </div>
     <aside class="pref-apercu" aria-label="Aperçu d'une fiche">${apercuPrefs()}</aside>
@@ -8204,14 +8204,14 @@ function pageIA() {
     if (pr) out.programmationOuverte = { discipline: pr.discipline, niveau: pr.niveau, periode: pi + 1,
       sequences: (pr.periodes?.[pi] ?? []).map((sq, si) => ({ id: `${pr.id}:${pi}:${si}`, titre: sq.titre, seances: (sq.seances ?? []).map((se, k) => ({ id: `${pr.id}:${pi}:${si}:${k}`, titre: se.titre, ...(se.objectif ? { objectif: se.objectif } : {}) })) })) };
   }
-  if (name === "programmations" && !id) {
+  if ((name === "programmations" || name === "progression") && !id) {
     // v0.179 : ce que la prof regarde (vue, période) et la charge de chaque semaine, pour que l'assistant agisse au bon endroit
     const annee = anneeScolaire(), now = qMaintenant(annee), J = journalFaits(), vue = qVue ?? "annee";
     const piAff = vue === "periode" ? (qViewPer ?? Math.max(0, now.pi)) : Math.max(0, now.pi);
     const charge = (pi) => { const n = semainesPeriode(annee, pi).liste.length, c = Array(n).fill(0); let sans = 0;
       state.programmations.filter((p) => p.annee === annee).forEach((p) => p.periodes[pi]?.forEach((sq, si) => sq.seances.forEach((se, k) => { if (qEtat(p, pi, si, se, k, J).fait) return; if (Number.isInteger(se.semaine) && se.semaine < n) c[se.semaine]++; else sans++; })));
       return { periode: pi + 1, objectifsRestantsParSemaine: c, ...(sans ? { sansSemaine: sans } : {}) }; };
-    out.programmation = { vue: vue === "annee" ? "toute l'année" : vue === "periode" ? "une période, semaine par semaine" : "cette semaine", periodeAffichee: piAff + 1,
+    out.programmation = { page: name === "progression" ? "Progression (semaines)" : "Programmation (l'année)", vue: vue === "annee" ? "toute l'année" : vue === "periode" ? "une période, semaine par semaine" : "cette semaine", periodeAffichee: piAff + 1,
       ...(now.pi >= 0 ? { periodeEnCours: now.pi + 1, ...(now.wi >= 0 ? { semaineEnCours: now.wi + 1 } : {}) } : {}),
       ...(qDom ? { disciplineFiltree: state.programmations.find((p) => p.id === qDom)?.discipline } : {}),
       charge: [...new Set([piAff, Math.min(4, piAff + 1)])].map(charge) };
