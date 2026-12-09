@@ -363,6 +363,47 @@ export function creerActionsIA(d) {
     },
 
     // Modèle de « À imprimer » : ses réglages (les mêmes que dans le formulaire de la page).
+    // v0.183 : les tableaux de Mon tableau. zones = 1 à 4 outils affichés (le premier est la zone principale),
+    // raccourcis = outils en ronds au bord, matieres = disciplines pendant lesquelles ce tableau est proposé.
+    tableau: {
+      nom: "tableau",
+      conf(R) { if (!S().reglages.monTableau) R.set(S().reglages, "monTableau", { tableaux: [], actif: null }); return S().reglages.monTableau; },
+      outils(v, max) { return [...new Set((Array.isArray(v) ? v : txt(v).split(/[,;|]/)).map((x) => txt(x).split(":")[0].trim()).filter((x) => d.nomOutil(x)))].slice(0, max); },
+      matieres(v) { const L = d.matieres(); return [...new Set((Array.isArray(v) ? v : txt(v).split(/[,;|]/)).map((x) => L.find(([k, lib]) => [k, lib].some((y) => y.toLowerCase() === txt(x).toLowerCase()))?.[0]).filter(Boolean))]; },
+      dit(t) { const r = d.resumeTableau(t), noms = (L) => L.map((x) => d.nomOutil(x)).join(", ");
+        const plus = r.raccourcis.filter((x) => !r.zones.includes(x)); // les raccourcis déjà affichés en zone ne sont pas répétés
+        return [noms(r.zones) || "vide", plus.length ? `raccourcis : ${noms(plus)}` : "", t.matieres?.length ? `proposé en ${t.matieres.join(", ")}` : ""].filter(Boolean).join(" · "); },
+      lier(R, t, M) { // une matière n'ouvre qu'un tableau : elle quitte les autres
+        for (const x of S().reglages.monTableau.tableaux) if (x !== t && x.matieres?.some((m) => M.includes(m))) R.set(x, "matieres", x.matieres.filter((m) => !M.includes(m)));
+        R.set(t, "matieres", M);
+      },
+      creer(R, { champs: c }) {
+        const nom = txt(c.nom ?? c.titre, 40) || refus("Nom du tableau manquant");
+        const zones = this.outils(c.zones, 4); zones.length || refus("Il faut au moins un outil de la liste « outils » dans zones");
+        const racc = this.outils(c.raccourcis, 10), conf = this.conf(R);
+        const t = d.nouveauTableau(nom, zones, racc.length ? racc : zones);
+        R.ins(() => S().reglages.monTableau.tableaux, conf.tableaux.length, t);
+        const M = this.matieres(c.matieres); if (M.length) this.lier(R, t, M);
+        return { lib: `Nouveau tableau « ${nom} »`, apres: this.dit(t), hash: "#/montableau", tableau: t.id, colls: ["reglages"] };
+      },
+      modifier(R, { id, champs: c }) {
+        const t = (S().reglages.monTableau?.tableaux ?? []).find((x) => x.id === id) ?? refus("Tableau inconnu"), avant = this.dit(t), nom0 = t.nom;
+        let n = 0;
+        if (a(c, "nom") || a(c, "titre")) { R.set(t, "nom", txt(c.nom ?? c.titre, 40)); n++; }
+        if (a(c, "zones")) { const z = this.outils(c.zones, 4); z.length || refus("Aucun outil connu dans zones"); R.set(t, "racine", d.arbreZones(z)); n++; }
+        if (a(c, "raccourcis")) { const r = this.outils(c.raccourcis, 10), sys = (t.groupes ?? []).filter((g) => g.type); // les blocs de navigation et d'actions restent où ils sont
+          R.set(t, "groupes", [...d.rondsTableau(r).filter((g) => !g.type || !sys.some((x) => x.type === g.type)), ...sys]); n++; }
+        if (a(c, "matieres")) { this.lier(R, t, this.matieres(c.matieres)); n++; }
+        n || refus("Aucun champ donné : il faut nom, zones, raccourcis ou matieres");
+        return { lib: `Tableau « ${nom0} »`, avant, apres: [t.nom !== nom0 ? `« ${t.nom} »` : "", this.dit(t)].filter(Boolean).join(" · "), hash: "#/montableau", tableau: t.id, colls: ["reglages"] };
+      },
+      supprimer(R, { id }) {
+        const L = S().reglages.monTableau?.tableaux ?? [], t = L.find((x) => x.id === id) ?? refus("Tableau inconnu");
+        L.length > 1 || refus("Il faut garder au moins un tableau");
+        R.rem(() => S().reglages.monTableau.tableaux, t);
+        return { lib: `Tableau « ${t.nom} »`, avant: this.dit(t), hash: "#/montableau", colls: ["reglages"] };
+      },
+    },
     imprimer: {
       nom: "modèle à imprimer",
       valeur(x, v, p) {
@@ -438,6 +479,9 @@ export function creerActionsIA(d) {
   function marquer() {
     demarquer();
     if (!base || baseHash !== location.hash) return;
+    // Mon tableau : les outils projetés ne sont pas du texte de la prof ; seul le nom du tableau en aperçu est marqué
+    if (document.body.classList.contains("mt-on")) { const t = S().reglages.monTableau, n = document.querySelector("#mtNom");
+      if (n && enAttente().some(([, h]) => h.tableau && h.tableau === t?.actif)) n.classList.add("ia-apercu"); return; }
     const reste = new Map(base);
     for (const [bloc, k] of unites()) {
       const n = reste.get(k) ?? 0;
@@ -469,14 +513,15 @@ export function creerActionsIA(d) {
   function apercevoir(cle, ops, blanc = false) {
     const faits = [];
     reperes = lireReperes();
-    const periodes = new Set();
+    const periodes = new Set(); let tableau = null;
     const out = (Array.isArray(ops) ? ops : []).slice(0, 60).map((o, i) => {
       const R = enregistreur(), T = TYPES[o?.type], action = txt(o?.action);
       try {
         (T && typeof T[action] === "function" && ["creer", "modifier", "supprimer", "vider"].includes(action)) || refus("Ce changement n'est pas possible ici");
         const r = T[action](R, { id: txt(o.id, 200), champs: o.champs && typeof o.champs === "object" ? o.champs : {} });
-        if (blanc) faits.push(R); else lignes.set(`${cle}:${i}`, { R, colls: r.colls, etat: "attente", hash: r.hash });
+        if (blanc) faits.push(R); else lignes.set(`${cle}:${i}`, { R, colls: r.colls, etat: "attente", hash: r.hash, tableau: r.tableau });
         if (Number.isInteger(r.pi)) periodes.add(r.pi);
+        if (r.tableau && !blanc) tableau ??= r.tableau;
         return { type: o.type, action, lib: r.lib, avant: court(r.avant), apres: court(r.apres), hash: r.hash, etat: "attente" };
       } catch (e) {
         R.annuler();
@@ -485,7 +530,7 @@ export function creerActionsIA(d) {
     });
     reperes = null;
     if (blanc) { faits.reverse().forEach((R) => R.annuler()); return out; }
-    if (periodes.size) d.montrer?.({ periodes: [...periodes] });
+    if (periodes.size || tableau) d.montrer?.({ periodes: [...periodes], tableau });
     rafraichir();
     return out;
   }

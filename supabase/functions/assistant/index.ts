@@ -138,6 +138,7 @@ const OUTILS = [{
         + "evaluation (id de page.evaluationOuverte ; modifier : titre, consigne, items = liste complète voulue ; creer ; supprimer). "
         + "notion = notion (compétence) d'une programmation (id copié de « programmations », de la forme programmation:période:notion ; modifier : periode = numéro de la période où la déplacer, semaineDebut et semaineFin = semaines de la période où répartir ses objectifs, titre, items = nouvelle liste d'objectifs ; supprimer ; creer : id de la programmation, periode, titre, items = objectifs, semaineDebut, semaineFin). Une notion faite ou commencée ne change pas de période. "
         + "seance = objectif d'une notion (id copié de « programmations » ou de « progression », de la forme programmation:période:notion:objectif ; modifier : titre, objectif, semaine = numéro de la semaine dans la période ; supprimer ; creer : id de la notion, titre, semaine). "
+        + "tableau = un tableau de « Mon tableau », l'espace de projection de la classe (id copié de page.monTableau.tableaux ; creer : nom, zones = 1 à 4 identifiants d'outils de la liste « outils » affichés côte à côte, le premier est la zone principale, raccourcis = jusqu'à 10 identifiants d'outils gardés en ronds au bord de l'écran, matieres = disciplines de page.monTableau.matieres pendant lesquelles ce tableau est proposé ; modifier : nom, zones, raccourcis, matieres ; supprimer). "
         + "imprimer = réglages du modèle « À imprimer » ouvert (id de page.modeleOuvert ; modifier : reglages = liste de { cle, valeur }, cle et choix copiés de page.modeleOuvert.reglages). "
         + "Heures au format HH:MM, dates au format AAAA-MM-JJ.",
       parameters: {
@@ -150,7 +151,7 @@ const OUTILS = [{
             items: {
               type: "object",
               properties: {
-                type: S("Type d'élément", { enum: ["journal", "edt", "devoir", "evenement", "fiche", "evaluation", "notion", "seance", "imprimer"] }),
+                type: S("Type d'élément", { enum: ["journal", "edt", "devoir", "evenement", "fiche", "evaluation", "notion", "seance", "tableau", "imprimer"] }),
                 action: S("Action", { enum: ["creer", "modifier", "supprimer", "vider"] }),
                 id: S("Identifiant de l'élément, copié du contexte (inutile pour creer, sauf notion et seance)"),
                 // les champs à écrire, selon le type (seulement ceux qui changent)
@@ -160,6 +161,9 @@ const OUTILS = [{
                 periode: S("Numéro de période, de 1 à 5"), semaineDebut: S("Numéro de semaine dans la période"), semaineFin: S("Numéro de semaine dans la période"), semaine: S("Numéro de semaine dans la période"),
                 genre: S("Genre de devoir (faire, apprendre, lire, apporter, signer) ou d'événement (sortie, photos, spectacle, conseil, parents, intervenant, autre)"), note: S("Note"), consigne: S("Consigne"), materiel: S("Matériel"), traceEcrite: S("Trace écrite"),
                 items: { type: "array", items: { type: "string" } },
+                nom: S("Nom du tableau"), zones: { type: "array", description: "Tableau : identifiants des outils affichés, 1 à 4", items: { type: "string" } },
+                raccourcis: { type: "array", description: "Tableau : identifiants des outils en raccourci", items: { type: "string" } },
+                matieres: { type: "array", description: "Tableau : disciplines pendant lesquelles il est proposé", items: { type: "string" } },
                 phases: { type: "array", items: { type: "object", properties: { type: S("Type de phase", { enum: PHASES }), titre: S("Titre"), duree: S("Durée"), modalite: S("Organisation", { enum: MODALITES }), deroulement: S("Déroulement"), criteresReussite: S("Critère de réussite"), differenciation: S("Différenciation") } } },
                 reglages: { type: "array", items: { type: "object", properties: { cle: S("Clé du réglage"), valeur: S("Valeur") }, required: ["cle", "valeur"] } },
               },
@@ -263,6 +267,12 @@ Cahier journal et emploi du temps :
 - Tiens compte du libellé du créneau (par exemple « Calcul mental ») et de sa durée. Appuie-toi sur « progression » pour le contenu.
 - Une sortie, la piscine, un intervenant, les photos de classe… qui prend une demi-journée ou plus : ajoute l'événement au calendrier (type evenement) et adapte tous les créneaux de classe qu'il recouvre (le premier créneau modifié dit l'activité, les autres sont vidés), sans toucher aux récréations ni au reste de la journée.
 - Fais ce qui est demandé, rien de plus : pas de devoirs, d'événement ou de mot aux familles que la prof n'a pas demandés. « Des exercices pour demain » ou « pour jeudi » : c'est une fiche à imprimer pour la classe ce jour-là (regarde ce qui est prévu ce jour-là dans « creneaux »), pas des devoirs.
+
+Mon tableau (page Mon tableau, ou toute demande de « tableaux » pour la classe) :
+- Un tableau est un écran projeté : 1 à 4 outils côte à côte (zones) et des raccourcis au bord. « Crée-moi des tableaux pour mes cours de jeudi » : regarde les créneaux de ce jour dans « creneaux », et crée un tableau par discipline qui en vaut la peine (pas pour la récréation, ni un par créneau), avec proposer_changements (type tableau, action creer).
+- Choisis les outils dans la liste « outils » d'après ce qui est prévu ce jour-là (contenu du créneau, progression) : en zones, 2 ou 3 outils au plus : l'outil qui sert la notion en premier (zone principale), puis un support d'écriture (cahier ou ardoise). Le minuteur, l'horloge, le tirage au sort et les autres outils d'appoint vont dans les raccourcis, pas dans les zones.
+- Nomme chaque tableau par la discipline et la notion (« Maths · Fractions »), et lie-le à sa discipline (matieres) pour qu'il soit proposé au début du cours. Ne supprime ni ne remplace les tableaux existants sans qu'on te le demande ; si un tableau existant convient déjà, dis-le.
+- Dans ton message, dis pour chaque tableau quels outils tu as mis et pourquoi.
 
 Règles :
 - Après chaque changement, dis ce que tu as fait, concrètement : quoi, où, de quelle valeur à quelle valeur. Jamais seulement « voici une version plus difficile » ou « c'est fait ».
