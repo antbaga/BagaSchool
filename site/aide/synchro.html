@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fff7ef">
+<title>Synchro entre tes appareils · Aide BagaSchool</title>
+<meta name="description" content="Synchro de BagaSchool entre l'ordinateur et le téléphone : activer, relier un appareil par QR code, le kit de secours.">
+<link rel="icon" href="../img/icon-192.png" type="image/png">
+<link rel="stylesheet" href="../../css/polices.css">
+<link rel="stylesheet" href="../site.css">
+<link rel="stylesheet" href="aide.css">
+</head>
+<body class="doc" data-page="synchro" data-mots="synchro synchronisation synchroniser chiffrement chiffre cadenas appareils telephone ordinateur qr code kit de secours cle">
+<header class="nav">
+  <div class="wrap">
+    <a class="logo" href="../"><span><img src="../img/ico/bienvenue.webp" alt=""></span>BagaSchool</a>
+    <nav class="nav-liens" aria-label="Pages">
+      <a href="../">Accueil</a>
+      <a href="../fonctionnalites.html">Fonctionnalités</a>
+      <a href="./" aria-current="page">Aide</a>
+      <a href="../installer.html">Installer</a>
+      <a href="../a-propos.html">À propos</a>
+    </nav>
+    <button class="recherche-btn" type="button" data-i="search"><span>Chercher</span><kbd>/</kbd></button>
+  </div>
+</header>
+
+<div class="doc-cadre">
+  <aside class="doc-menu" aria-label="Guides"></aside>
+  <main class="doc-contenu">
+    <nav class="fil" aria-label="Fil d'Ariane"></nav>
+    <header class="doc-tete">
+      <img src="../../img/ico/aide.webp" alt="">
+      <div>
+        <h1>Synchro entre tes appareils</h1>
+        <p>Retrouve tes données sur ton ordinateur et ton téléphone. Elles voyagent sous cadenas : personne d'autre que toi ne peut les lire.</p>
+      </div>
+    </header>
+
+    <figure class="video" data-v="synchro-chiffree" data-d="0:44" data-t="la synchro, en 44 secondes"></figure>
+
+    <section id="principe" data-mots="comment ca marche cadenas chiffrement chiffre securite confidentialite serveur cle personne ne peut lire rgpd">
+      <h2>Comment ça marche</h2>
+      <ul class="simple">
+        <li><b>Tes données partent sous cadenas.</b> Le serveur ne garde que du charabia : ni l'hébergeur, ni l'équipe BagaSchool ne peuvent lire tes élèves.<i class="q">Elles sont chiffrées sur ton appareil avant d'être envoyées, et déchiffrées sur ton autre appareil. La clé ne passe jamais en clair par le serveur.</i></li>
+        <li><b>Seuls tes appareils ont la clé.</b> Elle passe de l'un à l'autre par un QR code, une seule fois.</li>
+        <li><b>Ton kit de secours</b> est ta clé de rechange, sur papier.</li>
+      </ul>
+      <p class="note"><span>Ce que tu demandes à <a href="turing.html">Turing</a>, l'assistant IA, est envoyé pour qu'il réponde, avec les prénoms remplacés.</span></p>
+    </section>
+
+    <section id="activer" data-mots="activer synchro synchroniser premiere fois compte kit de secours c est parti">
+      <h2>Activer la synchro</h2>
+      <p>Il faut un compte. Sur l'appareil qui a tes données à jour, ouvre <b>Moi › Réglages et compte</b>, partie <b>Mon compte</b>.</p>
+      <figure class="cap">
+        <img src="img/sync-activer.webp" width="2360" height="304" alt="La partie Synchro entre tes appareils dans Mon compte, avec le bouton Activer la synchro." loading="lazy">
+      </figure>
+      <ol class="pas">
+        <li><b>Touche <span class="ui" data-i="lock">Activer la synchro</span></b>Une courte vidéo explique le principe. Touche <b>C'est parti</b>.</li>
+        <li><b>Range ton kit de secours</b><b>Imprimer</b> ou <b>Télécharger</b>, puis tape les 4 derniers caractères du code pour vérifier.</li>
+        <li><b>Touche J'ai rangé mon kit.</b>C'est fait : tes données sont envoyées, sous cadenas.</li>
+      </ol>
+      <figure class="cap" style="max-width:560px;margin-inline:auto">
+        <img src="img/sync-kit.webp" width="1352" height="1090" alt="La fenêtre Ton kit de secours : le code de 32 caractères, Imprimer, Télécharger, et la case pour taper les 4 derniers caractères." loading="lazy">
+      </figure>
+      <p class="attention"><span>Range le kit sur papier, pas en photo dans ton téléphone : si tu perds le téléphone, tu perds aussi le code.</span></p>
+    </section>
+
+    <section id="relier" data-mots="relier appareil telephone ordinateur qr code scanner meme code autoriser 4 caracteres comparer">
+      <h2>Relier un autre appareil</h2>
+      <p>Une fois par appareil, avec un QR code. Tes données arrivent ensuite toutes seules.</p>
+      <ol class="pas">
+        <li><b>Sur l'appareil qui a la synchro</b>ouvre <b>Moi › Lier un appareil</b> : un QR code s'affiche.</li>
+        <li><b>Sur l'autre appareil</b>scanne-le avec l'appareil photo, ou dans BagaSchool avec <span class="ui" data-i="camera">Scanner</span>.<i class="q">L'ordinateur de l'école n'a pas de caméra ? Fais l'inverse : affiche le QR code sur l'ordinateur (Moi › Lier un appareil) et scanne-le avec le téléphone déjà relié.</i></li>
+        <li><b>Compare le code de 4 caractères</b>Il doit être le même sur les deux écrans. Si oui, touche <b>Même code : autoriser</b>.</li>
+      </ol>
+      <figure class="cap" style="max-width:720px;margin-inline:auto">
+        <img src="img/sync-code.webp" width="1520" height="1100" alt="La liaison : le même code de 4 caractères à comparer, et les boutons Même code : autoriser et Code différent : refuser." loading="lazy">
+      </figure>
+      <p class="attention"><span>Code différent ? Touche <b>Code différent : refuser</b>.<i class="q">Le QR code ne contient rien de secret. Si quelqu'un d'autre le scanne, son code sera différent. N'affiche pas ce QR code au tableau.</i></span></p>
+    </section>
+
+    <section id="quoi" data-mots="ce qui se synchronise quoi donnees eleves fiches cahier journal documents theme reglages appareil">
+      <h2>Ce qui passe d'un appareil à l'autre</h2>
+      <ul class="simple">
+        <li><b>Oui</b> : tes élèves et leurs fiches, l'emploi du temps, le cahier journal, les programmations, les fiches de prép, les évaluations, l'appel, les devoirs, Mon tableau, tes préférences.</li>
+        <li><b>Non</b> : les fichiers de <a href="documents.html">Mes documents</a> et les documents que tu rédiges, qui restent sur l'appareil.<i class="q">Le thème, la teinte, les animations et l'écriture au stylo se règlent aussi pour chaque appareil.</i></li>
+      </ul>
+      <p class="astuce"><span>Un fichier de sauvegarde reste utile de temps en temps : <a href="donnees.html#sauvegarder">exporter</a>.</span></p>
+    </section>
+
+    <section id="kit" data-mots="kit de secours code perdu tous mes appareils nouveau kit j ai mon kit recuperer retrouver">
+      <h2>Le kit de secours</h2>
+      <p>Si tu perds tous tes appareils, c'est lui qui rouvre tes données. Personne d'autre ne pourra te le redonner, même pas nous.</p>
+      <ul class="simple">
+        <li><b>Sur un nouvel appareil</b>, sans autre appareil relié : connecte-toi, puis touche <span class="ui" data-i="key-round">J'ai mon kit</span> et tape le code.</li>
+        <li><b>Kit perdu</b>, mais un appareil encore relié : touche <span class="ui" data-i="key-round">Nouveau kit</span>. L'ancien code ne sert plus.<i class="q">La clé ne change pas : tes appareils reliés ne voient aucune différence.</i></li>
+      </ul>
+      <p><span class="ui" data-i="play">Comment ça marche</span>, à côté, rouvre la vidéo.</p>
+    </section>
+
+    <section id="deconnecter" data-mots="se deconnecter deconnexion ordinateur partage ecole salle des maitres effacer donnees appareil">
+      <h2>Se déconnecter</h2>
+      <p>La clé quitte l'appareil. Tes données restent sur tes autres appareils et, sous cadenas, sur le serveur : tu les retrouves en reliant à nouveau cet appareil.</p>
+      <p class="astuce"><span>Sur un ordinateur que d'autres utilisent, garde cochée la case <b>Effacer aussi les données de cet appareil</b>.<i class="q">Les fichiers de Mes documents sont effacés aussi.</i></span></p>
+    </section>
+
+    <section id="questions">
+      <h2>Questions</h2>
+      <div class="faq-doc">
+        <details data-mots="perdu vole telephone casse">
+          <summary>J'ai perdu mon téléphone<span data-i="chevron-down"></span></summary>
+          <div>Tes données sont sur tes autres appareils. Sur un nouveau téléphone, relie-le par QR code. Plus aucun appareil ? Utilise ton <a href="#kit">kit de secours</a>.</div>
+        </details>
+        <details data-mots="hors ligne internet reseau ecole">
+          <summary>Et sans internet ?<span data-i="chevron-down"></span></summary>
+          <div>L'app marche comme d'habitude. Les changements partent dès que le réseau revient.</div>
+        </details>
+        <details data-mots="deux appareils en meme temps conflit modifie">
+          <summary>Je modifie la même chose sur deux appareils<span data-i="chevron-down"></span></summary>
+          <div>Les changements sont fusionnés. Si la même ligne a changé des deux côtés, c'est la dernière envoyée qui reste.</div>
+        </details>
+        <details data-mots="sans compte fichier export">
+          <summary>Je ne veux pas de compte<span data-i="chevron-down"></span></summary>
+          <div>Tout marche sans compte. Pour passer d'un appareil à l'autre, utilise un fichier : <a href="donnees.html#changer">exporter puis importer</a>.</div>
+        </details>
+      </div>
+    </section>
+  </main>
+  <aside class="doc-toc" aria-label="Sur cette page"></aside>
+</div>
+
+<footer class="pied">
+  <div class="wrap">
+    <a class="logo" href="../" style="font-size:16px"><span><img src="../img/ico/bienvenue.webp" alt=""></span>BagaSchool</a>
+    <span>En développement.</span>
+    <nav aria-label="Pied de page"><a href="../">Accueil</a><a href="../fonctionnalites.html">Fonctionnalités</a><a href="./">Aide</a><a href="../installer.html">Installer</a><a href="../a-propos.html">À propos</a><a href="../../">Ouvrir l'app</a></nav>
+  </div>
+</footer>
+<script type="module" src="aide.js"></script>
+</body>
+</html>

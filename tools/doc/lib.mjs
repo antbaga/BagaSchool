@@ -27,6 +27,10 @@ export async function ouvrir({ mode = "pc", theme, exemple = true, largeur = 160
   const ctx = await browser.newContext({ ...opts, locale: "fr-FR", timezoneId: "Europe/Paris", serviceWorkers: "block",
     ...(exemple && fs.existsSync(etat) ? { storageState: etat } : {}) });
   await ctx.route(/supabase\.co/, (r) => r.abort());
+  // Un jour de classe à 10 h 15 (lundi, mardi, jeudi ou vendredi) : la journée et le cahier journal sont remplis à l'écran.
+  // DOC_JOUR=AAAA-MM-JJ pour un autre jour. L'horloge avance ensuite normalement (minuteurs, animations).
+  const j = process.env.DOC_JOUR ? new Date(process.env.DOC_JOUR + "T10:15:00") : (() => { const d = new Date(); d.setHours(10, 15, 0, 0); while ([0, 3, 6].includes(d.getDay())) d.setDate(d.getDate() + 1); return d; })();
+  await ctx.clock.install({ time: j }); await ctx.clock.resume();
   await ctx.addInitScript(OVERLAY);
   await ctx.addInitScript(() => {
     localStorage.setItem("bagaschool-install-ferme", String(Date.now()));
@@ -35,6 +39,7 @@ export async function ouvrir({ mode = "pc", theme, exemple = true, largeur = 160
   });
   const page = await ctx.newPage();
   page.on("pageerror", (e) => console.warn("[pageerror]", e.message));
+  if (process.env.DOC_DEBUG) page.on("console", (m) => console.warn("[console]", m.type(), m.text().slice(0, 300)));
   await page.goto(BASE + "index.html#/accueil");
   await page.waitForSelector("#app");
   if (exemple && !fs.existsSync(etat)) {
@@ -125,7 +130,39 @@ export async function capture(page, nom, { clip, plein = false } = {}) {
   await page.screenshot({ path: png, clip, fullPage: plein, animations: "disabled", caret: "hide" });
   const out = path.join(SORTIE_IMG, nom + ".webp");
   execFileSync("python3", ["-I", path.join(ICI, "webp.py"), png, out]);
+  const [w, h] = execFileSync("python3", ["-I", "-c", "import sys;from PIL import Image;print(*Image.open(sys.argv[1]).size)", out]).toString().trim().split(" ").map(Number);
+  majFigure(nom, w, h, repsEnAttente); repsEnAttente = null;
   return out;
+}
+
+// Recopie dans les pages de l'aide la taille de la capture et les repères calculés juste avant par repsHTML().
+// Les repères sont les <b class="rep"> de la figure qui contient l'image (remplacés en entier).
+let repsEnAttente = null;
+const AIDE = path.join(RACINE, "site/aide");
+function majFigure(nom, w, h, reps) {
+  let trouve = false;
+  for (const f of fs.readdirSync(AIDE).filter((x) => x.endsWith(".html"))) {
+    const fichier = path.join(AIDE, f);
+    let s = fs.readFileSync(fichier, "utf8");
+    const re = new RegExp(`<img src="img/${nom}\\.webp"[^>]*>`, "g");
+    if (!re.test(s)) continue;
+    trouve = true;
+    s = s.replace(re, (tag) => tag.replace(/width="\d+"/, `width="${w}"`).replace(/height="\d+"/, `height="${h}"`));
+    if (reps) {
+      const i = s.indexOf(`<img src="img/${nom}.webp"`);
+      const a = s.lastIndexOf("<figure", i), b = s.indexOf("</figure>", i);
+      if (a >= 0 && b > i) {
+        const fin = s.indexOf("\n", i);
+        const indent = (s.slice(s.lastIndexOf("\n", i) + 1, i).match(/^\s*/) || [""])[0];
+        const tete = s.slice(a, fin + 1), reste = s.slice(fin + 1, b)
+          .replace(/^\s*<b class="rep"[^>]*>\d+<\/b>\s*\n/gm, "").replace(/^\s*<!-- introuvable[^>]*-->\s*\n/gm, "");
+        const lignes = reps.split("\n").map((l) => indent + l).join("\n") + "\n";
+        s = s.slice(0, a) + tete + lignes + reste + s.slice(b);
+      }
+    }
+    fs.writeFileSync(fichier, s);
+  }
+  if (!trouve) console.warn(`[aide] img/${nom}.webp n'est utilisée dans aucune page`);
 }
 
 // ---------- enregistrement vidéo ----------
@@ -217,5 +254,39 @@ export async function reperes(page, sels, { clip, coin: coinDef = "gauche" } = {
 // Même chose, mais renvoie directement le HTML des repères (null = introuvable, signalé).
 export async function repsHTML(page, sels, o = {}) {
   const r = await reperes(page, sels, o);
-  return r.map((p, k) => p.introuvable ? `<!-- introuvable : ${p.sel} -->` : `<b class="rep" style="--x:${p.x}%;--y:${p.y}%">${k + 1}</b>`).join("\n");
+  repsEnAttente = r.map((p, k) => p.introuvable ? `<!-- introuvable : ${p.sel} -->` : `<b class="rep" style="--x:${p.x}%;--y:${p.y}%">${k + 1}</b>`).join("\n");
+  if (r.some((p) => p.introuvable)) console.warn("[aide] repère introuvable :", r.filter((p) => p.introuvable).map((p) => p.sel).join(", "));
+  return repsEnAttente;
+}
+
+// ---------- faux compte (captures des écrans réservés aux comptes : synchro, Turing, Support, invitations) ----------
+// Remplace le serveur Supabase par des réponses fixes, au niveau du réseau. À appeler avant aller() :
+//   await fauxCompte(page, { ia: true, assistant: (corps) => ({ texte: "…", appels: [] }) })
+// cle : { empreinte, kit } renvoyé par la table cles (null = compte sans synchro).
+export const UID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+export async function fauxCompte(page, { email = "camille.martin@ecole.fr", admin = false, ia = true, cle = null, messages = [], invitations = [], assistant, rpc = {} } = {}) {
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const exp = Math.floor(Date.now() / 1000) + 30 * 86400;
+  const user = { id: UID, aud: "authenticated", role: "authenticated", email, app_metadata: { provider: "email" }, user_metadata: {}, created_at: "2026-09-01T08:00:00Z" };
+  const jwt = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: UID, email, exp, role: "authenticated", aud: "authenticated" })}.${b64("signature")}`;
+  const session = { access_token: jwt, token_type: "bearer", expires_in: 30 * 86400, expires_at: exp, refresh_token: "faux", user };
+  await page.context().addInitScript((s) => { localStorage.setItem("bagaschool-auth", s); }, JSON.stringify(session));
+  await page.evaluate((s) => localStorage.setItem("bagaschool-auth", s), JSON.stringify(session)).catch(() => {});
+  const RPC = { est_admin: admin, ia_mon_acces: ia, messages_non_lus: 0, mes_invitations: invitations, je_suis_la: null, messages_lus: null,
+    creer_appairage: "7f3a9c21d4e8b605", etat_appairage: { utilise: false, demande: false }, ...rpc };
+  const json = (r, corps, status = 200) => r.fulfill({ status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(corps) });
+  await page.context().route(/supabase\.co/, async (r) => {
+    const u = new URL(r.request().url()), p = u.pathname;
+    if (r.request().method() === "OPTIONS") return r.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } });
+    if (p.startsWith("/auth/v1/user")) return json(r, user);
+    if (p.startsWith("/auth/v1/token")) return json(r, session);
+    if (p.startsWith("/auth/v1/logout")) return json(r, {});
+    if (p.startsWith("/rest/v1/rpc/")) { const n = p.slice(13); const v = RPC[n]; return json(r, typeof v === "function" ? v(r.request().postDataJSON?.()) : v ?? null); }
+    if (p.startsWith("/rest/v1/cles")) return json(r, cle ? [cle] : []);
+    if (p.startsWith("/rest/v1/messages")) return json(r, messages);
+    if (p.startsWith("/rest/v1/")) return json(r, []);
+    if (p.startsWith("/functions/v1/assistant") && assistant) return json(r, await assistant(r.request().postDataJSON()));
+    if (p.startsWith("/functions/v1/")) return json(r, {});
+    return r.abort();
+  });
 }

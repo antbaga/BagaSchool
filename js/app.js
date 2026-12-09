@@ -6098,7 +6098,7 @@ async function viewConnexion(emailPre) {
       <p class="err" id="err"></p>
       <button class="primary big">Se connecter</button>
     </form>
-    <p class="hint">Tes données restent sur cet appareil.${aide("Le compte sert à la télécommande et ne copie rien sur le serveur.")}</p>
+    <p class="hint">Tes données restent sur cet appareil, sauf si tu actives la synchro.${aide("Avec la synchro, tes données passent sur tes autres appareils sous cadenas : personne d'autre que toi ne peut les lire. Le compte sert aussi à la télécommande et au Support.")}</p>
     <p>Pas encore de compte ? <a href="#/inscription">J'ai un code d'invitation</a></p>
     <p>Déjà connectée sur ton ${autreAppareil()} ? <a href="#/lier">${picto("camera")} Relier cet appareil avec un QR code</a></p>
     <p class="hint">Mot de passe oublié ? <button class="link" id="mdpOubli">Recevoir un lien par e-mail</button>, ou demande un lien de connexion à la personne qui t'a invitée.</p>
@@ -6171,16 +6171,16 @@ async function viewBienvenue(codePre) {
         <li><span>${ico("sec-tableau")}</span><div><b>Au tableau</b> : des outils à projeter (minuteur, rituels, calcul posé, jeux…).</div></li>
         <li><span>${ico("sec-preparer")}</span><div><b>Préparer</b> : programmations, emploi du temps, fiches, exercices à imprimer.</div></li>
         <li><span>${ico("sec-eleves")}</span><div><b>Mes élèves</b> : évaluations, résultats, APC.</div></li>
-        <li><span>${ico("telecommande")}</span><div><b>Ordinateur et téléphone</b> : avec ton compte, le téléphone sert de télécommande du tableau. Tes données restent sur chaque appareil ; pour les copier de l'un à l'autre, exporte un fichier.</div></li>
+        <li><span>${ico("telecommande")}</span><div><b>Ordinateur et téléphone</b> : avec ton compte, retrouve tes données sur tes appareils (elles voyagent sous cadenas) et pilote le tableau depuis ton téléphone.</div></li>
       </ul>
       <p class="hint">C'est une version de test : il peut rester des bugs. <b>Moi › Support</b> est là pour tout nous dire : on te répond dans l'app.</p>
       ${nav("C'est parti", false)}`,
     compte: () => {
       if (!compte.configure()) return `<h2>Ton compte</h2><p>Les comptes ne sont pas disponibles sur cette version. Tout fonctionne sur cet appareil.</p>${nav()}`;
-      if (compteFait) return `<div class="bv-hero">${ico("pret")}</div><h2>Ton compte est prêt</h2><p class="bv-lead">Ton téléphone pourra servir de télécommande. Tes données restent sur cet appareil.</p>${nav("Continuer", false)}`;
+      if (compteFait) return `<div class="bv-hero">${ico("pret")}</div><h2>Ton compte est prêt</h2><p class="bv-lead">Ton téléphone pourra servir de télécommande. Pour y retrouver tes données, active la synchro dans Moi › Réglages et compte.</p>${nav("Continuer", false)}`;
       if (code && codeOk !== false) return ecrans.creer();
       return `<div class="bv-hero">${ico("pret")}</div><h2>Ton compte</h2>
-        <p class="bv-lead">Le compte sert à utiliser ton téléphone comme télécommande du tableau et à partager ta journée. Il ne copie pas tes données : elles restent sur cet appareil.</p>
+        <p class="bv-lead">Le compte sert à retrouver tes données sur tes autres appareils (sous cadenas), à utiliser ton téléphone comme télécommande et à partager ta journée.</p>
         ${code && codeOk === false ? `<p class="err">Ce lien d'invitation a déjà servi à créer un compte (ou il a expiré). Il ne marche qu'une fois.</p><p>Tu as déjà ton compte ? Choisis <b>J'ai déjà un compte</b> (e-mail et mot de passe) ou <b>Mon compte est sur mon ${autre}</b> (QR code). Mot de passe oublié : demande un lien de connexion à la personne qui t'a invitée.</p>` : ""}
         <div class="bv-choix">
           <button class="bv-opt prim" data-bv="creer"><span>${picto("ticket")}</span><b>Créer mon compte</b><small>Avec le code d'invitation que tu as reçu.</small></button>
@@ -6191,7 +6191,7 @@ async function viewBienvenue(codePre) {
         ${nav("", true, "Continuer sans compte")}`;
     },
     creer: () => `<h2>Crée ton compte</h2>
-        <p class="bv-lead">Pour utiliser ton téléphone comme télécommande du tableau. Tes données restent sur cet appareil.</p>
+        <p class="bv-lead">Pour retrouver tes données sur tes autres appareils et utiliser ton téléphone comme télécommande du tableau.</p>
         ${code && codeOk !== false ? `<p class="bv-code">${picto("ticket")} Invitation <b>${esc(code)}</b></p>` : ""}
         <form id="bvF" class="bv-form">
           ${code && codeOk !== false ? `<input type="hidden" name="code" value="${esc(code)}">` : `<label>Code d'invitation<input name="code" required autocomplete="off" autocapitalize="characters" placeholder="BAGA-XXXXXXXX"></label>`}
@@ -7778,10 +7778,10 @@ const PAGES_ECOLE = new Set(["apc"]);
 const pagesDe = (s) => (collegeSeul() ? s.pages.filter(([p]) => !PAGES_ECOLE.has(p)) : s.pages);
 // Lien discret vers la page de l'aide (site/aide) qui explique l'endroit où l'on est, à côté du titre de la barre du haut.
 const GUIDE = { accueil: "cahier-journal#ma-journee", journal: "cahier-journal", appel: "appel-devoirs#appel", devoirs: "appel-devoirs#devoirs", partager: "appel-devoirs#partager",
-  outils: "outils", montableau: "mon-tableau", telecommande: "telecommande#piloter", ressources: "documents", rediger: "documents", editer: "documents#editer", numeriser: "documents#numeriser",
+  outils: "outils", montableau: "mon-tableau", telecommande: "telecommande#piloter", ressources: "documents", rediger: "rediger", editer: "documents#editer", numeriser: "documents#numeriser",
   preparer: "programmations", programmations: "programmations", progression: "programmations", edt: "emploi-du-temps", fiches: "fiches", imprimer: "imprimer",
   classe: "eleves", evaluations: "evaluations", suivi: "evaluations#resultats", comportement: "eleves#comportement", apc: "eleves#apc",
-  moi: "reglages#moi", remplacements: "calendrier#remplacements", calendrier: "calendrier", competences: "calendrier#competences", reglages: "reglages#reglages", lier: "telecommande#lier", aide: "reglages#installer" };
+  moi: "reglages#moi", remplacements: "calendrier#remplacements", calendrier: "calendrier", competences: "calendrier#competences", preferences: "preferences", reglages: "reglages#reglages", lier: "synchro#relier", messages: "reglages#support", inviter: "reglages#inviter", aide: "reglages#installer", assistant: "turing" };
 const GUIDE_OUTIL = { fluence: "evaluations#fluence", telecommande: "telecommande#piloter" };
 function majGuide(page, id) {
   let a = $("#guideLien");
