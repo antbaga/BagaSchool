@@ -5,7 +5,8 @@
 //       groupes: [{ id, nom, couleur, eleves: [ids] }],
 //       temps: [{ id, nom, domaines, moment: "matin" | "aprem",
 //                 ateliers: [{ id, type, titre, domaine, prerequis, competences: [ids], comp, descriptif }],
-//                 rotation: { [jour]: { [groupeId]: atelierId } } }],
+//                 jours: [noms de jours] (absent = tous les jours de classe), passages: 1 à 3 par jour (absent = 1),
+//                 rotation: { [jour ou "jour#2"]: { [groupeId]: atelierId } } }],
 //       notes, phases: [], competences: [] }
 // Le modèle imprimé reprend la fiche « Descriptif des ateliers » : bandeau par moment de la journée avec ses domaines,
 // une carte par atelier (Domaine, Pré-requis, Compétences travaillées, Descriptif et matériel).
@@ -34,19 +35,32 @@ export function nouveauxAteliers(uid, lundi, init = {}) {
     ...init,
   };
 }
-// Rotation classique : le groupe g fait l'atelier (g + j) le j-ième jour.
-export function fairTourner(t, groupes, jours) {
+// v0.200 (demande de la sœur de Kiara) : chaque moment tourne sur les jours choisis (un seul jour ou tous), avec 1 à 3 passages
+// par jour. Le premier passage garde la clé du jour (« Lundi »), donc les rotations d'avant restent lisibles.
+const nbPassages = (t) => Math.max(1, Math.min(3, +t.passages || 1));
+const cle = (j, p) => (p > 1 ? `${j}#${p}` : j);
+export const joursDe = (t, js) => { const l = js.filter((j) => !t.jours || t.jours.includes(j)); return l.length ? l : js; };
+export const colonnes = (t, js) => joursDe(t, js).flatMap((j) => Array.from({ length: nbPassages(t) }, (_, k) => ({ j, p: k + 1, cle: cle(j, k + 1) })));
+// Rotation classique : le groupe g fait l'atelier (g + c) à la c-ième colonne (jour ou passage).
+export function fairTourner(t, groupes, cles) {
   t.rotation = {};
   if (!t.ateliers.length) return;
-  jours.forEach((j, d) => { t.rotation[j] = Object.fromEntries(groupes.map((g, k) => [g.id, t.ateliers[(k + d) % t.ateliers.length].id])); });
+  cles.forEach((c, d) => { t.rotation[c] = Object.fromEntries(groupes.map((g, k) => [g.id, t.ateliers[(k + d) % t.ateliers.length].id])); });
 }
-// Pour le cahier journal : ce que fait chaque groupe ce jour-là pendant le moment donné.
+// Pour le cahier journal : ce que fait chaque groupe ce jour-là pendant le moment donné (un atelier par passage).
+// repos : ce moment n'a pas d'ateliers ce jour-là (jour non choisi pour la rotation).
 export function rotationDuJour(f, jour, moment) {
   const t = f.temps.find((x) => x.moment === moment) ?? (f.temps.length === 1 ? f.temps[0] : null);
   if (!t) return null;
-  const cs = codes(t), r = t.rotation?.[jour] ?? {};
-  return { t, lignes: f.groupes.map((g) => { const a = t.ateliers.find((x) => x.id === r[g.id]); return { g, a, code: a && cs[a.id] }; }) };
+  if (t.jours && !t.jours.includes(jour)) return { t, lignes: [], repos: true };
+  const cs = codes(t), ps = Array.from({ length: nbPassages(t) }, (_, k) => t.rotation?.[cle(jour, k + 1)] ?? {});
+  return { t, lignes: f.groupes.map((g) => {
+    const items = ps.map((r) => t.ateliers.find((x) => x.id === r[g.id])).filter(Boolean).map((a) => ({ a, code: cs[a.id] }));
+    return { g, a: items[0]?.a, code: items[0]?.code, items };
+  }) };
 }
+// Texte d'une ligne du cahier journal : « AD1 Le marchand » ou, sur plusieurs passages, « AD1 Le marchand puis AA2 Perles ».
+export const texteLigne = (l, esc) => (l.items.length ? l.items.map((i) => `<b>${esc(i.code)}</b> ${esc(i.a.titre || "")}`.trim()).join(" puis ") : "—");
 
 // ---------- page d'édition ----------
 export function viewAteliers(app, ctx, f) {
@@ -77,16 +91,23 @@ export function viewAteliers(app, ctx, f) {
     </article>`;
   };
   const rotation = (t) => {
-    const cs = codes(t), js = jours();
+    const cs = codes(t), js = jours(), cols = colonnes(t, js), choisis = joursDe(t, js), n = nbPassages(t);
     if (!t.ateliers.length || !f.groupes.length) return "";
-    const rempli = js.some((j) => Object.keys(t.rotation?.[j] ?? {}).length);
+    const rempli = cols.some((c) => Object.keys(t.rotation?.[c.cle] ?? {}).length);
+    const manque = t.ateliers.length > cols.length;
     return `<div class="at-rot">
       <div class="label-row"><span>${picto("refresh-cw")} Qui fait quoi, jour par jour</span>
         <span><button type="button" class="ghost small" data-tourner="${t.id}">${picto("shuffle")} ${rempli ? "Refaire la rotation" : "Faire tourner automatiquement"}</button>${rempli ? ` <button type="button" class="link" data-vider="${t.id}">Vider</button>` : ""}</span></div>
-      <div class="at-rot-scroll"><table><thead><tr><th>Groupe</th>${js.map((j) => `<th>${j}</th>`).join("")}</tr></thead><tbody>
-        ${f.groupes.map((g) => `<tr><th><span class="at-g" style="--g:${g.couleur}"></span>${esc(g.nom)}</th>${js.map((j) => {
-          const aid = t.rotation?.[j]?.[g.id], a = t.ateliers.find((x) => x.id === aid);
-          return `<td style="${a ? `--t:${typeAt(a.type).fond}` : ""}"><select data-rot="${t.id}:${j}:${g.id}" aria-label="${esc(g.nom)}, ${j}"><option value="">—</option>${t.ateliers.map((x) => `<option value="${x.id}" ${x.id === aid ? "selected" : ""}>${cs[x.id]}${x.titre ? ` · ${esc(x.titre)}` : ""}</option>`).join("")}</select></td>`;
+      <div class="at-rot-reg">
+        <span class="field-label">Tourne sur${aide("Choisis les jours où ces ateliers ont lieu (un seul jour ou toute la semaine) et combien de fois les groupes changent d'atelier dans la journée. La rotation automatique se refait sur ces jours.")}</span>
+        <span class="seg mini">${js.map((j) => `<button type="button" data-tj="${t.id}:${j}" class="${choisis.includes(j) ? "on" : ""}" aria-pressed="${choisis.includes(j)}" title="${j}">${j.slice(0, 3)}.</button>`).join("")}</span>
+        <span class="seg mini" title="Passages par jour">${[1, 2, 3].map((k) => `<button type="button" data-tp="${t.id}:${k}" class="${n === k ? "on" : ""}">${k} passage${k > 1 ? "s" : ""}</button>`).join("")}</span>
+        ${manque ? `<span class="at-rot-manque">${picto("triangle-alert")} ${cols.length} ${cols.length > 1 ? "passages" : "passage"} pour ${t.ateliers.length} ateliers : chaque groupe n'en fera que ${cols.length}.</span>` : ""}
+      </div>
+      <div class="at-rot-scroll"><table><thead><tr><th>Groupe</th>${cols.map((c) => `<th>${c.j}${n > 1 ? ` <small>${c.p}</small>` : ""}</th>`).join("")}</tr></thead><tbody>
+        ${f.groupes.map((g) => `<tr><th><span class="at-g" style="--g:${g.couleur}"></span>${esc(g.nom)}</th>${cols.map((c) => {
+          const aid = t.rotation?.[c.cle]?.[g.id], a = t.ateliers.find((x) => x.id === aid);
+          return `<td style="${a ? `--t:${typeAt(a.type).fond}` : ""}"><select data-rot="${t.id}|${c.cle}|${g.id}" aria-label="${esc(g.nom)}, ${c.j}${n > 1 ? `, passage ${c.p}` : ""}"><option value="">—</option>${t.ateliers.map((x) => `<option value="${x.id}" ${x.id === aid ? "selected" : ""}>${cs[x.id]}${x.titre ? ` · ${esc(x.titre)}` : ""}</option>`).join("")}</select></td>`;
         }).join("")}</tr>`).join("")}
       </tbody></table></div></div>`;
   };
@@ -105,17 +126,14 @@ export function viewAteliers(app, ctx, f) {
     </section>`;
   };
   const draw = () => {
-    const info = ctx.infoSemaine(f.semaine);
     const nbEleves = f.groupes.reduce((n, g) => n + (g.eleves?.length ?? 0), 0);
     app.innerHTML = `
       <div class="toolbar no-print"><a href="#/fiches" class="ghost btn ico-tel">${picto("arrow-left")} Fiches</a><span class="grow"></span>
-        <button class="ghost ico-tel" id="suiv" title="Copier pour la semaine suivante">${picto("copy")} Pour la semaine suivante</button>
         <button class="ghost ico-tel" id="imp" title="Imprimer ou PDF">${picto("printer")} Imprimer ou PDF</button><button class="danger" id="del" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}<span class="pc-seul"> Supprimer</span></button></div>
       <div class="sheet fiche ateliers">
         <input class="title-input" data-g="titre" value="${esc(f.titre)}" aria-label="Titre" placeholder="Ateliers de la semaine">
-        <div class="grid4">
-          <label>Semaine du<input type="date" data-g="semaine" value="${esc(f.semaine)}"></label>
-          <div class="at-sem"><b>${esc(ctx.texteSemaine(f.semaine))}</b>${info ? `<span class="hint">${esc(info)}</span>` : ""}</div>
+        <div class="at-tete">
+          ${navSemaine(ctx, f.semaine)}
           <label>Niveau<select data-g="niveau">${ctx.optsNiveau(f.niveau)}</select></label>
         </div>
         <div class="at-groupes">
@@ -130,7 +148,6 @@ export function viewAteliers(app, ctx, f) {
       </div>`;
   };
   draw();
-  const majSemaine = (v) => { f.semaine = ctx.lundiDe(v); f.date = f.semaine; f.annee = ctx.anneeDeDate(f.semaine); f.periode = ctx.periodeDe(f.semaine) || f.periode; };
   app.oninput = (e) => {
     const t = e.target;
     if (t.dataset.a && t.tagName !== "SELECT") { const [tid, aid] = t.dataset.a.split(":"); A(tid, aid)[t.dataset.f] = t.value; }
@@ -143,8 +160,8 @@ export function viewAteliers(app, ctx, f) {
   app.onchange = (e) => {
     const t = e.target;
     if (t.dataset.a && t.tagName === "SELECT") { const [tid, aid] = t.dataset.a.split(":"); A(tid, aid)[t.dataset.f] = t.value; }
-    else if (t.dataset.rot) { const [tid, j, gid] = t.dataset.rot.split(":"); const r = ((T(tid).rotation ??= {})[j] ??= {}); if (t.value) r[gid] = t.value; else delete r[gid]; }
-    else if (t.dataset.g === "semaine") { if (!t.value) return; majSemaine(t.value); }
+    else if (t.dataset.rot) { const [tid, j, gid] = t.dataset.rot.split("|"); const r = ((T(tid).rotation ??= {})[j] ??= {}); if (t.value) r[gid] = t.value; else delete r[gid]; }
+    else if (t.dataset.g === "semaine") { if (t.value) allerSemaine(ctx, ctx.lundiDe(t.value)); return; }
     else if (t.dataset.g === "niveau") f.niveau = t.value;
     else return;
     sauver(); draw();
@@ -163,7 +180,14 @@ export function viewAteliers(app, ctx, f) {
     else if (d.aadd) { const t = T(d.aadd); t.ateliers.push(atelier(uid, t.ateliers.some((a) => a.type === "dirige") ? "autonome" : "dirige")); }
     else if (d.moment) T(tid).moment = x;
     else if (d.trm) { if (!confirm("Supprimer ce moment et ses ateliers ?")) return; f.temps = f.temps.filter((t) => t.id !== d.trm); }
-    else if (d.tourner) fairTourner(T(d.tourner), f.groupes, jours());
+    else if (d.tourner) fairTourner(T(d.tourner), f.groupes, colonnes(T(d.tourner), jours()).map((c) => c.cle));
+    else if (d.tj) {
+      const [t1, j] = d.tj.split(":"), t = T(t1), js = jours(), l = joursDe(t, js);
+      const nv = l.includes(j) ? l.filter((x) => x !== j) : js.filter((x) => x === j || l.includes(x));
+      if (!nv.length) return;
+      if (nv.length === js.length) delete t.jours; else t.jours = nv;
+    }
+    else if (d.tp) { const [t1, k] = d.tp.split(":"), t = T(t1); if (+k > 1) t.passages = +k; else delete t.passages; }
     else if (d.vider) T(d.vider).rotation = {};
     else if (d.addc) {
       const a = A(tid, x);
@@ -178,7 +202,7 @@ export function viewAteliers(app, ctx, f) {
     else if (b.id === "gadd") { const [nom, couleur] = COULEURS_GROUPES.find(([, c]) => !f.groupes.some((g) => g.couleur === c)) ?? COULEURS_GROUPES[0]; f.groupes.push({ id: uid(), nom, couleur, eleves: [] }); }
     else if (b.id === "gcomp") return composerGroupes();
     else if (b.id === "tadd") { const aprem = f.temps.some((t) => t.moment === "matin"); f.temps.push({ id: uid(), nom: aprem ? "Ateliers de l'après-midi" : "Ateliers du matin", moment: aprem ? "aprem" : "matin", domaines: "", ateliers: [atelier(uid, "dirige"), atelier(uid, "autonome")], rotation: {} }); }
-    else if (b.id === "suiv") { location.hash = `#/fiches/${ctx.semaineSuivante(f).id}`; return; }
+    else if (d.sem) return allerSemaine(ctx, ctx.addDays(f.semaine, +d.sem));
     else if (b.id === "imp") return imprimerAteliers(ctx, f);
     else if (b.id === "del") { if (!confirm("Supprimer cette fiche d'ateliers ?")) return; state.fiches = state.fiches.filter((y) => y.id !== f.id); sauver(); location.hash = "#/fiches"; return; }
     else return;
@@ -207,6 +231,37 @@ export function viewAteliers(app, ctx, f) {
       };
     });
   }
+}
+
+// ---------- semaines (v0.200) ----------
+// Chaque semaine a sa propre fiche d'ateliers : changer de semaine ouvre celle de la semaine choisie, ou propose d'en créer une.
+function navSemaine(ctx, lundi) {
+  const { esc, picto } = ctx, info = ctx.infoSemaine(lundi);
+  return `<div class="at-semnav"><span class="colle"><button type="button" class="ghost" data-sem="-7" aria-label="Semaine précédente">${picto("chevron-left")}</button><input type="date" data-g="semaine" value="${esc(lundi)}" aria-label="Aller à la semaine du"><button type="button" class="ghost" data-sem="7" aria-label="Semaine suivante">${picto("chevron-right")}</button></span>
+    <div class="at-sem"><b>${esc(ctx.texteSemaine(lundi))}</b>${info ? `<span class="hint">${esc(info)}</span>` : ""}</div></div>`;
+}
+const allerSemaine = (ctx, lundi) => { location.hash = `#/fiches/ateliers/${lundi}`; };
+// Semaine sans fiche : rien n'est créé tant que l'enseignante n'a pas choisi.
+export function viewAteliersVide(app, ctx, lundi) {
+  const { state, esc, picto } = ctx;
+  const toutes = state.fiches.filter((x) => x.genre === "ateliers" && x.semaine).sort((a, b) => (a.semaine < b.semaine ? 1 : -1));
+  const src = toutes.find((x) => x.semaine < lundi) ?? toutes.at(-1);
+  app.innerHTML = `
+    <div class="toolbar no-print"><a href="#/fiches" class="ghost btn ico-tel">${picto("arrow-left")} Fiches</a></div>
+    <div class="sheet fiche ateliers">
+      <div class="at-tete">${navSemaine(ctx, lundi)}</div>
+      <div class="at-vide">
+        <p><b>Pas encore d'ateliers pour cette semaine.</b></p>
+        <div class="actions">${src ? `<button type="button" class="primary" id="repr">${picto("copy")} Reprendre les ateliers ${esc(ctx.texteSemaine(src.semaine))}</button>` : ""}<button type="button" class="${src ? "ghost" : "primary"}" id="vide">${picto("file-plus")} Fiche vide</button></div>
+      </div>
+    </div>`;
+  app.onchange = (e) => { if (e.target.dataset.g === "semaine" && e.target.value) allerSemaine(ctx, ctx.lundiDe(e.target.value)); };
+  app.onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.sem) return allerSemaine(ctx, ctx.addDays(lundi, +b.dataset.sem));
+    if (b.id === "repr") location.replace(`#/fiches/${ctx.copierAteliers(src, lundi).id}`);
+    if (b.id === "vide") location.replace(`#/fiches/${ctx.nouvelleFicheAteliers(lundi).id}`);
+  };
 }
 
 // ---------- impression (feuilles A4 construites par l'app, comme l'emploi du temps) ----------
@@ -245,10 +300,10 @@ export function imprimerAteliers(ctx, f) {
       }
       if (c.rotation && f.groupes.length) {
         const tab = (t) => {
-          const cs = codes(t);
-          return `<div class="atp-rot"><h2>${esc(t.nom)}</h2><table><thead><tr><th></th>${jours.map((j) => `<th>${j}</th>`).join("")}</tr></thead><tbody>
-            ${f.groupes.map((g) => `<tr><th style="--g:${g.couleur}"><span class="atp-g"></span>${esc(g.nom)}</th>${jours.map((j) => {
-              const a = t.ateliers.find((x) => x.id === t.rotation?.[j]?.[g.id]);
+          const cs = codes(t), cols = colonnes(t, jours), n = nbPassages(t);
+          return `<div class="atp-rot"><h2>${esc(t.nom)}</h2><table><thead><tr><th></th>${cols.map((c) => `<th>${c.j}${n > 1 ? ` (${c.p})` : ""}</th>`).join("")}</tr></thead><tbody>
+            ${f.groupes.map((g) => `<tr><th style="--g:${g.couleur}"><span class="atp-g"></span>${esc(g.nom)}</th>${cols.map((c) => {
+              const a = t.ateliers.find((x) => x.id === t.rotation?.[c.cle]?.[g.id]);
               return a ? `<td style="--t:${typeAt(a.type).couleur}"><b>${cs[a.id]}</b> ${esc(a.titre || typeAt(a.type).court)}</td>` : `<td></td>`;
             }).join("")}</tr>`).join("")}</tbody></table></div>`;
         };
