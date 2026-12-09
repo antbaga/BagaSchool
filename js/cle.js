@@ -101,8 +101,8 @@ export async function activer(ctx, fini) {
   if (e.serveur) return alert(ctx.compte.messageErreur(new Error("CLE_EXISTE")));
   expliquer(ctx, () => creerKit(ctx, e, fini));
 }
-async function creerKit(ctx, e, fini) {
-  const cle = await C.nouvelleCle(), empreinte = await C.empreinte(cle), code = C.nouveauCodeKit();
+async function creerKit(ctx, e, fini, cleExistante = null) {
+  const cle = cleExistante || (await C.nouvelleCle()), empreinte = await C.empreinte(cle), code = C.nouveauCodeKit();
   fenetreKit(ctx, {
     titre: "Ton kit de secours", code, email: e.email, empreinte,
     intro: "Si tu perds tous tes appareils, ce code est le seul moyen de retrouver tes données. Personne d'autre ne pourra te le redonner, même pas nous.",
@@ -110,6 +110,29 @@ async function creerKit(ctx, e, fini) {
     fini,
   });
 }
+// Kit perdu et aucun appareil avec la clé (v0.212) : on efface la copie illisible du serveur et on repart de cet appareil.
+export async function perduKit(ctx, fini) {
+  const e = await etat(ctx.compte);
+  if (!e?.serveur || e.locale) return;
+  ctx.openModal(`<h2>${picto("key-round")} J'ai perdu mon kit</h2>
+    <p>Sans kit et sans appareil où la synchro marche, la copie sous cadenas gardée sur le serveur ne peut plus être ouverte, par personne.</p>
+    <p>Tu peux repartir de zéro : cette copie est effacée, et <b>les données de cet appareil</b> repartent avec un nouveau kit. Tes autres appareils devront être reliés à nouveau.</p>
+    <p class="hint" id="pErr" role="alert"></p>
+    <div class="actions"><button class="ghost" data-close>Annuler</button><button class="danger" id="pOk">Repartir de cet appareil</button></div>`, (m) => {
+    m.querySelector("#pOk").onclick = async (ev) => {
+      ev.target.disabled = true;
+      try { await ctx.compte.reinitialiserSynchro(); await ctx.oublierSync?.(); creerKit(ctx, { ...e, serveur: null }, fini); }
+      catch (err) { m.querySelector("#pErr").textContent = ctx.compte.messageErreur(err); ev.target.disabled = false; }
+    };
+  });
+}
+// Synchro réinitialisée sur le serveur (kit perdu, ou par l'administratrice) alors que cet appareil a encore la clé :
+// on la réenregistre avec un nouveau kit ; les appareils qui ont la même clé reprennent tout seuls.
+async function reactiver(ctx, e, fini) {
+  await ctx.oublierSync?.();
+  creerKit(ctx, e, fini, e.locale.cle);
+}
+
 // Nouveau kit (l'ancien code ne marche plus). Même clé : les autres appareils ne changent rien.
 export async function refaireKit(ctx, fini) {
   const e = await etat(ctx.compte);
@@ -153,6 +176,13 @@ export async function remplirSection(box, ctx) {
   const bulle = (plus = "") => aide(`<p>Tes données partent sous cadenas : le serveur ne garde que du charabia. Ni l'hébergeur, ni l'équipe BagaSchool ne peuvent lire tes élèves.</p><p>Seuls tes appareils ont la clé. Elle passe de l'un à l'autre par le QR code, avec un code de 4 caractères à comparer sur les deux écrans.</p>${plus}<p>Ce que l'assistant Turing lit, lui, est envoyé pour qu'il réponde (les prénoms sont remplacés).</p>`);
   const voir = `<button class="ghost ico-tel" id="cVid" title="Comment ça marche (vidéo)">${picto("play")} Comment ça marche</button>`;
   if (e.serveur === undefined) { box.innerHTML = `<p class="hint">Synchro entre tes appareils : pas encore disponible sur le serveur.</p>`; return; }
+  if (e.locale && e.serveur === null) {
+    box.innerHTML = `<p>${picto("lock")} <b>Synchro arrêtée</b> : elle a été réinitialisée pour ton compte.${bulle()}</p>
+      <p>Cet appareil a encore la clé : relance la synchro avec ses données, et note ton nouveau kit de secours.</p>
+      <div class="row"><button class="primary" id="cReact">${picto("lock")} Relancer la synchro</button></div>`;
+    box.querySelector("#cReact").onclick = () => reactiver(ctx, e, () => { ctx.relancer?.(); remplirSection(box, ctx); });
+    return;
+  }
   if (e.locale) {
     box.innerHTML = `<p>${picto("lock")} <b>Synchro activée</b> sur cet appareil.${bulle(`<p>Repère de la clé : <b>${formaterEmpreinte(e.locale.empreinte)}</b>, le même sur tous tes appareils.</p>`)}</p>
       ${ctx.texteEtat?.() ? `<p class="hint">${ctx.texteEtat()}</p>` : ""}
@@ -165,7 +195,9 @@ export async function remplirSection(box, ctx) {
   if (e.serveur) {
     box.innerHTML = `<p>${picto("lock")} <b>Synchro</b> : ton compte est déjà synchronisé sur un autre appareil.${bulle()}</p>
       <p>Relie celui-ci avec le QR code ci-dessous, ou avec ton kit de secours : tes données arrivent ensuite toutes seules.</p>
-      <div class="colle"><button class="ghost" id="cKitU" title="J'ai mon kit de secours">${picto("key-round")} J'ai mon kit</button>${voir}</div>`;
+      <div class="colle"><button class="ghost" id="cKitU" title="J'ai mon kit de secours">${picto("key-round")} J'ai mon kit</button>${voir}</div>
+      <p class="hint"><a href="#" id="cPerdu">J'ai perdu mon kit</a></p>`;
+    box.querySelector("#cPerdu").onclick = (ev) => { ev.preventDefault(); perduKit(ctx, () => { ctx.relancer?.(); remplirSection(box, ctx); }); };
     box.querySelector("#cKitU").onclick = () => utiliserKit(ctx, () => { ctx.relancer?.(); remplirSection(box, ctx); });
     box.querySelector("#cVid").onclick = () => expliquer(ctx);
     return;

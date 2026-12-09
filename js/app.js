@@ -77,7 +77,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.211";
+export const VERSION = "0.212";
 
 // ---------- état ----------
 let state = {};
@@ -5995,7 +5995,7 @@ async function lancerSync() {
     await demarrer(t && transportChiffre(t, k.cle, k.empreinte));
   } catch (e) { console.warn("sync", e); }
 }
-const ctxChiffrement = () => ({ compte, openModal, closeModal, esc, afficherQR, relancer: lancerSync, texteEtat: texteEtatSync });
+const ctxChiffrement = () => ({ compte, openModal, closeModal, esc, afficherQR, relancer: lancerSync, texteEtat: texteEtatSync, oublierSync: oublier });
 // Se déconnecter : la clé quitte toujours l'appareil ; effacer les données, conseillé sur un ordinateur partagé.
 async function toutEffacerIci() {
   await db.clear(); await res.toutSupprimer().catch(() => {}); await numerisationsToutSupprimer().catch(() => {});
@@ -6040,7 +6040,8 @@ async function remplirAppareils(box) {
   if (!box) return;
   let liste;
   try { liste = await compte.mesAppareils(); } catch { box.innerHTML = ""; return; } // supabase/appareils.sql pas encore lancé
-  if (!box.isConnected || !Array.isArray(liste)) return;
+  if (!box.isConnected) return;
+  if (!Array.isArray(liste) || !liste.length) { box.innerHTML = ""; return; }
   box.innerHTML = `<h3 class="ap-titre">Mes appareils${aide("Les appareils où ton compte est connecté. Déconnecte celui que tu n'utilises plus, ou un ordinateur d'école où tu as oublié de te déconnecter.")}</h3>
     <ul class="ap-liste">${liste.map((a) => `<li><span class="ap-ico">${picto(estMobile(a.agent) ? "smartphone" : "laptop")}</span>
       <span class="ap-nom"><b>${esc(nomAppareil(a.agent))}</b>${a.ici ? ` <span class="ap-ici">cet appareil</span>` : ""}<br><span class="hint">${vuLe(a.vu_le)}</span></span>
@@ -6531,6 +6532,7 @@ function gererCompte(p, { complet, moi, ia = null, focusIA = false }) {
     <h3>${picto("key-round")} Compte</h3>
     <div class="row wrap">
       <button class="ghost" id="admOut"${inactif}>${picto("log-out")} Déconnecter ses appareils</button>
+      <button class="ghost" id="admSync"${inactif}>${picto("refresh-cw")} Réinitialiser la synchro</button>
       ${protege ? "" : `<span class="colle"><button class="ghost" id="admOff"${inactif}>${picto(p.desactive ? "circle-check" : "ban")} ${p.desactive ? "Réactiver" : "Désactiver"}</button><button class="danger" id="admDel"${inactif}>${picto("trash-2")} Supprimer</button></span>`}
     </div>
     <p class="err" id="admErr"></p>
@@ -6568,6 +6570,19 @@ function gererCompte(p, { complet, moi, ia = null, focusIA = false }) {
     $("#admOut", m).onclick = async () => {
       if (!confirm(`Déconnecter tous les appareils de ${p.email} ? Ses données restent sur ses appareils ; elle devra se reconnecter (dans l'heure qui vient au plus tard).`)) return;
       try { const n = await compte.admin.deconnecterPartout(p.user_id); closeModal(true); alert(`${n} connexion${n > 1 ? "s" : ""} fermée${n > 1 ? "s" : ""}.`); viewAdmin(); } catch (e) { err(e); }
+    };
+    $("#admSync", m).onclick = () => {
+      openModal(`<h2>${picto("refresh-cw")} Réinitialiser la synchro</h2>
+        <p>Pour <b>${esc(p.email)}</b> : efface sur le serveur la clé fermée par son kit de secours et la copie sous cadenas de ses données. À faire quand elle a perdu son kit et qu'aucun de ses appareils n'a la synchro.</p>
+        <p class="hint">Tu ne vois rien de ses données : la copie effacée était illisible. Ce qui est sur ses appareils reste. Elle relance ensuite la synchro depuis l'appareil qui a ses données (Moi › Mon compte), avec un nouveau kit.</p>
+        <form id="admSyncF"><label>Pour confirmer, tape l'adresse e-mail du compte<input name="e" autocomplete="off" required></label><p class="err" id="admSyncErr"></p>
+        <div class="actions"><button type="button" data-close class="ghost">Annuler</button><button class="danger">Réinitialiser</button></div></form>`, (m2) => {
+        $("#admSyncF", m2).onsubmit = async (ev) => {
+          ev.preventDefault();
+          if (ev.target.e.value.trim().toLowerCase() !== p.email.toLowerCase()) { $("#admSyncErr", m2).textContent = "L'adresse ne correspond pas."; return; }
+          try { await compte.admin.reinitialiserSynchro(p.user_id); closeModal(true); alert("Synchro réinitialisée pour ce compte."); viewAdmin(); } catch (e) { $("#admSyncErr", m2).textContent = compte.messageErreur(e); }
+        };
+      });
     };
     $("#admOff", m)?.addEventListener("click", async () => {
       const oui = !p.desactive;
