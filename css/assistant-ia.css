@@ -101,12 +101,12 @@ button.ia-credits:hover,button.ia-credits.on{background:var(--primary-soft);colo
 .ia-fantome .pi{width:16px;height:16px;flex:none}
 /* saisie */
 .ia-in{border-top:1.5px solid var(--line);padding:10px 14px 12px;display:flex;flex-direction:column;gap:7px;margin:0}
-.ia-champ{display:flex;align-items:flex-end;gap:6px;border:1.5px solid var(--line);border-radius:16px;padding:5px 5px 5px 12px;background:var(--panel)}
+.ia-champ{display:flex;align-items:flex-end;gap:6px;border:1.5px solid var(--line);border-radius:16px;padding:6px 6px 8px 12px;background:var(--panel)}
 .ia-champ:focus-within{border-color:color-mix(in srgb,var(--primary) 45%,var(--line))}
-.ia-champ textarea{flex:1;border:0;background:none;resize:none;font:600 15px var(--font);color:var(--ink);padding:8px 0;min-height:22px;max-height:160px;outline:none;box-shadow:none}
+.ia-champ textarea{flex:1;margin:0;border:0;background:none;resize:none;font:600 15px/22px var(--font);color:var(--ink);padding:8px 0;min-height:22px;max-height:160px;outline:none;box-shadow:none}
 .ia-champ .ronde{min-height:38px;width:38px;padding:0;border-radius:12px;flex:none}
 .ia-champ .ronde .pi{width:18px;height:18px}
-.ia-trombone{flex:none;align-self:flex-end;display:inline-flex;align-items:center;justify-content:center;width:34px;height:38px;margin-left:-6px;border-radius:10px;color:var(--muted);cursor:pointer}
+.ia-trombone{flex:none;align-self:flex-end;display:inline-flex;align-items:center;justify-content:center;width:34px;height:38px;margin:0 0 0 -6px;border-radius:10px;color:var(--muted);cursor:pointer}
 .ia-trombone:hover{color:var(--primary);background:var(--primary-soft)}
 .ia-trombone.off{opacity:.4;pointer-events:none}
 .ia-trombone .pi{width:19px;height:19px}

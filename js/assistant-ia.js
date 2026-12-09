@@ -513,6 +513,7 @@ export function monterAssistant(ctx, opts) {
         } else L.push(`[carte ${ci} ${c.type}${c.etat ? ` · ${c.etat}` : ""}${c.pas ? ` · étape ${c.pas}` : ""}${c.nom ? ` · ${c.nom}` : ""}] ${court(c.args, 1500)}`);
       });
       if (m.plan) L.push(`[plan « ${m.plan.titre} »] ${m.plan.etapes.map((et, i) => `${i + 1}. ${nomEtape(et)} (${et.carte != null ? `carte ${et.carte}` : `${et.lignes.length} ligne(s)`}) : ${etatEtape(m, mi, et)}`).join(" ; ")}`);
+      if (t?.consulte?.length) L.push(`Données demandées à l'app (consulter) : ${t.consulte.join(", ")}`);
       if (t) L.push(`Appels reçus : ${court(t.brut, 5000)}`, ...contexteLu(t.contexte));
       else L.push("(réponse d'une session précédente : appels et contexte non gardés)");
       L.push("");
@@ -562,20 +563,26 @@ export function monterAssistant(ctx, opts) {
     }).filter((m) => m.texte);
     let r, cout = 0;
     const t0 = Date.now(), adresse = location.hash || "#/accueil";
-    const trace = () => ({ adresse, ms: Date.now() - t0, contexte: masquer(JSON.stringify(cx.donnees)), brut: masquer(JSON.stringify(r?.appels ?? [])) });
+    const trace = () => ({ adresse, ms: Date.now() - t0, consulte: Object.keys(consulte).filter((k) => k !== "modeles" || consulte.modeles.length), contexte: masquer(JSON.stringify(cx.donnees)), brut: masquer(JSON.stringify(r?.appels ?? [])) });
     // v0.179 : l'assistant peut d'abord consulter les réglages de modèles « À imprimer » (outil consulter) : l'app les
     // ajoute au contexte et redemande, deux fois au plus.
+    // v0.199 : et demander à l'app des données qui lui manquent (fiches, évaluations, une autre semaine…), même boucle.
     const consulte = { modeles: [] };
+    const avecConsulte = () => ({ ...JSON.parse(masquer(JSON.stringify(cx.donnees))), ...(consulte.modeles.length || Object.keys(consulte).length > 1 ? { consulte: JSON.parse(masquer(JSON.stringify(consulte))) } : {}) });
     for (let tour = 0; tour < 3; tour++) {
-      try { r = await ctx.invoquer({ messages, contexte: { ...JSON.parse(masquer(JSON.stringify(cx.donnees))), ...(consulte.modeles.length ? { consulte } : {}) } }); }
+      try { r = await ctx.invoquer({ messages, contexte: avecConsulte() }); }
       catch (e) { r = { erreur: e?.code || "reseau" }; }
       if (r.erreur) break;
       cout += r.cout ?? 0;
       const ids = (r.appels ?? []).filter((a) => a.nom === "consulter").flatMap((a) => (Array.isArray(a.args?.modeles) ? a.args.modeles : [])).map(String);
       const neufs = (ctx.detailsModeles?.(ids.filter((id) => !consulte.modeles.some((m) => m.id === id))) ?? []);
+      const dem = (r.appels ?? []).filter((a) => a.nom === "consulter"), voulues = dem.flatMap((a) => (Array.isArray(a.args?.donnees) ? a.args.donnees : [])).map(String);
+      const semaine = dem.map((a) => a.args?.semaine).find(Boolean);
+      const recues = ctx.detailsDonnees?.(voulues.filter((n) => !(n in consulte) || (n === "journal" && semaine && consulte.journal?.demande !== semaine)), semaine) ?? {};
+      if (recues.journal && semaine) recues.journal.demande = semaine;
       r.appels = (r.appels ?? []).filter((a) => a.nom !== "consulter");
-      if (!neufs.length || r.appels.length || tour === 2) break;
-      consulte.modeles.push(...neufs);
+      if ((!neufs.length && !Object.keys(recues).length) || r.appels.length || tour === 2) break;
+      consulte.modeles.push(...neufs); Object.assign(consulte, recues);
     }
     if (!r.erreur) r.cout = cout;
     // v0.181 : tour de correction. Les changements proposés sont essayés à blanc ; s'il y en a d'impossibles (identifiant
@@ -588,7 +595,7 @@ export function monterAssistant(ctx, opts) {
       if (E.length) {
         const suite = [...messages, { role: "model", texte: masquer(`${r.texte || ""}\n[Changements proposés : ${JSON.stringify((r.appels ?? []).filter((a) => a.nom === "proposer_changements").map((a) => a.args)).slice(0, 3000)}]`) },
           { role: "user", texte: masquer(`Message automatique de l'app : ${E.length} changement(s) de ta proposition sont impossibles et la prof ne les verra pas.\n${E.slice(0, 20).join("\n")}\nRefais ta proposition complète avec proposer_changements : garde ce qui marchait, corrige ou retire ce qui est impossible, et donne bien les champs à changer pour chaque changement. Ton message doit décrire seulement ce que tu fais vraiment.`) }];
-        let r2; try { r2 = await ctx.invoquer({ messages: suite, contexte: { ...JSON.parse(masquer(JSON.stringify(cx.donnees))), ...(consulte.modeles.length ? { consulte } : {}) } }); } catch { r2 = { erreur: "reseau" }; }
+        let r2; try { r2 = await ctx.invoquer({ messages: suite, contexte: avecConsulte() }); } catch { r2 = { erreur: "reseau" }; }
         if (!r2.erreur) { r2.appels = (r2.appels ?? []).filter((a) => a.nom !== "consulter"); r2.cout = (r.cout ?? 0) + (r2.cout ?? 0); if (r2.credits) r.credits = r2.credits;
           const E2 = rates(r2); if (E2.length < E.length && E2.bons >= E.bons && (r2.appels.length || r2.texte)) r = { ...r2, credits: r.credits }; else r.cout = r2.cout; }
       }
