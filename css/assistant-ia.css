@@ -373,3 +373,17 @@ html.sombre .ia-fpan{--ia-verre:color-mix(in srgb,#0f0d18 78%,transparent);box-s
   .ia-fpan{left:0;right:0;border-radius:22px 22px 0 0}
   .ia-fpan .ia-ico-btns{border-radius:var(--r-sm);overflow:hidden}
 }
+/* v0.193 (Kiara 2026-12-09) : page Turing (#/assistant) sur téléphone = tout l'écran. Plus de barre du haut : le menu (trois lignes)
+   et le guide (livre) sont dans la barre de Turing, pas de titre, pas de X. Sur PC, ces deux boutons n'existent pas. */
+.ia-menu,.ia-guide{display:none}
+@media (max-width:820px){
+  body[data-view="assistant"]{padding-top:env(safe-area-inset-top)}
+  body[data-view="assistant"] .topbar,body[data-view="assistant"] #subnav{display:none!important}
+  body[data-view="assistant"] .sidebar{top:0;padding-top:calc(10px + env(safe-area-inset-top))}
+  .ia-page{height:100vh;height:calc(100dvh - env(safe-area-inset-top))}
+  .ia-page .ia-tete{border-bottom:0;padding:8px}
+  .ia-page .ia-tete .ti{visibility:hidden}
+  .ia-page .ia-menu,.ia-page .ia-guide{display:inline-flex;min-height:38px;width:40px;padding:0;border-radius:12px;flex:none}
+  .ia-page .ia-guide{color:var(--muted)}
+  .ia-page .ia-in{border-top:0}
+}
