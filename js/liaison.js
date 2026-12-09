@@ -70,7 +70,12 @@ export function panneauLiaison(el, ctx, { connecte, surConnecte } = {}) {
         uid = (await ctx.compte.utilisateur())?.id; cleIci = uid ? await ctx.cleLocale(uid) : null;
         // Déjà connecté mais sans la clé (ex. relié avant la v0.203 pour la télécommande) : cet appareil la demande.
         if (!cleIci && uid && (await ctx.compte.cleServeur?.().catch(() => null))) {
-          if (!recevoir) { recevoir = true; const c = el.querySelector("#liConsigne"); if (c) c.innerHTML = `<p><b>Sur ton appareil qui a la clé</b>, ouvre BagaSchool puis <b>Moi › Lier un appareil › Scanner</b>, et vise ce code. Cet appareil recevra la clé de tes données.</p>`; }
+          if (!recevoir) {
+            recevoir = true; const c = el.querySelector("#liConsigne");
+            if (c) c.innerHTML = `<p><b>Cet appareil n'a pas encore la clé de tes données.</b> Scanne ce code avec un appareil où la synchro marche déjà (Moi › Mon compte › Relier un appareil).</p>
+              <p>Aucun de tes appareils n'a la synchro ? Utilise ton kit de secours.</p>
+              ${ctx.kit ? `<div class="row"><button class="ghost" id="liKit">${picto("key-round")} J'ai mon kit</button></div>` : ""}`;
+          }
         }
       }
       code = recevoir ? "r" + ctx.compte.nouveauCodeLocal() : "d" + (await ctx.compte.creerCodeLiaison());
@@ -147,6 +152,7 @@ export function panneauLiaison(el, ctx, { connecte, surConnecte } = {}) {
 
   el.addEventListener("click", async (e) => {
     if (e.target.closest("#liNouveau")) { nouveauCode(); return; }
+    if (e.target.closest("#liKit")) { gen++; clearInterval(timer); ctx.kit?.(); return; }
     const rep = e.target.closest("#liAutoriser, #liRefuser");
     if (rep && code) {
       const ok = rep.id === "liAutoriser";
@@ -199,9 +205,12 @@ async function traiterCode(ctx, lu, { surConnecte, surApprouve, info } = {}) {
     return { ok: avecCle ? "Cet appareil est relié : tes données arrivent." : "Cet appareil est connecté à ton compte." };
   }
   // type "r" : l'autre appareil demande à être connecté
-  if (!u) return { err: "Ce code sert à connecter l'autre appareil. Scanne-le depuis un appareil déjà connecté à ton compte." };
+  // Il faut ici un appareil qui a la clé : sinon, dire lequel des deux doit utiliser le kit (avant v0.211, message trompeur).
+  const kitAilleurs = "Utilise ton kit de secours sur l'un des deux (Moi › Mon compte › J'ai mon kit), puis recommence.";
+  if (!u) return { err: `L'autre appareil attend la clé de tes données, mais celui-ci n'est pas connecté : il ne peut pas la lui donner. ${kitAilleurs}` };
   // Cet appareil a la clé du compte et le QR porte la clé publique de l'autre : on lui envoie la clé, chiffrée pour lui seul.
   const ici = C.pubValide(lu.pub) ? await ctx.cleLocale(u.id) : null;
+  if (C.pubValide(lu.pub) && !ici && (await ctx.compte.cleServeur?.().catch(() => null))) return { err: `Aucun des deux appareils n'a la clé de tes données. ${kitAilleurs}` };
   let env = null, eph = null, acc = null;
   if (ici) { eph = await C.ephemere(); acc = await C.accord(eph, "s", lu.pub); env = await C.envelopper(ici.cle, acc, u.id); }
   if (!(await ctx.compte.approuverCodeLiaison(lu.code, env, eph?.pub))) return { err: "Ce code a déjà servi. Affiche un nouveau code sur l'autre appareil." };
@@ -280,7 +289,7 @@ export async function viewLier(app, ctx, arg) {
   const autre = autreAppareil();
   const ici = u ? await ctx.cleLocale(u.id) : null;
   app.innerHTML = `<div class="sheet li-page">
-      <h2>${picto("monitor-smartphone")} Relier mon ${autre}</h2>
+      <h2>${picto("monitor-smartphone")} Relier un appareil</h2>
       <p class="bv-lead">${ici ? `Relie ton ${autre} : tes données y arriveront toutes seules.` : u ? `Connecte ton ${autre} au même compte : ton téléphone pourra servir de télécommande du tableau.` : `Ton compte est déjà sur ton ${autre} ? Connecte cet appareil sans taper de mot de passe.`}</p>
       <div id="liPanneau"></div>
       ${ici ? `<p class="hint">Avant d'autoriser, compare le code de 4 caractères sur les deux écrans.${aide("Le QR code ne contient rien de secret. Si quelqu'un d'autre le scanne, son code sera différent : refuse. N'affiche pas ce QR code au tableau.")}</p>`

@@ -141,7 +141,7 @@ try {
     await P.waitForFunction(() => qrs.length > 0);
     const arg = (await P.evaluate(() => qrs.at(-1))).split("#/lier/")[1];
     assert.match(arg, /^r[a-f0-9]+\.[A-Za-z0-9_-]{86,88}$/, arg);
-    assert.match(await P.textContent("#liConsigne"), /appareil qui a la clé/);
+    assert.match(await P.textContent("#liConsigne"), /pas encore la clé/);
     await A.evaluate((arg) => liaison.viewLier(document.getElementById("app"), ctxL, arg), arg);
     await A.click("#liOui");
     await A.waitForSelector("#liR .li-code");

@@ -86,6 +86,13 @@ export async function connecter(email, mdp) {
   const c = await client();
   return verif(await c.auth.signInWithPassword({ email: email.trim(), password: mdp })).session;
 }
+// Appareils connectés au compte (sessions) et déconnexion à distance : supabase/appareils.sql (v0.211).
+export async function idSession() {
+  const s = await session(); if (!s?.access_token) return null;
+  try { const b = s.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"); return JSON.parse(atob(b + "===".slice((b.length + 3) % 4))).session_id || null; } catch { return null; }
+}
+export async function mesAppareils() { const c = await client(); return verif(await c.rpc("mes_appareils")); }
+export async function deconnecterAppareil(id) { const c = await client(); return verif(await c.rpc("deconnecter_appareil", { p_id: id })) === true; }
 export async function deconnecter() {
   const c = await client(); if (!c) return;
   await c.auth.signOut({ scope: "local" });
