@@ -5945,7 +5945,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && ecran.ac
 
 // ---------- COMPTE ----------
 const ROLE_TXT = { pc: "ordinateur", tel: "téléphone" };
-// v0.201 : avec la clé du compte sur cet appareil, tout passe chiffré (données et canal de la télécommande).
+// v0.203 : avec la clé du compte sur cet appareil, tout passe chiffré (données et canal de la télécommande).
 // Les données ne sont synchronisées que si la clé gardée sur le serveur (empreinte) est bien la même.
 async function lancerSync() {
   try {
