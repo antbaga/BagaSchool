@@ -77,7 +77,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.204";
+export const VERSION = "0.205";
 
 // ---------- état ----------
 let state = {};
@@ -3582,14 +3582,14 @@ async function viewReglages() {
       <div class="field reg-listeedt"><span class="field-label">Liste des emplois du temps${aide("Menu déroulant : un bouton en haut de la page Emploi du temps ouvre la liste. Cartes : une page avec un aperçu de chaque emploi du temps.")}</span><div class="seg" id="listeEdtR">${[["menu", "Menu déroulant"], ["cartes", "Cartes"]].map(([v, n]) => `<button type="button" data-v="${v}" class="${modeListeEdt() === v ? "on" : ""}">${n}</button>`).join("")}</div></div>
       <label class="check"><input type="checkbox" id="suggR" ${suggOn() ? "checked" : ""}> <span>Proposer des compétences des programmes${aide("Dans les fiches, le cahier journal et les séquences, quand aucune compétence n'est choisie : quelques objectifs du programme adaptés à la discipline et au niveau, à ajouter d'un clic. Rien n'est ajouté tout seul.")}</span></label>
       <h2>Sauvegarde et transfert</h2>
-      ${SYNC_COLLS.length ? `<p>Tes données sont <strong>sur cet appareil</strong> et passent, chiffrées, sur tes autres appareils. Exporte quand même un fichier de temps en temps.${aide(`<p>Synchro chiffrée : voir Mon compte, plus bas.</p>${persisted ? "<p>Stockage protégé par le navigateur : oui.</p>" : ""}`)}</p>`
-        : `<p>Tes données restent <strong>sur cet appareil</strong>. Exporte régulièrement un fichier pour ne rien perdre.${aide(`<p>Élèves, préparations et réglages sont gardés dans ce navigateur. Pour les retrouver sur ton autre appareil, active la synchro chiffrée (Mon compte, plus bas).</p>${persisted ? "<p>Stockage protégé par le navigateur : oui.</p>" : ""}`)}</p>`}
+      ${SYNC_COLLS.length ? `<p>Tes données sont <strong>sur cet appareil</strong> et passent, sous cadenas, sur tes autres appareils. Exporte quand même un fichier de temps en temps.${aide(`<p>Synchro entre tes appareils : voir Mon compte, plus bas.</p>${persisted ? "<p>Stockage protégé par le navigateur : oui.</p>" : ""}`)}</p>`
+        : `<p>Tes données restent <strong>sur cet appareil</strong>. Exporte régulièrement un fichier pour ne rien perdre.${aide(`<p>Élèves, préparations et réglages sont gardés dans ce navigateur. Pour les retrouver sur ton autre appareil, active la synchro (Mon compte, plus bas).</p>${persisted ? "<p>Stockage protégé par le navigateur : oui.</p>" : ""}`)}</p>`}
       ${persisted ? "" : `<p class="hint">Stockage non protégé : le navigateur peut effacer les données s'il manque de place.</p>`}
       <div class="colle plein-tel"><button class="primary" id="exp">${picto("download")} Exporter<span class="pc-seul"> mes données</span></button>${navigator.canShare ? `<button class="ghost" id="bshare">${picto("share")} Envoyer</button>` : ""}<label class="btn ghost">${picto("upload")} Importer<span class="pc-seul"> un fichier</span><input type="file" id="imp" accept="application/json,.json" hidden></label></div>
       <p class="hint">Dernier export : ${state.reglages._lastBackup ? dateLongue(state.reglages._lastBackup) : "jamais"}. Le fichier contient tes élèves : ne le partage pas.${aide("Il contient aussi leurs fiches (difficultés, bilans) : garde-le en lieu sûr. Les fichiers de « Mes documents » n'y sont pas.")}</p>
       ${avantImport?.date ? `<p class="hint">${avantImport.exemple ? `Exemple chargé le ${dateLongue(avantImport.date)}.` : `Import du ${dateLongue(avantImport.date)}.`} <button class="link" id="impAnnul">${picto("rotate-ccw")} Revenir aux données d'avant ${avantImport.exemple ? "l'exemple" : "cet import"}</button></p>` : ""}
       ${SYNC_COLLS.length ? "" : `<h3>Passer d'un appareil à l'autre</h3>
-      <p>Le plus simple : la synchro chiffrée (Mon compte, plus bas). Sans compte : exporte ici, puis importe le fichier sur l'autre appareil.${aide(`<ol>
+      <p>Le plus simple : la synchro (Mon compte, plus bas). Sans compte : exporte ici, puis importe le fichier sur l'autre appareil.${aide(`<ol>
         <li>Sur l'appareil qui a tes données à jour : <b>Exporter</b>${navigator.canShare ? " (ou <b>Envoyer</b>, pour l'envoyer par mail, Drive, AirDrop…)" : ""}.</li>
         <li>Fais passer le fichier sur l'autre appareil : mail, Drive, clé USB…</li>
         <li>Sur l'autre appareil : Moi › Réglages › <b>Importer</b>, puis choisis de remplacer ou d'ajouter.</li>
@@ -5976,7 +5976,7 @@ async function remplirCompte(box) {
   }
   const admin = await compte.estAdmin();
   if (!box.isConnected) return;
-  box.innerHTML = `<p>Connectée avec <b>${esc(u.email)}</b>.${aide("Le compte sert à la synchro chiffrée, à la télécommande, au partage de ta journée, au Support (écrire à la développeuse) et aux invitations. Sans la synchro chiffrée, tes données restent sur cet appareil.")}</p>
+  box.innerHTML = `<p>Connectée avec <b>${esc(u.email)}</b>.${aide("Le compte sert à la synchro entre tes appareils, à la télécommande, au partage de ta journée, au Support (écrire à la développeuse) et aux invitations. Sans la synchro, tes données restent sur cet appareil.")}</p>
     <div id="chiffreBox" class="cle-bloc"></div>
     <div class="row"><button class="primary" id="cQR">${picto("monitor-smartphone")} Relier mon ${autreAppareil()} (QR code)</button><button class="ghost" id="cScan">${picto("camera")} Scanner un QR code</button><button class="danger" id="cDel">${picto("trash-2")} Supprimer mon compte</button></div>
     <div class="row"><button class="ghost" id="cMdp">Changer de mot de passe</button><button class="ghost" id="cOut">Se déconnecter</button>${admin ? `<a class="btn ghost" href="#/admin">${picto("settings")} Administration</a>` : ""}</div>`;
@@ -6000,7 +6000,7 @@ async function actionCompte(t) {
     const u = await compte.utilisateur().catch(() => null);
     const synchro = !!(u && (await cleLocale(u.id))) && SYNC_COLLS.length > 0;
     openModal(`<h2>Se déconnecter</h2>
-      <p>${synchro ? "Tes données sont sur tes autres appareils et, chiffrées, sur le serveur : tu les retrouveras en reliant à nouveau cet appareil." : "Sans compte, la télécommande ne fonctionne plus."} La clé de chiffrement est retirée de cet appareil.</p>
+      <p>${synchro ? "Tes données sont sur tes autres appareils et, sous cadenas, sur le serveur : tu les retrouveras en reliant à nouveau cet appareil." : "Sans compte, la télécommande ne fonctionne plus."} La clé de tes données est retirée de cet appareil.</p>
       <label class="check"><input type="checkbox" id="oEff" ${synchro ? "checked" : ""}> <span>Effacer aussi les données de cet appareil${aide("Conseillé sur un ordinateur que d'autres utilisent (école, salle des maîtres). Les fichiers de « Mes documents » sont effacés aussi.")}</span></label>
       <p class="hint" id="oAv">${synchro ? "" : "Tes données ne sont gardées que sur cet appareil : exporte-les avant de les effacer."}</p>
       <div class="actions"><button data-close class="ghost">Annuler</button>${synchro ? "" : `<button class="ghost" id="oExp">${picto("download")} Exporter d'abord</button>`}<button class="primary" id="o1">Se déconnecter</button></div>`, (m) => {
@@ -8382,7 +8382,7 @@ function viewMoi() {
       ${bigCard("#/competences", ico("competences"), "Compétences", "Les programmes officiels", "#f4f1fb")}
       ${bigCard("#/preferences", ico("ecriture"), "Mes préférences", "Police, mise en page, façon de préparer", "#ffe9d6")}
       ${bigCard("#/reglages", ico("reglages"), "Réglages et compte", "Compte, sauvegarde, transfert, zone", "#e6f7e3")}
-      ${compte.configure() ? bigCard("#/lier", ico("telecommande"), "Lier un appareil", "Synchro chiffrée et télécommande, par QR code", "#e9e4ff") : ""}
+      ${compte.configure() ? bigCard("#/lier", ico("telecommande"), "Lier un appareil", "Synchro et télécommande, par QR code", "#e9e4ff") : ""}
       <a class="big-card" href="site/aide/" target="_blank" rel="noopener" style="--tile:#ece9ff"><span class="ic">${ico("fiche-lecture")}</span><span><b>Aide</b><span class="d">Guides et vidéos de chaque page</span></span></a>
       ${bigCard("#/aide", ico("aide"), "Installer et projeter", "Ordinateur, téléphone, TBI", "#fff0c2")}
       <button type="button" class="big-card" id="moiVisite" style="--tile:#e3f4ff"><span class="ic">${ico("bienvenue")}</span><span><b>Revoir la visite</b><span class="d">Un petit tour de l'app en 1 minute</span></span></button>
