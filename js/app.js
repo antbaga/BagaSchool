@@ -65,7 +65,7 @@ import { viewMonTableau, nouveauTableau, arbreZones, rondsTableau, resumeTableau
 import { panneauLiaison, scanner, viewLier, autreAppareil } from "./liaison.js";
 import { lancerVisite } from "./visite.js";
 import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.js";
-import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
+import { viewAteliers, viewAteliersVide, nouveauxAteliers, rotationDuJour, texteLigne } from "./ateliers.js";
 import { viewEditer } from "./editer.js";
 import { viewRediger, nouveauDoc, estRedaction, blocsImpression, styleFeuille, miseDe, documentDepuisIA, apercuFeuille, monterEditeur, texteDe } from "./redaction.js";
 import { viewMessages, viewInviter, listeConversations } from "./messagerie.js";
@@ -75,7 +75,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.199";
+export const VERSION = "0.200";
 
 // ---------- état ----------
 let state = {};
@@ -765,7 +765,7 @@ function viewEdtDetail(o = {}) {
     if (f) d.push(ligne("eg-dt", esc(f.titre)));
     if (notes && notes !== f?.titre) d.push(ligne("eg-dn", esc(notes)));
     if (c?.objectif?.trim()) d.push(ligne("eg-do", `${picto("target")} ${esc(c.objectif.trim())}`));
-    if (at?.lignes.some((l) => l.a)) d.push(ligne("eg-dat", at.lignes.filter((l) => l.a).map((l) => `<span style="--g:${l.g.couleur}"><i></i>${esc(l.g.nom)} : <b>${esc(l.code)}</b> ${esc(l.a.titre || "")}</span>`).join("")));
+    if (at?.lignes.some((l) => l.a)) d.push(ligne("eg-dat", at.lignes.filter((l) => l.a).map((l) => `<span style="--g:${l.g.couleur}"><i></i>${esc(l.g.nom)} : ${texteLigne(l, esc)}</span>`).join("")));
     if (!d.length && sug) d.push(ligne("eg-dsug", `${picto("calendar-days")} Prévu : ${esc(sug.titre)}`));
     if (!d.length && s.libelle) d.push(ligne("eg-dlib", esc(s.libelle)));
     const icone = touche ? picto("zap") : statut === "fait" ? picto("check") : statut === "reporter" ? picto("redo-2") : statut === "modifie" ? picto("pencil") : "";
@@ -896,7 +896,7 @@ function creneauDuJour(date, s, sug, at, apres) {
     <label>Ce que tu vas faire<textarea id="cjNotes" rows="4" placeholder="Contenu, déroulement, matériel…">${esc(k.notes ?? "")}</textarea></label>
     <label>Objectif<textarea id="cjObj" rows="2" placeholder="À la fin de la séance, les élèves sauront…">${esc(k.objectif ?? "")}</textarea></label>
     <div class="field"><span class="field-label">Fiche de préparation</span><span class="colle cj-fiche"><select id="cjFiche" aria-label="Fiche de préparation"><option value="">Aucune fiche</option>${fiches.map((f) => `<option value="${f.id}" ${f.id === k.ficheId ? "selected" : ""}>${esc(f.titre)}${f.discipline ? ` (${esc(f.discipline)})` : ""}</option>`).join("")}</select><span id="cjOuv">${lienFiche(k.ficheId)}</span></span></div>
-    ${at?.lignes.some((l) => l.a) ? `<div class="jt-at"><a href="#/fiches/${esc(ateliersDe(lundiDe(date))?.id ?? "")}" data-close>${picto("layout-grid")} ${esc(at.t.nom)}</a>${at.lignes.map((l) => `<span class="jt-atg" style="--g:${l.g.couleur}"><i></i>${esc(l.g.nom)} : ${l.a ? `<b>${esc(l.code)}</b> ${esc(l.a.titre || "")}` : "—"}</span>`).join("")}</div>` : ""}
+    ${at?.lignes.some((l) => l.a) ? `<div class="jt-at"><a href="#/fiches/${esc(ateliersDe(lundiDe(date))?.id ?? "")}" data-close>${picto("layout-grid")} ${esc(at.t.nom)}</a>${at.lignes.map((l) => `<span class="jt-atg" style="--g:${l.g.couleur}"><i></i>${esc(l.g.nom)} : ${texteLigne(l, esc)}</span>`).join("")}</div>` : ""}
     <div class="actions"><span class="colle"><button type="button" class="ghost" id="cjDup">${picto("copy")} Dupliquer<span class="pc-seul"> sur d'autres jours</span></button><a class="btn ghost" href="#/journal/${date}" data-close>${picto("notebook-pen")} <span class="pc-seul">Tout le </span>cahier journal</a></span><button type="button" class="primary" data-close>OK</button></div>`, (m) => {
     $("#cjDup", m).onclick = () => dupliquerCreneau(date, s, apres);
     m.oninput = (e) => {
@@ -2471,14 +2471,13 @@ function nouvelleFicheAteliers(lundi = lundiAPreparer(), init = {}) {
   const f = nouveauxAteliers(uid, lundi, { annee: anneeDeDate(lundi), periode: semaineDans(lundi)?.periode ?? "", niveau: nm.length === 1 ? nm[0] : nm.join("-"), ...init });
   state.fiches.unshift(f); save("fiches"); return f;
 }
-// Recopie pour la semaine suivante (ateliers, groupes, rotation), ou ouvre celle qui existe déjà.
-function semaineSuivante(f) {
-  const lundi = addDays(f.semaine, 7);
-  return ateliersDe(lundi) ?? nouvelleFicheAteliers(lundi, { ...structuredClone(f), id: uid(), semaine: lundi, date: lundi, notes: "" });
+// Recopie une fiche d'ateliers (ateliers, groupes, rotation) sur une autre semaine, ou ouvre celle qui existe déjà.
+function copierAteliers(f, lundi) {
+  return ateliersDe(lundi) ?? nouvelleFicheAteliers(lundi, { ...structuredClone(f), id: uid(), semaine: lundi, date: lundi, notes: "", annee: anneeDeDate(lundi), periode: semaineDans(lundi)?.periode ?? f.periode ?? "" });
 }
 const ctxAteliers = () => ({ state, save, esc, $, $$, picto, uid, openModal, closeModal, pickCompetences, compById, ouvrirImpression,
   eleves: elevesClasse, niveauxDe, niveauxClasse, disciplinesElem, optsNiveau, lundiDe, anneeDeDate, texteSemaine, infoSemaine,
-  periodeDe: (d) => semaineDans(lundiDe(d))?.periode ?? "", semaineSuivante });
+  periodeDe: (d) => semaineDans(lundiDe(d))?.periode ?? "", addDays, copierAteliers, nouvelleFicheAteliers });
 
 const ficheVierge = (init = {}) => ({ id: uid(), titre: "Nouvelle fiche", discipline: "", domaine: "", niveau: "", date: "", duree: `${pref("duree")} min`, periode: periodeCourante(), annee: anneeScolaire(), sequence: "", numSeance: "", typeSeance: "", objectif: "", competences: [], materiel: "",
     phases: [{ type: "Découverte", titre: "", duree: "10 min", modalite: "Collectif", forme: "", deroulement: "" }], traceEcrite: "", bilan: "", ...init });
@@ -4565,8 +4564,9 @@ function viewJournal(dateISO) {
     if (!estAtelier(s) || !(fAt || aMaternelle())) return "";
     if (!fAt) return `<div class="jt-at no-print">${picto("layout-grid")} <button type="button" class="link" data-atnew>Préparer les ateliers de cette semaine</button></div>`;
     const r = rotationDuJour(fAt, jour, hm2min(s.debut) < 720 ? "matin" : "aprem");
+    if (r?.repos) return "";
     if (!r?.lignes.some((l) => l.a)) return `<div class="jt-at no-print">${picto("layout-grid")} <a href="#/fiches/${fAt.id}">Ateliers de la semaine</a> <span class="hint">: rotation à faire</span></div>`;
-    return `<div class="jt-at"><a href="#/fiches/${fAt.id}">${picto("layout-grid")} ${esc(r.t.nom)}</a>${r.lignes.map((l) => `<span class="jt-atg" style="--g:${l.g.couleur}"><i></i>${esc(l.g.nom)} : ${l.a ? `<b>${esc(l.code)}</b> ${esc(l.a.titre || "")}` : "—"}</span>`).join("")}</div>`;
+    return `<div class="jt-at"><a href="#/fiches/${fAt.id}">${picto("layout-grid")} ${esc(r.t.nom)}</a>${r.lignes.map((l) => `<span class="jt-atg" style="--g:${l.g.couleur}"><i></i>${esc(l.g.nom)} : ${texteLigne(l, esc)}</span>`).join("")}</div>`;
   };
   const ficheOpts = (sel, disc) => {
     const list = [...state.fiches].sort((a, b) => (b.discipline === disc) - (a.discipline === disc));
@@ -4682,7 +4682,7 @@ function viewJournal(dateISO) {
     const pp = e.target.closest("[data-progper]"); if (pp) { const [pid, pi] = pp.dataset.progper.split(":"); progPer[pid] = +pi; return; }
     const t = e.target.closest("button"); if (!t) return;
     if (t.dataset.dvadd || t.dataset.dvrm) return;
-    if (t.dataset.atnew !== undefined) { location.hash = `#/fiches/${(ateliersDe(lundiDe(date)) ?? nouvelleFicheAteliers(lundiDe(date))).id}`; return; }
+    if (t.dataset.atnew !== undefined) { location.hash = `#/fiches/ateliers/${lundiDe(date)}`; return; }
     const sid = t.closest("tr")?.dataset.s;
     if (t.dataset.addc !== undefined || (t.dataset.suggtout !== undefined && sid)) { const c = C(sid), x = ctxCreneau(slots.find((y) => y.id === sid), c);
       pickCompetences(c.competences ?? [], (ids) => { c.competences = ids; persist(); redraw(); }, { ...x, suggeres: suggestionsPour(x, 6) }); }
@@ -8418,7 +8418,12 @@ function route(doux = false) {
   const [, name = "accueil", id, sub] = location.hash.split("/");
   if (id === "new" && name === "fiches") { location.replace(`#/fiches/${newFiche().id}`); return; }
   if (id === "modele" && name === "fiches") { location.replace("#/fiches"); setTimeout(choisirModele, 0); return; }
-  if (id === "ateliers" && name === "fiches") { const l = lundiAPreparer(); location.replace(`#/fiches/${(ateliersDe(l) ?? nouvelleFicheAteliers(l)).id}`); return; }
+  // v0.200 : #/fiches/ateliers/<date> ouvre les ateliers de cette semaine, ou une page qui propose de les créer.
+  if (id === "ateliers" && name === "fiches") {
+    const l = /^\d{4}-\d{2}-\d{2}$/.test(sub ?? "") ? lundiDe(sub) : lundiAPreparer(), f = ateliersDe(l);
+    if (f) { location.replace(`#/fiches/${f.id}`); return; }
+    if (!sub) { location.replace(state.fiches.some((x) => x.genre === "ateliers") ? `#/fiches/ateliers/${l}` : `#/fiches/${nouvelleFicheAteliers(l).id}`); return; }
+  }
   if (id === "new" && name === "apc") { location.replace(`#/apc/${newApc().id}`); return; }
   if (id === "new" && name === "evaluations") { location.replace(`#/evaluations/${newEval().id}`); return; }
   setTitle(name === "messages" ? nomMessages() : TITLES[name] ?? "");
@@ -8456,7 +8461,7 @@ function route(doux = false) {
     programmations: () => (id ? ouvrirProgDans(id, sub) : viewProgList()),
     progression: () => viewProgList(),
     progressions: () => { qVue = "semaine"; location.replace("#/progression"); },
-    fiches: () => (id ? viewFiche(id) : viewFiches()),
+    fiches: () => (id === "ateliers" ? (setTitle("Ateliers de la semaine"), viewAteliersVide(app, ctxAteliers(), lundiDe(sub))) : id ? viewFiche(id) : viewFiches()),
     evaluations: () => (id ? viewEval(id) : viewEvals()),
     classe: () => (id ? viewEleve(id, sub) : viewClasse()), competences: viewCompetences, preferences: viewPreferences, reglages: viewReglages,
     telecommande: () => { toolCleanup = viewTelecommande(app, { outils: OUTILS, actif: syncActif() }); },
