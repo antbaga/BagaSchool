@@ -1,4 +1,4 @@
--- BagaSchool : chiffrement de bout en bout (v0.201) : clé du compte, liaison QR qui la transmet, données chiffrées.
+-- BagaSchool : chiffrement de bout en bout (v0.203) : clé du compte, liaison QR qui la transmet, données chiffrées.
 -- Le serveur ne voit jamais la clé : seulement une copie chiffrée par le kit de récupération (table cles)
 -- et, le temps d'une liaison, une enveloppe chiffrée pour l'autre appareil (table appairages).
 -- Les données synchronisées vont dans une nouvelle table, donnees_chiffrees : l'ancienne table donnees n'est pas touchée.

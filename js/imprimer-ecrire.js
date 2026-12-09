@@ -6,7 +6,7 @@
 //   écrire seul, et colorier autant d'objets que le nombre.
 // Mise en page commune avec imprimer-exos-mat.js (en-tête Prénom / Date, titre, consigne).
 import { sansDeterminant } from "./data/imagier.js";
-import { feuille, f2, W, LIGNE, ENCRE, melange, MOTS_TRACER, initiale, srcMot, TRAIT } from "./imprimer-exos-mat.js";
+import { feuille, f2, W, LIGNE, ENCRE, melange, MOTS_TRACER, initiale, bonSon, srcMot, TRAIT } from "./imprimer-exos-mat.js";
 import { POLICE as PM, zoneLigne, taillePolice, enGraphie, corpsPourLargeur, nombreSVG } from "./imprimer-mat.js";
 
 const GRIS = "#c3c7de", VERT = "#2e9d4a", ROUGE = "#e5533d";
@@ -170,7 +170,7 @@ function ficheLettre(p, l, rnd, esc, xr) {
     motT = p.motLibre.trim().split(/\s+/)[0].slice(0, 12);
     mot = MOTS_TRACER.find((m) => sansDeterminant(m.mot).toLowerCase() === motT.toLowerCase()) ?? null;
   } else if (p.mot !== "aucun") {
-    const vus = new Set(), tous = melange(MOTS_TRACER.filter((m) => initiale(m) === l.toUpperCase()), rnd);
+    const vus = new Set(), tous = melange(MOTS_TRACER.filter((m) => initiale(m) === l.toUpperCase() && bonSon(m)), rnd);
     const mots = [...tous.filter((m) => TRAIT.has(m.f)), ...tous.filter((m) => !TRAIT.has(m.f))].filter((m) => !vus.has(m.mot) && vus.add(m.mot));
     mot = mots.find((m) => sansDeterminant(m.mot).length <= 7) ?? mots[0] ?? null;
     motT = mot ? sansDeterminant(mot.mot) : "";
@@ -189,15 +189,22 @@ function ficheLettre(p, l, rnd, esc, xr) {
     if (fleches) s += depart(l, e, x, base, fs, xh);
     const autres = [[l.toUpperCase(), "capitales"], [l, "script"], [l, "cursive"]].filter(([, ee]) => ee !== e);
     autres.forEach(([t, ee], i) => {
-      const cx = bm + 14 + i * 24, f = ee === "capitales" ? 15 : 16;
-      s += `<text x="${f2(cx)}" y="${f2(hb / 2 + 5)}" text-anchor="middle" font-family="${PM[ee]}" font-weight="${poids(ee)}" font-size="${f}" fill="${ENCRE}">${esc(enGraphie(t, ee))}</text>`;
-      s += `<text x="${f2(cx)}" y="${f2(hb / 2 + 13)}" text-anchor="middle" font-family="${PM.script}" font-size="3" fill="#8a86a3">${NOM_E[ee]}</text>`;
+      // Cursive plus petite et plus haute : ses jambages (g, j, p, q, y, z, f) ne doivent pas toucher son nom.
+      const cx = bm + 14 + i * 24, f = ee === "capitales" ? 15 : ee === "cursive" ? 13 : 16, yb = ee === "cursive" ? hb / 2 + 2 : hb / 2 + 5;
+      s += `<text x="${f2(cx)}" y="${f2(yb)}" text-anchor="middle" font-family="${PM[ee]}" font-weight="${poids(ee)}" font-size="${f}" fill="${ENCRE}">${esc(enGraphie(t, ee))}</text>`;
+      s += `<text x="${f2(cx)}" y="${f2(ee === "cursive" ? hb - 4 : hb / 2 + 13)}" text-anchor="middle" font-family="${PM.script}" font-size="3" fill="#8a86a3">${NOM_E[ee]}</text>`;
     });
     if (motT && (image || p.mot === "libre")) {
-      const xi = W - 46, fm = Math.min(e === "cursive" ? 8 : 6, (40 / Math.max(1, motT.length)) * (e === "cursive" ? 1.7 : 1.5));
+      // Place du mot réservée pour les plus hautes boucles et les plus longs jambages de l'écriture (même taille pour tous les mots) :
+      // le mot tient dans la case, sous l'image, sans la toucher.
+      const xi = W - 46, tm = enGraphie(motT, e), ref = e === "capitales" ? "ÉQ" : "lpé";
+      let fm = e === "cursive" ? 8 : 6;
+      const m1 = encre(tm, e, fm), r1 = encre(ref, e, fm);
+      fm *= Math.min(1, 40 / Math.max(1, m1.g + m1.d), (image ? 16 : hb - 6) / Math.max(1, r1.h + r1.b));
+      const mw = encre(tm, e, fm), mr = encre(ref, e, fm), bm2 = image ? hb - 1.8 - mr.b : (hb + mw.h - mw.b) / 2, hi = bm2 - mr.h - 1.2 - 2;
       s += `<rect x="${xi}" y="0.3" width="45.7" height="${hb - 0.6}" rx="3" fill="none" stroke="${LIGNE}" stroke-width="0.4"/>`;
-      if (image) s += `<image href="${srcMot(mot, { images: "trait" })}" x="${xi + 6}" y="2" width="33.7" height="${hb - 13}" preserveAspectRatio="xMidYMid meet"/>`;
-      s += `<text x="${xi + 23}" y="${image ? hb - 4 : hb / 2 + fm / 3}" text-anchor="middle" font-family="${PM[e]}" font-weight="${poids(e)}" font-size="${f2(fm)}" fill="${ENCRE}">${esc(enGraphie(motT, e))}</text>`;
+      if (image) s += `<image href="${srcMot(mot, { images: "trait" })}" x="${xi + 4}" y="2" width="37.7" height="${f2(hi)}" preserveAspectRatio="xMidYMid meet"/>`;
+      s += `<text x="${f2(xi + 23 - (mw.d - mw.g) / 2)}" y="${f2(bm2)}" font-family="${PM[e]}" font-weight="${poids(e)}" font-size="${f2(fm)}" fill="${ENCRE}">${esc(tm)}</text>`;
     }
     blocs.push({ html: `<svg class="apx-tete" viewBox="0 0 ${W} ${hb}" width="${W}mm" height="${hb}mm">${s}</svg>`, h: hb });
     // Corps des lignes (hauteur de x en mm) selon l'écriture et la taille choisie.

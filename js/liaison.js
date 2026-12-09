@@ -4,7 +4,7 @@
 //   et lui prête le compte. Pratique pour l'ordinateur de l'école, qui n'a souvent pas de caméra.
 // Les codes sont à usage unique et durent 3 minutes (supabase/appairage.sql, fonction Edge « appairer »).
 // Si le serveur n'a pas encore la liaison, on retombe sur l'ancien QR (adresse e-mail pré-remplie).
-// v0.201 : la liaison transmet aussi la clé de chiffrement du compte (js/chiffre.js). Le QR porte une clé publique
+// v0.203 : la liaison transmet aussi la clé de chiffrement du compte (js/chiffre.js). Le QR porte une clé publique
 // éphémère (rien de secret : sans risque s'il est projeté ou photographié). Les deux appareils calculent un code de
 // 4 caractères à comparer : s'ils diffèrent, quelqu'un s'est intercalé, et la clé n'est ni envoyée ni gardée.
 import { picto } from "./pictos.js";

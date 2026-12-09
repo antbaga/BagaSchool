@@ -1,7 +1,7 @@
 // Synchronisation entre les appareils d'un même compte + canal de télécommande.
 //
-// - v0.68 à v0.200 : aucune donnée ne quittait l'appareil (choix de Kiara, 2026-12-03).
-// - Depuis la v0.201 (choix de Kiara, 2026-12-09) : synchro chiffrée de bout en bout, seulement sur les appareils qui ont
+// - v0.68 à v0.202 : aucune donnée ne quittait l'appareil (choix de Kiara, 2026-12-03).
+// - Depuis la v0.203 (choix de Kiara, 2026-12-09) : synchro chiffrée de bout en bout, seulement sur les appareils qui ont
 //   la clé du compte (reçue par la liaison QR ou le kit de récupération). Le serveur ne voit que des blocs chiffrés
 //   (table donnees_chiffrees) ; l'ancienne table « donnees » n'est plus utilisée.
 // - Chaque collection est envoyée en entier avec un numéro de version. Si deux appareils écrivent
@@ -10,7 +10,7 @@
 //   permet de le tester avec un faux serveur.
 import * as db from "./db.js";
 
-// v0.201 : synchro chiffrée de bout en bout (js/chiffre.js, transportChiffre). Les collections ne sont synchronisées
+// v0.203 : synchro chiffrée de bout en bout (js/chiffre.js, transportChiffre). Les collections ne sont synchronisées
 // que si cet appareil a la clé du compte (app.js lancerSync appelle collectionsSynchronisees) ; sinon tout reste local.
 export let SYNC_COLLS = [];
 export function collectionsSynchronisees(liste) { SYNC_COLLS = (liste || []).filter((c) => db.COLLECTIONS.includes(c)); }

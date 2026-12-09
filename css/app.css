@@ -2846,7 +2846,7 @@ html[data-entete="aucun"] .ws-head{display:none}
 .q-tel-l .q-cell{box-shadow:none;border-radius:0;border:0;padding-top:0;min-height:0}
 .q-prog .q-dom-a{display:none}/* modifier, imprimer, dupliquer, supprimer un domaine : page Programmation */
 
-/* v0.201 synchro chiffrée : code du kit, code de liaison à comparer, bloc de Mon compte */
+/* v0.203 synchro chiffrée : code du kit, code de liaison à comparer, bloc de Mon compte */
 .cle-bloc{border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 14px;margin:10px 0}
 .cle-bloc p{margin:6px 0}
 .cle-code{font:700 clamp(17px,4.4vw,24px)/1.5 ui-monospace,Menlo,Consolas,monospace;letter-spacing:1.5px;text-align:center;border:2px solid var(--ink);border-radius:var(--r-sm);padding:12px;margin:12px 0;user-select:all}

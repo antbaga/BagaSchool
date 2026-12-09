@@ -1,4 +1,4 @@
-// Clé de chiffrement du compte sur cet appareil (v0.201) : garde locale, activation, kit de récupération.
+// Clé de chiffrement du compte sur cet appareil (v0.203) : garde locale, activation, kit de récupération.
 // Le chiffrement lui-même est dans js/chiffre.js ; la transmission par QR dans js/liaison.js.
 // La clé est gardée dans IndexedDB (clé « _cleCompte ») comme objet CryptoKey, avec le compte auquel elle appartient.
 // Elle n'est jamais dans le fichier d'export, ni envoyée en clair. Se déconnecter l'efface de l'appareil.

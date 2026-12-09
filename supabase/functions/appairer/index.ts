@@ -5,7 +5,7 @@
 // { attente: true, confirmation: true } tant que l'appareil qui a affiché le code n'a pas appuyé sur « Autoriser ».
 // Seul le même demandeur peut ensuite récupérer la session.
 // Réponses : { token_hash, email } si le code est prêt ; { attente: true } s'il n'a pas encore été approuvé ;
-// { erreur } sinon. Avec la clé chiffrée (v0.201) : enveloppe et cle_a en plus. Le client termine avec auth.verifyOtp({ token_hash, type: "magiclink" }).
+// { erreur } sinon. Avec la clé chiffrée (v0.203) : enveloppe et cle_a en plus. Le client termine avec auth.verifyOtp({ token_hash, type: "magiclink" }).
 // Déployée sans vérification de JWT : l'appareil qui appelle n'est justement pas connecté.
 import { createClient } from "npm:@supabase/supabase-js@2";
 

@@ -188,7 +188,14 @@ export function planDe(cartes) {
   const impossibles = cartes.reduce((n, c) => n + (c.type === "changements" ? c.lignes.filter((l) => l.etat === "erreur").length : 0), 0);
   return { titre: String(titre).slice(0, 80), etapes, ...(impossibles ? { impossibles } : {}) };
 }
-const nomEtape = (et) => et.nom || ETAPES[et.g]?.[0] || et.g;
+// v0.202 : une prof qui écrit ses journées dans l'emploi du temps détaillé (préférence) ne lit pas « cahier journal ».
+let journeesEdt = false;
+const ETAPES_EDT = {
+  retirer: ["Mes journées", "Tes journées", "Ces séances n'auront pas lieu : je les retire de ton emploi du temps."],
+  journal: ["Mes journées", "Tes journées", "Voici ce que je change dans ton emploi du temps de ces jours-là."],
+};
+const defEtape = (g) => (journeesEdt && ETAPES_EDT[g]) || ETAPES[g];
+const nomEtape = (et) => et.nom || defEtape(et.g)?.[0] || et.g;
 const pluriel = (n, un, des) => `${n} ${n > 1 ? des : un}`;
 const isoPlus = (d, n) => { const x = new Date(d + "T12:00"); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
 const lundiDe = (d) => isoPlus(d, -((new Date(d + "T12:00").getDay() + 6) % 7));
@@ -578,8 +585,11 @@ export function monterAssistant(ctx, opts) {
       const neufs = (ctx.detailsModeles?.(ids.filter((id) => !consulte.modeles.some((m) => m.id === id))) ?? []);
       const dem = (r.appels ?? []).filter((a) => a.nom === "consulter"), voulues = dem.flatMap((a) => (Array.isArray(a.args?.donnees) ? a.args.donnees : [])).map(String);
       const semaine = dem.map((a) => a.args?.semaine).find(Boolean);
-      const recues = ctx.detailsDonnees?.(voulues.filter((n) => !(n in consulte) || (n === "journal" && semaine && consulte.journal?.demande !== semaine)), semaine) ?? {};
+      // v0.202 : compétences des programmes, pour une discipline, un niveau et des mots (redemandées si la question change)
+      const q = dem.map((a) => ({ discipline: a.args?.discipline, niveau: a.args?.niveau, recherche: a.args?.recherche })).find((x) => x.discipline || x.recherche) ?? {}, cleQ = JSON.stringify(q);
+      const recues = ctx.detailsDonnees?.(voulues.filter((n) => !(n in consulte) || (n === "journal" && semaine && consulte.journal?.demande !== semaine) || (n === "competences" && consulte.competences?.demande !== cleQ)), semaine, q) ?? {};
       if (recues.journal && semaine) recues.journal.demande = semaine;
+      if (recues.competences) recues.competences.demande = cleQ;
       r.appels = (r.appels ?? []).filter((a) => a.nom !== "consulter");
       if ((!neufs.length && !Object.keys(recues).length) || r.appels.length || tour === 2) break;
       consulte.modeles.push(...neufs); Object.assign(consulte, recues);
@@ -636,7 +646,11 @@ export function monterAssistant(ctx, opts) {
     { const plan = planDe(cartes); if (plan) conv.messages[mi].plan = plan; }
     // Cahier journal, devoirs : si la prof regarde un autre jour que celui qui change, la page va sur le jour modifié.
     { const page = location.hash.split("/")[1] || "", L = cartes.flatMap((c) => (c.type === "changements" ? c.lignes ?? [] : [])).filter((l) => l.etat !== "erreur" && l.hash?.startsWith(`#/${page}/`));
-      if (["journal", "devoirs"].includes(page) && L.length && !L.some((l) => l.hash === location.hash)) ctx.allerA(L[0].hash); }
+      if (["journal", "devoirs"].includes(page) && L.length && !L.some((l) => l.hash === location.hash)) ctx.allerA(L[0].hash);
+      // v0.202 : sur l'emploi du temps, un changement daté s'affiche en vue Détaillé, sur la semaine changée
+      const T = cartes.flatMap((c) => (c.type === "changements" ? c.lignes ?? [] : [])).filter((l) => l.etat !== "erreur");
+      const jours = T.filter((l) => /^#\/journal\/\d{4}-/.test(l.hash ?? "")).map((l) => l.hash).sort();
+      if (page === "edt" && jours.length && !T.some((l) => l.hash === "#/edt")) ctx.allerA(jours[0]); }
     garder(conv); dessiner();
   }
 
@@ -697,6 +711,7 @@ export function monterAssistant(ctx, opts) {
   const annulable = (m, mi, et) => (et.carte != null ? (m.cartes[et.carte].type === "impression" || annulations.has(m.cartes[et.carte]))
     : et.lignes.some(([ci, i]) => m.cartes[ci].lignes[i].etat === "valide" && ctx.etatApercu(cleL(mi, ci, i)) === "valide"));
   function planHTML(m, mi) {
+    journeesEdt = ctx.journees?.() === "edt";
     const E = m.plan.etapes, etats = E.map((et) => etatEtape(m, mi, et));
     const attente = etats.includes("attente"), perdu = !attente && etats.includes("perdu"), faits = etats.filter((x) => x === "ok").length;
     return `<div class="ia-carte ia-plan ${attente ? "ia-vivant" : faits ? "fait" : ""}">
@@ -730,7 +745,7 @@ export function monterAssistant(ctx, opts) {
       return `<div class="${T ? "on" : ""}"><b>${esc(ctx.jourCourt(d))}</b>${(T ?? []).map((t) => `<span>${esc(t)}</span>`).join("")}</div>`; }).join("")}</div>`).join("");
   }
   function corpsEtape(m, mi, et, etat) {
-    const [, titre, phrase] = ETAPES[et.g];
+    const [, titre, phrase] = defEtape(et.g);
     const tete = et.nom ? `<h2>${esc(et.nom)}</h2><p class="exp">Voici ce que je propose pour cette tâche.</p>` : `<h2>${titre}</h2><p class="exp">${phrase}</p>`;
     if (et.carte != null) {
       const c = m.cartes[et.carte], k = `${mi}:${et.carte}`;

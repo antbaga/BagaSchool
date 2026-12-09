@@ -18,7 +18,7 @@ export const PREFS_DEF = {
   police: "ecole", maj: "cursives", seyes: "auto", entete: "prenom-date", encre: "couleur",
   o: "portrait", marges: "normales", taille: 14, interligne: "1.15",
   signature: "", adresse: "tu", habitudes: "",
-  rythmePrep: "semaine", jourPrep: "samedi", duree: "45", modeleFiche: "", repartition: "etaler",
+  journees: "journal", rythmePrep: "semaine", jourPrep: "samedi", duree: "45", modeleFiche: "", repartition: "etaler",
 };
 
 let lire = () => ({});
@@ -66,6 +66,7 @@ export function prefsIA() {
     impression: p.encre === "nb" ? "noir et blanc (photocopies)" : "couleurs",
     adresseAuxEleves: p.adresse === "vous" ? "vous" : "tu",
     preparation: p.rythmePrep === "periode" ? "à la période" : "à la semaine",
+    journees: p.journees === "edt" ? "dans l'emploi du temps détaillé (elle n'utilise pas le cahier journal)" : "dans le cahier journal",
     dureeSeance: `${p.duree} min`,
     ...(p.signature.trim() ? { signature: p.signature.trim().slice(0, 80) } : {}),
     ...(p.habitudes.trim() ? { habitudes: p.habitudes.trim().slice(0, 600) } : {}),
