@@ -77,7 +77,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.209";
+export const VERSION = "0.210";
 
 // ---------- état ----------
 let state = {};
@@ -3627,9 +3627,19 @@ async function viewReglages() {
   };
   $("#demo").onclick = () => proposerExemple();
   $("#wipe").onclick = async () => {
-    if (!confirm("Effacer toutes les données de cet appareil, y compris « Mes documents » ? Elles ne sont gardées nulle part ailleurs : exporte tes données avant si besoin.")) return;
+    // Appareil synchronisé : vider les collections (l'effacement part vers les autres appareils) et garder la clé.
+    // Avant v0.210, db.clear() emportait aussi la clé du compte et la synchro s'arrêtait sans rien dire.
+    const relie = SYNC_COLLS.length > 0;
+    if (!confirm(relie ? "Effacer toutes tes données, ici et sur tes appareils reliés, ainsi que « Mes documents » de cet appareil ? Exporte tes données avant si besoin."
+      : "Effacer toutes les données de cet appareil, y compris « Mes documents » ? Elles ne sont gardées nulle part ailleurs : exporte tes données avant si besoin.")) return;
+    if (relie) {
+      await remplacerDonnees(null); await res.toutSupprimer().catch(() => {}); await numerisationsToutSupprimer().catch(() => {});
+      return route();
+    }
     const connecte = syncActif();
+    const cle = await db.get("_cleCompte").catch(() => null);
     await oublier(); await toutEffacerIci();
+    if (cle) await db.set("_cleCompte", cle);
     if (connecte) lancerSync();
     route();
   };

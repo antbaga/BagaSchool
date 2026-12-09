@@ -157,17 +157,15 @@ export async function remplirSection(box, ctx) {
     box.innerHTML = `<p>${picto("lock")} <b>Synchro activée</b> sur cet appareil.${bulle(`<p>Repère de la clé : <b>${formaterEmpreinte(e.locale.empreinte)}</b>, le même sur tous tes appareils.</p>`)}</p>
       ${ctx.texteEtat?.() ? `<p class="hint">${ctx.texteEtat()}</p>` : ""}
       ${e.serveur && e.serveur.empreinte !== e.locale.empreinte ? `<p class="hint">${ctx.compte.messageErreur(new Error("CLE_DIFFERENTE"))}</p>` : ""}
-      <div class="colle"><button class="ghost" id="cQR2">${picto("monitor-smartphone")} Relier<span class="pc-seul"> un appareil</span></button><button class="ghost" id="cKit" title="Nouveau kit de secours">${picto("key-round")} Nouveau kit</button>${voir}</div>`;
-    box.querySelector("#cQR2").onclick = () => ctx.afficherQR();
+      <div class="colle"><button class="ghost" id="cKit" title="Nouveau kit de secours">${picto("key-round")} Nouveau kit</button>${voir}</div>`;
     box.querySelector("#cKit").onclick = () => refaireKit(ctx, () => remplirSection(box, ctx));
     box.querySelector("#cVid").onclick = () => expliquer(ctx);
     return;
   }
   if (e.serveur) {
     box.innerHTML = `<p>${picto("lock")} <b>Synchro</b> : ton compte est déjà synchronisé sur un autre appareil.${bulle()}</p>
-      <p>Relie celui-ci par QR code : tes données arrivent ensuite toutes seules.</p>
-      <div class="colle"><button class="primary" id="cQR2">${picto("monitor-smartphone")} Relier<span class="pc-seul"> cet appareil</span></button><button class="ghost" id="cKitU" title="J'ai mon kit de secours">${picto("key-round")} J'ai mon kit</button>${voir}</div>`;
-    box.querySelector("#cQR2").onclick = () => ctx.afficherQR();
+      <p>Relie celui-ci avec le QR code ci-dessous, ou avec ton kit de secours : tes données arrivent ensuite toutes seules.</p>
+      <div class="colle"><button class="ghost" id="cKitU" title="J'ai mon kit de secours">${picto("key-round")} J'ai mon kit</button>${voir}</div>`;
     box.querySelector("#cKitU").onclick = () => utiliserKit(ctx, () => { ctx.relancer?.(); remplirSection(box, ctx); });
     box.querySelector("#cVid").onclick = () => expliquer(ctx);
     return;
