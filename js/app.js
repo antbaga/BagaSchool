@@ -29,10 +29,10 @@ import { GENERATEURS, seeded } from "./imprimer.js";
 import { ico, appliquerIcones } from "./icones.js";
 appliquerIcones(OUTILS, GENERATEURS);
 import { CALENDRIERS, ZONES, joursFeries } from "./data/calendrier.js";
-import { sync, initSync, marquer, demarrer, arreter, oublier, appareil, actif as syncActif, appareilsConnectes, merge3, collectionsSynchronisees, SYNC_COLLS } from "./sync.js";
+import { sync, initSync, marquer, demarrer, arreter, oublier, appareil, actif as syncActif, appareilsConnectes, merge3, collectionsSynchronisees, SYNC_COLLS, envoyerRc } from "./sync.js";
 import * as compte from "./compte.js";
 import { transportChiffre } from "./chiffre.js";
-import { cleLocale, garderCle, oublierCle, remplirSection as remplirChiffrement } from "./cle.js";
+import { cleLocale, garderCle, oublierCle, utiliserKit, remplirSection as remplirChiffrement } from "./cle.js";
 import { ecran, surveiller, quitterProjection, surRcEcran, surRcTel, viewTelecommande, rafraichirTel } from "./telecommande.js";
 import qrcode from "./vendor/qrcode.mjs";
 import { ISSR_BAREMES, baremeISSR, issrJour, trancheISSR, nomTrancheISSR } from "./data/issr.js";
@@ -77,7 +77,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.210";
+export const VERSION = "0.211";
 
 // ---------- état ----------
 let state = {};
@@ -6015,9 +6015,61 @@ async function remplirCompte(box) {
   if (!box.isConnected) return;
   box.innerHTML = `<p>Connectée avec <b>${esc(u.email)}</b>.${aide("Le compte sert à la synchro entre tes appareils, à la télécommande, au partage de ta journée, au Support (écrire à la développeuse) et aux invitations. Sans la synchro, tes données restent sur cet appareil.")}</p>
     <div id="chiffreBox" class="cle-bloc"></div>
-    <div class="row"><button class="primary" id="cQR">${picto("monitor-smartphone")} Relier mon ${autreAppareil()} (QR code)</button><button class="ghost" id="cScan">${picto("camera")} Scanner un QR code</button><button class="danger" id="cDel">${picto("trash-2")} Supprimer mon compte</button></div>
-    <div class="row"><button class="ghost" id="cMdp">Changer de mot de passe</button><button class="ghost" id="cOut">Se déconnecter</button>${admin ? `<a class="btn ghost" href="#/admin">${picto("settings")} Administration</a>` : ""}</div>`;
+    <div class="row"><button class="primary" id="cQR">${picto("monitor-smartphone")} Relier un appareil</button></div>
+    <div id="appareilsBox"></div>
+    <div class="row"><button class="ghost" id="cMdp">Changer de mot de passe</button><button class="ghost" id="cOut">Se déconnecter</button>${admin ? `<a class="btn ghost" href="#/admin">${picto("settings")} Administration</a>` : ""}<button class="danger" id="cDel">${picto("trash-2")} Supprimer mon compte</button></div>`;
   remplirChiffrement(box.querySelector("#chiffreBox"), ctxChiffrement());
+  remplirAppareils(box.querySelector("#appareilsBox"));
+}
+// ---------- Mes appareils (v0.211, supabase/appareils.sql) : sessions du compte, déconnexion à distance ----------
+function nomAppareil(ua = "") {
+  const sys = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? (/Mobile/.test(ua) ? "Téléphone Android" : "Tablette Android")
+    : /Windows/.test(ua) ? "Ordinateur Windows" : /CrOS/.test(ua) ? "Chromebook" : /Macintosh|Mac OS X/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Ordinateur Linux" : "Appareil";
+  const nav = /Edg\//.test(ua) ? "Edge" : /Firefox|FxiOS/.test(ua) ? "Firefox" : /SamsungBrowser/.test(ua) ? "Samsung Internet" : /Chrome|CriOS/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "";
+  return nav ? `${sys} · ${nav}` : sys;
+}
+const estMobile = (ua = "") => /iPhone|iPad|Android/.test(ua);
+function vuLe(t) {
+  const d = new Date(t), j = new Date(); j.setHours(0, 0, 0, 0);
+  const h = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  if (d >= j) return `actif aujourd'hui à ${h}`;
+  if (d >= j - 864e5) return `actif hier à ${h}`;
+  return `actif le ${d.toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}`;
+}
+async function remplirAppareils(box) {
+  if (!box) return;
+  let liste;
+  try { liste = await compte.mesAppareils(); } catch { box.innerHTML = ""; return; } // supabase/appareils.sql pas encore lancé
+  if (!box.isConnected || !Array.isArray(liste)) return;
+  box.innerHTML = `<h3 class="ap-titre">Mes appareils${aide("Les appareils où ton compte est connecté. Déconnecte celui que tu n'utilises plus, ou un ordinateur d'école où tu as oublié de te déconnecter.")}</h3>
+    <ul class="ap-liste">${liste.map((a) => `<li><span class="ap-ico">${picto(estMobile(a.agent) ? "smartphone" : "laptop")}</span>
+      <span class="ap-nom"><b>${esc(nomAppareil(a.agent))}</b>${a.ici ? ` <span class="ap-ici">cet appareil</span>` : ""}<br><span class="hint">${vuLe(a.vu_le)}</span></span>
+      ${a.ici ? "" : `<button class="ghost small ico-tel" data-sortie="${esc(a.id)}" data-nom="${esc(nomAppareil(a.agent))}" title="Déconnecter cet appareil">${picto("log-out")} Déconnecter</button>`}</li>`).join("")}</ul>`;
+  box.onclick = (e) => {
+    const b = e.target.closest("[data-sortie]"); if (!b) return;
+    openModal(`<h2>Déconnecter cet appareil ?</h2>
+      <p><b>${esc(b.dataset.nom)}</b> devra se reconnecter pour retrouver ton compte. La clé de tes données lui est retirée.</p>
+      <label class="check"><input type="checkbox" id="sEff" checked> <span>Effacer aussi ses données${aide("S'il est allumé et connecté à internet en ce moment, ses données sont effacées tout de suite. Sinon, il est déconnecté dans l'heure, mais ce qui est déjà dessus y reste.")}</span></label>
+      <p class="hint" id="sErr" role="alert"></p>
+      <div class="actions"><button class="ghost" data-close>Annuler</button><button class="danger" id="s1">${picto("log-out")} Déconnecter</button></div>`, (m) => {
+      m.querySelector("#s1").onclick = async (ev) => {
+        ev.target.disabled = true;
+        try {
+          await compte.deconnecterAppareil(b.dataset.sortie);
+          envoyerRc({ cmd: "sortie", sid: b.dataset.sortie, effacer: m.querySelector("#sEff").checked });
+          closeModal(true); remplirAppareils(box);
+        } catch (err) { m.querySelector("#sErr").textContent = compte.messageErreur(err); ev.target.disabled = false; }
+      };
+    });
+  };
+}
+// Reçu par la télécommande chiffrée : un autre appareil du compte a déconnecté celui-ci.
+async function sortieDistante(m) {
+  const sid = await compte.idSession().catch(() => null);
+  if (!sid || m.sid !== sid) return;
+  await oublier(); await oublierCle(); await compte.deconnecter();
+  if (m.effacer) await toutEffacerIci();
+  location.hash = "#/accueil"; route();
 }
 function texteEtatSync() {
   const e = sync.etat;
@@ -6064,9 +6116,10 @@ async function actionCompte(t) {
   }
   return false;
 }
-const ctxLiaison = () => ({ compte, qrcode, openModal, closeModal, esc, lancerSync, cleLocale, garderCle, introVue: () => !!state.reglages._introVue });
+const ctxLiaison = () => ({ compte, qrcode, openModal, closeModal, esc, lancerSync, cleLocale, garderCle, introVue: () => !!state.reglages._introVue,
+  kit: () => utiliserKit(ctxChiffrement(), () => { lancerSync(); route(); }) });
 function afficherQR() {
-  openModal(`<h2>Relier mon ${autreAppareil()}</h2><div id="mLi"></div><div class="actions"><button data-close class="primary">Terminé</button></div>`, (m) => {
+  openModal(`<h2>Relier un appareil</h2><div id="mLi"></div><div class="actions"><button data-close class="primary">Terminé</button></div>`, (m) => {
     panneauLiaison(m.querySelector("#mLi"), ctxLiaison(), { connecte: true });
   });
 }
@@ -8596,12 +8649,12 @@ new MutationObserver(() => $("#menuBtn").setAttribute("aria-expanded", String(do
     lire: (c) => state[c],
     ecrire: async (c, v) => { syncRecuJusqua = Date.now() + 600; state[c] = v; await db.set(c, v); planifierBackup(); if (c === "reglages") rebuildComp(); rafraichir(); },
     etat: majEtatSync,
-    rc: (msg) => { surRcEcran(msg); surRcTel(msg); },
+    rc: (msg) => { if (msg?.cmd === "sortie") return sortieDistante(msg); surRcEcran(msg); surRcTel(msg); },
   });
   if (compte.configure()) {
     // Démarre la synchro si un compte est connecté sur cet appareil (sans bloquer l'affichage).
     compte.session().then((s) => { if (s) { lancerSync(); compte.signalerPresence(VERSION); rafraichirNonLus(); } }).catch((e) => console.warn(e));
-    compte.surChangementSession((evt) => { if (evt === "SIGNED_OUT") { arreter(); nonLusMessages = 1; rafraichirNonLus(); } else if (evt === "SIGNED_IN") setTimeout(rafraichirNonLus, 500); });
+    compte.surChangementSession((evt) => { if (evt === "SIGNED_OUT") { arreter(); oublierCle().catch(() => {}); nonLusMessages = 1; rafraichirNonLus(); } else if (evt === "SIGNED_IN") setTimeout(rafraichirNonLus, 500); });
     // Pastille des messages : revérifiée quand on revient sur l'app (au plus toutes les 2 minutes).
     let dernierNonLus = Date.now();
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - dernierNonLus > 120000) { dernierNonLus = Date.now(); rafraichirNonLus(); } });
