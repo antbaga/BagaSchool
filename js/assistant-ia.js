@@ -226,6 +226,8 @@ export function monterAssistant(ctx, opts) {
   let enCours = false, pop = null, erreur = "", pieces = [], erreurPJ = "", stats = null;
   let solde = lireJSON(CLE_SOLDE, null);
   const annulations = new Map(); // carte -> fonction d'annulation (en mémoire seulement)
+  // v0.194 (admin) : pour copier une conversation et signaler un bug. Par réponse : page, durée, contexte envoyé, appels reçus.
+  const traces = new Map(); let echec = null, copie = "";
 
   const rapides = () => page().rapides ?? (page().fiche
     ? ["Rédiger le déroulement", "Proposer une trace écrite", "Adapter pour un groupe de besoin", "Ajouter des critères de réussite"]
@@ -436,14 +438,49 @@ export function monterAssistant(ctx, opts) {
       const l = convs();
       let g = "";
       const lignes = l.map((c) => { const gr = groupeDate(c.maj); const h = gr !== g ? `<h5>${gr}</h5>` : ""; g = gr; return `${h}<button class="h ${c.id === conv.id ? "on" : ""}" data-conv="${c.id}"><span>${esc(c.titre || "Conversation")}</span><small>${quand(c.maj)}</small></button>`; }).join("");
-      return `<div class="ia-pop2 ia-pop-hist" role="dialog" aria-label="Historique"><div class="ia-hist">${lignes || `<p class="s">Pas encore de conversation gardée.</p>`}</div></div>`;
+      return `<div class="ia-pop2 ia-pop-hist no-ia" role="dialog" aria-label="Historique"><div class="ia-hist">${lignes || `<p class="s">Pas encore de conversation gardée.</p>`}</div></div>`;
     }
     const cx = ctx.resume(page().fiche);
-    return `<div class="ia-pop2 ia-pop-gear" role="dialog" aria-label="Réglages de la conversation"><h4>Cette conversation</h4><p class="s">L'assistant trouve seul ce qui sert à ta demande.</p>
+    return `<div class="ia-pop2 ia-pop-gear no-ia" role="dialog" aria-label="Réglages de la conversation"><h4>Cette conversation</h4><p class="s">L'assistant trouve seul ce qui sert à ta demande.</p>
       ${cx.map(([ic, t, s]) => `<div class="lg">${picto(ic)}<span>${esc(t)}<small>${esc(s)}</small></span></div>`).join("")}
       <hr><div class="lg">${picto("lock")}<span>Prénoms des élèves<small>Jamais envoyés, remplacés avant l'envoi</small></span></div>
       <div class="lg">${picto("coins")}<span>${solde?.illimite || (solde && solde.restant == null) ? `Sans limite de crédits<small>${solde.utilises} utilisés ce mois-ci</small>` : `${solde ? `${solde.restant} crédits sur ${solde.quota}` : "Crédits du mois"}<small>Ils reviennent le 1er du mois</small>`}</span></div>
+      ${ctx.admin?.() && (conv.messages.length || echec) ? `<hr><button class="ia-copier" data-act="copier-rapport" title="Toute la conversation, les changements proposés, les erreurs et le contexte, sans les prénoms">${picto(copie === "ok" ? "check" : "copy")} ${copie === "ok" ? "Copié" : copie === "ko" ? "Copie impossible ici" : "Copier pour signaler un bug"}</button>` : ""}
       ${conv.messages.length && !conv.fantome ? `<hr><button class="danger-l" data-act="suppr">${picto("x")} Supprimer cette conversation</button>` : ""}</div>`;
+  }
+
+  // Rapport texte de la conversation, à coller pour signaler un bug : messages, cartes (changements, états, erreurs), plan,
+  // page et contexte envoyé. Les prénoms des élèves sont remplacés partout (« Élève N »), comme dans ce qui part à l'IA.
+  function rapport() {
+    const { masquer } = masqueur(ctx.prenoms());
+    const court = (v, n) => { const t = typeof v === "string" ? v : JSON.stringify(v ?? null); return t.length > n ? `${t.slice(0, n)}… (${t.length} caractères)` : t; };
+    // la page vue par Turing d'abord (souvent la cause), puis le reste du contexte, coupé
+    const contexteLu = (json) => { let o = null; try { o = JSON.parse(json); } catch { /* illisible */ } if (!o) return [`Contexte envoyé : ${court(json, 5000)}`];
+      const { page, outils, modeles, ...reste } = o; return [`Page vue par Turing : ${court(page ?? null, 4000)}`, `Contexte envoyé (${json.length} caractères, sans les listes d'outils et de modèles) : ${court(reste, 4000)}`]; };
+    const L = [`Conversation Turing · BagaSchool ${ctx.version ?? ""} · ${new Date().toISOString()}`,
+      `Écran ${innerWidth}×${innerHeight} · page actuelle ${location.hash || "#/accueil"} · ${opts.panneau ? "panneau" : "page Turing"}${conv.fantome ? " · sans historique" : ""}`,
+      "Prénoms des élèves remplacés par « Élève N ».", ""];
+    conv.messages.forEach((m, mi) => {
+      if (m.role === "user") { L.push(`## Prof`, m.texte || "", ...(m.pieces ?? []).map((p) => `[pièce jointe : ${p.type}]`), ""); return; }
+      const t = traces.get(m);
+      L.push(`## Turing${m.cout ? ` · ${m.cout} crédit(s)` : ""}${t ? ` · ${t.ms} ms · depuis ${t.adresse}` : ""}${m.base?.length ? ` · basé sur ${m.base.join(", ")}` : ""}`, m.texte || "(pas de texte)");
+      if (m.choix?.length) L.push(`Choix proposés : ${m.choix.join(" | ")}`);
+      (m.cartes ?? []).forEach((c, ci) => {
+        if (c.type === "changements") {
+          L.push(`[carte ${ci} changements${c.titre ? ` « ${c.titre} »` : ""}]`);
+          (c.ops ?? []).forEach((o, i) => { const l = c.lignes?.[i] ?? {}, vif = ctx.etatApercu(`${conv.id}:${mi}:${ci}:${i}`);
+            L.push(`- ${o.type} ${o.action} ${o.id ?? ""} → ${l.etat ?? "?"}${l.etat === "attente" && !vif ? " (aperçu perdu)" : ""}${l.erreur ? ` : ${l.erreur}` : ""}`,
+              `  affiché : ${[l.lib, l.avant && `avant « ${l.avant} »`, l.apres && `après « ${l.apres} »`].filter(Boolean).join(" · ")}`, `  champs : ${court(o.champs, 600)}`); });
+        } else L.push(`[carte ${ci} ${c.type}${c.etat ? ` · ${c.etat}` : ""}${c.pas ? ` · étape ${c.pas}` : ""}${c.nom ? ` · ${c.nom}` : ""}] ${court(c.args, 1500)}`);
+      });
+      if (m.plan) L.push(`[plan « ${m.plan.titre} »] ${m.plan.etapes.map((et, i) => `${i + 1}. ${ETAPES[et.g]?.[0] ?? et.g} (${et.carte != null ? `carte ${et.carte}` : `${et.lignes.length} ligne(s)`}) : ${etatEtape(m, mi, et)}`).join(" ; ")}`);
+      if (t) L.push(`Appels reçus : ${court(t.brut, 5000)}`, ...contexteLu(t.contexte));
+      else L.push("(réponse d'une session précédente : appels et contexte non gardés)");
+      L.push("");
+    });
+    if (erreur) L.push(`## Erreur affichée`, erreur, "");
+    if (echec) L.push(`## Dernière demande en échec`, `code ${echec.code} · ${echec.ms} ms · depuis ${echec.adresse}`, `Demande : ${echec.demande}`, ...contexteLu(echec.contexte), "");
+    return masquer(L.join("\n"));
   }
 
   async function envoyer(texte) {
@@ -485,6 +522,8 @@ export function monterAssistant(ctx, opts) {
       return t;
     }).filter((m) => m.texte);
     let r, cout = 0;
+    const t0 = Date.now(), adresse = location.hash || "#/accueil";
+    const trace = () => ({ adresse, ms: Date.now() - t0, contexte: masquer(JSON.stringify(cx.donnees)), brut: masquer(JSON.stringify(r?.appels ?? [])) });
     // v0.179 : l'assistant peut d'abord consulter les réglages de modèles « À imprimer » (outil consulter) : l'app les
     // ajoute au contexte et redemande, deux fois au plus.
     const consulte = { modeles: [] };
@@ -518,6 +557,7 @@ export function monterAssistant(ctx, opts) {
     enCours = false;
     if (r.credits) { solde = r.credits; ecrireJSON(CLE_SOLDE, solde); }
     if (r.erreur) {
+      echec = { code: r.erreur, demande: masquer(texte), ...trace() };
       erreur = ERREURS[r.erreur] ?? ERREURS.ia_erreur;
       conv.messages.pop(); // la demande et ses pièces jointes restent dans le champ pour réessayer
       pieces = jointes;
@@ -540,7 +580,9 @@ export function monterAssistant(ctx, opts) {
     if (perdus && !cartes.length) reponse = "Je n'ai pas réussi à préparer ces changements. Redis-moi ce que tu veux changer, en nommant l'élément.";
     if (!reponse && !cartes.length) { r = { erreur: "ia_vide" }; erreur = ERREURS.ia_vide; conv.messages.pop(); pieces = jointes; if (!conv.messages.length) conv.titre = ""; dessiner(); el.querySelector("textarea").value = texte; return; }
     const choix = (Array.isArray(r.choix) ? r.choix : []).map((x) => demasquer(String(x)).slice(0, 80)).filter(Boolean).slice(0, 4);
+    const suivi = trace();
     conv.messages.push({ role: "model", texte: reponse, cartes, base: cx.base, cout: r.cout, ...(choix.length ? { choix } : {}) });
+    traces.set(conv.messages[conv.messages.length - 1], suivi);
     const mi = conv.messages.length - 1;
     cartes.forEach((c, ci) => { if (c.type === "changements") c.lignes = ctx.apercevoir(`${conv.id}:${mi}:${ci}`, c.ops); });
     { const plan = planDe(cartes); if (plan) conv.messages[mi].plan = plan; }
@@ -785,6 +827,13 @@ export function monterAssistant(ctx, opts) {
         if (r?.credits) { solde = r.credits; ecrireJSON(CLE_SOLDE, solde); }
         if (pop === "credits") dessiner();
       }).catch(() => { stats = { erreur: "reseau" }; if (pop === "credits") dessiner(); });
+      return;
+    }
+    if (act === "copier-rapport") {
+      const texte = rapport();
+      const fini = (ok) => { copie = ok ? "ok" : "ko"; if (pop === "gear") dessiner(); setTimeout(() => { copie = ""; if (pop === "gear") dessiner(); }, 2500); };
+      const secours = () => { const ta = document.createElement("textarea"); ta.value = texte; ta.style.cssText = "position:fixed;opacity:0"; document.body.append(ta); ta.select(); let ok = false; try { ok = document.execCommand("copy"); } catch { /* refusé */ } ta.remove(); fini(ok); };
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(texte).then(() => fini(true), secours); else secours();
       return;
     }
     if (act === "suppr") { ctx.refuserTout?.(); supprimerConv(conv.id); conv = nouvelleConv(); pop = null; return dessiner(); }
