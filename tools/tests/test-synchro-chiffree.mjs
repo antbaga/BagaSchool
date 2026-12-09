@@ -134,6 +134,37 @@ try {
     await A.click("#liRefuser"); p.catch(() => {});
   });
 
+  await t("appareil déjà connecté mais sans la clé : il affiche un code pour la recevoir", async () => {
+    srv.cles = { empreinte: await A.evaluate((u) => cle.cleLocale(u).then((k) => k.empreinte), uid), kit: {} };
+    const P = await nouvellePage(browser, "P", { connecte: true });
+    await P.evaluate(() => liaison.panneauLiaison(document.getElementById("app"), ctxL, { connecte: true }));
+    await P.waitForFunction(() => qrs.length > 0);
+    const arg = (await P.evaluate(() => qrs.at(-1))).split("#/lier/")[1];
+    assert.match(arg, /^r[a-f0-9]+\.[A-Za-z0-9_-]{86,88}$/, arg);
+    assert.match(await P.textContent("#liConsigne"), /appareil qui a la clé/);
+    await A.evaluate((arg) => liaison.viewLier(document.getElementById("app"), ctxL, arg), arg);
+    await A.click("#liOui");
+    await A.waitForSelector("#liR .li-code");
+    await P.waitForSelector("#liMeme", { timeout: 15000 });
+    assert.equal(await P.textContent(".li-code"), await A.textContent("#liR .li-code"));
+    await P.click("#liMeme");
+    await P.waitForFunction((u) => cle.cleLocale(u).then((k) => !!k), uid, { timeout: 10000 });
+  });
+
+  await t("appareil déjà connecté sans la clé qui scanne le code de l'appareil qui l'a", async () => {
+    const Q = await nouvellePage(browser, "Q", { connecte: true });
+    await A.evaluate(() => liaison.panneauLiaison(document.getElementById("app"), ctxL, { connecte: true }));
+    await A.waitForFunction((n) => qrs.length > n, await A.evaluate(() => qrs.length - 1));
+    const arg = (await A.evaluate(() => qrs.at(-1))).split("#/lier/")[1];
+    assert.match(arg, /^d/);
+    const fin = Q.evaluate((arg) => liaison.viewLier(document.getElementById("app"), ctxL, arg), arg);
+    await A.waitForSelector("#liAutoriser", { timeout: 15000 });
+    await Q.waitForSelector(".li-code", { timeout: 15000 });
+    assert.equal(await A.textContent(".li-code"), await Q.textContent(".li-code"));
+    await A.click("#liAutoriser"); await fin;
+    await Q.waitForFunction((u) => cle.cleLocale(u).then((k) => !!k), uid, { timeout: 15000 });
+  });
+
   // ---------- synchro chiffrée entre A et B (même clé) ----------
   for (const P of [A, B]) await P.evaluate(async (uid) => {
     const db = await import("/js/db.js"), S = await import("/js/sync.js");

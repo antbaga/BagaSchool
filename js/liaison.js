@@ -36,6 +36,8 @@ export function lireCode(texte) {
 export function panneauLiaison(el, ctx, { connecte, surConnecte } = {}) {
   const autre = autreAppareil();
   let fin = 0, code = null, timer = null, gen = 0, eph = null, acc = null, cleIci = null, uid = null;
+  // recevoir : cet appareil attend la clé (pas connecté, ou connecté mais sans la clé alors que le compte en a une).
+  let recevoir = !connecte;
   const vivant = () => el.isConnected;
   // Sur téléphone, on scanne surtout (l'ordinateur n'a souvent pas de caméra) : le bouton passe en premier.
   const surTel = autre === "ordinateur";
@@ -51,7 +53,7 @@ export function panneauLiaison(el, ctx, { connecte, surConnecte } = {}) {
         ${surTel ? `<p class="hint">Ou fais l'inverse : montre ce code à la caméra de l'ordinateur.</p>` : ""}
       </div>
       <div class="li-txt">
-        ${consigne}
+        <div id="liConsigne">${consigne}</div>
         <p id="liMsg" class="li-msg" role="status"></p>
         <div class="row"><button class="${surTel ? "primary big" : "ghost"}" id="liScan">${picto("camera")} Scanner le code ${surTel ? "de l'ordinateur" : "du téléphone"}</button></div>
         ${surTel ? "" : `<p class="hint">Ton téléphone affiche un code ? Scanne-le avec la caméra de cet ordinateur.</p>`}
@@ -63,11 +65,17 @@ export function panneauLiaison(el, ctx, { connecte, surConnecte } = {}) {
     const g = ++gen; clearInterval(timer);
     const box = el.querySelector("#liQR"); if (!box) return;
     try {
-      code = connecte ? "d" + (await ctx.compte.creerCodeLiaison()) : "r" + ctx.compte.nouveauCodeLocal();
       acc = null; eph = null; cleIci = null;
-      // Clé publique dans le QR : si cet appareil a la clé du compte (pour la donner), ou s'il n'est pas connecté (pour la recevoir).
-      if (connecte) { uid = (await ctx.compte.utilisateur())?.id; cleIci = uid ? await ctx.cleLocale(uid) : null; }
-      if (!connecte || cleIci) eph = await C.ephemere();
+      if (connecte) {
+        uid = (await ctx.compte.utilisateur())?.id; cleIci = uid ? await ctx.cleLocale(uid) : null;
+        // Déjà connecté mais sans la clé (ex. relié avant la v0.203 pour la télécommande) : cet appareil la demande.
+        if (!cleIci && uid && (await ctx.compte.cleServeur?.().catch(() => null))) {
+          if (!recevoir) { recevoir = true; const c = el.querySelector("#liConsigne"); if (c) c.innerHTML = `<p><b>Sur ton appareil qui a la clé</b>, ouvre BagaSchool puis <b>Moi › Lier un appareil › Scanner</b>, et vise ce code. Cet appareil recevra la clé de tes données.</p>`; }
+        }
+      }
+      code = recevoir ? "r" + ctx.compte.nouveauCodeLocal() : "d" + (await ctx.compte.creerCodeLiaison());
+      // Clé publique dans le QR : si cet appareil a la clé du compte (pour la donner), ou s'il l'attend (pour la recevoir).
+      if (recevoir || cleIci) eph = await C.ephemere();
     } catch {
       // Liaison pas encore activée sur le serveur : ancien QR avec l'adresse e-mail.
       if (connecte) {
@@ -93,7 +101,7 @@ export function panneauLiaison(el, ctx, { connecte, surConnecte } = {}) {
       if (t) t.textContent = `Code valable encore ${Math.floor(reste / 60)} min ${String(reste % 60).padStart(2, "0")} s, une seule fois.`;
       if (++tour % 3) return; // vérifie toutes les 3 secondes
       try {
-        if (connecte) {
+        if (!recevoir) {
           const etat = await ctx.compte.etatCodeLiaison(code.slice(1));
           if (etat?.demande && !el.querySelector("#liAutoriser")) {
             // Un appareil a scanné le code : rien ne se passe tant qu'on n'a pas autorisé ici.
@@ -116,6 +124,8 @@ export function panneauLiaison(el, ctx, { connecte, surConnecte } = {}) {
           if (t) t.textContent = "";
           const rec = ctx.compte.liaisonRecue(code.slice(1));
           const fini = async (texte) => { msg(texte, true); await ctx.lancerSync(); surConnecte?.(); };
+          // Appareil déjà connecté : la clé doit venir du même compte.
+          if (connecte && rec?.uid && rec.uid !== uid) { msg("Ce code a été scanné par un autre compte : rien n'a été gardé. Scanne-le avec un appareil de ton compte."); return; }
           if (rec?.enveloppe && C.pubValide(rec.cle_a) && eph) {
             // La clé est arrivée : on ne la garde que si le code affiché sur le téléphone est le même qu'ici.
             const a = await C.accord(eph, "q", rec.cle_a);
@@ -124,13 +134,13 @@ export function panneauLiaison(el, ctx, { connecte, surConnecte } = {}) {
               try { await ctx.garderCle(rec.uid, await C.deballerEnveloppe(rec.enveloppe, a, rec.uid)); await fini("C'est fait : cet appareil est relié, tes données arrivent."); }
               catch (err) { msg(ctx.esc(ctx.compte.messageErreur(err))); }
             };
-            el.querySelector("#liPasMeme").onclick = async () => { await ctx.compte.deconnecter(); msg("Liaison annulée : rien n'a été gardé et cet appareil a été déconnecté. Recommence avec un nouveau code."); };
+            el.querySelector("#liPasMeme").onclick = async () => { if (!connecte) await ctx.compte.deconnecter(); msg(`Liaison annulée : rien n'a été gardé${connecte ? "" : " et cet appareil a été déconnecté"}. Recommence avec un nouveau code.`); };
           } else await fini("C'est fait : cet appareil est connecté à ton compte.");
         }
         echecs = 0;
       } catch (e) {
         // Un code utilisé ou expiré est définitif ; une erreur réseau ou serveur passagère, on réessaie.
-        if (!connecte && (/LIAISON_(utilise|expire)/.test(e?.message) || ++echecs >= 5)) { clearInterval(timer); msg(ctx.compte.messageErreur(e)); }
+        if (recevoir && (/LIAISON_(utilise|expire)/.test(e?.message) || ++echecs >= 5)) { clearInterval(timer); msg(ctx.compte.messageErreur(e)); }
       }
     }, 1000);
   }
@@ -165,7 +175,8 @@ async function traiterCode(ctx, lu, { surConnecte, surApprouve, info } = {}) {
     location.hash = `#/connexion/${lu.email}`; return { fini: true };
   }
   if (lu.type === "d") {
-    if (u) return { err: `Cet appareil est déjà connecté (${ctx.esc(u.email)}).` };
+    // Déjà connecté : seulement pour recevoir la clé (appareil relié avant la v0.203, sans la clé).
+    if (u && (!C.pubValide(lu.pub) || (await ctx.cleLocale(u.id)))) return { err: `Cet appareil est déjà connecté (${ctx.esc(u.email)}).` };
     // QR avec clé publique : l'autre appareil a la clé du compte et nous l'enverra, chiffrée pour nous seuls.
     const eph = C.pubValide(lu.pub) ? await C.ephemere() : null, acc = eph ? await C.accord(eph, "s", lu.pub) : null;
     let r = await ctx.compte.utiliserCodeLiaison(lu.code, eph?.pub);
@@ -178,6 +189,7 @@ async function traiterCode(ctx, lu, { surConnecte, surApprouve, info } = {}) {
     }
     if (r !== "ok") return { err: "Ce code n'est pas encore prêt. Affiche un nouveau code sur l'autre appareil." };
     const rec = ctx.compte.liaisonRecue(lu.code);
+    if (u && rec?.uid && rec.uid !== u.id) { await ctx.compte.deconnecter(); return { err: "Ce code venait d'un autre compte : rien n'a été gardé. Reconnecte-toi à ton compte, puis recommence." }; }
     let avecCle = false;
     if (acc && rec?.enveloppe && rec.uid) {
       try { await ctx.garderCle(rec.uid, await C.deballerEnveloppe(rec.enveloppe, acc, rec.uid)); avecCle = true; }
@@ -237,7 +249,7 @@ export async function viewLier(app, ctx, arg) {
   const u = await ctx.compte.utilisateur().catch(() => null);
   const lu = arg ? lireCode("#/lier/" + arg) : null;
   const apres = () => location.replace(ctx.introVue() ? "#/accueil" : "#/bienvenue");
-  if (lu?.type === "d" && !u) {
+  if (lu?.type === "d" && (!u || (C.pubValide(lu.pub) && !(await ctx.cleLocale(u.id))))) {
     app.innerHTML = `<div class="sheet auth li-page"><h2>Connexion de cet appareil</h2><p id="liR" role="status">Un instant…</p></div>`;
     try {
       const res = await traiterCode(ctx, lu, { info: (t) => { app.querySelector("#liR").innerHTML = t; } });
