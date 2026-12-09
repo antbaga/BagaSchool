@@ -101,7 +101,7 @@ export function creerActionsIA(d) {
   const ditComp = (ids) => `${ids.length > 1 ? "Compétences" : "Compétence"} : ${ids.map((id) => court(d.competence(id).texte, 90)).join(" ; ")}`;
 
   const TYPES = {
-    // v0.214 : un emploi du temps entier, calculé par l'assistant local aux horaires officiels du niveau
+    // v0.215 : un emploi du temps entier, calculé par l'assistant local aux horaires officiels du niveau
     emploi: {
       nom: "emploi du temps",
       creer(R, { champs: c }) {
@@ -115,7 +115,7 @@ export function creerActionsIA(d) {
         return { lib: `Emploi du temps ${g.niveau}`, apres: `${cours.length} créneaux sur ${g.jours.length} jours, aux horaires officiels du ${g.niveau}${g.manques.length ? ` · ${g.manques.join(", ")}` : ""}`, hash: "#/edt", colls };
       },
     },
-    // v0.214 : le profil de la classe (niveaux, jours de classe)
+    // v0.215 : le profil de la classe (niveaux, jours de classe)
     classe: {
       nom: "profil de la classe",
       modifier(R, { champs: c }) {
@@ -128,7 +128,7 @@ export function creerActionsIA(d) {
         return { lib: "Profil de la classe", avant: avant.join(" · "), apres: apres.join(" · "), hash: "#/classe", colls: ["reglages"] };
       },
     },
-    // v0.214 : ajouter des élèves (jamais lire leurs résultats, ni les modifier ou les supprimer)
+    // v0.215 : ajouter des élèves (jamais lire leurs résultats, ni les modifier ou les supprimer)
     eleve: {
       nom: "élève",
       creer(R, { champs: c }) {
@@ -192,7 +192,7 @@ export function creerActionsIA(d) {
       nom: "créneau de l'emploi du temps",
       creer(R, { champs: c }) {
         { const brut = txt(c.discipline, 60), exact = d.DISCIPLINES.some((x) => x.toLowerCase() === brut.toLowerCase()), range = exact ? "" : d.rangerDiscipline?.(brut);
-          if (range) c = { ...c, discipline: range, ...(txt(c.libelle) ? {} : { libelle: brut }) }; } // v0.214 : comptée dans la bonne matière, le nom donné reste en libellé
+          if (range) c = { ...c, discipline: range, ...(txt(c.libelle) ? {} : { libelle: brut }) }; } // v0.215 : comptée dans la bonne matière, le nom donné reste en libellé
         if (txt(c.libelle).toLowerCase() === txt(disc(c.discipline)).toLowerCase()) c = { ...c, libelle: "" }; // un libellé qui répète la discipline ne sert à rien
         const jour = d.JOURS.find((x) => x.toLowerCase() === txt(c.jour).toLowerCase()) ?? refus("Jour manquant"); horaire(c);
         const s = { id: d.uid(), jour, debut: c.debut, fin: c.fin, discipline: disc(c.discipline) || refus("Discipline manquante"),

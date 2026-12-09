@@ -447,7 +447,7 @@ Deno.serve(async (req) => {
     const choix = q && Array.isArray(q.args.choix) ? q.args.choix.filter((x) => typeof x === "string" && x.trim()).slice(0, 4) as string[] : [];
     return { texte: [...new Set(bouts)].join("\n\n"), cartes, choix };
   };
-  // v0.214 : une demande d'organisation (emploi du temps, semaine, programmation) réfléchit plus longtemps
+  // v0.215 : une demande d'organisation (emploi du temps, semaine, programmation) réfléchit plus longtemps
   const reflexion = corps.effort === "haut" ? "high" : env("IA_REFLEXION", "medium");
   let entree = 0, sortie = 0;
   const compter = (r: Retour) => { if (!("erreur" in r)) { entree += r.entree; sortie += r.sortie; } return r; };

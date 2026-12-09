@@ -577,7 +577,7 @@ export function monterAssistant(ctx, opts) {
     // ajoute au contexte et redemande, deux fois au plus.
     // v0.199 : et demander à l'app des données qui lui manquent (fiches, évaluations, une autre semaine…), même boucle.
     const consulte = { modeles: [] };
-    // v0.214 : préparer, organiser, répartir, emploi du temps… : le serveur demande au modèle de réfléchir davantage
+    // v0.215 : préparer, organiser, répartir, emploi du temps… : le serveur demande au modèle de réfléchir davantage
     const lourd = /pr[ée]par|organis|emploi du temps|r[ée]parti|[ée]quilibr|programmation|progression|ma semaine|p[ée]riode|rattrap|planifi/i.test(conv.messages.filter((m) => m.role === "user").slice(-3).map((m) => m.texte).join(" "))
       || ["edt", "programmations", "progression"].includes((location.hash.split("/")[1] || ""));
     const avecConsulte = () => ({ ...JSON.parse(masquer(JSON.stringify(cx.donnees))), ...(consulte.modeles.length || Object.keys(consulte).length > 1 ? { consulte: JSON.parse(masquer(JSON.stringify(consulte))) } : {}) });
@@ -605,7 +605,7 @@ export function monterAssistant(ctx, opts) {
     // essai à blanc d'une réponse : la liste des changements impossibles, et « bons » = combien passent
     const rates = (rep) => { let bons = 0; const E = (rep.appels ?? []).flatMap((a) => { const ops = versChangements({ nom: a.nom, args: demasquer(a.args ?? {}) }, pg); if (!ops?.length || !ctx.essayerApercu) return [];
       return ctx.essayerApercu(ops).map((l, i) => (l.etat === "erreur" ? `- ${ops[i].type} ${ops[i].action} ${ops[i].id ?? ""} : ${l.erreur}` : (bons++, null))).filter(Boolean); }); E.bons = bons;
-      // v0.214 : un emploi du temps touché créneau par créneau est comparé aux horaires officiels avant d'être montré
+      // v0.215 : un emploi du temps touché créneau par créneau est comparé aux horaires officiels avant d'être montré
       const tous = (rep.appels ?? []).flatMap((a) => versChangements({ nom: a.nom, args: demasquer(a.args ?? {}) }, pg) ?? []);
       if (tous.some((o) => o.type === "edt") && ctx.bilanEdtApres) { const b = ctx.bilanEdtApres(tous);
         if (b && (b.ecarts.length || b.nonClasse.length)) { E.bilan = b; E.push(...b.ecarts.map((x) => `- horaires officiels ${b.niveau} non respectés : ${x}`), ...b.nonClasse.map((x) => `- discipline inconnue de l'app, comptée nulle part : ${x}`)); } }

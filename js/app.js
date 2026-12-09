@@ -77,7 +77,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.214";
+export const VERSION = "0.215";
 
 // ---------- état ----------
 let state = {};
@@ -1381,7 +1381,7 @@ function volumesDe(mesSlots, days, niveau) {
   const compte = lignes.reduce((t, r) => t + r.prevu, 0) + Object.values(autres).reduce((t, m) => t + m, 0);
   return { slots, autres, pauses, recres, cibleTot, lignes, compte };
 }
-// v0.214 : le même bilan, en phrases, pour que Turing vérifie un emploi du temps avant de le proposer.
+// v0.215 : le même bilan, en phrases, pour que Turing vérifie un emploi du temps avant de le proposer.
 function bilanHeuresIA() {
   const e = edtAffiche(), niv = niveauxEdt(e).find((n) => grilleHoraire(n, anneeScolaire())), mes = slotsEdt(e.id);
   if (!niv) return null;
@@ -1393,7 +1393,7 @@ function bilanHeuresIA() {
     heures: V.lignes.map((r) => `${r.nom} : ${hTxt(r.prevu)} sur ${hTxt(r.cible)}${r.note ? ` (${r.note})` : ""}`), ecarts, nonClasse, diffs: Object.fromEntries(V.lignes.map((r) => [r.nom, r.prevu - r.cible])), cles: Object.keys(V.autres),
     matieres: V.lignes.map((r) => `${r.nom} = ${r.disc.join(" + ")}`) };
 }
-// v0.214 : Turing fait calculer un emploi du temps entier par l'assistant local (js/edt-auto.js), aux horaires officiels du niveau.
+// v0.215 : Turing fait calculer un emploi du temps entier par l'assistant local (js/edt-auto.js), aux horaires officiels du niveau.
 function genererEdtIA(c = {}) {
   const p = parametresAssistant(), annee = anneeScolaire();
   const niv = niveauxDe(c.niveau).find((n) => grilleHoraire(n, annee)) ?? p.niv ?? niveauxClasse().find((n) => grilleHoraire(n, annee));
@@ -8144,7 +8144,7 @@ function contexteIA(ficheId, avecPage = false) {
   const donnees = {
     aujourdhui: isoLocal(new Date()), classe: { nom: cl.nom, niveaux: state.reglages.niveaux ?? [], eleves: elevesClasse().length }, periode: periodeCourante(),
     preferences: prefsIA(),
-    // v0.214 : de quoi raisonner sur un emploi du temps (noms exacts des disciplines, horaires officiels du niveau, ce qui existe)
+    // v0.215 : de quoi raisonner sur un emploi du temps (noms exacts des disciplines, horaires officiels du niveau, ce qui existe)
     disciplines: disciplinesPour().filter((x) => x !== "Autre").join("|"),
     emploiDuTemps: (() => { const e = edtAffiche(), n = slotsEdt(e.id).length, b = n ? bilanHeuresIA() : null, niv = niveauxClasse().find((x) => grilleHoraire(x, anneeScolaire()));
       return { nom: e.nom, creneaux: n, joursDeClasse: state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"],
@@ -8288,7 +8288,7 @@ function ctxAssistant(extra = {}) {
     apercevoir: (cle, ops) => actionsIA.apercevoir(cle, ops),
     etatApercu: (cle) => actionsIA.etat(cle),
     essayerApercu: (ops) => actionsIA.apercevoir("", ops, true),
-    // v0.214 : l'emploi du temps tel qu'il serait après ces changements, comparé aux horaires officiels (rien n'est gardé)
+    // v0.215 : l'emploi du temps tel qu'il serait après ces changements, comparé aux horaires officiels (rien n'est gardé)
     // seuls les écarts que la proposition crée ou aggrave comptent : ce qui était déjà déséquilibré avant n'est pas reproché à Turing
     bilanEdtApres: (ops) => { const av = bilanHeuresIA(); let b = null; actionsIA.apercevoir("", ops, true, () => { b = bilanHeuresIA(); }); if (!b) return null;
       const noms = Object.keys(b.diffs);
@@ -8564,7 +8564,7 @@ actionsIA = creerActionsIA({
   NOMS_CHAMPS_FICHE: { titre: "titre", discipline: "discipline", domaine: "domaine", niveau: "niveau", sequence: "séquence", numSeance: "numéro de séance", duree: "durée", objectif: "objectif", materiel: "matériel", traceEcrite: "trace écrite", phases: "déroulement" },
   // v0.179 : en vue « période », on affiche la période où l'assistant a fait ses changements
   nomOutil: (id) => OUTILS.find((o) => o.id === id)?.nom ?? "", competence: (id) => compById[id], matieres: matieresEdt,
-  // v0.214 : emploi du temps entier, profil de la classe, élèves
+  // v0.215 : emploi du temps entier, profil de la classe, élèves
   genererEdt: (c) => genererEdtIA(c), slotsEdt: () => slotsEdt(edtAffiche().id), rangerDiscipline: (v) => { const x = disciplineDe({ discipline: v }); return x && x !== "pause" ? x : ""; },
   couleurMatiere: (n) => couleurMatiere(n), NIVEAUX, classeActiveId: () => (state.reglages.classes?.length ? classeActive().id : null), nouveauTableau, arbreZones, rondsTableau, resumeTableau,
   montrer: ({ periodes, tableau }) => {
