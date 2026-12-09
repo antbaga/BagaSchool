@@ -114,7 +114,7 @@ function versChangements(a, pg) {
   if (a.nom === "proposer_changements") return (Array.isArray(g.changements) ? g.changements : []).filter((x) => x && x.type && x.action).map(({ type, action, id, champs, genre, ...reste }) => {
     // « genre » = le champ type d'un devoir ou d'un événement ; un genre mis à la place du type d'élément est remis à sa place
     const evt = EVTS_IA.includes(type), dev = DEVOIRS_IA.includes(type), g2 = genre ?? (evt || dev ? type : undefined);
-    return { type: evt ? "evenement" : dev ? "devoir" : type, action, id, champs: { ...reste, ...(g2 ? { type: g2 } : {}), ...(champs && typeof champs === "object" ? champs : {}) } };
+    return { type: evt ? "evenement" : dev ? "devoir" : type, action, id: id ?? (type === "imprimer" ? pg.modele : undefined), champs: { ...reste, ...(g2 ? { type: g2 } : {}), ...(champs && typeof champs === "object" ? champs : {}) } };
   });
   if (a.nom === "proposer_semaine") return (g.seances ?? []).filter((x) => x?.creneau && x.contenu).map((x) => ({ type: "journal", action: "modifier", id: x.creneau, champs: { contenu: x.contenu, objectif: x.objectif } }));
   if (a.nom === "proposer_devoirs") return (g.devoirs ?? []).filter((x) => x?.texte).map((x) => ({ type: "devoir", action: "creer", champs: x }));
@@ -186,7 +186,7 @@ export function monterAssistant(ctx, opts) {
     : ["Préparer ma semaine", "Rédiger une fiche", "Créer une évaluation", "Idées de rituels", "Un mot aux parents"]);
 
   const sansLimite = () => !!(solde?.illimite || (solde && solde.restant == null));
-  const creditsHTML = () => !solde ? "" : `<button class="ia-credits ${pop === "credits" ? "on" : ""}" data-act="credits" aria-expanded="${pop === "credits"}" title="Mon utilisation de l'assistant">${picto("coins")} ${sansLimite() ? "Sans limite" : `${solde.restant}<span class="jauge" style="--v:${Math.round(100 * solde.restant / Math.max(1, solde.quota))}%"><i></i></span>`}</button>`;
+  const creditsHTML = () => !solde ? "" : `<button class="ia-credits ${pop === "credits" ? "on" : ""}" data-act="credits" aria-expanded="${pop === "credits"}" title="Mon utilisation de Turing">${picto("coins")} ${sansLimite() ? "Sans limite" : `${solde.restant}<span class="jauge" style="--v:${Math.round(100 * solde.restant / Math.max(1, solde.quota))}%"><i></i></span>`}</button>`;
   const titreConv = () => conv.titre || (conv.fantome ? "Sans historique" : "Nouvelle conversation");
 
   function carteHTML(c, mi, ci) {
@@ -295,7 +295,7 @@ export function monterAssistant(ctx, opts) {
     if (!conv.messages.length) {
       return `${bandeau}<div class="ia-vide"><span class="gros">${conv.fantome ? picto("ghost") : picto("sparkles")}</span>
         <h3>${page().fiche ? "Que veux-tu faire avec cette fiche ?" : page().nom ? "Que veux-tu faire ici ?" : "Que veux-tu préparer ?"}</h3>
-        <p>${page().fiche ? "L'assistant voit cette fiche, ta classe et ta semaine." : page().nom ? `L'assistant voit cette page (${esc(page().nom)}), ta classe et ta semaine.` : "L'assistant voit ta classe, ta progression et ta semaine."}</p>
+        <p>${page().fiche ? "Turing voit cette fiche, ta classe et ta semaine." : page().nom ? `Turing voit cette page (${esc(page().nom)}), ta classe et ta semaine.` : "Turing voit ta classe, ta progression et ta semaine."}</p>
         <div class="ia-rapides">${rapides().map((r) => `<button class="ghost" data-rapide="${esc(r)}">${esc(r)}</button>`).join("")}</div></div>`
         + (erreur ? `<p class="ia-err">${picto("triangle-alert")} ${esc(erreur)}</p>` : "");
     }
@@ -312,8 +312,8 @@ export function monterAssistant(ctx, opts) {
       ${opts.fermer ? `<button class="ghost fa-x" data-act="fermer" title="Fermer" aria-label="Fermer">${picto("x")}</button>` : ""}</div>`;
     el.innerHTML = `${tete}<div class="ia-fil">${filHTML()}</div>
       <form class="ia-in">${pieces.length || erreurPJ ? `<div class="ia-pj">${piecesHTML(pieces, true)}${erreurPJ ? `<span class="ia-pj-err">${esc(erreurPJ)}</span>` : ""}</div>${pieces.length ? `<p class="ia-pj-note">${picto("info")} Une photo ou un PDF part tel quel : les prénoms qui y figurent ne sont pas remplacés.</p>` : ""}` : ""}
-      <div class="ia-champ"><label class="ia-trombone ${enCours || pieces.length >= MAX_PIECES ? "off" : ""}" title="Joindre une photo ou un PDF" aria-label="Joindre une photo ou un PDF">${picto("paperclip")}<input type="file" accept="image/*,application/pdf" multiple hidden ${enCours || pieces.length >= MAX_PIECES ? "disabled" : ""}></label><textarea rows="1" placeholder="Demande à l'assistant…" aria-label="Demande à l'assistant" ${enCours ? "disabled" : ""}></textarea><button class="primary ronde" type="submit" title="Envoyer" aria-label="Envoyer" ${enCours ? "disabled" : ""}>${picto("send")}</button></div>
-      ${opts.panneau ? "" : `<div class="ia-sous">${picto("lock")} Les prénoms des élèves ne quittent jamais l'appareil. Rien n'est écrit sans ton clic.</div>`}</form>
+      <div class="ia-champ"><label class="ia-trombone ${enCours || pieces.length >= MAX_PIECES ? "off" : ""}" title="Joindre une photo ou un PDF" aria-label="Joindre une photo ou un PDF">${picto("paperclip")}<input type="file" accept="image/*,application/pdf" multiple hidden ${enCours || pieces.length >= MAX_PIECES ? "disabled" : ""}></label><textarea rows="1" placeholder="Demande à Turing…" aria-label="Demande à Turing" ${enCours ? "disabled" : ""}></textarea><button class="primary ronde" type="submit" title="Envoyer" aria-label="Envoyer" ${enCours ? "disabled" : ""}>${picto("send")}</button></div>
+      ${opts.panneau ? "" : `<div class="ia-sous">${picto("lock")} Les prénoms des élèves restent sur l'appareil. Rien n'est modifié sans ta validation. Turing peut se tromper : relis avant de valider.</div>`}</form>
       ${pop ? popHTML() : ""}`;
     // Après une réponse, on montre la demande en haut et le début de la réponse dessous (pas la fin de la dernière carte).
     const fil = el.querySelector(".ia-fil"), dernier = [...fil.querySelectorAll(".ia-moi")].pop();

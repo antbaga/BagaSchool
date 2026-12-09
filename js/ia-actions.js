@@ -379,13 +379,19 @@ export function creerActionsIA(d) {
         const L = (Array.isArray(c.reglages) ? c.reglages : []).filter((r) => r && txt(r.cle)); L.length || refus("Aucun réglage");
         if (!S().reglages.imprimer) R.set(S().reglages, "imprimer", {});
         if (!S().reglages.imprimer[id]) R.set(S().reglages.imprimer, id, {});
-        const p = S().reglages.imprimer[id], noms = [];
+        const p = S().reglages.imprimer[id], av = [], ap = []; let connus = 0;
+        // v0.182 : la ligne dit chaque réglage changé avec sa valeur, avant et après (« Nombre de problèmes : 4 » → « 6 »)
+        const dit = (x, v, q) => { const opts = (typeof x.options === "function" ? x.options(q) : x.options) ?? [], nom = (t) => String(opts.find(([val]) => String(val) === String(t))?.[1] ?? t);
+          return x.type === "toggle" ? (v ? "oui" : "non") : Array.isArray(v) ? v.map(nom).join(", ") || "aucun" : court(nom(v ?? ""), 60) || "vide"; };
         for (const r of L) {
           const x = g.params.find((y) => y.key === r.cle || txt(y.label).toLowerCase() === txt(r.cle).toLowerCase()); if (!x) continue;
-          R.set(p, x.key, this.valeur(x, r.valeur, { ...Object.fromEntries(g.params.map((y) => [y.key, y.def])), ...p })); noms.push(x.label);
+          const q = { ...Object.fromEntries(g.params.map((y) => [y.key, y.def])), ...p }, v = this.valeur(x, r.valeur, q); connus++;
+          if (JSON.stringify(v) === JSON.stringify(q[x.key])) continue;
+          av.push(`${x.label} : ${dit(x, q[x.key], q)}`); R.set(p, x.key, v); ap.push(`${x.label} : ${dit(x, v, q)}`);
         }
-        noms.length || refus("Réglages inconnus pour ce modèle");
-        return { lib: `À imprimer · ${g.nom}`, apres: noms.join(", "), hash: `#/imprimer/${id}`, colls: ["reglages"] };
+        connus || refus("Réglages inconnus pour ce modèle");
+        ap.length || refus("Ces réglages sont déjà en place");
+        return { lib: `À imprimer · ${g.nom}`, avant: av.join(" · "), apres: ap.join(" · "), hash: `#/imprimer/${id}`, colls: ["reglages"] };
       },
     },
   };
