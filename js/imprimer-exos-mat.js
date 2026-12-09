@@ -292,7 +292,7 @@ function tirerMots(p, n, rnd) {
 }
 // Illustrations disponibles au trait (img/anglais/trait) : thèmes d'objets et d'animaux.
 const TRAIT = new Set(["animals", "body", "christmas", "clothes", "food", "halloween", "house", "school", "toys", "transport"].flatMap((c) =>
-  Object.values(IMAGIER).flatMap((t) => t.items.map((it) => fichier(it.img)).filter((f) => f.startsWith(c + "-")))));
+  Object.values(IMAGIER).flatMap((t) => t.items.map((it) => fichier(it.img)).filter((f) => f.startsWith(c + "-")))).concat(["alpha-factory"]));
 const srcMot = (m, p) => (p.images === "trait" && TRAIT.has(m.f) ? trait(m.f) : couleur(m.f));
 const ALPHA = "abcdefghijklmnopqrstuvwxyz";
 const sansAccent = (c) => c.normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -435,13 +435,20 @@ function ficheMots(p, rnd, esc) {
 // Lignes d'écriture de imprimer-mat.js (mêmes guides et mêmes polices que Mon prénom et Graphisme).
 const CMAX = { capitales: 12, script: 8, cursive: 5 }; // mm
 const initiale = (m) => sansAccent(sansDeterminant(m.mot)[0] ?? "").toUpperCase();
-const MOTS_TRACER = THEMES_MOTS.flatMap((k) => IMAGIER[k].items.map((it) => ({ mot: it.mot, f: fichier(it.img) })))
+// Mots ajoutés pour les fiches de lettres seulement (hors imagier : aucun thème ne leur va).
+const MOTS_LETTRES = [{ mot: "l'usine", f: "alpha-factory" }];
+const MOTS_TRACER = [...THEMES_MOTS.flatMap((k) => IMAGIER[k].items.map((it) => ({ mot: it.mot, f: fichier(it.img) }))), ...MOTS_LETTRES]
   .filter((m) => !m.f.startsWith("family-tree") && /^[a-zàâçéèêëîïôûùü' ]+$/i.test(m.mot) && sansDeterminant(m.mot).length <= 10);
-const LETTRES_TRACER = [...new Set(MOTS_TRACER.map(initiale))].filter((l) => /^[A-Z]$/.test(l)).sort();
+// Fiches de lettres : le mot doit faire entendre le son habituel de sa première lettre
+// (pas « chaise » ni « cerise » pour le C, « ours » ou « oiseau » pour le O, « étoile » pour le E, « ange » pour le A).
+const SON_AUTRE = { A: /^(an|am|ai|au)/, C: /^(ch|ce|ci|cé|cè|cy)/, E: /^(é|è|ê|en|em|eu|ei|ai)/, G: /^(ge|gi|gé|gè|gy)/, I: /^(in|im)/,
+  O: /^(ou|oi|on|om)/, P: /^ph/, S: /^sh/, U: /^(un|um)/ };
+const bonSon = (m) => !SON_AUTRE[initiale(m)]?.test(sansDeterminant(m.mot).toLowerCase());
+const LETTRES_TRACER = [...new Set(MOTS_TRACER.filter(bonSon).map(initiale))].filter((l) => /^[A-Z]$/.test(l)).sort();
 
 function ficheTracer(p, lettre, rnd, esc, xr) {
   const e = ["capitales", "script", "cursive"].includes(p.ecriture) ? p.ecriture : "capitales";
-  const n = +p.cartes || 3, ok = (m) => initiale(m) === lettre && (p.images !== "trait" || TRAIT.has(m.f));
+  const n = +p.cartes || 3, ok = (m) => initiale(m) === lettre && bonSon(m) && (p.images !== "trait" || TRAIT.has(m.f));
   const vus = new Set(), mots = melange(MOTS_TRACER.filter(ok), rnd).filter((m) => !vus.has(m.mot) && vus.add(m.mot)).slice(0, n);
   // Case modèle : la capitale, et en script ou en cursive aussi la minuscule (capitale bâton en cursive, comme le modèle Dumont maternelle).
   const lettreTxt = e === "capitales" ? lettre : `${lettre} ${lettre.toLowerCase()}`;
@@ -590,4 +597,4 @@ export const GEN_EXOS_MAT = [
 // Repris par les fiches de imprimer-magique.js (points à relier, coloriage magique).
 export { feuille, f2, W, HP, COUPE, HAUT_TETE, LIGNE, ENCRE, melange, ri, POLICE };
 // Repris par imprimer-ecrire.js (apprendre à écrire les lettres et les nombres).
-export { MOTS_TRACER, initiale, srcMot, TRAIT };
+export { MOTS_TRACER, initiale, bonSon, srcMot, TRAIT };
