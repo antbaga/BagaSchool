@@ -351,7 +351,7 @@ export function monterAssistant(ctx, opts) {
   }
 
   function dessiner() {
-    const tete = `<div class="ia-tete">
+    const tete = `<div class="ia-tete">${opts.panneau ? `<span class="ia-poignee" role="separator" aria-orientation="horizontal" tabindex="0" title="Glisser pour agrandir ou réduire" aria-label="Agrandir ou réduire la fenêtre"></span>` : ""}
       <span class="colle ia-ico-btns"><button class="ghost" data-act="nouvelle" title="Nouvelle conversation" aria-label="Nouvelle conversation">${NOUVELLE}</button><button class="ghost ${pop === "hist" ? "on" : ""}" data-act="hist" title="Historique" aria-label="Historique">${picto("clock")}</button><button class="ghost ${conv.fantome ? "on" : ""}" data-act="fantome" title="Conversation sans historique" aria-label="Conversation sans historique" aria-pressed="${conv.fantome}">${picto("ghost")}</button></span>
       <span class="ti">${opts.panneau ? "" : `<b>${esc(titreConv())}</b>`}</span>
       ${creditsHTML()}<button class="ia-gear ${pop === "gear" ? "on" : ""}" data-act="gear" title="Réglages de la conversation" aria-label="Réglages de la conversation">${picto("settings")}</button>

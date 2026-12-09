@@ -73,7 +73,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.187";
+export const VERSION = "0.188";
 
 // ---------- état ----------
 let state = {};
@@ -1385,15 +1385,13 @@ function volumesHTML(days) {
     return `<div class="vol-barre ${cls}"><span style="width:${Math.min(100, (prevu / (cible * 1.3)) * 100)}%"></span><i style="left:${100 / 1.3}%"></i></div>
       <span class="vol-txt"><b>${hTxt(prevu)}</b> sur ${hTxt(cible)}${Math.abs(ecart) > 15 ? ` <em class="${cls}">(${ecart > 0 ? "+" : ""}${hTxt(ecart)})</em>` : " ✓"}</span>`;
   };
-  return `<section class="sheet vol"><div class="label-row"><h3>Heures par matière</h3>${desequilibre ? `<button type="button" class="primary small no-print" id="volEquil" title="L'assistant propose un emploi du temps qui respecte les horaires officiels">${picto("sparkles")} Équilibrer</button>` : ""}</div>
+  return `<section class="sheet vol"><div class="label-row"><h3>Heures par matière${aide(`Ton emploi du temps type${nivs.length > 1 ? ` pour les ${esc(volNiveau)}` : ""}, comparé aux horaires officiels (moyenne par semaine). Une marge de 15 minutes est tolérée.<br><br>${recres ? `Les 24 h officielles comprennent les récréations : leurs ${hTxt(recres)} sont retirées de chaque matière au prorata. ` : ""}${pauses - recres > 0 ? `Autres pauses (${hTxt(pauses - recres)}) non comptées. ` : ""}Source : <a href="${LIEN_HORAIRES}" target="_blank" rel="noopener">${esc(SOURCE_HORAIRES)}</a>. Nouvelle grille du cycle 2 : CP dès la rentrée 2026, CE1 et CE2 à la rentrée 2027.`, "Heures par matière")}</h3>${desequilibre ? `<button type="button" class="primary small no-print" id="volEquil" title="L'assistant propose un emploi du temps qui respecte les horaires officiels">${picto("sparkles")} Équilibrer</button>` : ""}</div>
     ${nivs.length > 1 ? `<div class="seg no-print">${nivs.map((n) => `<button data-volniv="${n}" class="${n === volNiveau ? "on" : ""}">${n}</button>`).join("")}</div>` : ""}
-    <p class="hint">Ton emploi du temps type${nivs.length > 1 ? ` pour les ${esc(volNiveau)}` : ""}, comparé aux horaires officiels (moyenne par semaine). Une marge de 15 minutes est tolérée.</p>
     <table class="vol-table"><tbody>
       ${lignes.map((r) => `<tr><th>${esc(r.nom)}${r.aVerifier ? ` <span class="hint" title="Horaire de l'ancienne grille du cycle 2, non relu sur le texte officiel">(à vérifier)</span>` : ""}${r.note ? `<br><span class="hint">${esc(r.note)}</span>` : ""}</th><td><div class="vol-cell">${barre(r.prevu, r.cible)}</div></td></tr>`).join("")}
       ${Object.keys(autres).length ? `<tr><th>Non classé<br><span class="hint">${Object.keys(autres).map(esc).join(", ")}</span></th><td><span class="vol-txt"><b>${hTxt(Object.values(autres).reduce((t, m) => t + m, 0))}</b> <span class="hint">: choisis une discipline de la liste pour ces créneaux</span></span></td></tr>` : ""}
       <tr class="vol-total"><th>Total</th><td><div class="vol-cell">${barre(compte, cibleTot)}</div></td></tr>
     </tbody></table>
-    <p class="hint">${recres ? `Les 24 h officielles comprennent les récréations : leurs ${hTxt(recres)} sont retirées de chaque matière au prorata. ` : ""}${pauses - recres > 0 ? `Autres pauses (${hTxt(pauses - recres)}) non comptées. ` : ""}Source : <a href="${LIEN_HORAIRES}" target="_blank" rel="noopener">${esc(SOURCE_HORAIRES)}</a>. Nouvelle grille du cycle 2 : CP dès la rentrée 2026, CE1 et CE2 à la rentrée 2027.</p>
   </section>`;
 }
 const hm2min = (t) => { const [h, m] = String(t).split(":").map(Number); return h * 60 + (m || 0); };
@@ -3188,7 +3186,7 @@ function viewEval(id, tab = "prep") {
           <button data-p="" class="${!pinceau ? "on" : ""}" title="Chaque touche fait défiler — NA PA A D">${picto("rotate-cw")} Défiler</button>
           ${CODES.slice(1).map((c) => `<button data-p="${c.code}" class="r-${c.code} ${pinceau === c.code ? "on" : ""}" title="${c.label}">${c.code}</button>`).join("")}
           <button data-p="x" class="${pinceau === "x" ? "on" : ""}" title="Effacer">Effacer</button></div></div>
-        <p class="hint no-print">${pinceau ? `Touche une case pour mettre <b>${pinceau === "x" ? "rien" : pinceau}</b>. Touche le titre d'une compétence pour le mettre à tous les élèves qui n'ont encore rien, ou un prénom pour toute sa ligne.` : "Touche une case pour faire défiler : — → NA → PA → A → D. Choisis un code ci-dessus pour aller plus vite."}</p>
+        <p class="hint no-print">${pinceau ? `Touche une case pour mettre <b>${pinceau === "x" ? "rien" : pinceau}</b>. Touche le titre d'une compétence pour le mettre à tous les élèves qui n'ont encore rien, ou un prénom pour toute sa ligne.` : `Touche une case : — → NA → PA → A → D.${aide("Choisis un code ci-dessus pour le poser d'un coup sur plusieurs cases.", "Saisir plus vite")}`}</p>
         <div class="scroll-x"><table class="results"><thead><tr><th>Élève</th>${ev.items.map((it, k) => `<th class="res-h"><button data-col="${k}" title="${esc(itemText(it))}"><b>${k + 1}</b><span>${esc(itemText(it))}</span></button></th>`).join("")}<th>Acquis</th></tr></thead>
         <tbody>${eleves.map((el) => { const r = ev.resultats[el.id] ?? {}; const n = ev.items.filter((_, k) => r[k]).length, ok = ev.items.filter((_, k) => ACQUIS(r[k])).length;
           return `<tr><th><button class="res-nom" data-row="${el.id}">${esc(el.prenom)}</button></th>${ev.items.map((_, k) => { const v = r[k] ?? "";
@@ -3807,7 +3805,8 @@ function pageFiltree(cfg) {
       html = (ss ? ss.map(([t, ll]) => section(t, ll.filter((o) => l.includes(o)))).join("") : section(`${ico} ${nom}`, l)) || `<p class="hint">Rien pour ce niveau.</p>`;
     }
     const note = q || fav ? "" : cfg.note?.(N) ?? "";
-    $("#outilsListe").innerHTML = html + (note ? `<p class="hint">${note}</p>` : "");
+    $("#outilsListe").innerHTML = html;
+    $("#outilsNote").innerHTML = note ? aide(note, "Ce qui est affiché") : ""; // v0.188 : l'explication passe dans un « ? » du panneau filtres
     // Barre : menu des catégories présentes (plus celle choisie), état de l'étoile et du bouton filtres.
     const sel = $("#outilsCat");
     sel.innerHTML = `<option value="tout">Tous</option>${CATS_OUTILS.filter(([c]) => presentes.has(c) || c === filtre.cat).map(([c, , nom]) => `<option value="${c}">${esc(nom)}</option>`).join("")}`;
@@ -3836,7 +3835,7 @@ function pageFiltree(cfg) {
     <div class="outils-panneau" id="outilsPanneau" hidden>
       <span class="op-lbl">Niveau</span>
       <div class="seg" id="outilsNiv" role="group" aria-label="Niveau">${boutonsNiv}</div>
-      <button type="button" class="link" id="outilsProfil">${profil ? "Changer mes niveaux" : "Choisir mes niveaux"}</button>
+      <button type="button" class="link" id="outilsProfil">${profil ? "Changer mes niveaux" : "Choisir mes niveaux"}</button><span id="outilsNote"></span>
     </div>
     <div id="outilsListe"></div>`;
   $("#outilsQ").oninput = (e) => { filtre.q = e.target.value; dessiner("calme"); };
@@ -3890,7 +3889,7 @@ function viewOutils() {
     note: ({ niv, profil, seuleMat }) => seuleMat() ? "En maternelle : les outils pour gérer la classe, la date, les dés, le cadre de dix, le tableau des nombres, Memory, les flashcards et les jeux d'anglais. Le bouton filtres permet de montrer aussi les outils de l'élémentaire."
       : niv() && niv() !== "*" ? "Les outils sans niveau précisé (jeux de français, de maths…) restent affichés : on choisit le niveau dans chaque outil."
       : profil && !niv() ? "Tu vois les outils de tes niveaux. Le bouton filtres permet de voir ceux des autres niveaux ; la recherche cherche partout." : "",
-    avant: `<a class="mt-entree" href="#/montableau"><span class="ic">${ico("sec-tableau")}</span><span><b>Mon tableau</b><small>Ton espace de projection : tes outils côte à côte, tes raccourcis sur les bords, plusieurs tableaux.</small></span><span class="go">Ouvrir ${picto("arrow-right")}</span></a>`,
+    avant: `<a class="mt-entree" href="#/montableau"><span class="ic">${ico("sec-tableau")}</span><span><b>Mon tableau</b><small>Ton espace de projection</small></span><span class="go">Ouvrir ${picto("arrow-right")}</span></a>`,
     mots: { un: "outil", des: "outils", favTitre: "Mes outils", favDesc: "Tes outils préférés, aussi sur l'accueil. Touche l'étoile d'un outil pour l'ajouter ou le retirer.",
       favVide: "Touche l'étoile ☆ d'un outil pour le retrouver ici et sur l'accueil.", chercher: "Chercher un outil", chercherAria: "Chercher un outil : minuteur, frise, conjugaison…" },
   });
@@ -7285,7 +7284,7 @@ async function viewRessources() {
     ${sousDossiers.length ? `<div class="rs-grille rs-dossiers">${sousDossiers.map(carteDossier).join("")}</div>` : ""}
     <div class="rs-grille" id="rsDrop">${vus.map(carteFichier).join("")}
       ${vide ? `<div class="empty"><span>${ico("documents")}</span><p>${filtreRang ? `Aucun document dans « ${res.RANGEMENTS.find(([k]) => k === filtreRang)[1]} ».` : dossierCourant ? "Ce dossier est vide. Ajoute des fichiers ou glisse des documents ici." : "Aucun document pour l'instant. Ajoute tes PDF, images ou vidéos de classe."}</p></div>` : ""}</div>
-    <p class="hint rs-pied">${liste.length ? `${picto("presentation")} À projeter et ${picto("book-open")} Cours s'ouvrent au tableau, ${picto("lock")} Privé jamais. ` : ""}Les fichiers restent sur cet appareil${pl?.dispo ? ` (${res.taille(pl.utilise)} utilisés)` : ""}.</p>`;
+    <p class="hint rs-pied">Les fichiers restent sur cet appareil${pl?.dispo ? ` (${res.taille(pl.utilise)})` : ""}.${liste.length ? aide(`${picto("presentation")} À projeter et ${picto("book-open")} Cours s'ouvrent au tableau, ${picto("lock")} Privé jamais.`, "Les rangements") : ""}</p>`;
   // Un fichier ajouté va dans le dossier ouvert, et dans la catégorie choisie (sinon « À projeter »).
   const ajouter = async (files) => {
     const dos = dossiers.find((d) => d.id === dossierCourant), cats = filtreRang ? [filtreRang] : ["projeter"];
@@ -8107,9 +8106,30 @@ function ouvrirPanneauIA(conv = null) {
   panneauIA = document.createElement("aside");
   panneauIA.className = "ia-fpan ia-conv ia-glob no-print"; panneauIA.setAttribute("aria-label", "Turing, assistant IA");
   document.body.append(panneauIA);
+  poigneeIA(panneauIA);
   finPanneauIA = monterAssistant(ctxAssistant({ page: true, apres: () => { if (rafraichirPageIA) rafraichirPageIA(); else if (modal.hidden) route(true); } }),
     { el: panneauIA, panneau: true, fermer: fermerPanneauIA, page: pageCouranteIA, conv: typeof conv === "string" ? conv : null });
   majBulleIA(); rafraichirPageIA?.();
+}
+// v0.188 (Kiara 2026-12-09) : sur téléphone, la poignée en haut de la fenêtre Turing l'agrandit ou la réduit (hauteur gardée sur l'appareil).
+function poigneeIA(pan) {
+  const tel = () => matchMedia("(max-width:820px)").matches, CLE = "bagaschool-ia-hauteur";
+  const borner = (h) => { const r = pan.getBoundingClientRect(), haut = ($(".topbar")?.getBoundingClientRect().bottom ?? 60) + 6; return Math.round(Math.max(220, Math.min(h, r.bottom - haut))); };
+  const poser = (h, garder) => { pan.style.height = borner(h) + "px"; if (garder) localStorage.setItem(CLE, String(+(parseFloat(pan.style.height) / innerHeight).toFixed(3))); };
+  const r0 = +localStorage.getItem(CLE);
+  if (tel() && r0 > 0) requestAnimationFrame(() => poser(r0 * innerHeight));
+  pan.addEventListener("pointerdown", (e) => {
+    const p = e.target.closest(".ia-poignee"); if (!p || !tel()) return;
+    e.preventDefault(); p.setPointerCapture(e.pointerId); pan.classList.add("ia-tire");
+    const bas = pan.getBoundingClientRect().bottom;
+    const bouge = (ev) => poser(bas - ev.clientY + 10, false);
+    const fin = () => { p.removeEventListener("pointermove", bouge); pan.classList.remove("ia-tire"); poser(parseFloat(pan.style.height) || pan.offsetHeight, true); };
+    p.addEventListener("pointermove", bouge); p.addEventListener("pointerup", fin, { once: true }); p.addEventListener("pointercancel", fin, { once: true });
+  });
+  pan.addEventListener("keydown", (e) => {
+    if (!e.target.closest(".ia-poignee") || !/^Arrow(Up|Down)$/.test(e.key)) return;
+    e.preventDefault(); poser(pan.offsetHeight + (e.key === "ArrowUp" ? 60 : -60), true);
+  });
 }
 function fermerPanneauIA() {
   actionsIA?.refuserTout(); // fermer le chat retire les aperçus non validés
