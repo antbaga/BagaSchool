@@ -1,17 +1,19 @@
 // Synchronisation entre les appareils d'un même compte + canal de télécommande.
 //
-// - Depuis la v0.68 (choix de Kiara, 2026-12-03) : aucune donnée ne quitte l'appareil. Toutes les collections
-//   sont dans LOCAL_SEULEMENT, donc SYNC_COLLS est vide : rien n'est lu ni écrit dans la table « donnees ».
-//   Le compte ne sert plus qu'au canal temps réel (télécommande). Pour passer d'un appareil à l'autre :
-//   export / import d'un fichier (Réglages). Pour réactiver la synchro d'une collection, la retirer de LOCAL_SEULEMENT.
+// - v0.68 à v0.200 : aucune donnée ne quittait l'appareil (choix de Kiara, 2026-12-03).
+// - Depuis la v0.201 (choix de Kiara, 2026-12-09) : synchro chiffrée de bout en bout, seulement sur les appareils qui ont
+//   la clé du compte (reçue par la liaison QR ou le kit de récupération). Le serveur ne voit que des blocs chiffrés
+//   (table donnees_chiffrees) ; l'ancienne table « donnees » n'est plus utilisée.
 // - Chaque collection est envoyée en entier avec un numéro de version. Si deux appareils écrivent
 //   en même temps, on fusionne élément par élément (fusion à trois voies) puis on renvoie.
 // - Le « transport » (compte.js) fait le lien avec le serveur ; ce fichier n'en dépend pas, ce qui
 //   permet de le tester avec un faux serveur.
 import * as db from "./db.js";
 
-export const LOCAL_SEULEMENT = [...db.COLLECTIONS];
-export const SYNC_COLLS = db.COLLECTIONS.filter((c) => !LOCAL_SEULEMENT.includes(c));
+// v0.201 : synchro chiffrée de bout en bout (js/chiffre.js, transportChiffre). Les collections ne sont synchronisées
+// que si cet appareil a la clé du compte (app.js lancerSync appelle collectionsSynchronisees) ; sinon tout reste local.
+export let SYNC_COLLS = [];
+export function collectionsSynchronisees(liste) { SYNC_COLLS = (liste || []).filter((c) => db.COLLECTIONS.includes(c)); }
 // Collections que le serveur refuse (base pas encore mise à jour) : on n'insiste pas, le reste continue.
 const refusees = new Set();
 const DEBOUNCE = { cahier: 2500 };
@@ -71,8 +73,10 @@ export async function demarrer(transport) {
   if (!transport) return;
   const moi = appareil();
   sync.t = transport; sync.moi = moi.id; sync.cfg = { role: moi.role };
+  // ident : compte + clé (transport chiffré). Nouvelle clé ou ancien état de la synchro en clair : on repart de zéro (fusion).
+  const ident = transport.ident ?? transport.uid;
   const ancien = await db.get("_syncUser").catch(() => null);
-  if (ancien !== transport.uid) {
+  if (ancien !== ident) {
     // Premier passage de ce compte sur cet appareil : on fusionnera avec ce qui est sur le serveur.
     sync.ver = {}; sync.base = {}; sync.dirty = new Set(); sync.premier = true;
   } else {
@@ -83,7 +87,7 @@ export async function demarrer(transport) {
     // Collection jamais envoyée par cet appareil (ex. élèves, synchronisés depuis la v0.51) : on l'envoie.
     for (const c of SYNC_COLLS) if (!(c in sync.ver) && !vide(sync.hooks.lire(c))) sync.dirty.add(c);
   }
-  sync.uid = transport.uid;
+  sync.uid = transport.uid; sync.ident = ident;
   setEtat("connexion");
   try {
     sync.canal = await transport.canal({
@@ -133,7 +137,7 @@ async function rattraper() {
           } else if (!vide(local)) sync.dirty.add(c);
         }
         sync.premier = false;
-        await db.set("_syncUser", t.uid);
+        await db.set("_syncUser", t.ident ?? t.uid);
       } else {
         for (const [c, rec] of Object.entries(recs)) await appliquer(c, rec.v, rec.data);
       }
