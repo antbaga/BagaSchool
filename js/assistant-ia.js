@@ -121,9 +121,7 @@ function versChangements(a, pg) {
   if (a.nom === "proposer_fiche" && pg.fiche) return [{ type: "fiche", action: "modifier", id: pg.fiche, champs: g }];
   if (a.nom === "proposer_evaluation" && pg.evaluation) return [{ type: "evaluation", action: "modifier", id: pg.evaluation, champs: g }];
   if (a.nom === "proposer_mot" && pg.modele === "mot-parents") {
-    const coupon = COUPON[g.coupon] ? g.coupon : "";
-    return [{ type: "imprimer", action: "modifier", id: "mot-parents", champs: { reglages: [["titre", g.titre], ["texte", g.texte], ["signe", g.signe], ["avecCoupon", coupon ? "oui" : "non"], ...(coupon ? [["coupon", coupon], ["objet", g.objet], ["avant", g.avant]] : [])]
-      .filter(([, v]) => v != null && v !== "").map(([cle, valeur]) => ({ cle, valeur })) } }];
+    return [{ type: "imprimer", action: "modifier", id: "mot-parents", champs: { reglages: reglagesMot(g) } }];
   }
   return null;
 }
@@ -131,6 +129,54 @@ const TYPE_OUTIL = { proposer_fiche: "fiche", proposer_semaine: "semaine", propo
 const IGNORE = { fiche: "Fiche ignorée", semaine: "Créneaux ignorés", mot: "Mot ignoré", evaluation: "Évaluation ignorée", devoirs: "Devoirs ignorés" };
 // (les cartes « devoirs » et « semaine » d'avant la v0.176 restent lisibles dans l'historique)
 const COUPON = { autorisation: "Autorisation", presence: "Présence", question: "Oui ou non", lu: "Lu et pris connaissance", libre: "Réponse libre" };
+// Le mot aux familles de l'assistant, en réglages du modèle « À imprimer › Mot aux familles »
+function reglagesMot(g) {
+  const coupon = COUPON[g.coupon] ? g.coupon : "";
+  return [["titre", g.titre], ["texte", g.texte], ["signe", g.signe], ["avecCoupon", coupon ? "oui" : "non"], ...(coupon ? [["coupon", coupon], ["objet", g.objet], ["avant", g.avant]] : [])]
+    .filter(([, v]) => v != null && v !== "").map(([cle, valeur]) => ({ cle, valeur }));
+}
+
+// ---------- v0.184 : pas à pas ----------
+// Une réponse qui touche plusieurs choses (calendrier, cahier journal, rattrapage, un mot…) est rangée en étapes :
+// une carte « plan » dans la conversation, puis une grande fenêtre qui montre une étape à la fois.
+// Étape = { g (genre), lignes: [[carte, ligne]…] } pour des changements, ou { g, carte } pour un document.
+// [nom court, titre de l'étape, phrase d'explication]
+const ETAPES = {
+  calendrier: ["Calendrier", "Le calendrier", "J'ajoute ces dates au calendrier de la classe. Elles apparaîtront sur l'accueil et dans le cahier journal."],
+  retirer: ["Cahier journal", "Le cahier journal", "Ces séances n'auront pas lieu : je les retire du cahier journal."],
+  journal: ["Cahier journal", "Le cahier journal", "Voici ce que je change dans le cahier journal."],
+  rattrapage: ["Rattrapage", "Le rattrapage", "Ce qui était prévu ces jours-là est replacé dans des créneaux de la même matière, les jours de classe suivants."],
+  edt: ["Emploi du temps", "L'emploi du temps", "Voici ce que je change dans l'emploi du temps."],
+  programmation: ["Programmation", "La programmation", "Voici ce que je change dans la programmation."],
+  devoir: ["Devoirs", "Les devoirs", "Voici ce que je change dans les devoirs."],
+  tableau: ["Mon tableau", "Mon tableau", "Voici les tableaux que je prépare."],
+  fiche: ["Fiche de prép", "La fiche de prép", "Une fiche de préparation, à relire."],
+  evaluation: ["Évaluation", "L'évaluation", "Une évaluation, à relire."],
+  imprimer: ["À imprimer", "Les réglages à imprimer", "Voici les réglages que je change."],
+  mot: ["Mot aux parents", "Le mot aux parents", "Un mot pour les familles, une copie par élève. Tu peux le modifier ici avant de valider."],
+  impression: ["Fiche à imprimer", "La fiche à imprimer", "Une fiche prête à imprimer. Ajuste-la si besoin."],
+  autre: ["Autres changements", "Les autres changements", "Voici ce que je change."],
+};
+const ORDRE_ETAPES = ["calendrier", "retirer", "journal", "rattrapage", "edt", "programmation", "devoir", "tableau", "fiche", "evaluation", "imprimer", "autre"];
+const jourDe = (id) => String(id ?? "").split("|")[0];
+export function planDe(cartes) {
+  const vides = new Set(), G = new Map();
+  const bon = (c, i) => c.lignes?.[i] && c.lignes[i].etat !== "erreur";
+  cartes.forEach((c) => { if (c.type === "changements") c.ops.forEach((o, i) => { if (bon(c, i) && o.type === "journal" && (o.action === "vider" || o.action === "supprimer")) vides.add(jourDe(o.id)); }); });
+  const genre = (o) => (o.type === "evenement" ? "calendrier" : o.type === "journal" ? (!vides.size ? "journal" : vides.has(jourDe(o.id)) ? "retirer" : "rattrapage")
+    : o.type === "notion" || o.type === "seance" ? "programmation" : ORDRE_ETAPES.includes(o.type) ? o.type : "autre");
+  cartes.forEach((c, ci) => { if (c.type === "changements") c.ops.forEach((o, i) => { if (!bon(c, i)) return; const g = genre(o); if (!G.has(g)) G.set(g, []); G.get(g).push([ci, i]); }); });
+  const etapes = ORDRE_ETAPES.filter((g) => G.has(g)).map((g) => ({ g, lignes: G.get(g) }));
+  cartes.forEach((c, ci) => { if (["mot", "impression", "fiche", "evaluation"].includes(c.type)) etapes.push({ g: c.type, carte: ci }); });
+  // Deux choses se relisent bien avec les cartes habituelles : le pas à pas commence à trois étapes.
+  if (etapes.length < 3) return null;
+  const titre = cartes.find((c) => c.type === "changements" && c.titre)?.titre || cartes.find((c) => c.type === "mot" && c.args?.titre)?.args.titre || "Plusieurs choses à relire";
+  return { titre: String(titre).slice(0, 80), etapes };
+}
+const pluriel = (n, un, des) => `${n} ${n > 1 ? des : un}`;
+const isoPlus = (d, n) => { const x = new Date(d + "T12:00"); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
+const lundiDe = (d) => isoPlus(d, -((new Date(d + "T12:00").getDay() + 6) % 7));
+
 const texteTour = (m) => (m.role === "user"
   ? [m.texte, ...(m.pieces ?? []).filter((p) => !p.data).map((p) => `[Pièce jointe « ${p.nom} », plus disponible]`)].filter(Boolean).join("\n")
   : [m.texte, ...(m.cartes ?? []).map(resumeCarte)].filter(Boolean).join("\n"));
@@ -287,7 +333,7 @@ export function monterAssistant(ctx, opts) {
     const base = m.base?.length ? `<div class="ia-src">${picto("eye")} Basé sur ${m.base.map((b) => `<span>${esc(b)}</span>`).join("")}${m.cout ? `· ${m.cout} crédit${m.cout > 1 ? "s" : ""}` : ""}</div>` : "";
     const paras = markdown(m.texte || "");
     const choix = m.choix?.length && mi === conv.messages.length - 1 && !enCours ? `<div class="ia-rapides ia-choix">${m.choix.map((r) => `<button class="ghost" data-rapide="${esc(r)}">${esc(r)}</button>`).join("")}</div>` : "";
-    return `<div class="ia-lui"><span class="ia-av">${picto("sparkles")}</span><div class="ia-corps">${base}${paras}${(m.cartes ?? []).map((c, ci) => carteHTML(c, mi, ci)).join("")}${choix}</div></div>`;
+    return `<div class="ia-lui"><span class="ia-av">${picto("sparkles")}</span><div class="ia-corps">${base}${paras}${m.plan ? planHTML(m, mi) : ""}${(m.cartes ?? []).map((c, ci) => (m.plan && c.type !== "ouvrir" ? "" : carteHTML(c, mi, ci))).join("")}${choix}</div></div>`;
   }
 
   function filHTML() {
@@ -331,21 +377,29 @@ export function monterAssistant(ctx, opts) {
       }
       dessiner(); const t2 = el.querySelector("textarea"); t2.value = brouillon; t2.focus();
     };
-    if (!enCours && matchMedia("(pointer:fine)").matches) ta.focus();
+    if (!enCours && !pas && matchMedia("(pointer:fine)").matches) ta.focus();
     remplirApercus();
+    if (pas) dessinerPas();
   }
   // Aperçu des fiches à imprimer proposées : première page, à l'échelle de la carte (gardé en mémoire par série).
   const apercus = new Map();
-  function remplirApercus() {
-    for (const box of el.querySelectorAll("[data-imp]")) {
+  function poserPage(box, r) {
+    if (!box.isConnected) return;
+    if (r.erreur) { box.innerHTML = `<span class="ia-imp-att">Aperçu impossible (${esc(r.erreur)}).</span>`; return; }
+    const cs = getComputedStyle(box), w = (r.paysage ? 297 : 210) * 96 / 25.4, s = Math.min(1, ((box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) || 300) / w);
+    box.innerHTML = `<div class="page-wrap${r.paysage ? " paysage" : ""}" style="--s:${s};width:${w * s}px;height:${(r.paysage ? 210 : 297) * 96 / 25.4 * s}px">${r.pages[0]}</div>${r.pages.length > 1 ? `<small>${r.pages.length} pages</small>` : ""}`;
+  }
+  const pagesDe = (...a) => Promise.resolve().then(() => ctx.pagesModele(...a)).then((r) => r, (e) => ({ erreur: e?.message || "erreur" }));
+  function remplirApercus(racine = el) {
+    for (const box of racine.querySelectorAll("[data-imp]")) {
       const [mi, ci] = box.dataset.imp.split(":").map(Number), c = conv.messages[mi]?.cartes?.[ci]; if (!c) continue;
-      const cle = `${conv.id}:${mi}:${ci}:${c.seed}:${c.corrige ? 1 : 0}`;
-      const poser = (r) => { if (!box.isConnected) return;
-        if (r.erreur) { box.innerHTML = `<span class="ia-imp-att">Aperçu impossible (${esc(r.erreur)}).</span>`; return; }
-        const w = (r.paysage ? 297 : 210) * 96 / 25.4, s = Math.min(1, (box.clientWidth || 300) / w);
-        box.innerHTML = `<div class="page-wrap${r.paysage ? " paysage" : ""}" style="--s:${s};width:${w * s}px;height:${(r.paysage ? 210 : 297) * 96 / 25.4 * s}px">${r.pages[0]}</div>${r.pages.length > 1 ? `<small>${r.pages.length} pages</small>` : ""}`; };
-      if (apercus.has(cle)) { poser(apercus.get(cle)); continue; }
-      Promise.resolve().then(() => ctx.pagesModele(c.args.modele, c.args.reglages, c.seed, !!c.corrige)).then((r) => r, (e) => ({ erreur: e?.message || "erreur" })).then((r) => { apercus.set(cle, r); poser(r); });
+      const cle = `${conv.id}:${mi}:${ci}:${c.seed}:${c.corrige ? 1 : 0}:${JSON.stringify(c.args.reglages).length}`;
+      if (apercus.has(cle)) { poserPage(box, apercus.get(cle)); continue; }
+      pagesDe(c.args.modele, c.args.reglages, c.seed, !!c.corrige).then((r) => { apercus.set(cle, r); poserPage(box, r); });
+    }
+    for (const box of racine.querySelectorAll("[data-motap]")) {
+      const [mi, ci] = box.dataset.motap.split(":").map(Number), c = conv.messages[mi]?.cartes?.[ci]; if (!c) continue;
+      pagesDe("mot-parents", reglagesMot(c.args), 1, false).then((r) => poserPage(box, r));
     }
   }
 
@@ -396,6 +450,13 @@ export function monterAssistant(ctx, opts) {
     // « oui », « valide », « non »… tapés juste après un aperçu : la réponse s'applique à cet aperçu (celui du dernier message), sans appeler l'IA.
     const enAttente = conv.messages.flatMap((m, mi) => (mi === conv.messages.length - 1 ? m.cartes ?? [] : []).map((c, ci) => [c, `${mi}:${ci}`])).filter(([c, k]) => c.type === "changements" && c.lignes.some((l, i) => l.etat === "attente" && ctx.etatApercu(`${conv.id}:${k}:${i}`) === "attente"));
     const oui = /^((oui|ouais|yes|ok|okay|d'accord|dac|valide|valid[ée]|je valide|parfait|c'est bon|c bon|go|vas-y|vasy|fais[- ]le|confirme|je confirme|nickel|top|super|merci)[\s,.!]*){1,4}$/i.test(texte), non = /^((non|nan|refuse|je refuse|annule|laisse tomber|pas [çc]a|merci)[\s,.!]*){1,3}$/i.test(texte) && !/^merci/i.test(texte);
+    const dm = conv.messages.length - 1, planVif = conv.messages[dm]?.plan && conv.messages[dm].plan.etapes.some((et) => etatEtape(conv.messages[dm], dm, et) === "attente");
+    if (planVif && !pieces.length && (oui || non)) {
+      conv.messages.push({ role: "user", texte });
+      agirPlan(dm, oui ? "plan-ok" : "plan-non", null, true);
+      conv.messages.push({ role: "model", texte: oui ? "C'est validé et enregistré." : "D'accord, j'ai tout retiré.", cartes: [] });
+      garder(conv); return dessiner();
+    }
     if (enAttente.length && !pieces.length && (oui || non)) {
       conv.messages.push({ role: "user", texte });
       for (const [, k] of enAttente) await agirCarte(k, oui ? "chg-ok" : "chg-non");
@@ -480,10 +541,183 @@ export function monterAssistant(ctx, opts) {
     conv.messages.push({ role: "model", texte: reponse, cartes, base: cx.base, cout: r.cout, ...(choix.length ? { choix } : {}) });
     const mi = conv.messages.length - 1;
     cartes.forEach((c, ci) => { if (c.type === "changements") c.lignes = ctx.apercevoir(`${conv.id}:${mi}:${ci}`, c.ops); });
+    { const plan = planDe(cartes); if (plan) conv.messages[mi].plan = plan; }
     // Cahier journal, devoirs : si la prof regarde un autre jour que celui qui change, la page va sur le jour modifié.
     { const page = location.hash.split("/")[1] || "", L = cartes.flatMap((c) => (c.type === "changements" ? c.lignes ?? [] : [])).filter((l) => l.etat !== "erreur" && l.hash?.startsWith(`#/${page}/`));
       if (["journal", "devoirs"].includes(page) && L.length && !L.some((l) => l.hash === location.hash)) ctx.allerA(L[0].hash); }
     garder(conv); dessiner();
+  }
+
+  // ---------- v0.184 : pas à pas (carte plan + fenêtre) ----------
+  let pas = null; // fenêtre ouverte : { mi, e (étape affichée, = nombre d'étapes pour l'écran de fin), non (lignes décochées), box }
+  const cleL = (mi, ci, i) => `${conv.id}:${mi}:${ci}:${i}`;
+  // attente (aperçu en place) | perdu (aperçu disparu, page rechargée) | ok | non
+  function etatEtape(m, mi, et) {
+    if (et.carte != null) { const c = m.cartes[et.carte];
+      return c.type === "impression" ? (c.pas === "ok" ? "ok" : c.pas === "non" ? "non" : "attente") : c.etat === "ajoute" ? "ok" : c.etat === "ignore" ? "non" : "attente"; }
+    const E = et.lignes.map(([ci, i]) => { const l = m.cartes[ci].lignes[i]; return l.etat === "attente" ? (ctx.etatApercu(cleL(mi, ci, i)) === "attente" ? "attente" : "perdu") : l.etat; });
+    return E.includes("attente") ? "attente" : E.includes("perdu") ? "perdu" : E.includes("valide") ? "ok" : "non";
+  }
+  function resumeEtape(m, et, etat) {
+    if (et.carte != null) { const c = m.cartes[et.carte];
+      return etat === "non" ? "Passé" : c.type === "mot" ? (etat === "ok" ? "dans À imprimer" : "prêt à imprimer") : c.type === "impression" ? (c.nom || "") : (c.args?.titre || ""); }
+    const L = et.lignes.map(([ci, i]) => m.cartes[ci].lignes[i]), n = (etat === "ok" ? L.filter((l) => l.etat === "valide") : L).length;
+    if (etat === "non") return L.some((l) => l.etat === "annule") ? "Annulé" : "Passé";
+    return et.g === "calendrier" ? pluriel(n, "date notée", "dates notées") : et.g === "retirer" ? pluriel(n, "séance retirée", "séances retirées")
+      : et.g === "rattrapage" ? pluriel(n, "séance replacée", "séances replacées") : pluriel(n, "changement", "changements");
+  }
+  // act : ok (valide ce qui est en attente, sauf les lignes décochées qui sont refusées) | non | annuler
+  function agirEtape(mi, e, act, sauf = new Set()) {
+    const m = conv.messages[mi], et = m.plan.etapes[e]; if (!et) return;
+    if (et.carte != null) {
+      const c = m.cartes[et.carte], k = `${mi}:${et.carte}`;
+      if (c.type === "impression") c.pas = act === "ok" ? "ok" : act === "non" ? "non" : "";
+      else if (act === "ok") { if (c.etat !== "ajoute") { c.etat = ""; agirCarte(k, "ajouter"); } }
+      else if (act === "non") { if (c.etat !== "ajoute") c.etat = "ignore"; }
+      else if (c.etat === "ajoute") agirCarte(k, "annuler"); else c.etat = "";
+      return;
+    }
+    const oui = [], non = [], defaire = [];
+    for (const [ci, i] of et.lignes) {
+      const l = m.cartes[ci].lignes[i], cle = cleL(mi, ci, i), vif = ctx.etatApercu(cle);
+      if (act === "annuler") { if (l.etat === "valide" && vif === "valide") { defaire.push(cle); l.etat = "annule"; } }
+      else if (l.etat === "attente" && vif === "attente") { if (act === "ok" && !sauf.has(`${ci}:${i}`)) { oui.push(cle); l.etat = "valide"; } else { non.push(cle); l.etat = "refuse"; } }
+    }
+    if (oui.length) ctx.validerApercu(oui);
+    if (non.length) ctx.refuserApercu(non);
+    if (defaire.length) ctx.annulerApercu(defaire);
+  }
+  function agirPlan(mi, act, e = null, muet = false) {
+    const m = conv.messages[mi]; if (!m?.plan) return;
+    const E = m.plan.etapes, etats = E.map((et) => etatEtape(m, mi, et));
+    if (act === "pas") return ouvrirPas(mi, e == null ? null : +e);
+    if (act === "plan-ok" || act === "plan-non") E.forEach((et, i) => { if (etats[i] === "attente") agirEtape(mi, i, act === "plan-ok" ? "ok" : "non"); });
+    else if (act === "plan-annuler") E.forEach((et, i) => { if (etats[i] === "ok" && (e == null || +e === i)) agirEtape(mi, i, "annuler"); });
+    else if (act === "plan-revoir") m.cartes.forEach((c, ci) => { if (c.type !== "changements") return;
+      const perdu = c.lignes.map((l, i) => l.etat === "attente" && !ctx.etatApercu(cleL(mi, ci, i)));
+      if (!perdu.some(Boolean)) return;
+      const res = ctx.apercevoir(`${conv.id}:${mi}:${ci}`, c.ops.map((o, i) => (perdu[i] ? o : null)));
+      c.lignes = c.lignes.map((l, i) => (perdu[i] ? res[i] : l)); });
+    garder(conv); if (!muet) dessiner();
+  }
+  // Une étape validée peut-elle encore être annulée ? (les aperçus et les annulations vivent en mémoire)
+  const annulable = (m, mi, et) => (et.carte != null ? (m.cartes[et.carte].type === "impression" || annulations.has(m.cartes[et.carte]))
+    : et.lignes.some(([ci, i]) => m.cartes[ci].lignes[i].etat === "valide" && ctx.etatApercu(cleL(mi, ci, i)) === "valide"));
+  function planHTML(m, mi) {
+    const E = m.plan.etapes, etats = E.map((et) => etatEtape(m, mi, et));
+    const attente = etats.includes("attente"), perdu = !attente && etats.includes("perdu"), faits = etats.filter((x) => x === "ok").length;
+    return `<div class="ia-carte ia-plan ${attente ? "ia-vivant" : faits ? "fait" : ""}">
+      <div class="ia-c-h"><span class="ia-chg-ic">${picto("sparkles")}</span> <span>${esc(m.plan.titre)}</span><span class="sp"></span><small>${E.length} étapes</small></div>
+      <ol class="ia-plan-l">${E.map((et, i) => `<li class="${etats[i]}"><span class="n">${etats[i] === "ok" ? picto("check") : etats[i] === "non" ? picto("x") : i + 1}</span><b>${ETAPES[et.g][0]}</b><em>${esc(resumeEtape(m, et, etats[i]))}</em>${etats[i] === "ok" && annulable(m, mi, et) ? `<button class="link" data-plan="${mi}" data-e="${i}" data-act="plan-annuler" title="Annuler cette étape">Annuler</button>` : ""}</li>`).join("")}</ol>
+      ${attente ? `<p class="ia-note">${picto("info")} Rien n'est enregistré tant que tu n'as pas validé.</p>` : ""}
+      <div class="ia-c-a">${attente ? `<span class="colle"><button class="primary small" data-plan="${mi}" data-act="pas">${picto("list-ordered")} Voir pas à pas</button><button class="ghost small" data-plan="${mi}" data-act="plan-ok">${picto("check")} Tout valider</button><button class="ghost small" data-plan="${mi}" data-act="plan-non">Refuser</button></span>`
+        : perdu ? `<button class="ghost small" data-plan="${mi}" data-act="plan-revoir">${picto("sparkles")} Revoir l'aperçu</button>`
+        : `${faits ? `<span class="ia-ok">${picto("circle-check")} ${pluriel(faits, "étape validée", "étapes validées")}</span>` : `<span class="ia-chg-rien">Aucun changement appliqué</span>`}<span class="sp"></span><button class="ghost small" data-plan="${mi}" data-act="pas">Revoir</button>`}</div>
+    </div>`;
+  }
+
+  function ouvrirPas(mi, e = null) {
+    const m = conv.messages[mi]; if (!m?.plan) return;
+    pas?.box.remove();
+    const box = document.createElement("div"); box.className = "ia-pas no-print"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", `Pas à pas : ${m.plan.titre}`);
+    document.body.append(box);
+    const premier = m.plan.etapes.findIndex((et) => etatEtape(m, mi, et) === "attente");
+    pas = { mi, e: e ?? (premier < 0 ? m.plan.etapes.length : premier), non: new Set(), box };
+    box.onclick = clicPas; box.oninput = saisiePas;
+    dessinerPas();
+  }
+  function fermerPas() { if (!pas) return; pas.box.remove(); pas = null; dessiner(); }
+  function ligneCalendrier(m, et) {
+    const J = new Map(); // date -> titres
+    for (const [ci, i] of et.lignes) { const o = m.cartes[ci].ops[i], d = o.champs?.date; if (o.action === "creer" && /^\d{4}-\d{2}-\d{2}$/.test(d ?? "")) J.set(d, [...(J.get(d) ?? []), String(o.champs.titre || o.champs.type || "Événement")]); }
+    if (!J.size) return "";
+    const lundis = [...new Set([...J.keys()].map(lundiDe))].sort().slice(0, 2);
+    return lundis.map((l) => `<div class="ia-pas-cal">${[0, 1, 2, 3, 4].map((k) => { const d = isoPlus(l, k), T = J.get(d);
+      return `<div class="${T ? "on" : ""}"><b>${esc(ctx.jourCourt(d))}</b>${(T ?? []).map((t) => `<span>${esc(t)}</span>`).join("")}</div>`; }).join("")}</div>`).join("");
+  }
+  function corpsEtape(m, mi, et, etat) {
+    const [, titre, phrase] = ETAPES[et.g];
+    const tete = `<h2>${titre}</h2><p class="exp">${phrase}</p>`;
+    if (et.carte != null) {
+      const c = m.cartes[et.carte], k = `${mi}:${et.carte}`;
+      if (etat === "non") return `${tete}<p class="ia-chg-rien">Tu as passé cette étape.</p>`;
+      if (c.type === "mot") {
+        const a = c.args, fige = etat === "ok" ? "disabled" : "";
+        return `${tete}<div class="ia-pas-deux"><div class="ia-imp-ap no-ia" data-motap="${k}"><span class="ia-imp-att">Aperçu…</span></div>
+          <div class="ia-pas-carte ia-pas-form">
+            <label>Titre<input type="text" data-mot="titre" value="${esc(a.titre || "")}" maxlength="120" ${fige}></label>
+            <label>Message<textarea data-mot="texte" rows="9" maxlength="3000" ${fige}>${esc(a.texte || "")}</textarea></label>
+            <label>Coupon-réponse<select data-mot="coupon" ${fige}><option value="">Sans coupon</option>${Object.entries(COUPON).map(([v, l]) => `<option value="${v}" ${a.coupon === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+            ${COUPON[a.coupon] ? `<label>Objet du coupon<input type="text" data-mot="objet" value="${esc(a.objet || "")}" maxlength="200" ${fige}></label>` : ""}
+            ${etat === "ok" ? `<p class="ia-note">${picto("info")} Le mot est dans À imprimer. Annule l'étape pour le modifier ici.</p>` : ""}
+          </div></div>`;
+      }
+      return `${tete}<div class="ia-pas-doc">${carteHTML({ ...c, etat: "" }, mi, et.carte)}</div>`;
+    }
+    const lignes = et.lignes.map(([ci, i]) => {
+      const l = m.cartes[ci].lignes[i], vif = ctx.etatApercu(cleL(mi, ci, i)), att = l.etat === "attente" && vif === "attente", off = pas.non.has(`${ci}:${i}`);
+      const cl = att ? (off ? "non" : "vif") : l.etat === "valide" ? "ok" : l.etat === "attente" ? "perdu" : "non";
+      const fin = att ? `<span class="colle"><button class="ghost small${off ? "" : " on"}" data-pas="garder" data-l="${ci}:${i}" aria-pressed="${!off}" title="Garder ce changement" aria-label="Garder ce changement">${picto("check")}</button><button class="ghost small${off ? " on" : ""}" data-pas="retirer" data-l="${ci}:${i}" aria-pressed="${off}" title="Ne pas faire ce changement" aria-label="Ne pas faire ce changement">${picto("x")}</button></span>`
+        : l.etat === "valide" ? `<span class="ia-ok">${picto("check")}</span>` : `<small>${l.etat === "refuse" ? "Refusé" : l.etat === "annule" ? "Annulé" : "Non appliqué"}</small>`;
+      return `<div class="ia-chg-x ${cl}"><span class="g g-${esc(l.action)}" title="${esc(VERBES[l.action] ?? "")}">${picto(l.action === "creer" ? "plus" : l.action === "modifier" ? "pencil" : "trash-2")}</span>
+        <span class="t"><b>${esc(l.lib || "")}</b>${l.avant && l.action !== "creer" ? `<del>${esc(l.avant)}</del>` : ""}${l.apres ? `<span>${esc(l.apres)}</span>` : ""}</span>${fin}</div>`;
+    }).join("");
+    return `${tete}${et.g === "calendrier" ? ligneCalendrier(m, et) : ""}<div class="ia-pas-carte ia-chg-l">${lignes}</div>`;
+  }
+  function dessinerPas() {
+    const { mi, box } = pas, m = conv.messages[mi]; if (!m?.plan) return fermerPas();
+    const E = m.plan.etapes, n = E.length, etats = E.map((et) => etatEtape(m, mi, et)), fini = pas.e >= n, et = E[pas.e], etat = etats[pas.e];
+    const haut = box.querySelector(".ia-pas-corps")?.scrollTop ?? 0, meme = box.dataset.e === String(pas.e);
+    const faits = etats.filter((x) => x === "ok").length, mot = E.find((x, i) => x.g === "mot" && etats[i] === "ok");
+    const rail = E.map((x, i) => `<button type="button" class="ia-pas-et ${i === pas.e ? "on" : ""} ${etats[i] === "ok" ? "ok" : etats[i] === "non" ? "non" : ""}" data-pas="aller" data-e="${i}" ${i === pas.e ? `aria-current="step"` : ""}><span class="n">${etats[i] === "ok" ? picto("check") : etats[i] === "non" ? picto("x") : i + 1}</span><span class="t">${ETAPES[x.g][0]}<small>${etats[i] === "ok" ? "Validé" : esc(resumeEtape(m, x, etats[i]))}</small></span></button>`).join("");
+    const corps = fini
+      ? `<div class="ia-pas-fin"><div><span class="rond ${faits ? "" : "vide"}">${picto(faits ? "check" : "x")}</span><h2>${faits ? "C'est fait" : "Rien n'a été changé"}</h2>
+          <p class="exp">${faits ? "Voilà ce qui a changé. Chaque étape peut encore être annulée depuis la conversation." : "Tu as passé toutes les étapes."}</p>
+          <div class="ia-pas-recap">${E.map((x, i) => `<div class="${etats[i]}">${picto(etats[i] === "ok" ? "check" : etats[i] === "non" ? "x" : "clock")}<b>${ETAPES[x.g][0]}</b><em>${etats[i] === "attente" || etats[i] === "perdu" ? "À relire" : esc(resumeEtape(m, x, etats[i]))}</em></div>`).join("")}</div></div></div>`
+      : corpsEtape(m, mi, et, etat);
+    const nb = !fini && et.carte == null ? et.lignes.filter(([ci, i]) => !pas.non.has(`${ci}:${i}`) && m.cartes[ci].lignes[i].etat === "attente").length : 0;
+    const dernier = pas.e === n - 1;
+    const pied = fini
+      ? `<span class="info">${picto("lock")} ${faits ? "Tout est enregistré sur ton appareil" : "Rien n'a été enregistré"}</span><span class="sp"></span><span class="colle">${etats.some((x) => x === "attente") ? `<button class="ghost" data-pas="aller" data-e="${etats.indexOf("attente")}">Relire ce qui reste</button>` : ""}${mot ? `<button class="ghost" data-pas="imprimer-mot">${picto("printer")} Imprimer le mot</button>` : ""}<button class="primary" data-pas="fermer">Revenir à la conversation</button></span>`
+      : `<button class="ghost" data-pas="precedent" ${pas.e ? "" : "disabled"}>${picto("arrow-left")} Précédent</button>
+        <span class="info">${etat === "ok" ? `${picto("circle-check")} Étape validée` : etat === "non" ? "Étape passée" : etat === "perdu" ? "Aperçu à revoir depuis la conversation" : et.carte != null ? "1 document" : pluriel(nb, "changement gardé", "changements gardés")}</span><span class="sp"></span>
+        <span class="colle">${etat === "attente" ? `<button class="ghost" data-pas="passer">Passer cette étape</button><button class="primary" data-pas="valider" ${et.carte == null && !nb ? "disabled" : ""}>${dernier ? "Valider et terminer" : "Valider et continuer"} ${picto("arrow-right")}</button>`
+          : `${etat === "ok" && annulable(m, mi, et) ? `<button class="ghost" data-pas="annuler">${picto("undo-2")} Annuler cette étape</button>` : ""}<button class="primary" data-pas="suivant">${dernier ? "Terminer" : "Continuer"} ${picto("arrow-right")}</button>`}</span>`;
+    box.dataset.e = String(pas.e);
+    box.innerHTML = `<div class="ia-pas-in">
+      <div class="ia-pas-tete"><span class="ia-chg-ic">${picto("sparkles")}</span><div><b>${esc(m.plan.titre)}</b><small>${fini ? (faits ? "Terminé" : "Rien n'a été changé") : `Étape ${pas.e + 1} sur ${n} · rien n'est enregistré tant que tu n'as pas validé`}</small></div><button class="ghost fa-x" data-pas="fermer" title="Fermer" aria-label="Fermer">${picto("x")}</button></div>
+      <div class="ia-pas-rail">${rail}</div>
+      <div class="ia-pas-corps">${corps}</div>
+      <div class="ia-pas-pied">${pied}</div></div>`;
+    if (meme) box.querySelector(".ia-pas-corps").scrollTop = haut;
+    remplirApercus(box);
+  }
+  function clicPas(e) {
+    const t = e.target.closest("button");
+    if (!t) { if (e.target === pas.box) fermerPas(); return; }
+    const { mi } = pas, m = conv.messages[mi], n = m.plan.etapes.length;
+    if (t.dataset.k) return agirCarte(t.dataset.k, t.dataset.act, t.dataset.l ?? null); // carte d'impression : Imprimer, Ajuster, Corrigé, Nouvelle série
+    const a = t.dataset.pas; if (!a) return;
+    if (a === "fermer") return fermerPas();
+    if (a === "aller") pas.e = +t.dataset.e;
+    else if (a === "precedent") pas.e = Math.max(0, pas.e - 1);
+    else if (a === "suivant") pas.e = Math.min(n, pas.e + 1);
+    else if (a === "garder") pas.non.delete(t.dataset.l);
+    else if (a === "retirer") pas.non.add(t.dataset.l);
+    else if (a === "valider" || a === "passer") { agirEtape(mi, pas.e, a === "valider" ? "ok" : "non", pas.non); pas.e = Math.min(n, pas.e + 1); garder(conv); return dessiner(); }
+    else if (a === "annuler") { agirEtape(mi, pas.e, "annuler"); garder(conv); return dessiner(); }
+    else if (a === "imprimer-mot") { const c = m.cartes[m.plan.etapes.find((x) => x.g === "mot").carte]; return ctx.imprimerModele("mot-parents", reglagesMot(c.args), 1, false); }
+    dessinerPas();
+  }
+  // Le mot se modifie dans la fenêtre : l'aperçu suit la frappe.
+  let minuterieMot = 0;
+  function saisiePas(e) {
+    const ch = e.target.closest("[data-mot]"); if (!ch || !pas) return;
+    const m = conv.messages[pas.mi], et = m.plan.etapes[pas.e]; if (et?.carte == null) return;
+    const c = m.cartes[et.carte]; if (c.type !== "mot" || c.etat === "ajoute") return;
+    c.args[ch.dataset.mot] = ch.value; garder(conv);
+    if (ch.dataset.mot === "coupon") return dessinerPas();
+    clearTimeout(minuterieMot); minuterieMot = setTimeout(() => { if (pas) remplirApercus(pas.box); }, 350);
   }
 
   async function agirCarte(k, act, ligne = null) {
@@ -535,6 +769,7 @@ export function monterAssistant(ctx, opts) {
     if (t.dataset.rapide) return envoyer(t.dataset.rapide);
     if (t.dataset.retirer) { const brouillon = el.querySelector("textarea").value; pieces.splice(+t.dataset.retirer, 1); erreurPJ = ""; dessiner(); el.querySelector("textarea").value = brouillon; return; }
     if (t.dataset.conv) { const c = convs().find((x) => x.id === t.dataset.conv); if (c) { ctx.refuserTout?.(); conv = c; pop = null; erreur = ""; annulations.clear(); dessiner(); } return; }
+    if (t.dataset.plan) return agirPlan(+t.dataset.plan, t.dataset.act, t.dataset.e ?? null);
     if (t.dataset.k) return agirCarte(t.dataset.k, t.dataset.act, t.dataset.l ?? null);
     const act = t.dataset.act;
     if (act === "nouvelle") { ctx.refuserTout?.(); conv = nouvelleConv(); pop = null; erreur = ""; annulations.clear(); return dessiner(); }
@@ -553,13 +788,13 @@ export function monterAssistant(ctx, opts) {
     if (act === "fermer") return opts.fermer();
     if (pop && !t.closest(".ia-pop2")) { pop = null; dessiner(); }
   };
-  const echap = (e) => { if (e.key === "Escape" && pop) { pop = null; dessiner(); } };
+  const echap = (e) => { if (e.key !== "Escape") return; if (pas && !document.querySelector(".ia-ajuste")) return fermerPas(); if (pop) { pop = null; dessiner(); } };
   document.addEventListener("keydown", echap);
 
   dessiner();
   // Solde à jour en arrivant (ne consomme rien).
   ctx.invoquer({ action: "solde" }).then((r) => { if (r?.credits) { solde = r.credits; ecrireJSON(CLE_SOLDE, solde); dessiner(); } else if (r?.erreur && ["session", "acces", "base_non_prete"].includes(r.erreur)) { erreur = ERREURS[r.erreur]; if (!conv.messages.length) dessiner(); } }).catch(() => {});
-  const fin = () => { document.removeEventListener("keydown", echap); };
+  const fin = () => { document.removeEventListener("keydown", echap); pas?.box.remove(); pas = null; };
   // La page a changé (panneau de la bulle) : l'accueil vide se redessine, une conversation en cours ne bouge pas.
   fin.majPage = () => { if (!conv.messages.length && !enCours && !pieces.length && !el.querySelector("textarea")?.value) dessiner(); };
   return fin;
