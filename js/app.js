@@ -70,14 +70,14 @@ import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.j
 import { viewAteliers, viewAteliersVide, nouveauxAteliers, rotationDuJour, texteLigne } from "./ateliers.js";
 import { viewEditer } from "./editer.js";
 import { viewRediger, nouveauDoc, estRedaction, blocsImpression, styleFeuille, miseDe, documentDepuisIA, apercuFeuille, monterEditeur, texteDe } from "./redaction.js";
-import { viewMessages, viewInviter, listeConversations } from "./messagerie.js";
+import { viewMessages, viewInviter, boiteReception } from "./messagerie.js";
 import { exempleComplet, DOCUMENTS_EXEMPLE } from "./demo.js";
 import { monterAssistant, demanderAccord } from "./assistant-ia.js";
 import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.213";
+export const VERSION = "0.214";
 
 // ---------- état ----------
 let state = {};
@@ -6450,8 +6450,7 @@ async function viewAdmin() {
   app.innerHTML = `<div class="admin">
     ${cpt.complet ? "" : `<div class="sheet adm-maj"><p>${picto("triangle-alert")} <b>Une étape côté serveur</b> pour activer les liens de connexion, la déconnexion, la désactivation et la suppression de comptes : copie le script, colle-le dans l'éditeur SQL de Supabase, puis appuie sur Run. Il ajoute seulement des fonctions, il ne touche à aucune donnée.</p>
       <span class="colle"><button class="primary" id="admScript">${picto("copy")} Copier le script</button><a class="btn ghost" href="${LIEN_SQL}" target="_blank" rel="noopener">Ouvrir l'éditeur SQL</a><button class="ghost" id="admRech">${picto("refresh-cw")} Recharger</button></span></div>`}
-    ${convs ? `<div class="sheet"><h2>${picto("message-circle")} Messages · ${convs.filter((c) => c.a_traiter).length} à traiter${aide("Une conversation par compte (Moi › Support chez chacune). Tu reçois un mail à chaque nouveau message. Ta réponse arrive dans l'app de la personne, qui reçoit aussi un mail.")}</h2>
-      ${listeConversations(convs.slice(0, 8))}${convs.length > 8 ? `<p><a href="#/messages">Toutes les conversations (${convs.length})</a></p>` : ""}</div>`
+    ${convs ? `<div class="sheet boite" id="admBoite"><p class="hint">Chargement…</p></div>`
     : `<div class="sheet adm-maj"><p>${picto("triangle-alert")} <b>Une étape côté serveur</b> pour activer la messagerie et les liens d'invitation créés par les profs : copie le script, colle-le dans l'éditeur SQL de Supabase, puis appuie sur Run. Il ajoute une colonne, deux tables et des fonctions, et copie les anciens avis dans la messagerie sans rien effacer.</p>
       <span class="colle"><button class="primary" id="admScriptMsg">${picto("copy")} Copier le script</button><a class="btn ghost" href="${LIEN_SQL}" target="_blank" rel="noopener">Ouvrir l'éditeur SQL</a><button class="ghost" id="admRech2">${picto("refresh-cw")} Recharger</button></span></div>`}
     ${suiviIAHTML(iaSt, comptes)}
@@ -6470,10 +6469,12 @@ async function viewAdmin() {
       </form>
       ${dispo.length ? tableInv(dispo) : `<p class="hint">Aucun code disponible.</p>`}
       ${autres.length ? `<details class="adm-plus"><summary>Codes utilisés, expirés ou révoqués (${autres.length})</summary>${tableInv(autres)}</details>` : ""}</div>
-    ${convs && !avis.length ? "" : `<div class="sheet"><h2>${picto("message-circle")} ${convs ? "Anciens avis anonymes" : "Avis"} (${avis.filter((a) => !a.traite).length} à lire)</h2>
+    ${convs ? "" : `<div class="sheet"><h2>${picto("message-circle")} ${convs ? "Anciens avis anonymes" : "Avis"} (${avis.filter((a) => !a.traite).length} à lire)</h2>
       ${avis.map((a) => `<div class="avis ${a.traite ? "traite" : ""}"><div class="avis-tete"><b>${esc(a.email || "anonyme")}</b> · ${date(a.cree_le)} · ${esc(a.page ?? "")} · v${esc(a.version_app ?? "")}
         <label class="inline"><input type="checkbox" data-avis="${a.id}" ${a.traite ? "checked" : ""}> traité</label></div><p>${esc(a.message).replace(/\n/g, "<br>")}</p></div>`).join("") || `<p class="hint">Aucun avis pour l'instant.</p>`}
     </div>`}</div>`;
+  // Boîte de réception (conversations du Support + anciens avis anonymes), mêmes outils que la page Messages.
+  if (convs) boiteReception($("#admBoite"), { limite: 8, lienTout: "#/messages", surChange: rafraichirNonLus }).catch((e) => { $("#admBoite").innerHTML = `<p class="err">${esc(compte.messageErreur(e))}</p>`; });
   $("#fInv").onsubmit = async (e) => {
     e.preventDefault(); const f = e.target;
     try { await compte.admin.creerInvitations(+f.n.value, f.note.value.trim(), +f.max.value || 1, f.j.value ? +f.j.value : null); viewAdmin(); }

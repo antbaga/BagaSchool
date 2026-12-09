@@ -2887,3 +2887,21 @@ html[data-entete="aucun"] .ws-head{display:none}
 .ap-nom .hint{margin:0}
 .ap-ici{font-size:.78rem;padding:1px 7px;border-radius:999px;background:var(--accent-soft, #ecebff);color:var(--accent, #5b57d9);white-space:nowrap}
 .li-txt button.link{background:none;border:0;padding:0;min-height:0;box-shadow:none;color:var(--primary);cursor:pointer;font:inherit;font-weight:800;text-decoration:underline;text-underline-offset:2px}
+/* ----- v0.214 Boîte de réception de l'administratrice (js/messagerie.js boiteReception) ----- */
+.boite h2{margin-top:0}
+.bx-barre{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 10px}
+.bx-barre .seg{flex:none}.bx-barre .seg-link{border:0;font:inherit;cursor:pointer}
+.bx-n{display:inline-block;min-width:1.6em;padding:0 5px;border-radius:9px;background:var(--line);color:var(--muted);font-size:12px;font-weight:800;text-align:center}
+.seg-link.on .bx-n{background:var(--primary-soft);color:var(--primary)}
+.bx-cherche{flex:1 1 180px;min-width:0;width:auto}
+.bx-liste{display:flex;flex-direction:column;gap:6px}
+.bx-l{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:14px;padding:6px 8px 6px 0;background:var(--panel)}
+.bx-l:hover{border-color:var(--primary)}
+.bx-l.traitee .bx-corps{opacity:.7}
+.bx-corps{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;padding:4px 0 4px 14px;text-align:left;text-decoration:none;color:inherit;background:none;border:0;box-shadow:none;font:inherit;cursor:pointer;min-height:0}
+.bx-corps small{color:var(--muted);overflow-wrap:anywhere}
+.bx-type{font-size:12px;font-weight:800;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:0 6px}
+.bx-act{flex:none}.bx-act .mini{padding:6px 9px}
+.bx-suppr:not(:disabled):hover{color:var(--danger)}
+.bx-maj{margin:0 0 10px;padding:10px 12px;border-radius:var(--r-sm)}
+@media (max-width:600px){.boite h2{font-size:20px}.bx-barre .seg{width:100%;flex-wrap:nowrap;overflow-x:auto}.bx-barre .seg-link{white-space:nowrap;padding-left:10px;padding-right:10px}.bx-l{gap:4px;padding:4px 6px 4px 0}.bx-corps{padding-left:10px}.bx-act .mini{padding:5px 8px}.colle.v.bx-act{gap:0!important}}

@@ -105,25 +105,83 @@ async function conversationProf(app, ctx, fini) {
   };
 }
 
-// Liste des conversations (administratrice). Aussi utilisée dans Administration.
-export function listeConversations(convs) {
-  if (!convs.length) return `<p class="hint">Aucun message pour l'instant.</p>`;
-  return `<div class="adm-liste">${convs.map((c) => `<a class="adm-c msg-c${c.a_traiter ? "" : " traitee"}" href="#/messages/${c.user_id}">
-      <span class="adm-c-t"><b>${esc(c.email || "compte supprimé")}</b>${c.non_lus ? `<span class="badge">${c.non_lus} nouveau${c.non_lus > 1 ? "x" : ""}</span>` : c.a_traiter ? `<span class="badge-off">à traiter</span>` : ""}</span>
-      <small>${c.dernier_de_admin ? "Toi : " : ""}${esc(c.dernier.length > 110 ? c.dernier.slice(0, 110) + "…" : c.dernier)} · ${quand(c.dernier_le)}</small>
-      ${picto("chevron-right")}</a>`).join("")}</div>`;
+// ---------- Boîte de réception de l'administratrice : conversations + anciens avis anonymes ----------
+// Filtres À traiter / Toutes / Archivées, recherche, et par ligne : traitée, archiver, supprimer (après confirmation).
+// Archiver et supprimer demandent supabase/messagerie-gestion.sql ; sans lui, les boutons expliquent quoi faire.
+const resume = (t, n = 140) => (t.length > n ? t.slice(0, n) + "…" : t);
+function elements(convs, avis) {
+  return [
+    ...convs.map((c) => ({ type: "conv", id: c.user_id, titre: c.email || "compte supprimé", texte: c.dernier, de_admin: c.dernier_de_admin, date: c.dernier_le, a_traiter: c.a_traiter, archivee: !!c.archivee, non_lus: c.non_lus, nb: c.nb })),
+    ...avis.map((a) => ({ type: "avis", id: String(a.id), titre: "Avis anonyme", texte: a.message, date: a.cree_le, a_traiter: !a.traite, archivee: !!a.archive_le, contexte: [a.page, a.version_app && "v" + a.version_app].filter(Boolean).join(" · ") })),
+  ].sort((x, y) => (x.date < y.date ? 1 : -1));
+}
+const FILTRES = [["traiter", "À traiter"], ["toutes", "Toutes"], ["archivees", "Archivées"]];
+const garder = (f) => (e) => (f === "archivees" ? e.archivee : !e.archivee && (f === "toutes" || e.a_traiter));
+
+// box : élément à remplir. opts : { limite, lienTout, surChange() }. Renvoie une fonction qui recharge.
+export async function boiteReception(box, opts = {}) {
+  const m = compte.messagerie;
+  let convs = [], avis = [], gestion = false, filtre = "traiter", cherche = "", ouvert = null;
+  const charger = async () => {
+    [convs, gestion] = await Promise.all([m.conversations(), m.gestionDispo().catch(() => false)]);
+    avis = await m.avisAnonymes().catch(() => []);
+  };
+  const ligne = (e) => {
+    const inactif = gestion ? "" : ` disabled title="Script serveur à lancer (voir ci-dessus)"`;
+    const corps = `<span class="adm-c-t"><b>${esc(e.titre)}</b>${e.non_lus ? `<span class="badge">${e.non_lus} nouveau${e.non_lus > 1 ? "x" : ""}</span>` : e.a_traiter && !e.archivee ? `<span class="badge-off">à traiter</span>` : ""}${e.type === "avis" ? `<span class="bx-type">avis</span>` : ""}</span>
+      <small>${e.de_admin ? "Toi : " : ""}${esc(ouvert === e.id ? e.texte : resume(e.texte))} · ${quand(e.date)}${e.contexte ? ` · ${esc(e.contexte)}` : ""}</small>`;
+    return `<div class="bx-l${e.a_traiter && !e.archivee ? "" : " traitee"}">
+      ${e.type === "conv" ? `<a class="bx-corps" href="#/messages/${e.id}">${corps}</a>` : `<button class="bx-corps" data-bx-ouvrir="${e.id}">${corps}</button>`}
+      <span class="colle bx-act${matchMedia("(max-width:600px)").matches ? " v" : ""}">
+        <button class="mini" data-bx="traitee" data-t="${e.type}" data-id="${e.id}" title="${e.a_traiter ? "Marquer traitée" : "Remettre à traiter"}" aria-label="${e.a_traiter ? "Marquer traitée" : "Remettre à traiter"}">${picto(e.a_traiter ? "check" : "rotate-ccw")}</button>
+        <button class="mini" data-bx="archiver" data-t="${e.type}" data-id="${e.id}"${inactif || ` title="${e.archivee ? "Sortir des archives" : "Archiver"}"`} aria-label="${e.archivee ? "Sortir des archives" : "Archiver"}">${picto(e.archivee ? "archive-restore" : "archive")}</button>
+        <button class="mini bx-suppr" data-bx="supprimer" data-t="${e.type}" data-id="${e.id}"${inactif || ` title="Supprimer"`} aria-label="Supprimer">${picto("trash-2")}</button>
+      </span></div>`;
+  };
+  const dessiner = () => {
+    const tous = elements(convs, avis), n = (f) => tous.filter(garder(f)).length;
+    const q = cherche.trim().toLowerCase();
+    let liste = tous.filter(garder(filtre)).filter((e) => !q || (e.titre + " " + e.texte).toLowerCase().includes(q));
+    const reste = opts.limite && liste.length > opts.limite ? liste.length - opts.limite : 0;
+    if (reste) liste = liste.slice(0, opts.limite);
+    box.innerHTML = `<h2>${picto("inbox")} Boîte de réception · ${n("traiter")} à traiter${aide("Les conversations du Support (une par compte) et les anciens avis anonymes. Tu reçois un mail à chaque nouveau message ; ta réponse arrive dans l'app de la personne, qui reçoit aussi un mail.<br><br>Archiver range la conversation : elle revient toute seule si la personne écrit de nouveau. Supprimer efface définitivement tous les messages.")}</h2>
+      ${gestion ? "" : `<div class="adm-maj bx-maj"><p>${picto("triangle-alert")} <b>Une étape côté serveur</b> pour archiver et supprimer : copie le script, colle-le dans l'éditeur SQL de Supabase, puis Run. Il ajoute deux colonnes et des fonctions, il n'efface rien.</p>
+        <span class="colle"><button class="primary" data-bx-script>${picto("copy")} Copier le script</button><a class="btn ghost" href="https://supabase.com/dashboard/project/rvutzqjozduihiyvkhqr/sql/new" target="_blank" rel="noopener">Ouvrir l'éditeur SQL</a><button class="ghost" data-bx-recharger>${picto("refresh-cw")} Recharger</button></span></div>`}
+      <div class="bx-barre"><div class="seg">${FILTRES.map(([k, nom]) => `<button class="seg-link${k === filtre ? " on" : ""}" data-bx-filtre="${k}">${nom} <span class="bx-n">${n(k)}</span></button>`).join("")}</div>
+        <input type="search" class="bx-cherche" placeholder="Rechercher" aria-label="Rechercher" value="${esc(cherche)}"></div>
+      <div class="bx-liste">${liste.map(ligne).join("") || `<p class="hint">${q ? "Rien ne correspond." : filtre === "traiter" ? "Rien à traiter." : filtre === "archivees" ? "Aucune archive." : "Aucun message pour l'instant."}</p>`}</div>
+      ${reste ? `<p><a href="${opts.lienTout || "#/messages"}">Voir les ${reste} autres</a></p>` : ""}`;
+    const inp = box.querySelector(".bx-cherche");
+    inp.oninput = () => { cherche = inp.value; const pos = inp.selectionStart; dessiner(); const i2 = box.querySelector(".bx-cherche"); i2.focus(); i2.setSelectionRange(pos, pos); };
+  };
+  box.onclick = async (ev) => {
+    const t = ev.target.closest("button"); if (!t || !box.contains(t)) return;
+    if (t.dataset.bxFiltre) { filtre = t.dataset.bxFiltre; return dessiner(); }
+    if (t.dataset.bxOuvrir) { ouvert = ouvert === t.dataset.bxOuvrir ? null : t.dataset.bxOuvrir; return dessiner(); }
+    if (t.hasAttribute("data-bx-recharger")) { await recharger(); return; }
+    if (t.hasAttribute("data-bx-script")) { try { await copier(t, await (await fetch("supabase/messagerie-gestion.sql", { cache: "no-store" })).text()); } catch (e) { alert(compte.messageErreur(e)); } return; }
+    const act = t.dataset.bx; if (!act) return;
+    const e = elements(convs, avis).find((x) => x.type === t.dataset.t && x.id === t.dataset.id); if (!e) return;
+    try {
+      if (act === "traitee") await (e.type === "conv" ? m.traitee(e.id, e.a_traiter) : m.avisTraite(+e.id, e.a_traiter));
+      if (act === "archiver") await (e.type === "conv" ? m.archiver(e.id, !e.archivee) : m.avisArchiver(+e.id, !e.archivee));
+      if (act === "supprimer") {
+        const quoi = e.type === "conv" ? `la conversation avec ${e.titre} (${e.nb} message${e.nb > 1 ? "s" : ""})` : "cet avis anonyme";
+        if (!confirm(`Supprimer définitivement ${quoi} ? C'est irréversible. Pour la ranger sans rien perdre, préfère Archiver.`)) return;
+        await (e.type === "conv" ? m.supprimer(e.id) : m.avisSupprimer(+e.id));
+      }
+      await recharger(); opts.surChange?.();
+    } catch (err) { alert(compte.messageErreur(err)); }
+  };
+  const recharger = async () => { await charger(); dessiner(); };
+  await recharger();
+  return async () => { if (document.activeElement?.closest?.(".bx-barre")) return; const avant = JSON.stringify([convs, avis]); await charger().catch(() => {}); if (JSON.stringify([convs, avis]) !== avant) dessiner(); };
 }
 
 async function boiteAdmin(app, fini) {
-  let convs;
-  try { convs = await compte.messagerie.conversations(); }
-  catch (e) { if (!compte.serveurAncien(e)) throw e; app.innerHTML = `<div class="sheet"><h2>Messages</h2><p>Le script serveur de la messagerie n'est pas encore lancé : voir <a href="#/admin">Administration</a>.</p></div>`; return () => {}; }
-  const dessiner = () => {
-    const n = convs.filter((c) => c.a_traiter).length;
-    app.innerHTML = `<div class="sheet"><h2>${picto("message-circle")} Messages · ${n} à traiter${aide("Une conversation par compte. Tu reçois un mail à chaque nouveau message ; ta réponse arrive dans l'app de la personne et elle reçoit un mail.")}</h2>${listeConversations(convs)}</div>`;
-  };
-  dessiner();
-  return async () => { const l = await compte.messagerie.conversations().catch(() => null); if (l && !fini() && JSON.stringify(l) !== JSON.stringify(convs)) { convs = l; dessiner(); } };
+  app.innerHTML = `<div class="sheet boite"></div>`;
+  try { return await boiteReception(app.querySelector(".boite")); }
+  catch (e) { if (!compte.serveurAncien(e)) throw e; app.innerHTML = `<div class="sheet"><h2>Boîte de réception</h2><p>Le script serveur de la messagerie n'est pas encore lancé : voir <a href="#/admin">Administration</a>.</p></div>`; return () => {}; }
 }
 
 async function conversationAdmin(app, ctx, userId, fini) {
@@ -131,8 +189,8 @@ async function conversationAdmin(app, ctx, userId, fini) {
   let liste = liste0, conv = convs.find((c) => c.user_id === userId);
   const email = conv?.email || "Conversation";
   app.innerHTML = `<div class="sheet msg">
-      <div class="msg-tete"><a class="btn ghost mini" href="#/messages">${picto("arrow-left")}<span class="pc-seul"> Messages</span></a><h2>${esc(email)}</h2>
-        <button class="ghost mini" id="msgTraitee"></button></div>
+      <div class="msg-tete"><a class="btn ghost mini" href="#/messages">${picto("arrow-left")}<span class="pc-seul"> Boîte</span></a><h2>${esc(email)}</h2>
+        <span class="colle"><button class="ghost mini" id="msgTraitee"></button><button class="ghost mini" id="msgArchiver" title="${conv?.archivee ? "Sortir des archives" : "Archiver"}">${picto(conv?.archivee ? "archive-restore" : "archive")}<span class="pc-seul"> ${conv?.archivee ? "Désarchiver" : "Archiver"}</span></button><button class="ghost mini bx-suppr" id="msgSuppr" title="Supprimer">${picto("trash-2")}<span class="pc-seul"> Supprimer</span></button></span></div>
       <div class="msg-fil" id="msgFil">${bulles(liste, "admin")}</div>
       ${zoneEcrire("Ta réponse")}
     </div>`;
@@ -141,6 +199,15 @@ async function conversationAdmin(app, ctx, userId, fini) {
   majBouton();
   bt.onclick = async () => {
     try { await compte.messagerie.traitee(userId, !!bt.dataset.oui); conv = { ...conv, a_traiter: !bt.dataset.oui }; majBouton(); }
+    catch (e) { alert(compte.messageErreur(e)); }
+  };
+  app.querySelector("#msgArchiver").onclick = async () => {
+    try { await compte.messagerie.archiver(userId, !conv?.archivee); location.hash = "#/messages"; }
+    catch (e) { alert(compte.messageErreur(e)); }
+  };
+  app.querySelector("#msgSuppr").onclick = async () => {
+    if (!confirm(`Supprimer définitivement la conversation avec ${email} (${liste.length} message${liste.length > 1 ? "s" : ""}) ? C'est irréversible. Pour la ranger sans rien perdre, préfère Archiver.`)) return;
+    try { await compte.messagerie.supprimer(userId); ctx.surLu?.(); location.hash = "#/messages"; }
     catch (e) { alert(compte.messageErreur(e)); }
   };
   brancherEcrire(app.querySelector(".msg-ecrire"), async (t) => {
