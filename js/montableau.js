@@ -91,6 +91,7 @@ const trouver = (n, id, parent = null) => {
 // ctx : { outils, reglages(), save(), monter(el, outil) → fin, openModal, closeModal, esc, catOutil, cats,
 //         installerBarre, installerAnnotation, tapFiable, ctxBarre, quitter(), matieres() → [[clé, libellé]], aide(texte) }
 // tableau.matieres = [clés de matière], tableau.quand = "proposer" (défaut) | "ouvrir" : voir rendreSeances.
+const MINI_L = 1280, MINI_H = 720; // v0.189 : taille de référence du tableau réduit sur petit écran
 export function viewMonTableau(app, ctx) {
   const { esc } = ctx;
   const outil = (id) => ctx.outils.find((o) => o.id === id);
@@ -119,6 +120,7 @@ export function viewMonTableau(app, ctx) {
 
   document.body.classList.add("mt-on");
   app.innerHTML = `
+    <p class="mt-mini-aide">${picto("rotate-cw")} Tourne le téléphone pour agrandir le tableau</p>
     <section class="mt" id="mt">
       <div class="mt-zones" id="mtZones"></div>
       <div class="mt-perso" id="mtPerso" hidden role="dialog" aria-label="Personnaliser le tableau">
@@ -427,7 +429,8 @@ export function viewMonTableau(app, ctx) {
     const h = e.currentTarget; h.setPointerCapture(e.pointerId);
     const r = persoEl.getBoundingClientRect(), R = root.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
     const bouge = (ev) => {
-      posPerso = { x: Math.min(R.width - 80, Math.max(-r.width + 120, ev.clientX - R.left - dx)), y: Math.min(R.height - 50, Math.max(0, ev.clientY - R.top - dy)) };
+      const k = R.width / (root.offsetWidth || R.width) || 1; // miniature (v0.189) : les px écran sont réduits
+      posPerso = { x: Math.min(R.width - 80 * k, Math.max(-r.width + 120 * k, ev.clientX - R.left - dx)) / k, y: Math.min(R.height - 50 * k, Math.max(0, ev.clientY - R.top - dy)) / k };
       Object.assign(persoEl.style, { left: posPerso.x + "px", top: posPerso.y + "px", transform: "none" });
     };
     const fin = () => { h.removeEventListener("pointermove", bouge); h.removeEventListener("pointerup", fin); h.removeEventListener("pointercancel", fin); };
@@ -839,7 +842,22 @@ export function viewMonTableau(app, ctx) {
   };
   const premiereVisite = localStorage.getItem(CLE_VISITE) ? 0 : setTimeout(() => { if (root.isConnected) visite(); }, 700);
 
-  const surResize = () => positionner();
+  // v0.189 (Kiara 2026-12-09) : sur un petit écran, le tableau garde la mise en page d'un TBI (1280 × 720) et il est réduit
+  // d'un bloc, comme une miniature du vrai tableau. La barre du bas de l'app reste visible en dessous.
+  let miniAvant = false;
+  const miniature = () => {
+    const mini = innerWidth < 900 || innerHeight < 500, de = document.documentElement;
+    document.body.classList.toggle("mt-mini-on", mini);
+    if (!mini) { for (const k of ["width", "height", "transform", "left", "top", "right", "bottom"]) root.style[k] = ""; de.style.removeProperty("--mt-h"); de.style.removeProperty("--mt-s"); }
+    if (mini !== miniAvant) { miniAvant = mini; dispatchEvent(new Event("mt-mini")); } // la bulle Turing de l'app revient en miniature
+    if (!mini) return;
+    const barre = document.querySelector("#tabbar")?.offsetHeight || 0, sTop = parseFloat(getComputedStyle(de).getPropertyValue("--sat")) || 0;
+    const s = Math.min(innerWidth / MINI_L, (innerHeight - barre - sTop - 4) / MINI_H);
+    Object.assign(root.style, { width: MINI_L + "px", height: MINI_H + "px", right: "auto", bottom: "auto", top: "env(safe-area-inset-top)",
+      left: Math.max(0, (innerWidth - MINI_L * s) / 2) + "px", transform: `scale(${s})` });
+    de.style.setProperty("--mt-h", Math.round(MINI_H * s) + "px"); de.style.setProperty("--mt-s", String(s));
+  };
+  const surResize = () => { miniature(); positionner(); };
   addEventListener("resize", surResize);
   const echap = (e) => { if (e.key === "Escape" && !pop.hidden) fermerPop(); };
   document.addEventListener("keydown", echap);
@@ -854,6 +872,7 @@ export function viewMonTableau(app, ctx) {
   };
   addEventListener("mt-rafraichir", surRafraichir);
 
+  miniature();
   rendre();
   const finTap = ctx.tapFiable(root);
   const finBarre = ctx.installerBarre(root, ctx.ctxBarre, actions);
@@ -868,7 +887,8 @@ export function viewMonTableau(app, ctx) {
     document.removeEventListener("keydown", echap);
     for (const z of zones.values()) demonter(z);
     zones.clear();
-    document.body.classList.remove("mt-on");
+    document.body.classList.remove("mt-on", "mt-mini-on");
+    document.documentElement.style.removeProperty("--mt-h"); document.documentElement.style.removeProperty("--mt-s");
     if (document.fullscreenElement) document.exitFullscreen?.().catch?.(() => {});
   };
 }

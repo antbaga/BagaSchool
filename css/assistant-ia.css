@@ -343,7 +343,7 @@ body.mt-on .ia-fpan{top:14px}
 /* v0.187 (Kiara 2026-12-09) : fenêtre Turing sur téléphone. Plus de bandeau : les boutons flottent sur la conversation,
    le compteur de crédits passe dans les réglages (roue), plus de trait au-dessus de la saisie, moins d'espace au-dessus du menu du bas. */
 @media (max-width:820px){
-  .ia-fpan{bottom:calc(var(--tabbar-h, 66px) + 4px + env(safe-area-inset-bottom))}
+  .ia-fpan{bottom:calc(var(--tabbar-h, 67px) + env(safe-area-inset-bottom))}
   .ia-fpan .ia-tete{position:absolute;top:0;left:0;right:0;z-index:4;background:none;border:0;padding:8px;pointer-events:none}
   .ia-fpan .ia-tete>*{pointer-events:auto}
   .ia-fpan .ia-tete .ti{visibility:hidden}
@@ -362,3 +362,9 @@ body.mt-on .ia-fpan{top:14px}
   .ia-fpan .ia-poignee:focus-visible::before,.ia-fpan.ia-tire .ia-poignee::before{background:var(--primary)}
   .ia-fpan.ia-tire{transition:none;user-select:none}
 }
+/* v0.189 (Kiara 2026-12-09) : la fenêtre Turing a son propre fond, plus sombre que l'app et légèrement transparent (verre flouté) */
+.ia-fpan{--ia-verre:color-mix(in srgb,#dcd6ee 80%,transparent);background:var(--ia-verre);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);
+  box-shadow:0 18px 50px #2a234a45,inset 0 0 0 1px #ffffff70}
+html.sombre .ia-fpan{--ia-verre:color-mix(in srgb,#0f0d18 78%,transparent);box-shadow:0 18px 50px #00000080,inset 0 0 0 1px #ffffff1c}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.ia-fpan{--ia-verre:#dcd6ee}html.sombre .ia-fpan{--ia-verre:#15131f}}
+@media (max-width:820px){.ia-fpan .ia-vide .gros{display:none}}
