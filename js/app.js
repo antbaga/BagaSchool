@@ -73,7 +73,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.188";
+export const VERSION = "0.189";
 
 // ---------- état ----------
 let state = {};
@@ -8098,8 +8098,10 @@ function majBulleIA() {
     b.innerHTML = `${picto("sparkles")}<span class="ia-nom">Hey Turing !<small class="ia-nom-ia">IA</small></span>`; b.onclick = ouvrirPanneauIA;
     document.body.append(b);
   }
-  if (b) b.hidden = !ok || !!panneauIA || document.body.classList.contains("mt-on"); // Mon tableau a son propre bouton Turing
+  const cl = document.body.classList;
+  if (b) b.hidden = !ok || !!panneauIA || (cl.contains("mt-on") && !cl.contains("mt-mini-on")); // Mon tableau a son propre bouton Turing, sauf en miniature (v0.189)
 }
+addEventListener("mt-mini", () => majBulleIA());
 function ouvrirPanneauIA(conv = null) {
   if (panneauIA || !bulleIAPermise()) return;
   $(".fa-pan [data-fa-x]")?.click(); // l'assistant de fiche prend la même place
