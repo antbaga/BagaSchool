@@ -75,9 +75,9 @@ import { exempleComplet, DOCUMENTS_EXEMPLE } from "./demo.js";
 import { monterAssistant, demanderAccord } from "./assistant-ia.js";
 import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
-import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
+import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.215";
+export const VERSION = "0.216";
 
 // ---------- état ----------
 let state = {};
@@ -8194,6 +8194,8 @@ function ctxAssistant(extra = {}) {
         ...(f ? [["file-text", `Fiche « ${f.titre} »`, "Ouverte à côté"]] : extra.page ? [["app-window", `Page ${TITLES[location.hash.split("/")[1] || "accueil"] ?? ""}`, "Celle que tu as à l'écran"]] : [])];
     },
     accord: () => demanderAccord(openModal, closeModal),
+    // v0.216 : une photo jointe est lue sur l'appareil (Numériser) ; Turing reçoit le texte, pas l'image
+    lirePhoto: (f) => texteDePhoto(f),
     async invoquer(body) {
       if (!navigator.onLine) return { erreur: "reseau" };
       if (!(await compte.session().catch(() => null))) return { erreur: "session" };

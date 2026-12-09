@@ -113,6 +113,20 @@ function traiter(p, apercu = false) {
   return propre;
 }
 
+// v0.216 : le texte d'une photo, sans écran (photo jointe à Turing). Même chaîne que la lecture d'un document :
+// feuille repérée, redressée, nettoyée, lue sur l'appareil. Renvoie { texte, mots, confiance } (confiance moyenne des mots, sur 100).
+export async function texteDePhoto(file, progres = null) {
+  const p = nouvellePage(await canvasDeFichierImage(file), false), propre = traiter(p);
+  const A = await analyserPage(propre, { langs: localStorage.getItem(LANGS_KEY) || "fra", progres });
+  const confs = [];
+  const voir = (n) => { if (!n) return; for (const l of n.lignes || []) for (const m of l.mots) if (/[\p{L}\d]{2,}/u.test(m.t)) confs.push(m.conf); (n.enfants || []).forEach(voir); if (n.contenu) voir(n.contenu); };
+  voir(A.arbre);
+  const r = construire(A, { encre: propre.encre, couleur: propre.img, page: 0, decouper: () => "" });
+  const d = new DOMParser().parseFromString((r.html || "").replace(/<img[^>]*>/g, "").replace(/<\/(td|th)>/g, " | ").replace(/<br\s*\/?>|<\/(p|li|h\d|tr|div|blockquote)>/g, "\n"), "text/html");
+  const texte = d.body.textContent.split("\n").map((l) => l.replace(/\s+/g, " ").replace(/( \| )+$/, "").trim()).filter(Boolean).join("\n");
+  return { texte, mots: confs.length, confiance: confs.length ? Math.round(confs.reduce((t, c) => t + c, 0) / confs.length) : 0 };
+}
+
 // ---------- session de numérisation (gardée en mémoire tant que l'app est ouverte) ----------
 let session = null; // { pages: [], courante, langs }
 const LANGS_KEY = "bagaschool-numeriser-langue";
