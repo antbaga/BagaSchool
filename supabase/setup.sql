@@ -183,16 +183,7 @@ begin
 end $$;
 
 -- Mot de passe oublié : l'admin génère un mot de passe provisoire à transmettre à la personne.
-create or replace function public.reinitialiser_mot_de_passe(p_user uuid) returns text
-language plpgsql security definer set search_path = public, extensions as $$
-declare mdp text;
-begin
-  if not public.est_admin() then raise exception 'ADMIN_SEULEMENT'; end if;
-  mdp := (select string_agg(substr('23456789abcdefghjkmnpqrstuvwxyz', 1 + (get_byte(b, k) % 31), 1), '')
-          from (select gen_random_bytes(10) as b) x, generate_series(0, 9) k);
-  update auth.users set encrypted_password = crypt(mdp, gen_salt('bf', 10)), updated_at = now() where id = p_user;
-  return mdp;
-end $$;
+-- reinitialiser_mot_de_passe : retirée en v0.204 (supabase/nettoyage.sql). Mot de passe oublié : e-mail de réinitialisation.
 
 -- ---------- sécurité (RLS) ----------
 alter table public.invitations enable row level security;
@@ -230,10 +221,10 @@ grant insert on public.avis to anon, authenticated;
 grant select, update (traite) on public.avis to authenticated;
 
 revoke execute on function public.est_admin, public.invitation_valide, public.ecrire, public.je_suis_la, public.supprimer_mon_compte,
-  public.creer_invitations, public.revoquer_invitation, public.reinitialiser_mot_de_passe, public.verifier_invitation, public.creer_profil from public, anon, authenticated;
+  public.creer_invitations, public.revoquer_invitation, public.verifier_invitation, public.creer_profil from public, anon, authenticated;
 grant execute on function public.invitation_valide to anon, authenticated;
 grant execute on function public.est_admin, public.ecrire, public.je_suis_la, public.supprimer_mon_compte,
-  public.creer_invitations, public.revoquer_invitation, public.reinitialiser_mot_de_passe to authenticated;
+  public.creer_invitations, public.revoquer_invitation to authenticated;
 
 -- ---------- temps réel (télécommande et « une autre machine a écrit ») ----------
 -- Canal privé « u:<id du compte> » : seuls les appareils du même compte peuvent l'écouter et y écrire.

@@ -77,7 +77,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.203";
+export const VERSION = "0.204";
 
 // ---------- état ----------
 let state = {};
@@ -6440,7 +6440,7 @@ function gererCompte(p, { complet, moi, ia = null, focusIA = false }) {
       ${c.requetes ? `<p class="hint">${c.requetes} requête${c.requetes > 1 ? "s" : ""} au total · ${c.utilises_mois ?? 0} crédits ce mois-ci · ${usd(c.usd)}</p>` : ""}`; })() : ""}
     <h3>${picto("key-round")} Compte</h3>
     <div class="row wrap">
-      <span class="colle"><button class="ghost" id="admMdp">${picto("key-round")} Mot de passe provisoire</button><button class="ghost" id="admOut"${inactif}>${picto("log-out")} Déconnecter ses appareils</button></span>
+      <button class="ghost" id="admOut"${inactif}>${picto("log-out")} Déconnecter ses appareils</button>
       ${protege ? "" : `<span class="colle"><button class="ghost" id="admOff"${inactif}>${picto(p.desactive ? "circle-check" : "ban")} ${p.desactive ? "Réactiver" : "Désactiver"}</button><button class="danger" id="admDel"${inactif}>${picto("trash-2")} Supprimer</button></span>`}
     </div>
     <p class="err" id="admErr"></p>
@@ -6475,11 +6475,6 @@ function gererCompte(p, { complet, moi, ia = null, focusIA = false }) {
       };
       if (focusIA) setTimeout(() => $("#admIAh", m)?.scrollIntoView({ block: "start" }), 50);
     }
-    $("#admMdp", m).onclick = async () => {
-      if (!confirm(`Créer un mot de passe provisoire pour ${p.email} ? L'ancien ne marchera plus. Le lien de connexion est souvent plus simple.`)) return;
-      try { const mdp = await compte.admin.motDePasseProvisoire(p.user_id); prompt(`Mot de passe provisoire pour ${p.email} (à lui transmettre ; elle pourra le changer dans Réglages) :`, mdp); }
-      catch (e) { err(e); }
-    };
     $("#admOut", m).onclick = async () => {
       if (!confirm(`Déconnecter tous les appareils de ${p.email} ? Ses données restent sur ses appareils ; elle devra se reconnecter (dans l'heure qui vient au plus tard).`)) return;
       try { const n = await compte.admin.deconnecterPartout(p.user_id); closeModal(true); alert(`${n} connexion${n > 1 ? "s" : ""} fermée${n > 1 ? "s" : ""}.`); viewAdmin(); } catch (e) { err(e); }

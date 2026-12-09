@@ -280,7 +280,6 @@ export const admin = {
   async desactiver(userId, oui) { const c = await client(); verif(await c.rpc("admin_desactiver", { p_user: userId, p_oui: !!oui })); },
   async supprimer(userId) { const c = await client(); verif(await c.rpc("admin_supprimer", { p_user: userId })); },
   async prolonger(code, jours) { const c = await client(); verif(await c.rpc("admin_prolonger_invitation", { p_code: code, p_jours: jours })); },
-  async motDePasseProvisoire(userId) { const c = await client(); return verif(await c.rpc("reinitialiser_mot_de_passe", { p_user: userId })); },
   async avis() { const c = await client(); return verif(await c.from("avis").select("*").order("cree_le", { ascending: false }).limit(300)); },
   // Assistant IA (supabase/ia-suivi.sql). Script pas encore lancé : iaStats renvoie null.
   async iaStats(jours = 30) {
