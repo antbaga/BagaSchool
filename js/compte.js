@@ -55,7 +55,7 @@ export function messageErreur(e) {
   return m || "Erreur inconnue.";
 }
 // Erreur renvoyée quand le script supabase/messagerie.sql n'est pas encore lancé.
-const SERVEUR_ANCIEN = /creer_mon_invitation|mes_invitations|annuler_mon_invitation|envoyer_message|messages_lus|messages_non_lus|admin_conversation|admin_repondre|relation .*messages|PGRST202|PGRST205/;
+const SERVEUR_ANCIEN = /admin_supprimer_conversation|admin_supprimer_avis|admin_avis_archive|archive_le|creer_mon_invitation|mes_invitations|annuler_mon_invitation|envoyer_message|messages_lus|messages_non_lus|admin_conversation|admin_repondre|relation .*messages|PGRST202|PGRST205/;
 export const serveurAncien = (e) => SERVEUR_ANCIEN.test(String(e?.message || e || "") + " " + (e?.code || ""));
 const verif = ({ data, error }) => { if (error) throw error; return data; };
 
@@ -258,6 +258,14 @@ export const messagerie = {
   async repondre(userId, texte) { const c = await client(); const id = verif(await c.rpc("admin_repondre", { p_user: userId, p_texte: texte })); notifier(c, id); return id; },
   async lue(userId) { const c = await client(); await c.rpc("admin_conversation_lue", { p_user: userId }).then(() => {}, () => {}); },
   async traitee(userId, oui) { const c = await client(); verif(await c.rpc("admin_conversation_traitee", { p_user: userId, p_oui: !!oui })); },
+  // Boîte de réception (supabase/messagerie-gestion.sql) : archiver, supprimer, anciens avis anonymes.
+  async gestionDispo() { const c = await client(); const { error } = await c.from("avis").select("archive_le").limit(1); return !error; },
+  async archiver(userId, oui) { const c = await client(); verif(await c.rpc("admin_conversation_archivee", { p_user: userId, p_oui: !!oui })); },
+  async supprimer(userId) { const c = await client(); return verif(await c.rpc("admin_supprimer_conversation", { p_user: userId })); },
+  async avisAnonymes() { const c = await client(); return verif(await c.from("avis").select("*").is("user_id", null).order("cree_le", { ascending: false }).limit(300)); },
+  async avisTraite(id, oui) { const c = await client(); verif(await c.from("avis").update({ traite: !!oui }).eq("id", id)); },
+  async avisArchiver(id, oui) { const c = await client(); verif(await c.rpc("admin_avis_archive", { p_id: id, p_oui: !!oui })); },
+  async avisSupprimer(id) { const c = await client(); verif(await c.rpc("admin_supprimer_avis", { p_id: id })); },
 };
 
 // ---------- administration ----------
