@@ -35,10 +35,10 @@ export function messageErreur(e) {
   if (/LIAISON_utilise/.test(m)) return "Ce QR code ou ce lien a déjà servi (il ne marche qu'une fois). Affiche un nouveau code sur l'autre appareil, ou demande un nouveau lien.";
   if (/LIAISON_expire/.test(m)) return "Ce QR code ou ce lien a expiré, ou la connexion a été refusée. Affiche un nouveau code sur l'autre appareil, ou demande un nouveau lien.";
   if (/LIAISON_|appairage|appairer/i.test(m)) return "La liaison par QR code ne répond pas pour l'instant. Affiche un nouveau code pour réessayer, ou connecte-toi avec ton e-mail et ton mot de passe.";
-  if (/CLE_EXISTE/.test(m)) return "Ton compte a déjà une clé de chiffrement, créée sur un autre appareil. Relie cet appareil par QR code, ou utilise ton kit de récupération.";
-  if (/CLE_DIFFERENTE/.test(m)) return "La clé de cet appareil n'est pas celle de ton compte. Relie-le par QR code à un appareil qui a la bonne clé.";
-  if (/CHIFFRE_KIT/.test(m)) return "Ce code de récupération ne correspond pas. Vérifie chaque caractère.";
-  if (/CHIFFRE_ENVELOPPE|CHIFFRE_CODE/.test(m)) return "La clé n'a pas pu être transmise de façon sûre. Recommence la liaison avec un nouveau code.";
+  if (/CLE_EXISTE/.test(m)) return "Ton compte est déjà synchronisé depuis un autre appareil. Relie celui-ci par QR code, ou utilise ton kit de secours.";
+  if (/CLE_DIFFERENTE/.test(m)) return "Cet appareil n'a pas la bonne clé pour tes données. Relie-le par QR code à un de tes autres appareils.";
+  if (/CHIFFRE_KIT/.test(m)) return "Ce code de secours ne correspond pas. Vérifie chaque caractère.";
+  if (/CHIFFRE_ENVELOPPE|CHIFFRE_CODE/.test(m)) return "La liaison n'a pas pu se faire de façon sûre. Recommence avec un nouveau code.";
   if (/ADMIN_SEULEMENT/.test(m)) return "Réservé à l'administratrice.";
   if (/PAS_SOI_MEME/.test(m)) return "Impossible sur ton propre compte.";
   if (/PAS_UN_ADMIN/.test(m)) return "Impossible sur un compte administrateur.";
