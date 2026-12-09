@@ -5,6 +5,9 @@
 /* Cursive (Marelle Bâton) : le tracé dépasse la ligne de 1,6 em (hampes 1,46 em au-dessus de la ligne de base, jambages 0,97 em
    dessous ; ligne de base à 1,28 em du haut de la boîte). Les marges internes gardent tout le tracé dans la boîte, donc dans l'étiquette. */
 .mt-ecr.cursive{font-family:"Marelle Baton",cursive;line-height:1.6;display:inline-block;padding:.2em 0 .67em}
+/* Majuscules cursives liées (Marelle) : capitale accentuée à 1,78 em, la marge du haut grandit seulement dans ce cas. */
+.mt-ecr.cursive.liee{font-family:"Marelle",cursive}
+.mt-ecr.cursive.liee.acc{padding-top:.52em}
 /* Cursive sur plusieurs lignes (modèle, imagier) : interligne de 2,4 em pour que les jambages ne touchent pas la ligne suivante. */
 .mt-recon-modele .mt-ecr.cursive,.mt-mot .mt-ecr.cursive{line-height:2.4;padding:0 0 .27em}
 .mt-ligne{display:block}
