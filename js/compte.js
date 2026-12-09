@@ -35,6 +35,10 @@ export function messageErreur(e) {
   if (/LIAISON_utilise/.test(m)) return "Ce QR code ou ce lien a déjà servi (il ne marche qu'une fois). Affiche un nouveau code sur l'autre appareil, ou demande un nouveau lien.";
   if (/LIAISON_expire/.test(m)) return "Ce QR code ou ce lien a expiré, ou la connexion a été refusée. Affiche un nouveau code sur l'autre appareil, ou demande un nouveau lien.";
   if (/LIAISON_|appairage|appairer/i.test(m)) return "La liaison par QR code ne répond pas pour l'instant. Affiche un nouveau code pour réessayer, ou connecte-toi avec ton e-mail et ton mot de passe.";
+  if (/CLE_EXISTE/.test(m)) return "Ton compte a déjà une clé de chiffrement, créée sur un autre appareil. Relie cet appareil par QR code, ou utilise ton kit de récupération.";
+  if (/CLE_DIFFERENTE/.test(m)) return "La clé de cet appareil n'est pas celle de ton compte. Relie-le par QR code à un appareil qui a la bonne clé.";
+  if (/CHIFFRE_KIT/.test(m)) return "Ce code de récupération ne correspond pas. Vérifie chaque caractère.";
+  if (/CHIFFRE_ENVELOPPE|CHIFFRE_CODE/.test(m)) return "La clé n'a pas pu être transmise de façon sûre. Recommence la liaison avec un nouveau code.";
   if (/ADMIN_SEULEMENT/.test(m)) return "Réservé à l'administratrice.";
   if (/PAS_SOI_MEME/.test(m)) return "Impossible sur ton propre compte.";
   if (/PAS_UN_ADMIN/.test(m)) return "Impossible sur un compte administrateur.";
@@ -132,9 +136,28 @@ export async function etatCodeLiaison(code) {
   if (r.error) return null;
   return r.data;
 }
-export async function repondreCodeLiaison(code, ok) { const c = await client(); return verif(await c.rpc("repondre_appairage", { p_code: code, p_ok: !!ok })) === true; }
+// Serveur sans supabase/chiffrement.sql : la fonction n'a pas encore le paramètre de l'enveloppe.
+const ancienneSignature = (e) => /PGRST202|function .* does not exist|schema cache/i.test(`${e?.code} ${e?.message}`);
+// enveloppe : clé du compte chiffrée pour l'appareil qui demande (js/chiffre.js), ou rien si cet appareil n'a pas de clé.
+export async function repondreCodeLiaison(code, ok, enveloppe = null) {
+  const c = await client();
+  if (enveloppe && ok) {
+    const r = await c.rpc("repondre_appairage", { p_code: code, p_ok: true, p_enveloppe: enveloppe });
+    if (!r.error) return r.data === true;
+    if (!ancienneSignature(r.error)) throw r.error;
+  }
+  return verif(await c.rpc("repondre_appairage", { p_code: code, p_ok: !!ok })) === true;
+}
 // Code affiché par un appareil pas encore connecté : un appareil connecté le scanne et lui prête le compte.
-export async function approuverCodeLiaison(code) { const c = await client(); return verif(await c.rpc("approuver_appairage", { p_code: code })); }
+export async function approuverCodeLiaison(code, enveloppe = null, cle = null) {
+  const c = await client();
+  if (enveloppe) {
+    const r = await c.rpc("approuver_appairage", { p_code: code, p_enveloppe: enveloppe, p_cle: cle });
+    if (!r.error) return r.data;
+    if (!ancienneSignature(r.error)) throw r.error;
+  }
+  return verif(await c.rpc("approuver_appairage", { p_code: code }));
+}
 export async function codeLiaisonUtilise(code) { const c = await client(); return verif(await c.rpc("appairage_utilise", { p_code: code })) === true; }
 export const nouveauCodeLocal = () => [...crypto.getRandomValues(new Uint8Array(18))].map((b) => b.toString(16).padStart(2, "0")).join("");
 // Échange un code contre une session. Renvoie "ok", "attente" (pas encore approuvé) ou lève une erreur.
@@ -147,18 +170,43 @@ const nomAppareil = () => {
   const nav = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "";
   return nav ? `${os} · ${nav}` : os;
 };
-export async function utiliserCodeLiaison(code) {
+// cle : clé publique éphémère de cet appareil (js/chiffre.js), pour recevoir la clé du compte.
+// Une fois connecté, ce que l'autre appareil a envoyé pour cet appareil est lisible avec liaisonRecue(code).
+const recues = new Map();
+export const liaisonRecue = (code) => recues.get(code) ?? null;
+export async function utiliserCodeLiaison(code, cle = null) {
   const c = await client();
   if (!demandeurs.has(code)) demandeurs.set(code, nouveauCodeLocal());
-  const { data, error } = await c.functions.invoke("appairer", { body: { code, demandeur: demandeurs.get(code), appareil: nomAppareil() } });
+  const { data, error } = await c.functions.invoke("appairer", { body: { code, demandeur: demandeurs.get(code), appareil: nomAppareil(), ...(cle ? { cle } : {}) } });
   if (error) {
     let corps = null; try { corps = await error.context?.json?.(); } catch {}
     throw new Error(corps?.erreur ? "LIAISON_" + corps.erreur : "LIAISON_INDISPONIBLE");
   }
   if (data?.attente) return data.confirmation ? "confirmation" : "attente";
   if (data?.erreur) throw new Error("LIAISON_" + data.erreur);
-  verif(await c.auth.verifyOtp({ token_hash: data.token_hash, type: "magiclink" }));
+  const ses = verif(await c.auth.verifyOtp({ token_hash: data.token_hash, type: "magiclink" }));
+  recues.set(code, { enveloppe: data.enveloppe ?? null, cle_a: data.cle_a ?? null, uid: ses?.user?.id ?? ses?.session?.user?.id ?? null });
   return "ok";
+}
+
+// ---------- clé du compte : copie fermée par le kit de récupération (supabase/chiffrement.sql) ----------
+// Renvoie { empreinte, kit } ou null (pas encore de clé pour ce compte) ; undefined si le serveur n'a pas la table.
+export async function cleServeur() {
+  const c = await client(); const u = await utilisateur(); if (!u) return null;
+  const r = await c.from("cles").select("empreinte, kit, maj_le").eq("user_id", u.id).maybeSingle();
+  if (r.error) { if (/PGRST205|relation .*cles|schema cache/i.test(`${r.error.code} ${r.error.message}`)) return undefined; throw r.error; }
+  return r.data;
+}
+// premiere = true : refuse s'il existe déjà une clé pour ce compte (un autre appareil l'a créée) → erreur « CLE_EXISTE ».
+export async function enregistrerKit(empreinte, kit, premiere) {
+  const c = await client(); const u = await utilisateur(); if (!u) throw new Error("NON_CONNECTE");
+  if (premiere) {
+    const r = await c.from("cles").insert({ user_id: u.id, empreinte, kit });
+    if (r.error?.code === "23505") throw new Error("CLE_EXISTE");
+    verif(r); return;
+  }
+  const r = await c.from("cles").update({ empreinte, kit, maj_le: new Date().toISOString() }).eq("user_id", u.id).eq("empreinte", empreinte).select("user_id");
+  if (!verif(r)?.length) throw new Error("CLE_DIFFERENTE");
 }
 
 // ---------- avis ----------
@@ -256,22 +304,25 @@ export const partages = {
 // ---------- transport de synchronisation (utilisé par sync.js) ----------
 // Une ligne par collection dans la table « donnees » ; un canal temps réel privé « u:<id> » pour
 // prévenir les autres appareils d'une écriture, la télécommande et la liste des appareils connectés.
-export async function transportSupabase(appareil) {
+// chiffre = true : table donnees_chiffrees (blocs produits par js/chiffre.js, voir transportChiffre) ; l'ancienne table
+// donnees (copies en clair d'avant la v0.66) n'est plus jamais lue ni écrite.
+export async function transportSupabase(appareil, { chiffre = false } = {}) {
   const c = await client();
   const s = await session(); if (!s) return null;
   const uid = s.user.id;
+  const table = chiffre ? "donnees_chiffrees" : "donnees", rpc = chiffre ? "ecrire_chiffre" : "ecrire";
   return {
     uid,
     async versions() {
-      const rows = verif(await c.from("donnees").select("coll, version"));
+      const rows = verif(await c.from(table).select("coll, version"));
       return Object.fromEntries(rows.map((r) => [r.coll, r.version]));
     },
     async lire(colls) {
       if (!colls.length) return {};
-      const rows = verif(await c.from("donnees").select("coll, version, data").in("coll", colls));
+      const rows = verif(await c.from(table).select("coll, version, data").in("coll", colls));
       return Object.fromEntries(rows.map((r) => [r.coll, { v: r.version, data: r.data }]));
     },
-    async ecrire(coll, base, data) { return verif(await c.rpc("ecrire", { p_coll: coll, p_base: base, p_data: data })); },
+    async ecrire(coll, base, data) { return verif(await c.rpc(rpc, { p_coll: coll, p_base: base, p_data: data })); },
     async canal({ message, appareils, statut }) {
       await c.realtime.setAuth();
       const ch = c.channel("u:" + uid, { config: { private: true, broadcast: { self: false }, presence: { key: appareil.id } } });
