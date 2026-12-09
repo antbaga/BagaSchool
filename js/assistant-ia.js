@@ -56,7 +56,7 @@ const convs = () => lireJSON(CLE_CONVS, []);
 function garder(conv) {
   if (conv.fantome || !conv.messages.length) return;
   const l = convs().filter((c) => c.id !== conv.id);
-  const messages = conv.messages.map((m) => (m.pieces ? { ...m, pieces: m.pieces.map(({ data, ...p }) => p) } : m));
+  const messages = conv.messages.map((m) => (m.pieces ? { ...m, pieces: m.pieces.map(({ data, lu, lecture, ...p }) => p) } : m));
   l.unshift({ ...conv, messages, maj: Date.now() });
   ecrireJSON(CLE_CONVS, l.slice(0, MAX_CONVS));
 }
@@ -202,8 +202,10 @@ const pluriel = (n, un, des) => `${n} ${n > 1 ? des : un}`;
 const isoPlus = (d, n) => { const x = new Date(d + "T12:00"); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
 const lundiDe = (d) => isoPlus(d, -((new Date(d + "T12:00").getDay() + 6) % 7));
 
+// v0.216 : photo lue sur l'appareil : son texte part, pas l'image (sauf si la prof choisit d'envoyer la photo)
+const texteSeul = (p) => !!p.texte && !p.image;
 const texteTour = (m) => (m.role === "user"
-  ? [m.texte, ...(m.pieces ?? []).filter((p) => !p.data).map((p) => `[Pièce jointe « ${p.nom} », plus disponible]`)].filter(Boolean).join("\n")
+  ? [m.texte, ...(m.pieces ?? []).filter(texteSeul).map((p) => `[Texte lu par l'app sur la photo « ${p.nom} » (lecture automatique, des erreurs sont possibles) :\n${p.texte}]`), ...(m.pieces ?? []).filter((p) => !p.data && !texteSeul(p)).map((p) => `[Pièce jointe « ${p.nom} », plus disponible]`)].filter(Boolean).join("\n")
   : [m.texte, ...(m.cartes ?? []).map(resumeCarte)].filter(Boolean).join("\n"));
 
 // ---------- pièces jointes : photos (réduites à 1600 px, JPEG) et PDF (5 Mo au plus) ----------
@@ -229,7 +231,7 @@ export async function preparerPiece(file) {
     return { nom: file.name || "Photo", type: "image/jpeg", data: grande.split(",")[1], vignette };
   } catch { throw new Error("Cette image ne s'ouvre pas ici. Essaie en JPEG ou en PNG."); }
 }
-const piecesHTML = (L, retirer) => L.map((p, i) => `<span class="ia-pj-i">${p.vignette ? `<img src="${p.vignette}" alt="">` : `<span class="ia-pj-doc">${picto(p.type === "application/pdf" ? "file-text" : "image")}</span>`}<span class="ia-pj-n">${esc(p.nom)}</span>${retirer ? `<button type="button" class="ghost" data-retirer="${i}" title="Retirer" aria-label="Retirer ${esc(p.nom)}">${picto("x")}</button>` : ""}</span>`).join("");
+const piecesHTML = (L, retirer) => L.map((p, i) => `<span class="ia-pj-i">${p.vignette ? `<img src="${p.vignette}" alt="">` : `<span class="ia-pj-doc">${picto(p.type === "application/pdf" ? "file-text" : "image")}</span>`}<span class="ia-pj-n">${esc(p.nom)}${p.lecture === "cours" ? `<small>Lecture sur l'appareil…</small>` : p.texte ? `<small>${p.image ? "Photo envoyée" : `Texte lu · ${p.mots} mots`}</small>` : ""}</span>${retirer && p.texte ? `<button type="button" class="ghost" data-pj-image="${i}" aria-pressed="${!!p.image}" title="${p.image ? "Envoyer seulement le texte lu" : "Envoyer la photo elle-même"}" aria-label="${p.image ? "Envoyer seulement le texte lu" : "Envoyer la photo elle-même"}">${picto(p.image ? "scan-text" : "image")}</button>` : ""}${retirer ? `<button type="button" class="ghost" data-retirer="${i}" title="Retirer" aria-label="Retirer ${esc(p.nom)}">${picto("x")}</button>` : ""}</span>`).join("");
 
 // Date courte : « 11:20 », « lun. », « 28 nov. »
 function quand(t) {
@@ -368,7 +370,7 @@ export function monterAssistant(ctx, opts) {
   }
 
   function messageHTML(m, mi) {
-    if (m.role === "user") return `${m.pieces?.length ? `<div class="ia-pj ia-pj-moi">${piecesHTML(m.pieces, false)}</div>` : ""}<div class="ia-moi">${esc(m.texte)}</div>`;
+    if (m.role === "user") return `${m.pieces?.length ? `<div class="ia-pj ia-pj-moi">${piecesHTML(m.pieces, false)}</div>${m.pieces.filter(texteSeul).map((p) => `<details class="ia-pj-lu"><summary>${picto("scan-text")} Texte lu sur la photo, envoyé à Turing</summary><pre>${esc(p.texte)}</pre></details>`).join("")}` : ""}<div class="ia-moi">${esc(m.texte)}</div>`;
     const base = m.base?.length ? `<div class="ia-src">${picto("eye")} Basé sur ${m.base.map((b) => `<span>${esc(b)}</span>`).join("")}${m.cout ? `· ${m.cout} crédit${m.cout > 1 ? "s" : ""}` : ""}</div>` : "";
     const paras = markdown(m.texte || "");
     const choix = m.choix?.length && mi === conv.messages.length - 1 && !enCours ? `<div class="ia-rapides ia-choix">${m.choix.map((r) => `<button class="ghost" data-rapide="${esc(r)}">${esc(r)}</button>`).join("")}</div>` : "";
@@ -398,7 +400,7 @@ export function monterAssistant(ctx, opts) {
       ${creditsHTML()}<button class="ia-gear ${pop === "gear" ? "on" : ""}" data-act="gear" title="Réglages de la conversation" aria-label="Réglages de la conversation">${picto("settings")}</button>
       ${opts.fermer ? `<button class="ghost fa-x" data-act="fermer" title="Fermer" aria-label="Fermer">${picto("x")}</button>` : ""}</div>`;
     el.innerHTML = `${tete}<div class="ia-fil">${filHTML()}</div>
-      <form class="ia-in">${pieces.length || erreurPJ ? `<div class="ia-pj">${piecesHTML(pieces, true)}${erreurPJ ? `<span class="ia-pj-err">${esc(erreurPJ)}</span>` : ""}</div>${pieces.length ? `<p class="ia-pj-note">${picto("info")} Une photo ou un PDF part tel quel : les prénoms qui y figurent ne sont pas remplacés.</p>` : ""}` : ""}
+      <form class="ia-in">${pieces.length || erreurPJ ? `<div class="ia-pj">${piecesHTML(pieces, true)}${erreurPJ ? `<span class="ia-pj-err">${esc(erreurPJ)}</span>` : ""}</div>${pieces.length ? `<p class="ia-pj-note">${picto("info")} ${pieces.every(texteSeul) ? "Photo lue sur ton appareil : seul son texte part, pas l'image. Les prénoms lus ne sont pas remplacés." : pieces.some((p) => p.lecture === "cours") ? "Lecture de la photo sur ton appareil…" : "Une photo ou un PDF part tel quel : les prénoms qui y figurent ne sont pas remplacés."}</p>` : ""}` : ""}
       <div class="ia-champ"><label class="ia-trombone ${enCours || pieces.length >= MAX_PIECES ? "off" : ""}" title="Joindre une photo ou un PDF" aria-label="Joindre une photo ou un PDF">${picto("paperclip")}<input type="file" accept="image/*,application/pdf" multiple hidden ${enCours || pieces.length >= MAX_PIECES ? "disabled" : ""}></label><textarea rows="1" placeholder="Demande à Turing…" aria-label="Demande à Turing" ${enCours ? "disabled" : ""}></textarea><button class="primary ronde" type="submit" title="Envoyer" aria-label="Envoyer" ${enCours ? "disabled" : ""}>${picto("send")}</button></div>
       ${opts.panneau ? "" : `<div class="ia-sous">${picto("lock")} Les prénoms des élèves restent sur l'appareil. Rien n'est modifié sans ta validation. Turing peut se tromper : relis avant de valider.</div>`}</form>
       ${pop ? popHTML() : ""}`;
@@ -414,7 +416,7 @@ export function monterAssistant(ctx, opts) {
       const brouillon = ta.value; erreurPJ = "";
       for (const f of [...e.target.files]) {
         if (pieces.length >= MAX_PIECES) { erreurPJ = `${MAX_PIECES} pièces jointes au plus par message.`; break; }
-        try { pieces.push(await preparerPiece(f)); } catch (err) { erreurPJ = err.message; }
+        try { const p = await preparerPiece(f); pieces.push(p); if (p.type === "image/jpeg" && ctx.lirePhoto) lirePiece(p, f); } catch (err) { erreurPJ = err.message; }
       }
       dessiner(); const t2 = el.querySelector("textarea"); t2.value = brouillon; t2.focus();
     };
@@ -532,6 +534,13 @@ export function monterAssistant(ctx, opts) {
     return masquer(L.join("\n"));
   }
 
+  // v0.216 : la photo jointe est lue sur l'appareil pendant que la prof écrit. Lecture nette (assez de mots, confiance correcte) :
+  // le texte remplace l'image à l'envoi. Sinon (écriture manuscrite, dessin, photo floue) l'image part comme avant.
+  function lirePiece(p, f) {
+    p.lecture = "cours";
+    p.lu = ctx.lirePhoto(f).then((r) => { if (r && r.mots >= 3 && r.confiance >= 60) { p.texte = r.texte.slice(0, 8000); p.mots = r.mots; } }).catch(() => {})
+      .then(() => { p.lecture = "finie"; if (pieces.includes(p) && !enCours) { const ta = el.querySelector("textarea"), brouillon = ta?.value ?? "", actif = document.activeElement === ta; dessiner(); const t2 = el.querySelector("textarea"); if (t2) { t2.value = brouillon; if (actif) t2.focus(); } } });
+  }
   async function envoyer(texte) {
     texte = String(texte ?? "").trim();
     if ((!texte && !pieces.length) || enCours) return;
@@ -558,6 +567,8 @@ export function monterAssistant(ctx, opts) {
     conv.messages.push(jointes.length ? { role: "user", texte, pieces: jointes } : { role: "user", texte });
     if (!conv.titre) conv.titre = texte.length > 48 ? texte.slice(0, 46).trim() + "…" : texte;
     enCours = true; dessiner();
+    await Promise.all(jointes.map((p) => p.lu)); // lecture des photos terminée avant l'envoi
+    for (const p of jointes) if (texteSeul(p)) delete p.data;
     const { masquer, demasquer } = masqueur(ctx.prenoms());
     const pg = page(), cx = ctx.contexte(pg.fiche);
     // Les pièces jointes encore en mémoire sont renvoyées à chaque tour (l'IA ne garde rien) ; les plus anciennes sautent si c'est trop lourd.
@@ -902,6 +913,7 @@ export function monterAssistant(ctx, opts) {
     const t = e.target.closest("button");
     if (!t) { if (pop && !e.target.closest(".ia-pop2")) { pop = null; dessiner(); } return; }
     if (t.dataset.rapide) return envoyer(t.dataset.rapide);
+    if (t.dataset.pjImage) { const brouillon = el.querySelector("textarea").value, p = pieces[+t.dataset.pjImage]; if (p) p.image = !p.image; dessiner(); el.querySelector("textarea").value = brouillon; return; }
     if (t.dataset.retirer) { const brouillon = el.querySelector("textarea").value; pieces.splice(+t.dataset.retirer, 1); erreurPJ = ""; dessiner(); el.querySelector("textarea").value = brouillon; return; }
     if (t.dataset.conv) { const c = convs().find((x) => x.id === t.dataset.conv); if (c) { ctx.refuserTout?.(); conv = c; pop = null; erreur = ""; annulations.clear(); dessiner(); } return; }
     if (t.dataset.plan) return agirPlan(+t.dataset.plan, t.dataset.act, t.dataset.e ?? null);

@@ -117,6 +117,13 @@ button.ia-credits:hover,button.ia-credits.on{background:var(--primary-soft);colo
 .ia-pj-doc{width:38px;height:38px;border-radius:9px;background:var(--primary-soft);color:var(--primary);display:inline-flex;align-items:center;justify-content:center;flex:none}
 .ia-pj-doc .pi{width:18px;height:18px}
 .ia-pj-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;padding-right:4px}
+.ia-pj-n small{display:block;font-size:11px;font-weight:700;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.ia-pj-i button[aria-pressed="true"]{background:var(--primary-soft);color:var(--primary)}
+.ia-pj-lu{align-self:flex-end;max-width:76%;font-size:12px;color:var(--muted);margin:0 0 -2px}
+.ia-pj-lu summary{cursor:pointer;font-weight:700;display:flex;gap:5px;align-items:center;justify-content:flex-end;list-style:none}
+.ia-pj-lu summary::-webkit-details-marker{display:none}
+.ia-pj-lu summary .pi{width:14px;height:14px;flex:none}
+.ia-pj-lu pre{margin:6px 0 0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font:inherit;font-size:13px;white-space:pre-wrap;max-height:220px;overflow:auto}
 .ia-pj-i button{min-height:28px;width:28px;padding:0;border-radius:8px;flex:none}
 .ia-pj-i button .pi{width:15px;height:15px}
 .ia-pj-err{font-size:13px;font-weight:700;color:var(--danger,#c0392b);align-self:center}
