@@ -245,12 +245,15 @@ const groupeDate = (t) => { const d = new Date(t), now = new Date(); return d.to
 // ---------- l'interface ----------
 // ctx : voir js/app.js (ctxAssistant). opts : { el, panneau (true dans un panneau), fiche (id), fermer,
 //   page (v0.175, bulle) : () => { fiche, evaluation, nom, rapides } selon la page affichée, relu à chaque dessin et envoi }
+// v0.217 : dictée vocale (Turing en pleine page). La reconnaissance est celle du navigateur ; absente (Firefox), pas de bouton.
+const Dictee = () => window.SpeechRecognition || window.webkitSpeechRecognition;
+const CLE_DICTEE = "bagaschool-ia-dictee-ok";
 export function monterAssistant(ctx, opts) {
   const { el } = opts;
   const page = () => opts.page?.() ?? { fiche: opts.fiche };
   let conv = (opts.conv && convs().find((c) => c.id === opts.conv)) || nouvelleConv();
   if (opts.conv && conv.id !== opts.conv) ctx.refuserTout?.(); // aperçu d'une conversation qui n'existe plus
-  let enCours = false, pop = null, erreur = "", pieces = [], erreurPJ = "", stats = null;
+  let enCours = false, pop = null, erreur = "", pieces = [], erreurPJ = "", stats = null, dictee = null, infoMic = false, erreurMic = "";
   let solde = lireJSON(CLE_SOLDE, null);
   const annulations = new Map(); // carte -> fonction d'annulation (en mémoire seulement)
   // v0.194 (admin) : pour copier une conversation et signaler un bug. Par réponse : page, durée, contexte envoyé, appels reçus.
@@ -401,7 +404,7 @@ export function monterAssistant(ctx, opts) {
       ${opts.fermer ? `<button class="ghost fa-x" data-act="fermer" title="Fermer" aria-label="Fermer">${picto("x")}</button>` : ""}</div>`;
     el.innerHTML = `${tete}<div class="ia-fil">${filHTML()}</div>
       <form class="ia-in">${pieces.length || erreurPJ ? `<div class="ia-pj">${piecesHTML(pieces, true)}${erreurPJ ? `<span class="ia-pj-err">${esc(erreurPJ)}</span>` : ""}</div>${pieces.length ? `<p class="ia-pj-note">${picto("info")} ${pieces.every(texteSeul) ? "Photo lue sur ton appareil : seul son texte part, pas l'image. Les prénoms que l'app ne connaît pas encore ne sont pas remplacés." : pieces.some((p) => p.lecture === "cours") ? "Lecture de la photo sur ton appareil…" : "Une photo ou un PDF part tel quel : les prénoms qui y figurent ne sont pas remplacés."}</p>` : ""}` : ""}
-      <div class="ia-champ"><label class="ia-trombone ${enCours || pieces.length >= MAX_PIECES ? "off" : ""}" title="Joindre une photo ou un PDF" aria-label="Joindre une photo ou un PDF">${picto("paperclip")}<input type="file" accept="image/*,application/pdf" multiple hidden ${enCours || pieces.length >= MAX_PIECES ? "disabled" : ""}></label><textarea rows="1" placeholder="Demande à Turing…" aria-label="Demande à Turing" ${enCours ? "disabled" : ""}></textarea><button class="primary ronde" type="submit" title="Envoyer" aria-label="Envoyer" ${enCours ? "disabled" : ""}>${picto("send")}</button></div>
+      ${infoMic ? `<div class="ia-mic-info"><p>${picto("mic")} La dictée utilise la reconnaissance vocale de ton navigateur : selon le navigateur, ta voix est envoyée à ses serveurs (Google pour Chrome, Apple pour Safari) pour être transcrite. Évite de dicter des noms d'élèves.</p><span class="colle"><button type="button" class="primary small" data-act="mic-ok">Dicter</button><button type="button" class="ghost small" data-act="mic-non">Annuler</button></span></div>` : ""}${erreurMic ? `<p class="ia-pj-note ia-mic-err">${picto("mic")} ${esc(erreurMic)}</p>` : ""}<div class="ia-champ"><label class="ia-trombone ${enCours || pieces.length >= MAX_PIECES ? "off" : ""}" title="Joindre une photo ou un PDF" aria-label="Joindre une photo ou un PDF">${picto("paperclip")}<input type="file" accept="image/*,application/pdf" multiple hidden ${enCours || pieces.length >= MAX_PIECES ? "disabled" : ""}></label><textarea rows="1" placeholder="Demande à Turing…" aria-label="Demande à Turing" ${enCours ? "disabled" : ""}></textarea><span class="colle">${!opts.panneau && Dictee() ? `<button class="ghost ronde ia-micro${dictee ? " on" : ""}" type="button" data-act="mic" aria-pressed="${!!dictee}" title="${dictee ? "Arrêter la dictée" : "Dicter ta demande"}" aria-label="${dictee ? "Arrêter la dictée" : "Dicter ta demande"}" ${enCours ? "disabled" : ""}>${picto("mic")}</button>` : ""}<button class="primary ronde" type="submit" title="Envoyer" aria-label="Envoyer" ${enCours ? "disabled" : ""}>${picto("send")}</button></span></div>
       ${opts.panneau ? "" : `<div class="ia-sous">${picto("lock")} Les prénoms des élèves restent sur l'appareil. Rien n'est modifié sans ta validation. Turing peut se tromper : relis avant de valider.</div>`}</form>
       ${pop ? popHTML() : ""}`;
     // Après une réponse, on montre la demande en haut et le début de la réponse dessous (pas la fin de la dernière carte).
@@ -541,7 +544,28 @@ export function monterAssistant(ctx, opts) {
     p.lu = ctx.lirePhoto(f).then((r) => { if (r && r.mots >= 3 && r.confiance >= 60) { p.texte = r.texte.slice(0, 8000); p.mots = r.mots; } }).catch(() => {})
       .then(() => { p.lecture = "finie"; if (pieces.includes(p) && !enCours) { const ta = el.querySelector("textarea"), brouillon = ta?.value ?? "", actif = document.activeElement === ta; dessiner(); const t2 = el.querySelector("textarea"); if (t2) { t2.value = brouillon; if (actif) t2.focus(); } } });
   }
+  // Dictée : le texte reconnu s'ajoute à ce qui est déjà écrit, en direct ; rien n'est envoyé tant que la prof n'envoie pas.
+  const redessinerSaisie = () => { const b = el.querySelector("textarea")?.value ?? ""; dessiner(); const t = el.querySelector("textarea"); if (t) { t.value = b; t.oninput?.(); } };
+  function arreterDictee() { const d = dictee; dictee = null; try { d?.stop(); } catch { /* déjà arrêtée */ } }
+  function dicter() {
+    const D = Dictee(); if (!D || dictee) return;
+    const r = new D(), ta0 = el.querySelector("textarea"), base = ta0?.value ?? "";
+    r.lang = "fr-FR"; r.interimResults = true; r.continuous = true;
+    r.onresult = (e) => {
+      if (dictee !== r) return;
+      const dit = [...e.results].map((x) => x[0]?.transcript ?? "").join("").replace(/\s+/g, " ").trim(), ta = el.querySelector("textarea");
+      if (ta) { ta.value = [base.trimEnd(), dit].filter(Boolean).join(" "); ta.oninput?.(); }
+    };
+    r.onerror = (e) => { if (dictee !== r) return;
+      erreurMic = e.error === "not-allowed" || e.error === "service-not-allowed" ? "Micro refusé : autorise le micro pour BagaSchool dans les réglages du navigateur."
+        : e.error === "network" ? "La dictée a besoin d'une connexion à Internet." : e.error === "no-speech" || e.error === "aborted" ? "" : "La dictée ne marche pas sur ce navigateur."; };
+    r.onend = () => { if (dictee === r) { dictee = null; if (!enCours) redessinerSaisie(); } };
+    dictee = r; erreurMic = "";
+    try { r.start(); } catch { dictee = null; erreurMic = "La dictée ne marche pas sur ce navigateur."; }
+    redessinerSaisie(); el.querySelector("textarea")?.focus();
+  }
   async function envoyer(texte) {
+    arreterDictee(); infoMic = false; erreurMic = "";
     texte = String(texte ?? "").trim();
     if ((!texte && !pieces.length) || enCours) return;
     // « oui », « valide », « non »… tapés juste après un aperçu : la réponse s'applique à cet aperçu (celui du dernier message), sans appeler l'IA.
@@ -913,6 +937,9 @@ export function monterAssistant(ctx, opts) {
     const t = e.target.closest("button");
     if (!t) { if (pop && !e.target.closest(".ia-pop2")) { pop = null; dessiner(); } return; }
     if (t.dataset.rapide) return envoyer(t.dataset.rapide);
+    if (t.dataset.act === "mic") { if (dictee) { arreterDictee(); redessinerSaisie(); } else if (localStorage.getItem(CLE_DICTEE)) dicter(); else { infoMic = true; redessinerSaisie(); } return; }
+    if (t.dataset.act === "mic-ok") { localStorage.setItem(CLE_DICTEE, "1"); infoMic = false; dicter(); return; }
+    if (t.dataset.act === "mic-non") { infoMic = false; redessinerSaisie(); return; }
     if (t.dataset.pjImage) { const brouillon = el.querySelector("textarea").value, p = pieces[+t.dataset.pjImage]; if (p) p.image = !p.image; dessiner(); el.querySelector("textarea").value = brouillon; return; }
     if (t.dataset.retirer) { const brouillon = el.querySelector("textarea").value; pieces.splice(+t.dataset.retirer, 1); erreurPJ = ""; dessiner(); el.querySelector("textarea").value = brouillon; return; }
     if (t.dataset.conv) { const c = convs().find((x) => x.id === t.dataset.conv); if (c) { ctx.refuserTout?.(); conv = c; pop = null; erreur = ""; annulations.clear(); dessiner(); } return; }
@@ -949,7 +976,7 @@ export function monterAssistant(ctx, opts) {
   dessiner();
   // Solde à jour en arrivant (ne consomme rien).
   ctx.invoquer({ action: "solde" }).then((r) => { if (r?.credits) { solde = r.credits; ecrireJSON(CLE_SOLDE, solde); dessiner(); } else if (r?.erreur && ["session", "acces", "base_non_prete"].includes(r.erreur)) { erreur = ERREURS[r.erreur]; if (!conv.messages.length) dessiner(); } }).catch(() => {});
-  const fin = () => { document.removeEventListener("keydown", echap); pas?.box.remove(); pas = null; };
+  const fin = () => { arreterDictee(); document.removeEventListener("keydown", echap); pas?.box.remove(); pas = null; };
   // La page a changé (panneau de la bulle) : l'accueil vide se redessine, une conversation en cours ne bouge pas.
   fin.majPage = () => { if (!conv.messages.length && !enCours && !pieces.length && !el.querySelector("textarea")?.value) dessiner(); };
   return fin;
