@@ -202,7 +202,7 @@ export function monterAssistant(ctx, opts) {
         <div class="ia-c-h"><span class="ia-chg-ic">${picto("printer")}</span> <span>${esc(m.nom)}${c.args.titre ? `<small class="ia-imp-t">${esc(c.args.titre)}</small>` : ""}</span></div>
         <div class="ia-imp-ap no-ia" data-imp="${k}" data-seed="${c.seed}"><span class="ia-imp-att">Aperçu…</span></div>
         ${m.lignes.length ? `<p class="ia-imp-r">${m.lignes.slice(0, 8).map((l) => `<span><i>${esc(l.label)}</i> ${esc(String(l.valeur).length > 60 ? String(l.valeur).slice(0, 58) + "…" : l.valeur)}</span>`).join("")}</p>` : ""}
-        <div class="ia-c-a"><span class="colle"><button class="primary small" data-k="${k}" data-act="imp-print">${picto("printer")} Imprimer</button><button class="ghost small" data-k="${k}" data-act="imp-regler" title="Ouvrir ce modèle avec ces réglages pour les ajuster">${picto("sliders-horizontal")} Ajuster</button>${m.aCorrige ? `<button class="ghost small${c.corrige ? " on" : ""}" data-k="${k}" data-act="imp-corrige" aria-pressed="${!!c.corrige}" title="${c.corrige ? "Revenir à la fiche élève" : "Voir et imprimer le corrigé"}">${picto("circle-check")} Corrigé</button>` : ""}${m.aleatoire ? `<button class="ghost small" data-k="${k}" data-act="imp-serie" title="Nouvelle série" aria-label="Nouvelle série">${picto("shuffle")}</button>` : ""}</span></div>
+        <div class="ia-c-a"><span class="colle"><button class="primary small" data-k="${k}" data-act="imp-print">${picto("printer")} Imprimer</button><button class="ghost small" data-k="${k}" data-act="imp-regler" title="Changer les réglages et voir l'aperçu, sans quitter la conversation">${picto("sliders-horizontal")} Ajuster</button>${m.aCorrige ? `<button class="ghost small${c.corrige ? " on" : ""}" data-k="${k}" data-act="imp-corrige" aria-pressed="${!!c.corrige}" title="${c.corrige ? "Revenir à la fiche élève" : "Voir et imprimer le corrigé"}">${picto("circle-check")} Corrigé</button>` : ""}${m.aleatoire ? `<button class="ghost small" data-k="${k}" data-act="imp-serie" title="Nouvelle série" aria-label="Nouvelle série">${picto("shuffle")}</button>` : ""}</span></div>
       </div>`;
     }
     if (c.type === "ouvrir") return `<div class="ia-carte ia-ouvrir"><span class="ia-chg-ic">${picto("arrow-up-right")}</span><span class="t">${esc(c.nom)}${c.args.raison ? `<small>${esc(c.args.raison)}</small>` : ""}</span><button class="primary small" data-k="${k}" data-act="ouvrir">Ouvrir</button></div>`;
@@ -491,7 +491,9 @@ export function monterAssistant(ctx, opts) {
     if (c.type === "ouvrir") return ctx.allerA(c.args.adresse);
     if (c.type === "impression") {
       if (act === "imp-print") return ctx.imprimerModele(c.args.modele, c.args.reglages, c.seed, !!c.corrige);
-      if (act === "imp-regler") return ctx.reglerModele(c.args.modele, c.args.reglages, c.seed, !!c.corrige);
+      if (act === "imp-regler") return ctx.ajusterModele
+        ? ctx.ajusterModele(c.args.modele, c.args.reglages, c.seed, !!c.corrige, (r, seed, corrige) => { c.args.reglages = r; c.seed = seed; c.corrige = corrige; garder(conv); }, () => dessiner())
+        : ctx.reglerModele(c.args.modele, c.args.reglages, c.seed, !!c.corrige);
       if (act === "imp-corrige") { c.corrige = !c.corrige; garder(conv); return dessiner(); }
       if (act === "imp-serie") { c.seed = Math.floor(Math.random() * 1e9); garder(conv); return dessiner(); }
       return;

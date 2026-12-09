@@ -60,7 +60,7 @@ import { lireHTML, lireDuTexte, lireFichier, isoDe } from "./progression-import.
 import { NIVEAUX_MAT, DISCIPLINES_MAT, domaineMat, sousPartiesMat, MOMENTS_MAT, ORGANISATIONS, MODELES_EDT_MAT, FREQUENCES_MAT, AUTRES_REPERES_MAT, SOURCE_MATERNELLE } from "./data/maternelle.js";
 import { initInstallation, estInstallee, contenuInstallation, lancerInstallation, plateforme } from "./installer.js";
 import { picto } from "./pictos.js";
-import { viewMonTableau } from "./montableau.js";
+import { viewMonTableau, nouveauTableau, arbreZones, rondsTableau, resumeTableau } from "./montableau.js";
 import { panneauLiaison, scanner, viewLier, autreAppareil } from "./liaison.js";
 import { lancerVisite } from "./visite.js";
 import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.js";
@@ -73,7 +73,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.182";
+export const VERSION = "0.183";
 
 // ---------- état ----------
 let state = {};
@@ -4028,8 +4028,15 @@ async function viewGenerateur(id) {
   const saved = state.reglages.imprimer[id] ?? {};
   const p = Object.fromEntries(g.params.map((x) => [x.key, saved[x.key] ?? (Array.isArray(x.def) ? [...x.def] : x.def)]));
   g.change?.(p); // réglages qui dépendent d'un autre (ex. mots du thème choisi)
-  let seed = saved._seed ?? Math.floor(Math.random() * 1e9);
-  const persist = () => { state.reglages.imprimer[id] = { ...p, _seed: seed }; save("reglages"); };
+  const fin = await monterGenerateur(app, g, p, { seed: saved._seed, retour: `<a href="${retourDepuis(`#/imprimer/${id}`, "#/imprimer")}" class="round-btn" aria-label="Retour">←</a>`,
+    persist: (q, seed) => { state.reglages.imprimer[id] = { ...q, _seed: seed }; save("reglages"); } });
+  if (fin) toolCleanup = fin; // null : la vue a changé pendant le chargement
+}
+// Le formulaire et l'aperçu d'un modèle, dans « racine » : la page À imprimer, ou la fenêtre « Ajuster » de Turing (v0.183).
+// o : seed, retour (HTML du bouton de retour ou de fermeture), persist(p, seed), imprimer(pages) facultatif.
+async function monterGenerateur(racine, g, p, o) {
+  let seed = o.seed ?? Math.floor(Math.random() * 1e9);
+  const persist = () => o.persist(p, seed);
   const field = (x) => {
     const v = p[x.key], opts = typeof x.options === "function" ? x.options(p) : x.options;
     const lab = esc(x.label) + (x.aide ? aide(esc(x.aide), x.label) : ""); // aide : bulle « ? » à côté du libellé
@@ -4042,10 +4049,10 @@ async function viewGenerateur(id) {
     if (x.type === "image") return `<div class="field"><span class="field-label">${lab}</span><span class="colle"><button type="button" class="ghost" data-img-docs="${x.key}">${picto("folder-open")} Mes documents</button><label class="btn ghost">${picto("upload")} Importer<input type="file" accept="image/*" hidden data-img-import="${x.key}"></label></span>${v ? `<span class="hint gen-img-nom">${picto("image")} ${esc(p[x.key + "_nom"] || "Image choisie")}</span>` : ""}</div>`;
     return `<label>${lab}<input data-k="${x.key}" value="${esc(v)}"></label>`;
   };
-  app.innerHTML = `
+  racine.innerHTML = `
     <div class="gen">
       <aside class="gen-form panel">
-        <div class="gen-title"><a href="${retourDepuis(`#/imprimer/${id}`, "#/imprimer")}" class="round-btn" aria-label="Retour">←</a><span class="tile-ico" style="--tile:${g.couleur}">${g.icone}</span><h2>${esc(g.nom)}</h2></div>
+        <div class="gen-title">${o.retour}<span class="tile-ico" style="--tile:${g.couleur}">${g.icone}</span><h2>${esc(g.nom)}</h2></div>
         <div id="fields"></div>
         <div class="gen-actions">
           ${g.aleatoire ? `<button class="big-btn soft" id="reroll">${picto("shuffle")} Nouvelle série</button>` : ""}
@@ -4055,10 +4062,10 @@ async function viewGenerateur(id) {
       </aside>
       <section class="gen-preview" id="preview"></section>
     </div>`;
-  const drawFields = () => { $("#fields").innerHTML = g.params.filter((x) => !x.si || x.si(p)).map(field).join(""); }; // si(p) : réglage montré seulement quand il sert
+  const drawFields = () => { $("#fields", racine).innerHTML = g.params.filter((x) => !x.si || x.si(p)).map(field).join(""); }; // si(p) : réglage montré seulement quand il sert
   const ratio = g.cursive ? await cursiveRatio() : 0.42;
-  if (!$("#preview")) return; // la vue a changé pendant le chargement de la police
-  const prev = $("#preview");
+  if (!$("#preview", racine)) return null; // la vue a changé pendant le chargement de la police
+  const prev = $("#preview", racine);
   // g.prepare(p) (facultatif, asynchrone) : travail préalable au rendu (ex. image du puzzle), passé au rendu dans ctx.prep.
   let tour = 0;
   const draw = async () => {
@@ -4079,7 +4086,7 @@ async function viewGenerateur(id) {
     prev.style.setProperty("--s", Math.min(1, (w - 4) / pagePx));
   };
   const ro = new ResizeObserver(fit); ro.observe(prev);
-  toolCleanup = () => ro.disconnect();
+  const fin = () => ro.disconnect();
   drawFields(); draw();
   const onField = (e) => {
     const t = e.target; const k = t.dataset.k;
@@ -4089,16 +4096,16 @@ async function viewGenerateur(id) {
     persist(); draw();
   };
   const choisirImage = (k, f) => { p[k] = f.id; p[k + "_nom"] = f.nom; persist(); drawFields(); draw(); };
-  app.oninput = onField;
-  app.onchange = async (e) => {
+  racine.oninput = onField;
+  racine.onchange = async (e) => {
     const inp = e.target.closest("[data-img-import]");
     if (!inp) return onField(e);
     const file = inp.files[0], x = g.params.find((y) => y.key === inp.dataset.imgImport); if (!file || !x) return;
     const f = { id: uid(), nom: file.name, type: file.type || "image/*", taille: file.size, dossier: x.dossier || "", cats: ["cours"], ajoute: new Date().toISOString(), blob: file };
     try { await res.enregistrer(f); choisirImage(x.key, f); }
-    catch (err) { $(".gen-etat").textContent = `Image non enregistrée (${/quota/i.test(err?.name + err?.message) ? "plus assez de place sur l'appareil" : err?.message || err}).`; }
+    catch (err) { $(".gen-etat", racine).textContent = `Image non enregistrée (${/quota/i.test(err?.name + err?.message) ? "plus assez de place sur l'appareil" : err?.message || err}).`; }
   };
-  app.onclick = (e) => {
+  racine.onclick = (e) => {
     const t = e.target.closest("button"); if (!t) return;
     if (t.dataset.imgDocs) choisirImageDocs((f) => choisirImage(t.dataset.imgDocs, f));
     if (t.dataset.k) { p[t.dataset.k] = t.dataset.v; g.change?.(p, t.dataset.k); persist(); drawFields(); draw(); }
@@ -4106,14 +4113,15 @@ async function viewGenerateur(id) {
     if (t.dataset.rien) { p[t.dataset.rien] = []; persist(); drawFields(); draw(); }
     if (t.dataset.multi) { const arr = p[t.dataset.multi]; const i = arr.indexOf(t.dataset.v); i >= 0 ? arr.splice(i, 1) : arr.push(t.dataset.v); persist(); drawFields(); draw(); }
     if (t.id === "reroll") { seed = Math.floor(Math.random() * 1e9); persist(); draw(); }
-    if (t.id === "print") window.print();
+    if (t.id === "print") o.imprimer ? o.imprimer($$(".page", prev)) : window.print();
     if (t.id === "genPdf") {
-      const etat = $(".gen-etat"); t.disabled = true;
+      const etat = $(".gen-etat", racine); t.disabled = true;
       import("./pdf.js").then((m) => m.pagesEnPDF($$(".page", prev), g.nom, (i, n) => { etat.textContent = n > 1 ? `Création du PDF… page ${i + 1}/${n}` : "Création du PDF…"; }))
         .then(() => { etat.textContent = ""; }, (err) => { etat.textContent = `PDF impossible : ${err.message || err}`; })
         .finally(() => { t.disabled = false; });
     }
   };
+  return fin;
 }
 
 // Choisir une image parmi Mes documents (vignettes, la plus récente d'abord).
@@ -7914,6 +7922,28 @@ function ctxAssistant(extra = {}) {
       const boite = document.createElement("div"); boite.innerHTML = pages.join("");
       imprimerFeuilles([...boite.querySelectorAll(":scope > .page")], { o: paysage ? "paysage" : "portrait" }, nom);
     },
+    // v0.183 : « Ajuster » sans quitter la page : le formulaire et l'aperçu du modèle dans une grande fenêtre.
+    // Rien n'est enregistré dans À imprimer : chaque réglage changé revient à la carte de la conversation (change), fin() à la fermeture.
+    async ajusterModele(id, reglages, seed, corrige, change, fin) {
+      const m = modeleRegleIA(id, reglages, corrige); if (!m) return;
+      const { g, p } = m, defauts = Object.fromEntries(g.params.map((x) => [x.key, Array.isArray(x.def) ? [...x.def] : x.def])); g.change?.(defauts);
+      const versReglages = (q) => g.params.filter((x) => x.type !== "image" && !estCorrigeIA(x) && JSON.stringify(q[x.key]) !== JSON.stringify(defauts[x.key]))
+        .map((x) => ({ cle: x.key, valeur: x.type === "toggle" ? (q[x.key] ? "oui" : "non") : Array.isArray(q[x.key]) ? q[x.key].join(",") : String(q[x.key] ?? "") }));
+      $(".ia-ajuste")?.remove();
+      const voile = document.createElement("div"); voile.className = "ia-ajuste no-print"; voile.setAttribute("role", "dialog"); voile.setAttribute("aria-modal", "true"); voile.setAttribute("aria-label", `Ajuster : ${g.nom}`);
+      voile.innerHTML = `<div class="ia-ajuste-in"></div>`; document.body.append(voile);
+      const racine = voile.firstElementChild;
+      const finGen = await monterGenerateur(racine, g, p, { seed,
+        retour: `<button type="button" class="round-btn" data-fermer aria-label="Fermer" title="Fermer et revenir à la conversation">${picto("x")}</button>`,
+        persist: (q, s2) => change(versReglages(q), s2, g.params.some((x) => estCorrigeIA(x) && q[x.key])),
+        imprimer: (pages) => imprimerFeuilles(pages.map((e) => e.cloneNode(true)), { o: pages[0]?.classList.contains("paysage") ? "paysage" : "portrait" }, g.nom) });
+      $(".gen-actions", racine)?.insertAdjacentHTML("beforeend", `<button type="button" class="big-btn soft" data-fermer>${picto("check")} Terminé</button>`);
+      const fermer = () => { finGen?.(); document.removeEventListener("keydown", touche); voile.remove(); fin?.(); };
+      const touche = (e) => { if (e.key === "Escape" && modal.hidden) fermer(); };
+      document.addEventListener("keydown", touche);
+      voile.addEventListener("click", (e) => { if (e.target === voile || e.target.closest("[data-fermer]")) fermer(); });
+      racine.querySelector("[data-fermer]")?.focus();
+    },
     reglerModele(id, reglages, seed, corrige) { // ouvre la page du modèle avec ces réglages (ils remplacent ceux enregistrés pour ce modèle)
       const m = modeleRegleIA(id, reglages, corrige); if (!m) return;
       state.reglages.imprimer ??= {}; state.reglages.imprimer[id] = { ...m.p, _seed: seed }; save("reglages");
@@ -7945,10 +7975,10 @@ function viewAssistant() {
 // La bulle n'existe que pour les comptes qui ont l'assistant (iaVisible). Jamais en projection, plein écran, outil ouvert
 // seul, Mon tableau, télécommande ni pages sans menu. Le panneau reste ouvert d'une page à l'autre : à chaque demande,
 // l'assistant reçoit la page affichée (pageIA). Sur une fiche, c'est le même panneau que « Demander à l'IA ».
-let panneauIA = null, finPanneauIA = null, rafraichirPageIA = null;
-const VUES_SANS_BULLE = ["assistant", "voir", "connexion", "inscription", "bienvenue", "lier", "telecommande", "montableau"];
+let panneauIA = null, finPanneauIA = null, rafraichirPageIA = null, tableauAMontrer = null;
+const VUES_SANS_BULLE = ["assistant", "voir", "connexion", "inscription", "bienvenue", "lier", "telecommande"];
 // Pages dont le texte n'est pas envoyé (élèves, résultats, compte) : seulement leur nom, et des données choisies.
-const PAGES_SANS_TEXTE = ["accueil", "classe", "suivi", "evaluations", "comportement", "appel", "apc", "messages", "admin", "reglages", "inviter", "lier", "partager", "fiches", "assistant", "programmations"];
+const PAGES_SANS_TEXTE = ["accueil", "classe", "suivi", "evaluations", "comportement", "appel", "apc", "messages", "admin", "reglages", "inviter", "lier", "partager", "fiches", "assistant", "programmations", "montableau"];
 const RAPIDES_IA = {
   evaluations: (id) => (id ? ["Ajouter des compétences", "Reformuler les compétences", "Proposer une consigne"] : ["Créer une évaluation"]),
   journal: () => ["Remplir les créneaux vides", "Un mot aux parents"],
@@ -8014,6 +8044,11 @@ function pageIA() {
     resultatsSaisis: Object.values(ev.resultats ?? {}).some((r) => r && Object.keys(r).length) };
   if (name === "fiches" && id && state.fiches.some((x) => x.id === id)) out.ficheOuverte = id;
   if (name === "journal") out.jourAffiche = (id === "semaine" ? sub : id) || isoLocal(new Date());
+  if (name === "montableau") {
+    const c = state.reglages.monTableau ?? { tableaux: [] };
+    out.monTableau = { tableauAffiche: c.actif, matieres: matieresEdt().map(([k]) => k),
+      tableaux: c.tableaux.map((t) => ({ id: t.id, nom: t.nom, ...resumeTableau(t), ...(t.matieres?.length ? { matieres: t.matieres } : {}) })) };
+  }
   if (name === "edt") {
     const e = edtAffiche();
     out.emploiDuTemps = { nom: e.nom, vue: edtDetail ? "semaine datée (les créneaux du cahier journal sont dans « creneaux »)" : "semaine type",
@@ -8052,7 +8087,7 @@ function pageIA() {
 function bulleIAPermise() {
   const [, name = "accueil", id] = location.hash.split("/"), b = document.body.classList;
   return iaVisible() && !VUES_SANS_BULLE.includes(name) && !(name === "outils" && id)
-    && !b.contains("projection") && !b.contains("remote-mode") && !b.contains("mt-on") && !document.fullscreenElement && !document.webkitFullscreenElement;
+    && !b.contains("projection") && !b.contains("remote-mode") && !document.fullscreenElement && !document.webkitFullscreenElement;
 }
 function majBulleIA() {
   const ok = bulleIAPermise();
@@ -8068,7 +8103,7 @@ function majBulleIA() {
     b.innerHTML = `${picto("sparkles")}<span class="ia-nom">Hey Turing !<small class="ia-nom-ia">IA</small></span>`; b.onclick = ouvrirPanneauIA;
     document.body.append(b);
   }
-  if (b) b.hidden = !ok || !!panneauIA;
+  if (b) b.hidden = !ok || !!panneauIA || document.body.classList.contains("mt-on"); // Mon tableau a son propre bouton Turing
 }
 function ouvrirPanneauIA(conv = null) {
   if (panneauIA || !bulleIAPermise()) return;
@@ -8091,7 +8126,11 @@ actionsIA = creerActionsIA({
   TYPES_DEVOIR: DV_TYPES.map((t) => t[0]), TYPES_EVT: Object.keys(TYPES_EVT), GENERATEURS: () => GENERATEURS, nouvelleFiche: ficheVierge, ficheDepuisIA, libItem: libItemIA,
   NOMS_CHAMPS_FICHE: { titre: "titre", discipline: "discipline", domaine: "domaine", niveau: "niveau", sequence: "séquence", numSeance: "numéro de séance", duree: "durée", objectif: "objectif", materiel: "matériel", traceEcrite: "trace écrite", phases: "déroulement" },
   // v0.179 : en vue « période », on affiche la période où l'assistant a fait ses changements
-  montrer: ({ periodes }) => { if ((location.hash.split("/")[1] || "") !== "programmations" || qVue !== "periode" || !periodes.length) return;
+  nomOutil: (id) => OUTILS.find((o) => o.id === id)?.nom ?? "", matieres: matieresEdt, nouveauTableau, arbreZones, rondsTableau, resumeTableau,
+  montrer: ({ periodes, tableau }) => {
+    // v0.183 : sur Mon tableau, on affiche le tableau que Turing vient de créer ou de changer
+    if (tableau && (location.hash.split("/")[1] || "") === "montableau") tableauAMontrer = tableau;
+    if ((location.hash.split("/")[1] || "") !== "programmations" || qVue !== "periode" || !periodes.length) return;
     const ici = qViewPer ?? Math.max(0, qMaintenant(anneeScolaire()).pi); if (!periodes.includes(ici)) qViewPer = Math.min(...periodes); },
   // La page affichée se redessine sans bouger (jamais la page Assistant IA, qui porte la conversation).
   redessiner: () => { if ((location.hash.split("/")[1] || "accueil") === "assistant") return; if (rafraichirPageIA) rafraichirPageIA(); else if (modal.hidden) route(true); },
@@ -8205,11 +8244,24 @@ function route(doux = false) {
     outils: () => (id ? viewOutil(id) : viewOutils()),
     montableau: () => {
       if (!state.reglages._outilEssaye) { state.reglages._outilEssaye = true; save("reglages"); }
-      toolCleanup = viewMonTableau(app, {
+      const finMT = viewMonTableau(app, {
+        turing: iaVisible() ? () => (panneauIA ? fermerPanneauIA() : ouvrirPanneauIA()) : null,
         outils: OUTILS, reglages: () => state.reglages, save: () => save("reglages"), esc, openModal, closeModal, catOutil, cats: CATS_OUTILS,
         monter: (el, o) => o.mount(el, ctxMontage((gen, reglages) => { state.reglages.imprimer ??= {}; state.reglages.imprimer[gen] = { ...state.reglages.imprimer[gen], ...reglages }; save("reglages"); location.hash = `#/imprimer/${gen}`; })),
         installerBarre, installerAnnotation, tapFiable, ctxBarre, quitter: () => { location.hash = "#/outils"; }, matieres: matieresEdt, aide,
       });
+      // les changements de Turing (aperçu, validation, refus) redessinent le tableau sans remonter la page
+      // (seulement si les tableaux ont changé : ouvrir ou fermer le panneau ne remonte pas les outils en cours)
+      const signe = () => JSON.stringify((state.reglages.monTableau?.tableaux ?? []).map((t) => [t.id, t.nom, t.racine, (t.groupes ?? []).map((g) => g.outils)]));
+      let vu = signe();
+      rafraichirPageIA = () => {
+        $(".mt-turing")?.classList.toggle("on", !!panneauIA);
+        const sg = signe(), cible = tableauAMontrer && state.reglages.monTableau?.tableaux.some((t) => t.id === tableauAMontrer) ? tableauAMontrer : null;
+        if (sg === vu && !cible) return;
+        vu = sg; if (cible) tableauAMontrer = null;
+        dispatchEvent(new CustomEvent("mt-rafraichir", { detail: cible }));
+      };
+      toolCleanup = () => { rafraichirPageIA = null; finMT(); };
     },
     imprimer: () => (id ? viewGenerateur(id) : viewImprimer()),
     edt: () => (id === "liste" ? viewEdtListe() : viewEdt()),

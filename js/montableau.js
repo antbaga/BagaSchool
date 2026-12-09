@@ -67,6 +67,18 @@ const groupesDepuis = (dock) => [
   ...dock.map((o, i) => ({ id: uid(), bord: "bas", pos: Math.min(1, Math.max(0, 0.5 + ((i - (dock.length - 1) / 2) * 56) / Math.max(800, innerWidth))), outils: [o] })),
   { id: uid(), type: "act", bord: "bas", pos: 1, outils: [] },
 ];
+// v0.183 : un tableau construit depuis une liste d'outils (Turing). 1 à 4 zones : côte à côte, puis la colonne de droite coupée
+// en deux, puis deux colonnes de deux. La première zone est la principale (la plus large à deux ou trois zones).
+export const arbreZones = (ids) => {
+  const z = ids.slice(0, 4).map((o) => F(o));
+  if (z.length <= 1) return z[0] ?? F();
+  if (z.length === 2) return C("row", 0.62, z[0], z[1]);
+  if (z.length === 3) return C("row", 0.6, z[0], C("col", 0.5, z[1], z[2]));
+  return C("row", 0.5, C("col", 0.5, z[0], z[2]), C("col", 0.5, z[1], z[3]));
+};
+export const nouveauTableau = (nom, zones, raccourcis) => ({ id: uid(), nom, groupes: groupesDepuis(raccourcis), racine: arbreZones(zones) });
+export const rondsTableau = (raccourcis) => groupesDepuis(raccourcis);
+export const resumeTableau = (t) => ({ zones: feuilles(t.racine).map((f) => f.o).filter(Boolean), raccourcis: (t.groupes ?? []).flatMap((g) => g.outils ?? []) });
 const copieArbre = (n) => (n.d ? C(n.d, n.r, copieArbre(n.a), copieArbre(n.b)) : F(n.o));
 const feuilles = (n) => (n.d ? [...feuilles(n.a), ...feuilles(n.b)] : [n]);
 // parent et côté d'un nœud
@@ -129,6 +141,7 @@ export function viewMonTableau(app, ctx) {
         <div class="mt-grp mt-sys" data-type="act" id="mtActions">
           <button type="button" class="mt-d" data-a="perso" title="Personnaliser les ronds et les zones" aria-label="Personnaliser">${picto("settings")}</button>
           <button type="button" class="mt-d" data-a="diviser" title="Diviser en deux : l'outil passe à droite, une place libre à gauche" aria-label="Diviser en deux">${picto("columns-2")}</button>
+          ${ctx.turing ? `<button type="button" class="mt-d mt-turing" data-a="turing" title="Hey Turing ! L'assistant IA crée et règle tes tableaux" aria-label="Hey Turing, l'assistant IA">${picto("sparkles")}</button>` : ""}
           <button type="button" class="mt-d" data-a="aide" title="Visite guidée de Mon tableau" aria-label="Visite guidée">${picto("circle-help")}</button>
           <button type="button" class="mt-d" id="fs" data-a="plein" title="Plein écran" aria-label="Plein écran">${picto("maximize")}</button>
         </div>
@@ -679,6 +692,7 @@ export function viewMonTableau(app, ctx) {
     if (a === "noms") { localStorage.setItem(CLE_NOMS, localStorage.getItem(CLE_NOMS) === "1" ? "0" : "1"); rendreLib(); }
     if (a === "diviser") diviser(actif, "row", 0.5, true);
     if (a === "aide") visite();
+    if (a === "turing") ctx.turing?.();
     if (a === "plein") {
       if (document.fullscreenElement) document.exitFullscreen?.();
       else { try { document.documentElement.requestFullscreen?.()?.catch?.(() => {}); } catch {} }
@@ -832,6 +846,13 @@ export function viewMonTableau(app, ctx) {
   // v0.151 : l'app demande de changer de tableau (séance qui commence) sans remonter toute la page
   const surChanger = (e) => { if (conf().tableaux.some((t) => t.id === e.detail) && e.detail !== conf().actif) changerTableau(e.detail); };
   addEventListener("mt-changer", surChanger);
+  // v0.183 : Turing a créé, changé ou retiré un tableau (aperçu, validation, refus) : on redessine, sur le tableau demandé s'il existe
+  const surRafraichir = (e) => {
+    const c = conf(), veut = e.detail && c.tableaux.some((t) => t.id === e.detail) ? e.detail : c.actif;
+    for (const z of zones.values()) { demonter(z); z.el.remove(); }
+    zones.clear(); plein = null; actif = null; c.actif = veut; fermerPop(); rendre();
+  };
+  addEventListener("mt-rafraichir", surRafraichir);
 
   rendre();
   const finTap = ctx.tapFiable(root);
@@ -843,6 +864,7 @@ export function viewMonTableau(app, ctx) {
     finAnnot(); finBarre(); finTap();
     removeEventListener("resize", surResize);
     removeEventListener("mt-changer", surChanger);
+    removeEventListener("mt-rafraichir", surRafraichir);
     document.removeEventListener("keydown", echap);
     for (const z of zones.values()) demonter(z);
     zones.clear();
