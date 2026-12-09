@@ -47,6 +47,7 @@ export function messageErreur(e) {
   if (/TROP_D_INVITATIONS/.test(m)) return "Tu as déjà 5 liens d'invitation en attente. Attends qu'ils servent, ou annules-en un.";
   if (/LIMITE_INVITATIONS/.test(m)) return "Tu as atteint la limite de 20 liens d'invitation. Écris-nous dans Messages si tu en as besoin d'autres.";
   if (/TROP_DE_MESSAGES/.test(m)) return "Beaucoup de messages en peu de temps : réessaie dans une heure.";
+  if (/reinitialiser_ma_synchro|admin_reinitialiser_synchro/.test(m)) return "Cette action n'est pas encore activée sur le serveur (script supabase/reinitialiser-synchro.sql à lancer).";
   if (/NON_CONNECTE/.test(m)) return "Connecte-toi d'abord à ton compte.";
   if (SERVEUR_ANCIEN.test(m)) return "Cette fonction n'est pas encore activée sur le serveur (script supabase/messagerie.sql à lancer).";
   if (/TROP_DE_PARTAGES/.test(m)) return "Tu as déjà 30 liens de partage actifs. Supprimes-en un pour en créer un nouveau.";
@@ -205,6 +206,8 @@ export async function cleServeur() {
   return r.data;
 }
 // premiere = true : refuse s'il existe déjà une clé pour ce compte (un autre appareil l'a créée) → erreur « CLE_EXISTE ».
+// Kit perdu : efface la clé fermée et les données chiffrées de son compte (supabase/reinitialiser-synchro.sql).
+export async function reinitialiserSynchro() { const c = await client(); verif(await c.rpc("reinitialiser_ma_synchro")); }
 export async function enregistrerKit(empreinte, kit, premiere) {
   const c = await client(); const u = await utilisateur(); if (!u) throw new Error("NON_CONNECTE");
   if (premiere) {
@@ -283,6 +286,7 @@ export const admin = {
     return { complet: false, liste: await this.profils() };
   },
   async lienConnexion(userId, heures = 24) { const c = await client(); return verif(await c.rpc("admin_lien_connexion", { p_user: userId, p_heures: heures })); },
+  async reinitialiserSynchro(userId) { const c = await client(); verif(await c.rpc("admin_reinitialiser_synchro", { p_user: userId })); },
   async deconnecterPartout(userId) { const c = await client(); return verif(await c.rpc("admin_deconnecter", { p_user: userId })); },
   async desactiver(userId, oui) { const c = await client(); verif(await c.rpc("admin_desactiver", { p_user: userId, p_oui: !!oui })); },
   async supprimer(userId) { const c = await client(); verif(await c.rpc("admin_supprimer", { p_user: userId })); },
