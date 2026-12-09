@@ -497,7 +497,7 @@ p.comp{margin:6px 0 6px 8px}
 .center{text-align:center}
 @media (max-width:900px){.gen{grid-template-columns:1fr}.gen-form{position:static;max-height:none}}
 /* ===== La feuille A4 ===== */
-.page{width:210mm;height:297mm;background:var(--panel);padding:12mm 14mm;overflow:hidden;color:#2b2b45;font-family:var(--font);font-size:12pt;position:relative}
+.page{width:210mm;height:297mm;background:var(--panel);padding:12mm 14mm;overflow:hidden;color:#2b2b45;font-family:var(--ws-font,var(--font));font-size:12pt;position:relative}
 .ws-head{display:flex;justify-content:space-between;gap:10mm;font-size:11pt;font-weight:700;color:#55506b}
 .ws-head span{display:flex;align-items:flex-end;gap:2mm;flex:1}.ws-head span:last-child{flex:0 0 55mm}
 .ws-dots{flex:1;border-bottom:.3mm dotted #8a829c;height:4mm}
@@ -2777,3 +2777,60 @@ button.as-anneau:hover svg,button.fa-anneau:hover svg,button.pct-q[aria-expanded
 .bc-c[style]{color:rgb(43 37 64)}
 .msg-accueil .bulle-t{max-width:560px}
 .msg-coeur .pi{color:var(--danger);fill:currentColor}
+
+/* v0.198 Mes préférences : en-tête des fiches d'exercices (html[data-entete], js/preferences.js) */
+html[data-entete="prenom"] .ws-head span:nth-child(2){visibility:hidden}
+html[data-entete="aucun"] .ws-head{display:none}
+/* page Mes préférences */
+.pref-page{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start;max-width:1180px}
+.pref-col{display:grid;gap:14px;min-width:0}
+.pref-sec h2{display:flex;align-items:center;gap:8px;font-size:18px;margin:0 0 6px}
+.pref-sec h2 .pi{color:var(--primary)}
+.pref-ligne{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;padding:9px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.pref-sec h2+.pref-ligne{border-top:0}
+.pref-lib{font-weight:700;display:inline-flex;align-items:center}
+.pref-ctrl{display:flex;justify-content:flex-end;flex:1 1 auto;min-width:0}
+.pref-ctrl input{max-width:280px;width:100%}
+.pref-ctrl select{width:auto;max-width:100%}
+.pref-duo{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.pref-polices button{font-size:16px}
+.pref-bloc{display:grid;gap:6px;color:var(--ink);font-size:16px;padding:9px 0 0;border-top:1px solid var(--line)}
+.pref-bloc textarea{width:100%;resize:vertical}
+.pref-ligne .seg .imp-page{display:inline-block;width:11px;height:15px;border:1.6px solid currentColor;border-radius:2px;vertical-align:-2px}
+.pref-ligne .seg .imp-page.large{width:15px;height:11px;vertical-align:0}
+.pref-apercu{position:sticky;top:12px}
+.pa-titre{margin:0 0 8px;font-weight:800;color:var(--muted);font-size:14px}
+.pa-page{background:#fff;color:#2b2b45;aspect-ratio:210/297;border-radius:6px;box-shadow:var(--shadow);padding:18px 16px;font-size:11px;overflow:hidden}
+.pa-tete{display:flex;gap:12px;font-weight:700;color:#55506b;font-size:10px}
+.pa-tete span{display:flex;gap:4px;flex:1;align-items:flex-end}.pa-tete span:last-child{flex:0 0 38%}
+.pa-tete i{flex:1;border-bottom:1px dotted #8a829c;height:1em}
+.pa-page h3{font-size:15px;margin:12px 0 8px;color:#5a4cd0;text-align:center}
+.pa-page.nb h3{color:#2b2b45}
+.pa-consigne{margin:10px 0 6px;font-weight:700}
+.pa-consigne b{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:#7a6cf0;color:#fff;font-size:10px;margin-right:4px}
+.pa-page.nb .pa-consigne b{background:#2b2b45}
+.pa-exos{display:flex;justify-content:space-between;gap:6px}
+.pa-exos span{display:flex;gap:4px;align-items:flex-end;font-size:12px}
+.pa-exos b{color:#d9577a}.pa-page.nb .pa-exos b{color:#2b2b45}
+.pa-exos i{display:inline-block;width:26px;border-bottom:1px solid #8a829c;height:1.1em}
+.pa-seyes{--i:calc(var(--mm) * 3px);height:calc(var(--i) * 4);margin-top:4px;position:relative;background:repeating-linear-gradient(to bottom,transparent 0 calc(var(--i) - 1px),#a9c8ee calc(var(--i) - 1px) var(--i));border-bottom:1.5px solid #5b8bd6;box-sizing:content-box}
+.pa-page.nb .pa-seyes{background:repeating-linear-gradient(to bottom,transparent 0 calc(var(--i) - 1px),#cfcfcf calc(var(--i) - 1px) var(--i));border-bottom-color:#8f8f8f}
+.pa-seyes span{position:absolute;left:4px;top:calc(var(--i) * 4);font-size:calc(var(--i) / .49);line-height:0;white-space:nowrap;color:#2b2b45}
+.model.model-pref{border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)}
+@media (max-width:1000px){.pref-page{grid-template-columns:1fr}.pref-apercu{display:none}}
+@media (max-width:600px){
+  .pref-sec{padding:14px}
+  .pref-ligne{padding:7px 0;gap:6px 10px}
+  .pref-ctrl{flex:0 1 auto;margin-left:auto}
+  .pref-ctrl .seg button{min-height:34px;padding:5px 9px;font-size:15px}
+  .pref-polices button{font-size:15px}
+  .pref-ctrl input{max-width:none}
+  .pref-ligne:has(input){flex-wrap:wrap}.pref-ligne:has(input) .pref-ctrl{flex:1 1 100%}
+  .pref-duo{flex-wrap:nowrap}
+}
+/* v0.198 Programmation sur téléphone : une période à la fois, un domaine par carte */
+.q-tel{display:grid;gap:10px}
+.q-tel-l{display:grid;gap:0;background:var(--panel);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden}
+.q-tel-l .q-dom{box-shadow:none;border-radius:0;min-height:0}
+.q-tel-l .q-cell{box-shadow:none;border-radius:0;border:0;padding-top:0;min-height:0}
+.q-prog .q-dom-a{display:none}/* modifier, imprimer, dupliquer, supprimer un domaine : page Programmation */

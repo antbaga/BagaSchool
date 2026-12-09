@@ -12,6 +12,7 @@
 // Le HTML reprend les classes des numérisations (sc-encadre, sc-cols, sc-ligne, sc-saut…) pour l'export Word.
 // Turing prépare un document en Markdown simple : depuisMarkdown() le transforme en document de l'éditeur.
 import { picto } from "./pictos.js";
+import { prefs } from "./preferences.js";
 import { lire, enregistrer, supprimer } from "./numeriser.js";
 import { versDocx } from "./scan-docx.js";
 import { nomPropre } from "./pdf.js";
@@ -41,11 +42,13 @@ export const MISE_DEF = { o: "portrait", marges: "normales", police: "ecole", ta
 const police = (k) => (POLICES.find((p) => p[0] === k) ?? POLICES[0])[2];
 const margeMM = (k) => (MARGES.find((m) => m[0] === k) ?? MARGES[1])[2];
 export const miseDe = (d) => ({ ...MISE_DEF, ...(d?.mise ?? {}) });
+// Mise en page d'un nouveau document : Mes préférences (sens, marges, police, taille, interligne).
+const miseNeuve = () => { const p = prefs(); return { ...MISE_DEF, o: p.o, marges: p.marges, police: POLICES.some((x) => x[0] === p.police) ? p.police : MISE_DEF.police, taille: +p.taille || MISE_DEF.taille, interligne: String(p.interligne) }; };
 // Variables CSS de la feuille (éditeur et impression) : police, taille, interligne, marges.
 export const styleFeuille = (mise) => { const m = { ...MISE_DEF, ...mise }; return `--rd-f:${police(m.police)};--rd-t:${+m.taille || 14}pt;--rd-li:${+m.interligne || 1.15};--rd-m:${margeMM(m.marges)}mm`; };
 
 export function nouveauDoc(init = {}) {
-  const maintenant = new Date().toISOString(), mise = { ...MISE_DEF, ...(init.mise ?? {}) };
+  const maintenant = new Date().toISOString(), mise = { ...miseNeuve(), ...(init.mise ?? {}) };
   return { id: uid(), type: "redaction", titre: init.titre || "Document sans titre", html: init.html || "<p><br></p>", mise,
     police: mise.police, taille: mise.taille, pages: [], cats: init.cats ?? ["cours"], dossierId: init.dossierId || "", dossier: init.dossier || "",
     cree: maintenant, modifie: maintenant };
@@ -243,8 +246,8 @@ export function documentDepuisIA(a = {}) {
   const titre = String(a.titre ?? "").trim().slice(0, 120) || "Document";
   let html = depuisMarkdown(String(a.contenu ?? "").slice(0, 40000));
   if (!/<h[12]/.test(html)) html = `<h1 style="text-align:center">${esc(titre)}</h1>` + html;
-  const mise = { ...MISE_DEF };
-  if (/paysage/i.test(a.orientation ?? "")) mise.o = "paysage";
+  const mise = miseNeuve();
+  if (/paysage/i.test(a.orientation ?? "")) mise.o = "paysage"; else if (/portrait/i.test(a.orientation ?? "")) mise.o = "portrait";
   if (POLICES.some((p) => p[0] === a.police)) mise.police = a.police;
   const t = Math.round(+a.taille); if (t >= 9 && t <= 36) mise.taille = t;
   return { titre, html: nettoyer(html), mise };
