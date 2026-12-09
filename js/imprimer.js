@@ -38,8 +38,8 @@ const page = (inner, cls = "") => `<div class="page ${cls}">${inner}</div>`;
 // Lignes Seyès en SVG. inter = interligne en mm. Une « rangée » = 4 interlignes (ligne foncée en haut).
 // Largeur d'un texte en cursive, en em (police chargée avant le rendu par cursiveRatio).
 let ctxCursive = null;
-// Cursive : Marelle (majuscules cursives) ou Marelle Baton (majuscules bâton, maternelle et CP), SIL OFL 1.1.
-const MAJ_CURSIVE = { key: "maj", label: "Majuscules en cursive (bâton : maternelle et CP ; cursives : CE1 et après)", type: "seg", options: [["baton", "Bâton"], ["cursives", "Cursives"]] };
+// Cursive : Marelle (majuscules cursives liées, par défaut depuis le 2026-12-09) ou Marelle Baton (majuscules bâton), SIL OFL 1.1.
+const MAJ_CURSIVE = { key: "maj", label: "Majuscules en cursive", type: "seg", options: [["cursives", "Cursives (liées)"], ["baton", "Bâton"]] };
 const policeCursive = (maj) => (maj === "baton" ? "Marelle Baton" : "Marelle");
 function largeurCursive(t, famille = "Marelle") {
   try { ctxCursive ??= document.createElement("canvas").getContext("2d"); ctxCursive.font = `100px "${famille}"`; return ctxCursive.measureText(t).width / 100; }
@@ -392,7 +392,7 @@ export const GENERATEURS = [
       { key: "casse", label: "Prénom", type: "seg", options: [["tel", "Tel qu'écrit"], ["capitales", "En capitales"]], def: "tel" },
       { key: "script", label: "Ajouter le prénom en script (maternelle)", type: "toggle", def: false },
       { key: "cursive", label: "Ajouter le prénom en cursive", type: "toggle", def: true },
-      { ...MAJ_CURSIVE, def: "baton", si: (p) => p.cursive },
+      { ...MAJ_CURSIVE, def: "cursives", si: (p) => p.cursive },
       { key: "photo", label: "Cadre pour coller une photo (maternelle)", type: "toggle", def: false },
       { key: "format", label: "Format", type: "seg", options: [["2", "Grandes (2 par ligne)"], ["3", "Petites (3 par ligne)"]], def: "2" },
     ],
