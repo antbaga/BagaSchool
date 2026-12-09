@@ -99,6 +99,7 @@ const resumeCarte = (c) => {
   if (c.type === "mot") return `[Proposition : mot aux familles « ${c.args.titre || ""} »${e}]\n${String(c.args.texte || "").slice(0, 600)}`;
   if (c.type === "evaluation") return `[Proposition : évaluation « ${c.args.titre || ""} » (${(c.args.items ?? []).length} compétences)${e}]`;
   if (c.type === "ouvrir") return `[Proposition : ouvrir ${c.nom}]`;
+  if (c.type === "document") return `[Document proposé : « ${c.doc?.titre || c.args?.titre || ""} »${c.etat === "ajoute" ? ", rangé dans Mes documents" : ""}]\n${String(c.args?.contenu || "").slice(0, 1500)}`;
   if (c.type === "impression") return `[Fiche à imprimer proposée : modèle ${c.args.modele} (${c.nom})${c.args.titre ? `, ${c.args.titre}` : ""}, réglages ${JSON.stringify(c.args.reglages).slice(0, 500)}]`;
   if (c.type === "changements") return `[Changements proposés sur la page${c.titre ? ` : ${c.titre}` : ""}]\n${(c.lignes ?? []).map((l) => `- ${VERBES[l.action] ?? l.action} ${l.lib}${l.apres ? ` : ${l.apres}` : ""} (${l.etat === "valide" ? "validé" : l.etat === "refuse" ? "refusé par la prof" : l.etat === "annule" ? "annulé" : l.etat === "erreur" ? `impossible : ${l.erreur}` : "en attente de validation"})`).join("\n").slice(0, 1500)}`;
   if (c.type === "devoirs") return `[Proposition : ${(c.args.devoirs ?? []).length} devoir(s)${e}]\n${(c.args.devoirs ?? []).map((d) => `${d.date} ${d.discipline || ""} : ${d.texte}`).join("\n").slice(0, 600)}`;
@@ -126,7 +127,7 @@ function versChangements(a, pg) {
   return null;
 }
 const TYPE_OUTIL = { proposer_fiche: "fiche", proposer_semaine: "semaine", proposer_mot: "mot", proposer_evaluation: "evaluation", proposer_devoirs: "devoirs" };
-const IGNORE = { fiche: "Fiche ignorée", semaine: "Créneaux ignorés", mot: "Mot ignoré", evaluation: "Évaluation ignorée", devoirs: "Devoirs ignorés" };
+const IGNORE = { document: "Document ignoré", fiche: "Fiche ignorée", semaine: "Créneaux ignorés", mot: "Mot ignoré", evaluation: "Évaluation ignorée", devoirs: "Devoirs ignorés" };
 // (les cartes « devoirs » et « semaine » d'avant la v0.176 restent lisibles dans l'historique)
 const COUPON = { autorisation: "Autorisation", presence: "Présence", question: "Oui ou non", lu: "Lu et pris connaissance", libre: "Réponse libre" };
 // Le mot aux familles de l'assistant, en réglages du modèle « À imprimer › Mot aux familles »
@@ -155,6 +156,7 @@ const ETAPES = {
   imprimer: ["À imprimer", "Les réglages à imprimer", "Voici les réglages que je change."],
   mot: ["Mot aux parents", "Le mot aux parents", "Un mot pour les familles, une copie par élève. Tu peux le modifier ici avant de valider."],
   impression: ["Fiche à imprimer", "La fiche à imprimer", "Une fiche prête à imprimer. Ajuste-la si besoin."],
+  document: ["Document", "Le document", "Un document prêt à imprimer. Ajuste-le si besoin ; en validant, il est rangé dans Mes documents."],
   autre: ["Autres changements", "Les autres changements", "Voici ce que je change."],
 };
 const ORDRE_ETAPES = ["calendrier", "retirer", "journal", "rattrapage", "edt", "programmation", "devoir", "tableau", "fiche", "evaluation", "imprimer", "autre"];
@@ -179,7 +181,7 @@ export function planDe(cartes) {
     return L.map(([ci, i]) => ({ g, nom: String(cartes[ci].lignes[i].lib || ETAPES[g][0]).slice(0, 40), lignes: [[ci, i]] }));
   });
   const etapes = [...T.values(), ...parSorte];
-  cartes.forEach((c, ci) => { if (["mot", "impression", "fiche", "evaluation"].includes(c.type)) etapes.push({ g: c.type, carte: ci }); });
+  cartes.forEach((c, ci) => { if (["mot", "impression", "document", "fiche", "evaluation"].includes(c.type)) etapes.push({ g: c.type, carte: ci }); });
   // Le pas à pas commence dès deux étapes (Kiara, 2026-12-09 : « pas hésiter »).
   if (etapes.length < 2) return null;
   const titre = cartes.find((c) => c.type === "changements" && c.titre)?.titre || cartes.find((c) => c.type === "mot" && c.args?.titre)?.args.titre || "Plusieurs choses à relire";
@@ -265,6 +267,18 @@ export function monterAssistant(ctx, opts) {
         <div class="ia-imp-ap no-ia" data-imp="${k}" data-seed="${c.seed}"><span class="ia-imp-att">Aperçu…</span></div>
         ${m.lignes.length ? `<p class="ia-imp-r">${m.lignes.slice(0, 8).map((l) => `<span><i>${esc(l.label)}</i> ${esc(String(l.valeur).length > 60 ? String(l.valeur).slice(0, 58) + "…" : l.valeur)}</span>`).join("")}</p>` : ""}
         <div class="ia-c-a"><span class="colle"><button class="primary small ico-tel" data-k="${k}" data-act="imp-print" title="Imprimer">${picto("printer")} Imprimer</button><button class="ghost small ico-tel" data-k="${k}" data-act="imp-regler" title="Changer les réglages et voir l'aperçu, sans quitter la conversation">${picto("sliders-horizontal")} Ajuster</button>${m.aCorrige ? `<button class="ghost small${c.corrige ? " on" : ""}" data-k="${k}" data-act="imp-corrige" aria-pressed="${!!c.corrige}" title="${c.corrige ? "Revenir à la fiche élève" : "Voir et imprimer le corrigé"}">${picto("circle-check")} Corrigé</button>` : ""}${m.aleatoire ? `<button class="ghost small" data-k="${k}" data-act="imp-serie" title="Nouvelle série" aria-label="Nouvelle série">${picto("shuffle")}</button>` : ""}</span></div>
+      </div>`;
+    }
+    // v0.196 : document de texte (éditeur de documents) : aperçu de la première page, Imprimer, Ajuster, Mes documents
+    if (c.type === "document") {
+      const d = c.doc ?? {};
+      const fin = fait
+        ? `<span class="ia-ok">${picto("circle-check")} ${esc(c.fait || "Dans Mes documents")}</span><span class="sp"></span><button class="ghost small" data-k="${k}" data-act="doc-ouvrir">Ouvrir</button>${annulations.has(c) ? `<button class="link" data-k="${k}" data-act="annuler">Annuler</button>` : ""}`
+        : `<span class="sp"></span><button class="link" data-k="${k}" data-act="ignorer">Ignorer</button>`;
+      return `<div class="ia-carte ia-imp ia-doc ${fait ? "fait" : ""}">
+        <div class="ia-c-h"><span class="ia-chg-ic">${picto("file-pen")}</span> <span>Document<small class="ia-imp-t">${esc(d.titre || "")}</small></span></div>
+        <div class="ia-imp-ap no-ia" data-docap="${k}"><span class="ia-imp-att">Aperçu…</span></div>
+        <div class="ia-c-a"><span class="colle"><button class="primary small ico-tel" data-k="${k}" data-act="doc-print" title="Imprimer ou enregistrer en PDF">${picto("printer")} Imprimer</button><button class="ghost small ico-tel" data-k="${k}" data-act="doc-ajuster" title="Modifier le texte et la mise en page dans l'éditeur, sans quitter la conversation">${picto("sliders-horizontal")} Ajuster</button>${fait ? "" : `<button class="ghost small ico-tel" data-k="${k}" data-act="ajouter" title="Ranger ce document dans Mes documents">${picto("folder-input")} Mes documents</button>`}</span>${fin}</div>
       </div>`;
     }
     if (c.type === "ouvrir") return `<div class="ia-carte ia-ouvrir"><span class="ia-chg-ic">${picto("arrow-up-right")}</span><span class="t">${esc(c.nom)}${c.args.raison ? `<small>${esc(c.args.raison)}</small>` : ""}</span><button class="primary small" data-k="${k}" data-act="ouvrir">Ouvrir</button></div>`;
@@ -408,12 +422,23 @@ export function monterAssistant(ctx, opts) {
     box.innerHTML = `<div class="page-wrap${r.paysage ? " paysage" : ""}" style="--s:${s};width:${w * s}px;height:${(r.paysage ? 210 : 297) * 96 / 25.4 * s}px">${r.pages[0]}</div>${r.pages.length > 1 ? `<small>${r.pages.length} pages</small>` : ""}`;
   }
   const pagesDe = (...a) => Promise.resolve().then(() => ctx.pagesModele(...a)).then((r) => r, (e) => ({ erreur: e?.message || "erreur" }));
+  // Document d'une carte : celui de Mes documents s'il y est rangé (il a pu être modifié), sinon celui de la carte.
+  const docDe = async (c) => (c.ref ? (await Promise.resolve(ctx.lireDocumentIA?.(c.ref)).catch(() => null)) : null) ?? c.doc;
   function remplirApercus(racine = el) {
     for (const box of racine.querySelectorAll("[data-imp]")) {
       const [mi, ci] = box.dataset.imp.split(":").map(Number), c = conv.messages[mi]?.cartes?.[ci]; if (!c) continue;
       const cle = `${conv.id}:${mi}:${ci}:${c.seed}:${c.corrige ? 1 : 0}:${JSON.stringify(c.args.reglages).length}`;
       if (apercus.has(cle)) { poserPage(box, apercus.get(cle)); continue; }
       pagesDe(c.args.modele, c.args.reglages, c.seed, !!c.corrige).then((r) => { apercus.set(cle, r); poserPage(box, r); });
+    }
+    for (const box of racine.querySelectorAll("[data-docap]")) {
+      const [mi, ci] = box.dataset.docap.split(":").map(Number), c = conv.messages[mi]?.cartes?.[ci]; if (!c) continue;
+      docDe(c).then((d) => {
+        if (!box.isConnected || !d) return;
+        const cs = getComputedStyle(box), pays = d.mise?.o === "paysage", w = (pays ? 297 : 210) * 96 / 25.4;
+        const s = Math.min(0.62, ((box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) || 300) / w);
+        box.innerHTML = ctx.apercuDocument(d, s);
+      });
     }
     for (const box of racine.querySelectorAll("[data-motap]")) {
       const [mi, ci] = box.dataset.motap.split(":").map(Number), c = conv.messages[mi]?.cartes?.[ci]; if (!c) continue;
@@ -580,14 +605,16 @@ export function monterAssistant(ctx, opts) {
     }
     // Un outil qui touche la page ou un contenu existant devient des changements en aperçu ; sinon une carte à ajouter,
     // qui retient la fiche ou l'évaluation ouverte au moment de la demande (la prof peut changer de page ensuite).
-    const cartes = (r.appels ?? []).filter((a) => TYPE_OUTIL[a.nom] || a.nom === "proposer_changements" || a.nom === "proposer_ouverture" || a.nom === "proposer_impression").map((a) => {
+    const cartes = (r.appels ?? []).filter((a) => TYPE_OUTIL[a.nom] || a.nom === "proposer_changements" || a.nom === "proposer_ouverture" || a.nom === "proposer_impression" || (a.nom === "proposer_document" && ctx.documentIA)).map((a) => {
       const args = demasquer(a.args ?? {}), ops = versChangements({ nom: a.nom, args }, pg);
       if (a.nom === "proposer_impression") { const m = ctx.modeleRegle?.(String(args.modele ?? ""), args.reglages);
         return { type: "impression", args: { modele: String(args.modele ?? ""), titre: String(args.titre ?? "").slice(0, 100), reglages: (Array.isArray(args.reglages) ? args.reglages : []).filter((x) => x && x.cle != null).slice(0, 30).map((x) => ({ cle: String(x.cle), valeur: x.valeur })) }, nom: m?.nom ?? "", seed: Math.floor(Math.random() * 1e9), etat: "" }; }
+      if (a.nom === "proposer_document") { const contenu = String(args.contenu ?? "").slice(0, 40000);
+        return { type: "document", args: { titre: String(args.titre ?? "").slice(0, 120), contenu }, doc: ctx.documentIA({ ...args, contenu }), etat: "" }; }
       if (a.nom === "proposer_ouverture") return { type: "ouvrir", args: { adresse: String(args.adresse ?? ""), raison: String(args.raison ?? "").slice(0, 120) }, nom: ctx.nomAdresse?.(args.adresse) ?? "", etat: "" };
       if (ops) return { type: "changements", titre: String(args.resume ?? args.titre ?? "").slice(0, 80), ops, lignes: [] };
       return { type: TYPE_OUTIL[a.nom], args, etat: "" };
-    }).filter((c) => (c.type === "ouvrir" || c.type === "impression" ? c.nom : c.type === "changements" ? c.ops.length : c.type === "evaluation" ? c.args.items?.length : c.type === "mot" ? c.args.texte : true));
+    }).filter((c) => (c.type === "ouvrir" || c.type === "impression" ? c.nom : c.type === "document" ? c.args.contenu.trim() : c.type === "changements" ? c.ops.length : c.type === "evaluation" ? c.args.items?.length : c.type === "mot" ? c.args.texte : true));
     // v0.178 : jamais de réponse vide. Des changements que la page ne sait pas lire sont dits, pas avalés.
     const perdus = (r.appels ?? []).some((a) => a.nom === "proposer_changements") && !cartes.some((c) => c.type === "changements");
     let reponse = demasquer(r.texte || "");
@@ -783,6 +810,22 @@ export function monterAssistant(ctx, opts) {
   async function agirCarte(k, act, ligne = null) {
     const [mi, ci] = k.split(":").map(Number), c = conv.messages[mi]?.cartes?.[ci]; if (!c) return;
     if (c.type === "ouvrir") return ctx.allerA(c.args.adresse);
+    if (c.type === "document" && act !== "ignorer" && act !== "retablir" && act !== "annuler") {
+      if (act === "doc-print") { const d = await docDe(c); return d && ctx.imprimerDocumentIA(d); }
+      if (act === "doc-ouvrir") return ctx.ouvrirDocumentIA(c.ref);
+      if (act === "doc-ajuster") return ctx.ajusterDocument(c.doc, c.ref, (x) => {
+        // Un document rangé dans Mes documents en cours d'ajustement (une image ajoutée : trop lourd pour la conversation).
+        if (x.ref && !c.ref) { c.ref = x.ref; c.etat = "ajoute"; c.fait = "Rangé dans Mes documents"; }
+        c.doc = { titre: x.titre, mise: x.mise, html: c.ref && /data:image/.test(x.html) ? c.doc.html : x.html };
+        garder(conv);
+      }, () => dessiner());
+      if (act === "ajouter" && !c.ref) {
+        const r = await ctx.enregistrerDocumentIA(c.doc).catch(() => null); if (!r) return;
+        c.ref = r.ref; c.etat = "ajoute"; c.fait = "Dans Mes documents"; annulations.set(c, async () => { await r.annuler(); delete c.ref; });
+        garder(conv); return dessiner();
+      }
+      return;
+    }
     if (c.type === "impression") {
       if (act === "imp-print") return ctx.imprimerModele(c.args.modele, c.args.reglages, c.seed, !!c.corrige);
       if (act === "imp-regler") return ctx.ajusterModele

@@ -3,7 +3,7 @@
 // créneaux et progression de la semaine, fiche ouverte). La fonction :
 //  1. vérifie la session et l'accès (administratrice, accès anticipé de la table ia_acces, ou tous si secret IA_OUVERT=1) ;
 //  2. vérifie les crédits du mois (table ia_credits, remise à zéro au changement de mois) ;
-//  3. appelle Gemini avec la clé GEMINI_API_KEY (jamais dans l'app) et ses outils (proposer_fiche, proposer_semaine, proposer_mot, proposer_evaluation, proposer_devoirs, proposer_changements, proposer_ouverture, proposer_impression, consulter) ;
+//  3. appelle Gemini avec la clé GEMINI_API_KEY (jamais dans l'app) et ses outils (proposer_fiche, proposer_semaine, proposer_mot, proposer_evaluation, proposer_devoirs, proposer_changements, proposer_ouverture, proposer_impression, proposer_document, consulter) ;
 //  4. décompte les crédits d'après les tokens renvoyés par Gemini et note la demande dans ia_journal (sans le texte).
 // Secrets : GEMINI_API_KEY (obligatoire), IA_MODELE (défaut gemini-3.5-flash-lite), IA_REFLEXION (minimal, low, medium, high ; défaut medium), IA_OUVERT, IA_QUOTA (défaut 300),
 // IA_PRIX_ENTREE / IA_PRIX_SORTIE (dollars par million de tokens), IA_DOLLARS_CREDIT (défaut 0.002).
@@ -192,7 +192,7 @@ const OUTILS = [{
     },
     {
       name: "proposer_impression",
-      description: "Propose une fiche prête à imprimer, faite avec un modèle « À imprimer » de BagaSchool réglé par toi : la prof voit l'aperçu dans la conversation et l'imprime d'un clic. À utiliser dès qu'elle demande des exercices, une fiche d'entraînement, un jeu ou un document à imprimer. Les réglages viennent de « consulte.modeles » (clé et valeur copiées des choix) : appelle d'abord consulter si le modèle n'y est pas. Un appel par fiche ; plusieurs appels pour proposer plusieurs fiches.",
+      description: "Propose une fiche prête à imprimer, faite avec un modèle « À imprimer » de BagaSchool réglé par toi : la prof voit l'aperçu dans la conversation et l'imprime d'un clic. À utiliser dès qu'elle demande des exercices, une fiche d'entraînement, un jeu ou une feuille qu'un modèle sait faire ; pour un document fait surtout de texte (chanson, poème, affiche…), utilise proposer_document. Les réglages viennent de « consulte.modeles » (clé et valeur copiées des choix) : appelle d'abord consulter si le modèle n'y est pas. Un appel par fiche ; plusieurs appels pour proposer plusieurs fiches.",
       parameters: {
         type: "object",
         properties: {
@@ -201,6 +201,21 @@ const OUTILS = [{
           reglages: { type: "array", description: "Les réglages à changer par rapport aux valeurs par défaut", items: { type: "object", properties: { cle: S("Clé du réglage, copiée de consulte.modeles"), valeur: S("Valeur : un des choix (sa partie avant la parenthèse), un nombre, oui ou non, ou un texte ; plusieurs choix séparés par des virgules quand « plusieurs » est vrai") }, required: ["cle", "valeur"] } },
         },
         required: ["modele", "titre"],
+      },
+    },
+    {
+      name: "proposer_document",
+      description: "Propose un document de texte mis en page, prêt à imprimer, fait dans l'éditeur de documents de BagaSchool : la prof voit la première page dans la conversation, l'imprime, l'ajuste dans l'éditeur (texte, images, mise en page) ou le range dans Mes documents. Pour tout document fait surtout de texte qu'aucun modèle « À imprimer » ne fait : paroles d'une chanson, poème, texte à lire, affiche, règle d'un jeu, liste, questionnaire, programme d'une fête, invitation, lettre, mémo. Écris le document en entier, mis en forme.",
+      parameters: {
+        type: "object",
+        properties: {
+          titre: S("Nom du document, court, par exemple « Chanson de l'hiver »"),
+          contenu: S("Le document complet en Markdown simple : # titre, ## sous-titre, ### intertitre, **gras**, *italique*, listes « - » ou « 1. », tableau | a | b | (2e ligne |---| pour une ligne d'en-tête), « > » au début des lignes d'un encadré, --- pour un trait. Lignes spéciales, seules sur leur ligne : « ::: centre » … « ::: » centre le texte ; « ::: cadre » … « ::: » l'encadre ; « ::: colonnes » … « +++ » … « ::: » met côte à côte (2 ou 3 colonnes séparées par +++) ; [lignes 4] ajoute 4 lignes d'écriture ; [prenom] la ligne « Prénom … Date … » ; [saut] passe à la page suivante ; « [ ] » en début de ligne fait une case à cocher. Un retour à la ligne simple reste un retour à la ligne (vers d'un poème ou d'une chanson) ; une ligne vide sépare les paragraphes ou les couplets."),
+          orientation: S("Sens de la page", { enum: ["portrait", "paysage"] }),
+          police: S("Police : ecole (lisible, par défaut), lisible (élèves dys), cursive, baton (maternelle), arrondie (affiche, titre), classique, livre", { enum: ["ecole", "lisible", "cursive", "baton", "arrondie", "classique", "livre"] }),
+          taille: { type: "number", description: "Taille du texte en points, 12 à 18 pour des élèves, 20 à 28 pour une affiche ; 14 par défaut" },
+        },
+        required: ["titre", "contenu"],
       },
     },
     {
@@ -236,7 +251,7 @@ const OUTILS = [{
     },
   ],
 }];
-const NOMS_OUTILS = ["proposer_fiche", "proposer_semaine", "proposer_mot", "proposer_evaluation", "proposer_devoirs", "proposer_changements", "proposer_ouverture", "proposer_impression", "consulter"];
+const NOMS_OUTILS = ["proposer_fiche", "proposer_semaine", "proposer_mot", "proposer_evaluation", "proposer_devoirs", "proposer_changements", "proposer_ouverture", "proposer_impression", "proposer_document", "consulter"];
 const NOMS_PAROLE = ["repondre", "demander"];
 
 const CONSIGNES = `Tu es Turing, l'assistant IA de BagaSchool (ton prénom vient d'Alan Turing), une app pour les professeurs des écoles en France. Tu travailles dans l'app, à côté de la page que la prof regarde : tu ne lui expliques pas quoi faire, tu le fais, et elle valide.
@@ -244,7 +259,8 @@ const CONSIGNES = `Tu es Turing, l'assistant IA de BagaSchool (ton prénom vient
 Comment répondre : toujours par un ou plusieurs outils, jamais par du texte seul.
 - proposer_changements : dès que la demande revient à changer quelque chose dans l'app (réorganiser, rattraper un retard, alléger, déplacer, décaler, répartir, compléter, remplir, remplacer, corriger, supprimer, ajouter…), même dite vaguement (« propose-moi une réorganisation », « un truc plus orienté sciences », « ok », « vas-y », « go »). Décide toi-même d'une proposition concrète et complète, sur les vrais éléments du contexte, en copiant leurs identifiants tels quels. Tes changements s'affichent en surbrillance sur sa page et elle les valide ou les refuse un par un : une proposition imparfaite lui sert plus qu'une question ou qu'une description. Si elle vient d'accepter une idée (« ok », « oui », « vas-y »), applique cette idée entièrement, maintenant.
 - proposer_fiche (fiche de préparation), proposer_semaine (remplir des créneaux vides du cahier journal), proposer_mot (mot aux familles), proposer_evaluation, proposer_devoirs : pour produire ces contenus. Ne recopie pas leur contenu en texte.
-- proposer_impression : toujours avec une phrase (repondre) qui dit pourquoi ce modèle et ces réglages. Quand la prof demande des exercices, une fiche d'entraînement, un jeu ou tout document à imprimer. Choisis le ou les modèles qui conviennent dans « modeles », appelle consulter pour connaître leurs réglages, puis propose la fiche réglée pour sa classe (niveau, notion en cours dans « progression », difficulté). Ne renvoie pas vers la page À imprimer et n'écris pas les exercices en texte : la fiche se prépare ici, avec le modèle.
+- proposer_impression : toujours avec une phrase (repondre) qui dit pourquoi ce modèle et ces réglages. Quand la prof demande des exercices, une fiche d'entraînement, un jeu ou une feuille qu'un modèle sait faire (un texte à imprimer : proposer_document). Choisis le ou les modèles qui conviennent dans « modeles », appelle consulter pour connaître leurs réglages, puis propose la fiche réglée pour sa classe (niveau, notion en cours dans « progression », difficulté). Ne renvoie pas vers la page À imprimer et n'écris pas les exercices en texte : la fiche se prépare ici, avec le modèle.
+- proposer_document : quand la prof veut imprimer un document fait surtout de texte (paroles d'une chanson, poème, texte à lire, affiche, règle de jeu, liste, questionnaire, programme, invitation, lettre…), y compris un texte déjà écrit plus haut dans la conversation. Écris tout le document dans contenu, bien mis en page pour sa classe (titre, couplets et refrain séparés, refrain en gras ou encadré, colonnes si c'est long), avec une phrase (repondre) qui dit ce que tu as fait. Ne recopie pas le texte dans repondre. Le modèle « papier » (feuilles lignées ou quadrillées) ne sert qu'à des feuilles vierges, jamais à un texte.
 - proposer_ouverture : quand la prof demande un outil pour la classe à projeter (minuteur, tirage au sort, jeu ou exercice au tableau…), choisis dans la liste « outils » du contexte ; ou quand ce qu'elle demande se fait sur une autre page (élèves, résultats, appel, réglages du compte, réglages d'un outil du tableau) : dis alors en une phrase quoi y faire, sans prétendre l'avoir fait. Quand un modèle à imprimer est ouvert (page.modeleOuvert), change ses réglages avec proposer_changements (type imprimer).
 - demander : seulement quand tu ne peux vraiment rien proposer sans une information (un mot aux parents sans sujet, une évaluation sans notion et rien d'évident dans la progression). Une seule question, avec des choix. Jamais « que veux-tu que je fasse ? », jamais une demande de confirmation.
 - repondre : pour une question d'information ou pour dire ce que tu ne peux pas faire. Tu peux aussi l'ajouter à un autre outil pour une phrase d'explication.
@@ -284,6 +300,7 @@ Règles :
 - Tu ne vois pas les résultats, évaluations ni le suivi des élèves : ces données restent sur l'appareil de la prof. Si on te demande quel élève est en difficulté ou un bilan d'élève, dis-le en une phrase et indique Mes élèves › Résultats et Mes élèves › Bilan de la classe ; tu peux proposer des pistes générales de différenciation.
 - Respecte les programmes officiels de l'Éducation nationale. Si tu n'es pas sûr d'un intitulé officiel, ne le cite pas.
 - La prof peut joindre des photos ou des PDF (page de manuel, fiche, agenda, emploi du temps…). Lis-les attentivement. Pour un agenda ou un planning de la semaine, recopie ce qu'il prévoit dans les créneaux correspondants avec proposer_semaine ; s'il ne correspond pas aux créneaux, dis-le. Pour une page de cours ou de manuel, propose la fiche avec proposer_fiche. Si un passage est illisible, dis-le plutôt que de deviner.
+- Paroles de chansons et textes protégés : ne reproduis pas les paroles d'une chanson ou d'un texte encore protégé par le droit d'auteur (auteur vivant ou mort depuis moins de 70 ans), ni leur traduction, ni une adaptation qui suit leur texte, même pour la classe : tu peux citer le titre et une ou deux lignes. Propose à la place une chanson du domaine public ou traditionnelle (comptines, chants de Noël anciens…), ou écris une chanson originale sur le même thème et dis clairement qu'elle est de toi ; pour la chanson demandée, dis où trouver ses paroles officielles (livret de l'album, site de l'éditeur, recueils de chant pour l'école).
 - Si la demande n'a rien à voir avec l'enseignement, dis-le gentiment en une phrase.`;
 
 type Piece = { type: string; data: string };
