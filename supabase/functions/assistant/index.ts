@@ -187,8 +187,12 @@ const OUTILS = [{
     },
     {
       name: "consulter",
-      description: "Demande à l'app les réglages possibles de modèles « À imprimer » (clés, choix, valeurs par défaut), avant proposer_impression. L'app te renvoie aussitôt la même demande avec ces réglages dans « consulte.modeles » du contexte. Inutile pour un modèle déjà présent dans « consulte » ou dans page.modeleOuvert. Appelle-le seul, sans autre outil.",
-      parameters: { type: "object", properties: { modeles: { type: "array", description: "1 à 3 identifiants copiés de la liste « modeles » du contexte", items: { type: "string" } } }, required: ["modeles"] },
+      description: "Demande à l'app ce qui te manque pour répondre ; elle te renvoie aussitôt la même demande avec la réponse dans « consulte » du contexte, sans que la prof ait rien à faire. modeles : les réglages possibles de modèles « À imprimer » (clés, choix, valeurs par défaut), avant proposer_impression. donnees : des données de la prof absentes du contexte, avec leurs identifiants : fiches (toutes ses fiches de préparation), evaluations (titres, sans les résultats), programmations (toute l'année en détail), tableaux (ceux de Mon tableau), journal (les créneaux du cahier journal d'une autre semaine : donne « semaine »). Inutile pour ce qui est déjà dans « consulte » ou dans le contexte. Appelle-le seul, sans autre outil.",
+      parameters: { type: "object", properties: {
+        modeles: { type: "array", description: "1 à 3 identifiants copiés de la liste « modeles » du contexte", items: { type: "string" } },
+        donnees: { type: "array", description: "Les données voulues", items: { type: "string", enum: ["fiches", "evaluations", "programmations", "tableaux", "journal"] } },
+        semaine: S("Pour journal : une date de la semaine voulue, AAAA-MM-JJ"),
+      } },
     },
     {
       name: "proposer_impression",
@@ -270,6 +274,8 @@ Le contexte :
 - « page » dit sur quelle page de l'app se trouve la prof et ce qu'elle y voit. « ici », « cette page », « ça » désignent cette page. Une demande vague porte sur cette page.
 - « creneaux » : le cahier journal des deux semaines affichées. « progression » : ce que la programmation prévoit ces semaines-là. « programmations » : toute l'année, par discipline et par période, avec l'état de chaque notion (fait, commencée, à faire) et ses semaines.
 - N'invente pas d'identifiant : un changement sur un identifiant absent du contexte échoue.
+- Une information te manque (la liste des fiches, une autre semaine du cahier journal, les évaluations, le détail des programmations, les tableaux) : ne réponds jamais « je ne vois pas » ni « fais-le toi-même sur la page ». Appelle consulter (donnees) : l'app te la donne tout de suite, puis fais ce qui est demandé. Tu ne le dis à la prof que pour ce que consulter ne propose pas (résultats et suivi des élèves, documents importés).
+- Sur la page Fiches de prép, « page.fiches » liste ses fiches avec leurs identifiants. « Faire le tri » : repère les doublons, les fiches vides (aucune phase, pas d'objectif) et celles qui ne servent plus, et propose leur suppression (type fiche, action supprimer), une ligne par fiche, en disant pourquoi ; ne supprime pas une fiche utilisée dans le cahier journal (dansLeCahierJournal) sans raison claire. S'il n'y a rien à trier, dis-le en nommant ce que tu as regardé.
 
 Programmation (page Programmation) :
 - « page.programmation » dit ce que la prof regarde : la vue, la période affichée, la semaine en cours, et la charge (objectifs restants par semaine). Agis d'abord sur la période affichée. Si elle est presque terminée et qu'il n'y a rien d'utile à y changer, dis-le dans le message et travaille sur la période suivante.

@@ -75,7 +75,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.198";
+export const VERSION = "0.199";
 
 // ---------- état ----------
 let state = {};
@@ -7847,9 +7847,9 @@ function semainesIA() {
   const l = j === 0 || j === 6 ? addDays(lundiDe(t), 7) : lundiDe(t);
   return [l, addDays(l, 7)];
 }
-function creneauxIA() {
+function creneauxIA(lundis = semainesIA()) {
   const out = [];
-  for (const l of semainesIA()) for (let i = 0; i < 6; i++) {
+  for (const l of lundis) for (let i = 0; i < 6; i++) {
     const d = addDays(l, i);
     if (statutJour(d)) continue;
     for (const s of creneauxDuJour(d)) {
@@ -7884,6 +7884,30 @@ function programmationsIA(detail) {
       }),
     })),
   }));
+}
+// v0.199 : ce que Turing peut demander à l'app quand une information lui manque (outil consulter, « donnees »).
+// Jamais les résultats ni le suivi des élèves. Les identifiants sont ceux de ses changements.
+const DONNEES_IA = ["fiches", "evaluations", "programmations", "tableaux", "journal"];
+function donneesIA(noms, semaine) {
+  const out = {};
+  for (const n of [...new Set((Array.isArray(noms) ? noms : []).map((x) => String(x).trim().toLowerCase()))]) {
+    if (n === "fiches") {
+      const dans = new Map(); // fiche -> jour du cahier journal qui l'utilise
+      for (const [d, j] of Object.entries(state.journal)) for (const c of Object.values(j?.creneaux ?? {})) if (c?.ficheId && !dans.has(c.ficheId)) dans.set(c.ficheId, d);
+      out.fiches = state.fiches.slice(0, 200).map((f) => ({ id: f.id, titre: f.titre, discipline: f.discipline, ...(f.domaine ? { domaine: f.domaine } : {}), niveau: f.niveau,
+        ...(f.sequence ? { sequence: f.sequence } : {}), ...(f.numSeance ? { numSeance: f.numSeance } : {}), ...(f.periode ? { periode: f.periode } : {}), ...(f.date ? { date: f.date } : {}),
+        phases: (f.phases ?? []).length, ...(f.objectif ? {} : { sansObjectif: true }), ...(dans.has(f.id) ? { dansLeCahierJournal: dans.get(f.id) } : {}) }));
+    } else if (n === "evaluations") {
+      out.evaluations = state.evaluations.slice(0, 100).map((e) => ({ id: e.id, titre: e.titre, discipline: e.discipline, niveau: e.niveau, date: e.date, competences: (e.items ?? []).length,
+        resultatsSaisis: Object.values(e.resultats ?? {}).some((r) => r && Object.keys(r).length) }));
+    } else if (n === "programmations") out.programmations = programmationsIA(true);
+    else if (n === "tableaux") out.tableaux = (state.reglages.monTableau?.tableaux ?? []).map((t) => ({ id: t.id, nom: t.nom, ...resumeTableau(t), ...(t.matieres?.length ? { matieres: t.matieres } : {}) }));
+    else if (n === "journal") {
+      const l = lundiDe(/^\d{4}-\d{2}-\d{2}$/.test(String(semaine ?? "")) ? semaine : isoLocal(new Date()));
+      out.journal = { semaine: l, creneaux: creneauxIA([l]).map(({ id, debut, fin, discipline, libelle, niveau, contenu }) => ({ id, debut, fin, discipline, libelle, niveau, contenu })) };
+    }
+  }
+  return out;
 }
 function contexteIA(ficheId, avecPage = false) {
   const cl = classeActive(), [l1, l2] = semainesIA(), creneaux = creneauxIA();
@@ -8036,6 +8060,7 @@ function ctxAssistant(extra = {}) {
     refuserTout: () => actionsIA.refuserTout(),
     allerA: (hash) => { if (hash && location.hash !== hash) location.hash = hash; },
     // v0.179 : modèles « À imprimer » réglés dans la conversation (aperçu, impression, ouverture pour ajuster)
+    detailsDonnees: (noms, semaine) => donneesIA(noms, semaine),
     detailsModeles: (ids) => (Array.isArray(ids) ? ids : []).slice(0, 4).map((id) => GENERATEURS.find((g) => g.id === String(id))).filter(Boolean).map((g) => {
       const p = Object.fromEntries(g.params.map((x) => [x.key, defParam(g, x)])); g.change?.(p);
       return { id: g.id, nom: g.nom, reglages: reglagesModeleIA(g, p, false).filter((r) => !estCorrigeIA(g.params.find((x) => x.key === r.cle))) }; }),
@@ -8181,6 +8206,7 @@ function pageIA() {
   if (ev) out.evaluationOuverte = { id: ev.id, titre: ev.titre, discipline: ev.discipline, niveau: ev.niveau, consigne: ev.consigne, items: (ev.items ?? []).map(libItemIA),
     resultatsSaisis: Object.values(ev.resultats ?? {}).some((r) => r && Object.keys(r).length) };
   if (name === "fiches" && id && state.fiches.some((x) => x.id === id)) out.ficheOuverte = id;
+  if (name === "fiches" && !id) out.fiches = donneesIA(["fiches"]).fiches; // v0.199 : la liste affichée, avec les identifiants
   if (name === "journal") out.jourAffiche = (id === "semaine" ? sub : id) || isoLocal(new Date());
   if (name === "montableau") {
     const c = state.reglages.monTableau ?? { tableaux: [] };
