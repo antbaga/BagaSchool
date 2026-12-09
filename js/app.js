@@ -60,6 +60,7 @@ import { lireHTML, lireDuTexte, lireFichier, isoDe } from "./progression-import.
 import { NIVEAUX_MAT, DISCIPLINES_MAT, domaineMat, sousPartiesMat, MOMENTS_MAT, ORGANISATIONS, MODELES_EDT_MAT, FREQUENCES_MAT, AUTRES_REPERES_MAT, SOURCE_MATERNELLE } from "./data/maternelle.js";
 import { initInstallation, estInstallee, contenuInstallation, lancerInstallation, plateforme } from "./installer.js";
 import { picto } from "./pictos.js";
+import { prefs, pref, lierPrefs, appliquerPrefs, PREFS_DEF, POLICES_ELEVES, policeEleves, seyesMM, defautPref, prefsIA } from "./preferences.js";
 import { viewMonTableau, nouveauTableau, arbreZones, rondsTableau, resumeTableau } from "./montableau.js";
 import { panneauLiaison, scanner, viewLier, autreAppareil } from "./liaison.js";
 import { lancerVisite } from "./visite.js";
@@ -101,7 +102,9 @@ let ALL_COMP = COMPETENCES, compById = {};
 function rebuildComp() {
   ALL_COMP = [...COMPETENCES, ...(state.reglages?.compPerso ?? [])];
   compById = Object.fromEntries([...COMP_ANCIENNES, ...ALL_COMP].map((c) => [c.id, c]));
+  appliquerPrefs();
 }
+lierPrefs(() => state?.reglages?.prefs);
 
 // ---------- utilitaires DOM ----------
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -1490,7 +1493,12 @@ const PERIODES = ["Période 1", "Période 2", "Période 3", "Période 4", "Péri
 // Chaque compétence (gros titre, objet « séquence ») a ses objectifs (objets « séance ») répartis en semaines.
 // Un objectif est fait quand son créneau du cahier journal est marqué « fait » (lien c.seance), ou coché ici (se.fait).
 // se.fait : true = coché à la main, false = décoché à la main (même si le journal dit fait), absent = suit le journal.
-let qVue = null;        // "annee" | "periode" | "semaine"
+let qVue = null;        // "annee" (page Programmation) | "periode" | "semaine" (page Progression)
+// v0.198 (demande de la sœur de Kiara) : programmation et progression sont deux pages du menu Préparer, sur les mêmes données.
+// Programmation = compétences et objectifs par période (on les écrit, on importe) ; Progression = ces objectifs placés
+// semaine par semaine (on répartit, on suit la semaine en cours).
+const pageProg = () => ((location.hash.split("/")[1] || "") === "progression" ? "progression" : "programmations");
+const vueProgression = () => (pref("rythmePrep") === "periode" ? "periode" : "semaine");
 let qDom = "";          // filtre : id de programmation, "" = toutes
 let qSel = null;        // compétence ouverte : { pid, pi, sid }
 let qAnnee = null;      // année scolaire affichée (null = l'année en cours) : programmations d'une autre année
@@ -1530,7 +1538,9 @@ function viewProgList() {
   const autres = state.programmations.filter((p) => p.annee !== annee);
   if (!progs.some((p) => p.id === qDom)) qDom = "";
   const large = matchMedia("(min-width: 1100px)").matches;
-  qVue ??= large ? "annee" : "periode";
+  if (pageProg() === "progression") { if (qVue !== "periode" && qVue !== "semaine") qVue = vueProgression(); } else qVue = "annee";
+  const prog = qVue !== "annee";
+  const etroit = matchMedia("(max-width: 700px)").matches; // téléphone : la programmation se lit une période à la fois
   const piVue = now.pi >= 0 ? now.pi : 0;
   const groupes = groupesProg(progs.filter((p) => !qDom || p.id === qDom)), lignes = groupes.flatMap((g) => g.ps);
   const cal = calendrierPour(annee);
@@ -1595,19 +1605,24 @@ function viewProgList() {
     return `${zone}${banniere}<div class="qs-liste">${groupes.map((g) => enteteGroupe(g) + g.ps.map((p) => { const L = ligne(p);
       return `<section class="q-carte qs-carte" style="--c:${qCouleur(p)}">${tete(p, g, repBtn(L))}${cellTray(L)}${liste.map((w, wi) => cellSem(L, w, wi, true)).join("")}</section>`; }).join("")).join("")}</div>`;
   };
-  const corps = !progs.length ? vide(ico("programmations"), `Pas encore de programmation pour ${esc(annee)}. Ajoute un domaine ou une discipline, ou importe ta programmation déjà faite.`,
+  const corps = !progs.length && prog ? vide(ico("programmations"), `La progression se construit à partir de la programmation : écris d'abord les compétences et objectifs de chaque période.`, `<a class="btn primary" href="#/programmations">${picto("list-checks")} Ma programmation</a>`)
+    : !progs.length ? vide(ico("programmations"), `Pas encore de programmation pour ${esc(annee)}. Ajoute un domaine ou une discipline, ou importe ta programmation déjà faite.`,
       `<span class="colle"><button class="primary" id="add2">${picto("plus")} Domaine ou discipline</button><button id="imp2">${picto("upload")} Importer</button></span>`)
     : qVue === "semaine" ? semaine()
     : qVue === "periode" ? vuePeriode()
+    : etroit ? `<div class="q-tel">${groupes.map((g) => enteteGroupe(g) + g.ps.map((p) => `<div class="q-tel-l">${tete(p, g)}${cellule(p, piP)}</div>`).join("")).join("")}</div>`
     : `<div class="q-grid" style="--n:${lignes.length}"><div></div>${PERIODES.map((_, i) => enTetePer(i)).join("")}${groupes.map((g) => enteteGroupe(g) + g.ps.map((p) => tete(p, g) + PERIODES.map((_, pi) => cellule(p, pi)).join("")).join("")).join("")}</div>`;
-  app.innerHTML = `<div class="q-wrap${qSel && large ? " avec-panneau" : ""}"><div class="q-main">
+  const intro = prog
+    ? `<p class="intro">La progression : les objectifs de ta <a href="#/programmations">programmation</a> placés semaine par semaine. Glisse un objectif dans une semaine, ou « Répartir auto ». Un objectif se coche quand il est fait dans le cahier journal.</p>`
+    : `<p class="intro">La programmation : pour chaque domaine, les compétences et leurs objectifs de chaque période. Touche une période pour la voir semaine par semaine dans la <a href="#/progression">progression</a>.</p>`;
+  app.innerHTML = `${intro}<div class="q-wrap${prog ? " q-prog" : ""}${qSel && large ? " avec-panneau" : ""}"><div class="q-main">
     <div class="toolbar q-barre">
       ${niveaux.length > 1 ? `<span class="seg q-nivs">${["", ...niveaux].map((n) => `<button data-qniv="${esc(n)}" class="${qNiv === n ? "on" : ""}">${n ? esc(n) : "Tous"}</button>`).join("")}</span>` : ""}
-      <span class="seg q-vues">${[["annee", "L'année"], ["periode", `<span>La période<span class="pc-seul">, semaine par semaine</span></span>`], ["semaine", "Cette semaine"]].map(([k, l]) => `<button data-qvue="${k}" class="${qVue === k ? "on" : ""}">${l}</button>`).join("")}</span>
-      ${qVue === "periode" ? `<span class="seg q-pers">${PERIODES.map((n, i) => `<button data-qper="${i}" class="${i === piP ? "on" : ""}" title="${n} · ${semainesPeriode(annee, i).liste.length} semaines">${n.replace("Période ", "P")}</button>`).join("")}</span>` : ""}
+      ${prog ? `<span class="seg q-vues">${[["periode", "Semaine par semaine"], ["semaine", "Cette semaine"]].map(([k, l]) => `<button data-qvue="${k}" class="${qVue === k ? "on" : ""}">${l}</button>`).join("")}</span>` : ""}
+      ${qVue === "periode" || (qVue === "annee" && etroit) ? `<span class="seg q-pers">${PERIODES.map((n, i) => `<button data-qper="${i}" class="${i === piP ? "on" : ""}" title="${n} · ${semainesPeriode(annee, i).liste.length} semaines">${n.replace("Période ", "P")}</button>`).join("")}</span>` : ""}
       ${progs.length > 1 ? `<select id="qDom" aria-label="Domaine affiché" class="q-filtre"><option value="">Tous les domaines</option>${progs.map((p) => `<option value="${p.id}" ${qDom === p.id ? "selected" : ""}>${esc(courtProg(p))}${!qNiv && niveaux.length > 1 ? ` · ${esc(p.niveau)}` : ""}</option>`).join("")}</select>` : ""}
       <span class="grow"></span>
-      <span class="colle">${qVue === "periode" && progs.length ? `<button id="qRep" title="Répartir les objectifs de la période dans les semaines">${picto("sparkles")}<span class="pc-seul"> Répartir auto</span></button>` : ""}<button id="add">${picto("plus")}<span class="pc-seul"> Domaine</span></button><button id="imp">${picto("upload")}<span class="pc-seul"> Importer</span></button>${progs.length ? `<button id="qPrint" title="Imprimer ou enregistrer en PDF ce qui est affiché">${picto("printer")}<span class="pc-seul"> Imprimer</span></button>` : ""}</span>
+      <span class="colle">${qVue === "periode" && progs.length ? `<button id="qRep" title="Répartir les objectifs de la période dans les semaines">${picto("sparkles")}<span class="pc-seul"> Répartir auto</span></button>` : ""}${prog ? `<a class="btn" href="#/programmations" title="Les compétences et objectifs de chaque période">${picto("list-checks")}<span class="pc-seul"> Programmation</span></a>` : `<button id="add">${picto("plus")}<span class="pc-seul"> Domaine</span></button><button id="imp">${picto("upload")}<span class="pc-seul"> Importer</span></button>`}${progs.length ? `<button id="qPrint" title="Imprimer ou enregistrer en PDF ce qui est affiché">${picto("printer")}<span class="pc-seul"> Imprimer</span></button>` : ""}</span>
     </div>
     ${qAnnee ? `<div class="banner-soft q-annee no-print">${picto("calendar")} Année ${esc(annee)} <button class="link" id="qAnneeRet">Revenir à ${esc(anneeScolaire())}</button></div>` : ""}
     ${corps}
@@ -1619,7 +1634,7 @@ function viewProgList() {
     const t = e.target;
     const v = t.closest("[data-qvue]"); if (v) { qVue = v.dataset.qvue; return redraw(); }
     const per = t.closest("[data-qper]"); if (per) { qViewPer = +per.dataset.qper; progAnnul = null; return redraw(); }
-    const pv = t.closest("[data-qperv]"); if (pv) { qVue = "periode"; qViewPer = +pv.dataset.qperv; return redraw(); }
+    const pv = t.closest("[data-qperv]"); if (pv) { qVue = "periode"; qViewPer = +pv.dataset.qperv; location.hash = "#/progression"; return; }
     if (t.closest("#qAnneeRet")) { qAnnee = null; qDom = ""; qSel = null; return redraw(); }
     const z = t.closest("[data-qzone]"); if (z) { state.reglages.zone = z.dataset.qzone; save("reglages"); return redraw(); }
     const rp = t.closest("[data-qrep]"); if (rp) { const p = state.programmations.find((x) => x.id === rp.dataset.qrep); if (p) repartirAuto(p, piP, redraw); return; }
@@ -1725,7 +1740,7 @@ function panneauClic(e, re) {
   const fi = t.closest("[data-pfiche]"); if (fi) { const se = s.seances[+fi.dataset.pfiche];
     if (!se.ficheId || !state.fiches.some((f) => f.id === se.ficheId)) { const f = newFiche({ titre: `${s.titre} – ${se.titre}`, discipline: p.discipline, niveau: p.niveau, objectif: se.objectif || se.titre, competences: [...s.competences] }); se.ficheId = f.id; save("programmations"); }
     if ($(".modal #qPan")) closeModal(true); qSel = null; location.hash = `#/fiches/${se.ficheId}`; return; }
-  if (t.closest("[data-pper]")) { qVue = "periode"; qViewPer = pi; qSel = null; if ($(".modal #qPan")) closeModal(true); return viewProgList(); }
+  if (t.closest("[data-pper]")) { qVue = "periode"; qViewPer = pi; qSel = null; if ($(".modal #qPan")) closeModal(true); if (pageProg() === "progression") return viewProgList(); location.hash = "#/progression"; return; }
   if (t.closest("[data-pprog]")) { if ($(".modal #qPan")) closeModal(true); return editSeq(p, pi, s, () => viewProgList()); }
   if (t.closest("[data-pdel]") && confirm("Supprimer cette compétence et ses objectifs ?")) { p.periodes[pi] = p.periodes[pi].filter((q) => q !== s); save("programmations"); qSel = null; if ($(".modal #qPan")) return closeModal(); return viewProgList(); }
 }
@@ -1919,7 +1934,7 @@ function verifierImport(items) {
       };
       m.onchange = m.oninput = null;
     };
-  }, () => { if ((location.hash || "#/").startsWith("#/programmations")) route(); });
+  }, () => { if (/^#\/(programmations|progression)/.test(location.hash || "")) route(); });
 }
 // La programmation de ce domaine pour ce niveau et cette année ; créée vide si elle n'existe pas.
 function programmationPour(discipline, niveau, annee, partie) {
@@ -1970,7 +1985,8 @@ function ouvrirProgDans(id, sub) {
   const p = state.programmations.find((x) => x.id === id);
   if (!p) return notFound();
   qAnnee = p.annee === anneeScolaire() ? null : p.annee; qDom = p.id; qNiv = ""; qSel = null;
-  if (sub === "progression") { qVue = "periode"; if (progPer[p.id] != null) qViewPer = progPer[p.id]; } else qVue = "annee";
+  if (sub === "progression") { qVue = "periode"; if (progPer[p.id] != null) qViewPer = progPer[p.id]; location.replace("#/progression"); return; }
+  qVue = "annee";
   location.replace("#/programmations");
 }
 
@@ -2169,7 +2185,7 @@ function repartirAuto(p, pi, apres = () => viewProgList()) {
   const seqs = p.periodes[pi], { dates, liste } = semainesPeriode(p.annee, pi), W = liste.length;
   const toutes = seqs.flatMap((s) => s.seances.map((se, k) => ({ s, se, k })));
   const couleur = (s) => SEQ_COUL[seqs.indexOf(s) % SEQ_COUL.length];
-  const opt = { rythme: "etaler", marge: 0, ...(p.repartition ?? {}) };
+  const opt = { rythme: pref("repartition") === "suite" ? "suite" : "etaler", marge: 0, ...(p.repartition ?? {}) };
   // Verrouillées au départ : les séances placées à la main (pas par une répartition automatique précédente).
   const fixes = new Map(toutes.filter(({ se }) => Number.isInteger(se.semaine) && !se.auto).map(({ se }) => [se.id, Math.min(se.semaine, W - 1)]));
   let r = null, cours = null;
@@ -2447,7 +2463,9 @@ function semaineDans(lundi) {
 const infoSemaine = (lundi) => { const x = semaineDans(lundi); return x ? `${PERIODES[+x.periode[1] - 1]}${x.n ? ` · semaine ${x.n}` : ""}` : ""; };
 const ateliersDe = (lundi) => state.fiches.find((f) => f.genre === "ateliers" && f.semaine === lundi);
 // La semaine à préparer : celle en cours, ou la suivante le week-end.
-const lundiAPreparer = () => { const t = isoLocal(new Date()), d = new Date(t + "T12:00").getDay(); return d === 0 || d === 6 ? addDays(lundiDe(t), 7) : lundiDe(t); };
+// La semaine suivante est proposée dès le jour choisi dans Mes préférences (samedi par défaut ; dimanche toujours).
+const JOUR_PREP = { mercredi: 3, vendredi: 5, samedi: 6 };
+const lundiAPreparer = () => { const t = isoLocal(new Date()), d = new Date(t + "T12:00").getDay(); return d === 0 || d >= (JOUR_PREP[pref("jourPrep")] ?? 6) ? addDays(lundiDe(t), 7) : lundiDe(t); };
 function nouvelleFicheAteliers(lundi = lundiAPreparer(), init = {}) {
   const nm = niveauxMat();
   const f = nouveauxAteliers(uid, lundi, { annee: anneeDeDate(lundi), periode: semaineDans(lundi)?.periode ?? "", niveau: nm.length === 1 ? nm[0] : nm.join("-"), ...init });
@@ -2462,7 +2480,7 @@ const ctxAteliers = () => ({ state, save, esc, $, $$, picto, uid, openModal, clo
   eleves: elevesClasse, niveauxDe, niveauxClasse, disciplinesElem, optsNiveau, lundiDe, anneeDeDate, texteSemaine, infoSemaine,
   periodeDe: (d) => semaineDans(lundiDe(d))?.periode ?? "", semaineSuivante });
 
-const ficheVierge = (init = {}) => ({ id: uid(), titre: "Nouvelle fiche", discipline: "", domaine: "", niveau: "", date: "", duree: "45 min", periode: periodeCourante(), annee: anneeScolaire(), sequence: "", numSeance: "", typeSeance: "", objectif: "", competences: [], materiel: "",
+const ficheVierge = (init = {}) => ({ id: uid(), titre: "Nouvelle fiche", discipline: "", domaine: "", niveau: "", date: "", duree: `${pref("duree")} min`, periode: periodeCourante(), annee: anneeScolaire(), sequence: "", numSeance: "", typeSeance: "", objectif: "", competences: [], materiel: "",
     phases: [{ type: "Découverte", titre: "", duree: "10 min", modalite: "Collectif", forme: "", deroulement: "" }], traceEcrite: "", bilan: "", ...init });
 function newFiche(init = {}) { const f = ficheVierge(init); state.fiches.unshift(f); save("fiches"); return f; }
 const reutiliserFiche = (f, titre = f.titre) => newFiche({ ...structuredClone(f), id: uid(), titre, date: "", annee: anneeScolaire(), bilan: "" });
@@ -2917,7 +2935,7 @@ const IMP_DEF = { fiche: { o: "portrait", s: "couleur" }, journal: { o: "portrai
 const MM = 96 / 25.4;
 function ouvrirImpression(cfg) {
   const r = (state.reglages.impression ??= {});
-  const c = { ...IMP_DEF[cfg.kind], ...cfg.defauts, ...r[cfg.kind], ...cfg.force };
+  const c = { ...IMP_DEF[cfg.kind], ...(pref("encre") === "nb" ? { s: "sobre" } : {}), ...cfg.defauts, ...r[cfg.kind], ...cfg.force };
   const feuilles = !!cfg.feuille;
   const seg = (k, liste) => `<div class="seg wrap imp-seg" data-g="${k}">${liste.map(([v, l]) => `<button type="button" data-v="${esc(v)}" class="${String(c[k]) === String(v) ? "on" : ""}">${l}</button>`).join("")}</div>`;
   const champ = (f) => {
@@ -3635,6 +3653,66 @@ async function viewReglages() {
   remplirCompte($("#compteBox"));
 }
 
+// ---------- MES PRÉFÉRENCES (v0.198, js/preferences.js) ----------
+// Une ligne = un libellé (sa bulle « ? » dit où ça s'applique) et son réglage. Sur PC, un aperçu de fiche suit à droite.
+function viewPreferences() {
+  const p = prefs(), R = (state.reglages.prefs ??= {});
+  const segP = (k, liste, cls = "") => `<div class="seg wrap ${cls}" data-pref="${k}">${liste.map(([v, l, st]) => `<button type="button" data-v="${esc(v)}" class="${String(p[k]) === String(v) ? "on" : ""}"${st ? ` style="${st}"` : ""}>${l}</button>`).join("")}</div>`;
+  const ligne = (lib, bulle, ctrl) => `<div class="pref-ligne"><span class="pref-lib">${lib}${bulle ? aide(bulle) : ""}</span><span class="pref-ctrl">${ctrl}</span></div>`;
+  const sel = (k, liste, lib) => `<select data-pref-sel="${k}" aria-label="${lib}">${liste.map(([v, l]) => `<option value="${esc(v)}" ${String(p[k]) === String(v) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+  const nivs = niveauxClasse(), auto = { 4: "4 mm", 3: "3 mm", 2.5: "2,5 mm", 2: "2 mm" }[seyesMM(nivs)];
+  idsModeles();
+  const fiches = [["", "Aucun en particulier"], ["vide", "Fiche vierge"], ...MODELES_BASE.map((m, i) => [`b${i}`, m.nom]), ...state.modeles.map((m) => [`m${m.id}`, m.titre])];
+  app.innerHTML = `<div class="pref-page">
+    <div class="pref-col">
+      <section class="sheet pref-sec"><h2>${picto("file-text")} Feuilles pour les élèves</h2>
+        ${ligne("Police", "<p>Fiches d'exercices de « À imprimer », nouveaux documents et documents préparés par Turing.</p><p>Très lisible : Atkinson Hyperlegible, dessinée pour les lecteurs fragiles, utile aux élèves dys.</p>", segP("police", POLICES_ELEVES.map(([k, n, f]) => [k, n, `font-family:${f}`]), "pref-polices"))}
+        ${ligne("Majuscules en cursive", "Modèle d'écriture, Mon prénom, étiquettes. Les fiches de lettres et de tracé de maternelle restent en bâton.", segP("maj", [["cursives", "Liées"], ["baton", "Bâton"]]))}
+        ${ligne("Lignes Seyès", `Feuilles lignées et Modèle d'écriture. « Selon la classe » : ${nivs.length ? esc(nivs.join(", ")) : "aucun niveau choisi"}, donc ${auto}.`, segP("seyes", [["auto", "Selon la classe"], ["4", "4 mm"], ["3", "3 mm"], ["2.5", "2,5"], ["2", "2 mm"]]))}
+        ${ligne("En-tête", "La ligne en haut des fiches d'exercices.", segP("entete", [["prenom-date", "Prénom et date"], ["prenom", "Prénom"], ["aucun", "Aucun"]]))}
+        ${ligne("Impression", "Noir et blanc : les couleurs des modèles sont coupées au départ et les fenêtres d'impression s'ouvrent en style sobre. Chaque document reste modifiable.", segP("encre", [["couleur", `${picto("palette")} Couleurs`], ["nb", `${picto("printer")} Noir et blanc`]]))}
+      </section>
+      <section class="sheet pref-sec"><h2>${picto("file-pen")} Nouveaux documents</h2>
+        ${ligne("Page", "Mise en page de départ d'un nouveau document (Mes documents › Nouveau document) et des documents de Turing.", `<span class="pref-duo">${segP("o", [["portrait", `<i class="imp-page"></i><span class="pc-seul"> Portrait</span>`], ["paysage", `<i class="imp-page large"></i><span class="pc-seul"> Paysage</span>`]])}${segP("marges", [["etroites", "Étroites"], ["normales", "Normales"], ["larges", "Larges"]])}</span>`)}
+        ${ligne("Texte", "", `<span class="colle">${sel("taille", [12, 14, 16, 18, 20, 24].map((t) => [t, `${t} pt`]), "Taille du texte")}${sel("interligne", [["1", "Interligne simple"], ["1.15", "Interligne 1,15"], ["1.5", "Interligne 1,5"], ["2", "Interligne double"]], "Interligne")}</span>`)}
+      </section>
+      <section class="sheet pref-sec"><h2>${picto("sparkles")} Turing et partage</h2>
+        ${ligne("Je signe", "Pour les mots aux familles et les documents que Turing prépare.", `<input data-pref-txt="signature" value="${esc(p.signature)}" placeholder="Mme Martin, CM1" maxlength="80" aria-label="Signature">`)}
+        ${ligne("Consignes aux élèves", "Comment Turing écrit les consignes : « Lis le texte » ou « Lisez le texte ».", segP("adresse", [["tu", "Tu"], ["vous", "Vous"]]))}
+        <label class="pref-bloc"><span class="pref-lib">Ce que Turing doit savoir${aide("Ta façon de travailler, en quelques phrases : méthode de lecture, rituels, organisation des groupes, ce que tu évites. Envoyé à Turing avec chaque demande.")}</span>
+          <textarea data-pref-txt="habitudes" rows="3" maxlength="600" placeholder="Méthode syllabique, rituels le matin, groupes de couleur…">${esc(p.habitudes)}</textarea></label>
+      </section>
+      <section class="sheet pref-sec"><h2>${picto("calendar-days")} Préparer et m'organiser</h2>
+        ${ligne("Je prépare", "La vue qui s'ouvre d'abord dans Progression.", segP("rythmePrep", [["semaine", "À la semaine"], ["periode", "À la période"]]))}
+        ${ligne("Semaine suivante dès le", "À partir de ce jour, les ateliers et la préparation de la semaine proposent la semaine qui vient.", segP("jourPrep", [["mercredi", "Mercredi"], ["vendredi", "Vendredi"], ["samedi", "Samedi"]]))}
+        ${ligne("Durée d'une séance", "Durée de départ d'une fiche vierge.", segP("duree", [["30", "30 min"], ["45", "45 min"], ["60", "1 h"]]))}
+        ${ligne("Modèle de fiche", "Mis en premier quand tu crées une fiche.", sel("modeleFiche", fiches, "Modèle de fiche"))}
+        ${ligne("Répartir les objectifs", "Choix de départ de « Répartir auto » dans la progression.", segP("repartition", [["etaler", "Étalés"], ["suite", "À la suite"]]))}
+      </section>
+    </div>
+    <aside class="pref-apercu" aria-label="Aperçu d'une fiche">${apercuPrefs()}</aside>
+  </div>`;
+  const maj = () => { appliquerPrefs(); save("reglages"); const a = $(".pref-apercu", app); if (a) a.innerHTML = apercuPrefs(); };
+  const poser = (k, v) => { if (String(v) === String(PREFS_DEF[k])) delete R[k]; else R[k] = typeof PREFS_DEF[k] === "number" ? +v : v; maj(); };
+  app.onclick = (e) => {
+    const b = e.target.closest("[data-pref] [data-v]"); if (!b) return;
+    const g = b.parentElement; $$("button", g).forEach((x) => x.classList.toggle("on", x === b));
+    poser(g.dataset.pref, b.dataset.v);
+  };
+  app.onchange = (e) => { const s = e.target.closest("[data-pref-sel]"); if (s) poser(s.dataset.prefSel, s.value); };
+  app.oninput = (e) => { const t = e.target.closest("[data-pref-txt]"); if (t) poser(t.dataset.prefTxt, t.value); };
+}
+// Mini fiche d'exercices qui suit les préférences (police, en-tête, lignes, couleurs, majuscules).
+function apercuPrefs() {
+  const p = prefs(), nb = p.encre === "nb", mm = +seyesMM(niveauxClasse());
+  const tete = p.entete === "aucun" ? "" : `<div class="pa-tete"><span>Prénom : <i></i></span>${p.entete === "prenom-date" ? `<span>Date : <i></i></span>` : ""}</div>`;
+  return `<p class="pa-titre">Aperçu</p><div class="pa-page${nb ? " nb" : ""}" style="font-family:${policeEleves(p.police)}">${tete}
+    <h3>Les nombres jusqu’à 100</h3><p class="pa-consigne"><b>1</b> ${p.adresse === "vous" ? "Écrivez" : "Écris"} le nombre qui suit.</p>
+    <div class="pa-exos">${[23, 49, 78].map((a) => `<span><b>${a}</b> → <i></i></span>`).join("")}</div>
+    <p class="pa-consigne"><b>2</b> ${p.adresse === "vous" ? "Recopiez" : "Recopie"} la phrase.</p>
+    <div class="pa-seyes" style="--mm:${mm}"><span style="font-family:'${p.maj === "baton" ? "Marelle Baton" : "Marelle"}',cursive">Éva aime les nombres.</span></div><div class="pa-seyes" style="--mm:${mm}"></div></div>`;
+}
+
 // ---------- EXEMPLE COMPLET (js/demo.js) ----------
 // L'exemple remplace les données de l'appareil, comme « Remplacer » à l'import : l'état d'avant est gardé dans
 // « _avantImport » (marqué exemple) et se restaure depuis Réglages. Les réglages de l'appareil (thème, outils,
@@ -4019,13 +4097,15 @@ async function cursiveRatio() {
   } catch { xRatioCache = 0.49; }
   return xRatioCache;
 }
+// Valeur de départ d'un réglage de modèle : préférence de l'enseignant·e (js/preferences.js), sinon défaut du modèle.
+function defParam(g, x) { const v = defautPref(g, x, niveauxClasse()); return v !== undefined ? v : Array.isArray(x.def) ? [...x.def] : x.def; }
 async function viewGenerateur(id) {
   const g = GENERATEURS.find((x) => x.id === id);
   if (!g) return notFound();
   setTitle(g.nom);
   state.reglages.imprimer ??= {};
   const saved = state.reglages.imprimer[id] ?? {};
-  const p = Object.fromEntries(g.params.map((x) => [x.key, saved[x.key] ?? (Array.isArray(x.def) ? [...x.def] : x.def)]));
+  const p = Object.fromEntries(g.params.map((x) => [x.key, saved[x.key] ?? defParam(g, x)]));
   g.change?.(p); // réglages qui dépendent d'un autre (ex. mots du thème choisi)
   const fin = await monterGenerateur(app, g, p, { seed: saved._seed, retour: `<a href="${retourDepuis(`#/imprimer/${id}`, "#/imprimer")}" class="round-btn" aria-label="Retour">←</a>`,
     persist: (q, seed) => { state.reglages.imprimer[id] = { ...q, _seed: seed }; save("reglages"); } });
@@ -5118,7 +5198,7 @@ function contenuSemaine(lundi) {
 }
 async function pagesGenerateur(g, ratio) {
   const saved = state.reglages.imprimer?.[g.id] ?? {};
-  const p = Object.fromEntries(g.params.map((x) => [x.key, saved[x.key] ?? (Array.isArray(x.def) ? [...x.def] : x.def)]));
+  const p = Object.fromEntries(g.params.map((x) => [x.key, saved[x.key] ?? defParam(g, x)]));
   g.change?.(p);
   const seed = saved._seed ?? 12345;
   let prep = null;
@@ -5616,7 +5696,7 @@ function choisirModele() {
   idsModeles();
   const perso = state.modeles;
   openModal(`<h2>Nouvelle fiche${aide(`Dans une fiche, « Enregistrer comme modèle » l'ajoute ici. L'onglet ${picto("star")} Modèles permet de les modifier.`)}</h2>
-    <div class="model-list">
+    <div class="model-list" id="modList">
       ${aMaternelle() ? `<button class="model model-at" data-m="ateliers"><b>${picto("layout-grid")} Ateliers de la semaine</b><span class="hint">Maternelle : ateliers dirigés et en autonomie, groupes et rotation, à imprimer</span></button>` : ""}
       <button class="model" data-m="vide"><b>${picto("file-text")} Fiche vierge</b></button>
       ${state.fiches.length ? `<button class="model" data-m="reprendre"><b>${picto("recycle")} Reprendre une de mes fiches</b><span class="hint">Une séance déjà préparée, cette année ou une autre</span></button>` : ""}
@@ -5624,6 +5704,10 @@ function choisirModele() {
       ${MODELES_BASE.map((m, i) => `<button class="model" data-base="${i}"><b>${esc(m.nom)}</b><span class="hint">${m.phases.map((p) => esc(phaseNom(p))).join(" → ")}</span></button>`).join("")}
     </div>
     <div class="actions"><button data-close class="ghost">Annuler</button></div>`, (m) => {
+    // Mes préférences › Modèle de fiche : ce modèle passe en premier.
+    const pm = pref("modeleFiche"), sel = pm === "vide" ? '[data-m="vide"]' : pm.startsWith("b") ? `[data-base="${pm.slice(1)}"]` : pm.startsWith("m") ? `[data-perso="${pm.slice(1)}"]` : "";
+    const prefere = sel && $(sel, m);
+    if (prefere) { prefere.classList.add("model-pref"); $("#modList", m).prepend(prefere); }
     m.onclick = (e) => {
       const t = e.target.closest("button"); if (!t) return;
       let f;
@@ -7640,9 +7724,9 @@ const SECTIONS = [
   { id: "aujourdhui", ico: ico("sec-aujourdhui"), nom: "Aujourd'hui", accueil: "accueil", pages: [["accueil", "Ma journée"], ["journal", "Cahier journal"], ["appel", "Appel"], ["devoirs", "Devoirs"]], aussi: ["partager"] },
   { id: "tableau", ico: ico("sec-tableau"), nom: "Au tableau", accueil: "outils", pages: [["montableau", "Mon tableau"], ["outils", "Outils"], ["telecommande", "Télécommande"]] },
   { id: "documents", ico: ico("documents"), nom: "Mes documents", court: "Documents", accueil: "ressources", aussi: ["rediger"], pages: [["ressources", "Mes documents"], ["editer", "Éditer"], ["numeriser", "Numériser"]] },
-  { id: "preparer", ico: ico("sec-preparer"), nom: "Préparer", accueil: "preparer", pages: [["programmations", "Programmation"], ["edt", "Emploi du temps"], ["fiches", "Fiches de prép"], ["imprimer", "À imprimer"]] },
+  { id: "preparer", ico: ico("sec-preparer"), nom: "Préparer", accueil: "preparer", pages: [["programmations", "Programmation"], ["progression", "Progression"], ["edt", "Emploi du temps"], ["fiches", "Fiches de prép"], ["imprimer", "À imprimer"]] },
   { id: "eleves", ico: ico("sec-eleves"), nom: "Mes élèves", accueil: "classe", pages: [["classe", "Élèves"], ["evaluations", "Évaluations"], ["suivi", "Résultats"], ["comportement", "Comportement"], ["apc", "APC"]] },
-  { id: "moi", ico: ico("sec-moi"), nom: "Moi", accueil: "moi", pages: [["remplacements", "Mes remplacements"], ["calendrier", "Calendrier"], ["competences", "Compétences"], ["reglages", "Réglages et compte"], ["lier", "Lier un appareil"], ["messages", "Messages"], ["inviter", "Inviter des collègues"], ["aide", "Installer et projeter"]], aussi: ["connexion", "credits"] },
+  { id: "moi", ico: ico("sec-moi"), nom: "Moi", accueil: "moi", pages: [["remplacements", "Mes remplacements"], ["calendrier", "Calendrier"], ["competences", "Compétences"], ["preferences", "Mes préférences"], ["reglages", "Réglages et compte"], ["lier", "Lier un appareil"], ["messages", "Messages"], ["inviter", "Inviter des collègues"], ["aide", "Installer et projeter"]], aussi: ["connexion", "credits"] },
 ];
 const sectionDe = (page) => SECTIONS.find((s) => s.accueil === page || s.pages.some(([p]) => p === page) || s.aussi?.includes(page));
 // Pages dont l'identifiant est une date ou un filtre : on garde les onglets de section.
@@ -7653,7 +7737,7 @@ const pagesDe = (s) => (collegeSeul() ? s.pages.filter(([p]) => !PAGES_ECOLE.has
 // Lien discret vers la page de l'aide (site/aide) qui explique l'endroit où l'on est, à côté du titre de la barre du haut.
 const GUIDE = { accueil: "cahier-journal#ma-journee", journal: "cahier-journal", appel: "appel-devoirs#appel", devoirs: "appel-devoirs#devoirs", partager: "appel-devoirs#partager",
   outils: "outils", montableau: "mon-tableau", telecommande: "telecommande#piloter", ressources: "documents", rediger: "documents", editer: "documents#editer", numeriser: "documents#numeriser",
-  preparer: "programmations", programmations: "programmations", edt: "emploi-du-temps", fiches: "fiches", imprimer: "imprimer",
+  preparer: "programmations", programmations: "programmations", progression: "programmations", edt: "emploi-du-temps", fiches: "fiches", imprimer: "imprimer",
   classe: "eleves", evaluations: "evaluations", suivi: "evaluations#resultats", comportement: "eleves#comportement", apc: "eleves#apc",
   moi: "reglages#moi", remplacements: "calendrier#remplacements", calendrier: "calendrier", competences: "calendrier#competences", reglages: "reglages#reglages", lier: "telecommande#lier", aide: "reglages#installer" };
 const GUIDE_OUTIL = { fluence: "evaluations#fluence", telecommande: "telecommande#piloter" };
@@ -7740,7 +7824,8 @@ function viewPreparer() {
       <span><b>Préparer ma semaine</b><span class="d">${lundiP > A.today ? "Semaine prochaine" : "Cette semaine"}, du ${fmtCourt(lundiP)} au ${fmtCourt(addDays(lundiP, 4))} · ${A.props ? `${A.props} séance${A.props > 1 ? "s" : ""} prête${A.props > 1 ? "s" : ""} à placer` : av >= 100 ? "tout est prêt" : "voir ce qu'il reste à faire"}</span></span>
       <span class="as-go">${picto("sparkles")} Commencer</span></button>
     <div class="big-cards">
-      ${bigCard("#/programmations", ico("programmations"), "Programmation", "L'année, la période semaine par semaine, cette semaine", "#fff0c2", state.programmations.length)}
+      ${bigCard("#/programmations", ico("programmations"), "Programmation", "Compétences et objectifs de chaque période", "#fff0c2", state.programmations.length)}
+      ${bigCard("#/progression", ico("calendrier"), "Progression", "Les objectifs placés semaine par semaine", "#e6f7e3")}
       ${bigCard("#/edt", ico("edt"), "Emploi du temps", "Ta semaine type", "#dff1ff")}
       ${bigCard("#/fiches", ico("fiches"), "Fiches de prép", "Séances, objectifs, compétences", "#ffe3ec", state.fiches.filter((f) => f.genre !== "ateliers").length)}
       ${aMaternelle() ? bigCard("#/fiches/ateliers", ico("groupes"), "Ateliers de la semaine", ateliersDe(lundiAPreparer()) ? `Semaine ${texteSemaine(lundiAPreparer())} : prête` : "Ateliers tournants, groupes, rotation", "#ece8ff") : ""}
@@ -7806,6 +7891,7 @@ function contexteIA(ficheId, avecPage = false) {
   const f = ficheId && state.fiches.find((x) => x.id === ficheId);
   const donnees = {
     aujourdhui: isoLocal(new Date()), classe: { nom: cl.nom, niveaux: state.reglages.niveaux ?? [], eleves: elevesClasse().length }, periode: periodeCourante(),
+    preferences: prefsIA(),
     semaines: [l1, l2], creneaux: creneaux.map(({ id, debut, fin, discipline, libelle, niveau, contenu }) => ({ id, debut, fin, discipline, libelle, niveau, contenu })), progression,
     ...(f ? { ficheOuverte: { id: f.id, ...ficheIA(f) } } : {}),
     // v0.176 : ce que l'assistant peut modifier, avec les identifiants à reprendre dans ses changements
@@ -7814,7 +7900,7 @@ function contexteIA(ficheId, avecPage = false) {
     // v0.177 : ce que l'assistant peut ouvrir (identifiant:nom)
     outils: OUTILS.map((o) => `${o.id}:${o.nom}`).join("|"), modeles: GENERATEURS.map((g) => `${g.id}:${g.nom}`).join("|"),
     // v0.178 : les programmations (notions par période), détaillées sur la page Programmation
-    ...(avecPage ? { programmations: programmationsIA((location.hash.split("/")[1] || "") === "programmations") } : {}),
+    ...(avecPage ? { programmations: programmationsIA(["programmations", "progression"].includes(location.hash.split("/")[1] || "")) } : {}),
     ...(avecPage ? { page: pageIA() } : {}),
   };
   const nomPage = avecPage && !f && (TITLES[(location.hash.split("/")[1] || "accueil")] ?? "");
@@ -7951,7 +8037,7 @@ function ctxAssistant(extra = {}) {
     allerA: (hash) => { if (hash && location.hash !== hash) location.hash = hash; },
     // v0.179 : modèles « À imprimer » réglés dans la conversation (aperçu, impression, ouverture pour ajuster)
     detailsModeles: (ids) => (Array.isArray(ids) ? ids : []).slice(0, 4).map((id) => GENERATEURS.find((g) => g.id === String(id))).filter(Boolean).map((g) => {
-      const p = Object.fromEntries(g.params.map((x) => [x.key, Array.isArray(x.def) ? [...x.def] : x.def])); g.change?.(p);
+      const p = Object.fromEntries(g.params.map((x) => [x.key, defParam(g, x)])); g.change?.(p);
       return { id: g.id, nom: g.nom, reglages: reglagesModeleIA(g, p, false).filter((r) => !estCorrigeIA(g.params.find((x) => x.key === r.cle))) }; }),
     modeleRegle(id, reglages) { const m = modeleRegleIA(id, reglages); return m ? { nom: m.g.nom, aleatoire: !!m.g.aleatoire, aCorrige: m.aCorrige, lignes: m.lignes } : null; },
     pagesModele: (id, reglages, seed, corrige) => pagesModeleIA(id, reglages, seed, corrige),
@@ -7964,7 +8050,7 @@ function ctxAssistant(extra = {}) {
     // Rien n'est enregistré dans À imprimer : chaque réglage changé revient à la carte de la conversation (change), fin() à la fermeture.
     async ajusterModele(id, reglages, seed, corrige, change, fin) {
       const m = modeleRegleIA(id, reglages, corrige); if (!m) return;
-      const { g, p } = m, defauts = Object.fromEntries(g.params.map((x) => [x.key, Array.isArray(x.def) ? [...x.def] : x.def])); g.change?.(defauts);
+      const { g, p } = m, defauts = Object.fromEntries(g.params.map((x) => [x.key, defParam(g, x)])); g.change?.(defauts);
       const versReglages = (q) => g.params.filter((x) => x.type !== "image" && !estCorrigeIA(x) && JSON.stringify(q[x.key]) !== JSON.stringify(defauts[x.key]))
         .map((x) => ({ cle: x.key, valeur: x.type === "toggle" ? (q[x.key] ? "oui" : "non") : Array.isArray(q[x.key]) ? q[x.key].join(",") : String(q[x.key] ?? "") }));
       $(".ia-ajuste")?.remove();
@@ -8036,6 +8122,7 @@ const RAPIDES_IA = {
   devoirs: () => ["Proposer les devoirs de la semaine", "Des devoirs pour demain"],
   imprimer: (id) => (id === "mot-parents" ? ["Reformuler ce mot", "Plus court", "Ajouter un coupon-réponse"] : undefined),
   programmations: () => ["Où en est ma programmation ?", "Rattraper le retard de cette période", "Équilibrer les périodes à venir"],
+  progression: () => ["Rattraper le retard de cette période", "Répartir les objectifs de la période"],
   outils: () => ["Quel outil pour ma séance ?"],
 };
 // Une ligne d'évaluation liée à une compétence n'a pas de texte : son intitulé vient du référentiel.
@@ -8064,7 +8151,7 @@ function reglagesModeleIA(g, p, visibles) {
 const estCorrigeIA = (x) => x.type === "toggle" && (x.key === "corrige" || x.key === "solution");
 function modeleRegleIA(id, reglages, corrige = false) {
   const g = GENERATEURS.find((x) => x.id === id); if (!g) return null;
-  const p = Object.fromEntries(g.params.map((x) => [x.key, Array.isArray(x.def) ? [...x.def] : x.def]));
+  const p = Object.fromEntries(g.params.map((x) => [x.key, defParam(g, x)]));
   g.change?.(p);
   const lignes = [];
   for (const r of Array.isArray(reglages) ? reglages : []) {
@@ -8108,7 +8195,7 @@ function pageIA() {
   if (name === "imprimer" && id) {
     const g = GENERATEURS.find((x) => x.id === id);
     if (g) {
-      const p = { ...Object.fromEntries(g.params.map((x) => [x.key, x.def])), ...(state.reglages.imprimer?.[id] ?? {}) };
+      const p = { ...Object.fromEntries(g.params.map((x) => [x.key, defParam(g, x)])), ...(state.reglages.imprimer?.[id] ?? {}) };
       out.modeleOuvert = { id, nom: g.nom, reglages: reglagesModeleIA(g, p, true) };
     }
   }
@@ -8204,7 +8291,7 @@ actionsIA = creerActionsIA({
   montrer: ({ periodes, tableau }) => {
     // v0.183 : sur Mon tableau, on affiche le tableau que Turing vient de créer ou de changer
     if (tableau && (location.hash.split("/")[1] || "") === "montableau") tableauAMontrer = tableau;
-    if ((location.hash.split("/")[1] || "") !== "programmations" || qVue !== "periode" || !periodes.length) return;
+    if (!["programmations", "progression"].includes(location.hash.split("/")[1] || "") || qVue !== "periode" || !periodes.length) return;
     const ici = qViewPer ?? Math.max(0, qMaintenant(anneeScolaire()).pi); if (!periodes.includes(ici)) qViewPer = Math.min(...periodes); },
   // La page affichée se redessine sans bouger (jamais la page Assistant IA, qui porte la conversation).
   redessiner: () => { if ((location.hash.split("/")[1] || "accueil") === "assistant") return; if (rafraichirPageIA) rafraichirPageIA(); else if (modal.hidden) route(true); },
@@ -8216,6 +8303,7 @@ function viewMoi() {
       ${bigCard("#/remplacements", ico("remplacements"), "Mes remplacements", "Écoles, kilomètres, ISSR", "#ffe3ec")}
       ${bigCard("#/calendrier", ico("calendrier"), "Calendrier", "Sorties, réunions, photos, vacances", "#dff1ff")}
       ${bigCard("#/competences", ico("competences"), "Compétences", "Les programmes officiels", "#f4f1fb")}
+      ${bigCard("#/preferences", ico("ecriture"), "Mes préférences", "Police, mise en page, façon de préparer", "#ffe9d6")}
       ${bigCard("#/reglages", ico("reglages"), "Réglages et compte", "Compte, sauvegarde, transfert, zone", "#e6f7e3")}
       ${compte.configure() ? bigCard("#/lier", ico("telecommande"), "Lier un appareil", "Pour la télécommande, par QR code", "#e9e4ff") : ""}
       <a class="big-card" href="site/aide/" target="_blank" rel="noopener" style="--tile:#ece9ff"><span class="ic">${ico("fiche-lecture")}</span><span><b>Aide</b><span class="d">Guides et vidéos de chaque page</span></span></a>
@@ -8292,7 +8380,7 @@ function verifierTableauSeance() {
   if (auto) setTimeout(() => { if (propoTableau?.el === el) fermerPropoTableau(); }, 30000);
 }
 // ---------- routeur ----------
-const TITLES = { assistant: "Turing", accueil: "Aujourd'hui", outils: "Au tableau", montableau: "Mon tableau", imprimer: "À imprimer", edt: "Emploi du temps", programmations: "Programmation", fiches: "Fiches de préparation", evaluations: "Évaluations", classe: "Mes élèves", competences: "Compétences", reglages: "Réglages", journal: "Cahier journal", appel: "Appel et cantine", calendrier: "Calendrier", telecommande: "Télécommande", lier: "Lier un appareil", devoirs: "Devoirs", suivi: "Résultats de la classe", comportement: "Comportement", preparer: "Préparer", moi: "Moi", apc: "APC", aide: "Installer et projeter", credits: "Crédits et sources", remplacements: "Mes remplacements", ressources: "Mes documents", numeriser: "Numériser un document", editer: "Éditer un document", rediger: "Document", partager: "Partager ma journée", voir: "Journée de classe", connexion: "Se connecter", inscription: "Créer mon compte", bienvenue: "Bienvenue", admin: "Administration", messages: "Messages", inviter: "Inviter des collègues" };
+const TITLES = { assistant: "Turing", accueil: "Aujourd'hui", outils: "Au tableau", montableau: "Mon tableau", imprimer: "À imprimer", edt: "Emploi du temps", programmations: "Programmation", progression: "Progression", fiches: "Fiches de préparation", evaluations: "Évaluations", classe: "Mes élèves", competences: "Compétences", preferences: "Mes préférences", reglages: "Réglages", journal: "Cahier journal", appel: "Appel et cantine", calendrier: "Calendrier", telecommande: "Télécommande", lier: "Lier un appareil", devoirs: "Devoirs", suivi: "Résultats de la classe", comportement: "Comportement", preparer: "Préparer", moi: "Moi", apc: "APC", aide: "Installer et projeter", credits: "Crédits et sources", remplacements: "Mes remplacements", ressources: "Mes documents", numeriser: "Numériser un document", editer: "Éditer un document", rediger: "Document", partager: "Partager ma journée", voir: "Journée de classe", connexion: "Se connecter", inscription: "Créer mon compte", bienvenue: "Bienvenue", admin: "Administration", messages: "Messages", inviter: "Inviter des collègues" };
 function setTitle(t) { $("#viewTitle").textContent = t; document.title = `${t} · BagaSchool`; }
 function notFound() { app.innerHTML = `<p>Élément introuvable. <a href="#/accueil">Retour</a></p>`; }
 function route(doux = false) {
@@ -8340,10 +8428,11 @@ function route(doux = false) {
     imprimer: () => (id ? viewGenerateur(id) : viewImprimer()),
     edt: () => (id === "liste" ? viewEdtListe() : viewEdt()),
     programmations: () => (id ? ouvrirProgDans(id, sub) : viewProgList()),
-    progressions: () => { qVue = "semaine"; location.replace("#/programmations"); },
+    progression: () => viewProgList(),
+    progressions: () => { qVue = "semaine"; location.replace("#/progression"); },
     fiches: () => (id ? viewFiche(id) : viewFiches()),
     evaluations: () => (id ? viewEval(id) : viewEvals()),
-    classe: () => (id ? viewEleve(id, sub) : viewClasse()), competences: viewCompetences, reglages: viewReglages,
+    classe: () => (id ? viewEleve(id, sub) : viewClasse()), competences: viewCompetences, preferences: viewPreferences, reglages: viewReglages,
     telecommande: () => { toolCleanup = viewTelecommande(app, { outils: OUTILS, actif: syncActif() }); },
     lier: () => viewLier(app, ctxLiaison(), id),
     connexion: () => viewConnexion(id), inscription: () => viewInscription(id), bienvenue: () => viewBienvenue(id), admin: viewAdmin,
