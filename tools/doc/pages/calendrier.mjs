@@ -52,7 +52,7 @@ await capture(page, "rempl-recap", { clip, plein: true });
 // Compétences
 await aller(page, "#/competences", 1300);
 { const a = await boite(page, "#app", 6); clip = { x: a.x, y: a.y, width: a.width, height: Math.min(a.height, 640) }; }
-console.log("competences\n" + await repsHTML(page, ["#q", "#addc", "#fn", "#app .rf-liste details >> nth=0, #app .rf-liste .rf-dom >> nth=0", "#rfSom"], { clip }));
+console.log("competences\n" + await repsHTML(page, ["#q", "#addc", "#fn", "#rfSom"], { clip }));
 await capture(page, "competences", { clip, plein: true });
 await page.fill("#q", "fraction"); await pause(700);
 await capture(page, "competences-recherche", { clip, plein: true });

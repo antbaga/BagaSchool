@@ -34,13 +34,13 @@ const boite = async (page, sel, m = 16) => { const b = await page.locator(sel).f
   await capture(page, "pp-profil", { clip: await boite(page, ".modal") });
   await page.keyboard.press("Escape"); await pause(300);
   await aller(page, "#/moi", 1000);
-  await capture(page, "pp-moi", { clip: { x: 250, y: 50, width: 1220, height: 290 } });
+  await capture(page, "pp-moi", { clip: await boite(page, "#app .big-cards") });
   await browser.close();
 }
 {
   const { browser, page } = await ouvrir({ mode: "tel" });
   await aller(page, "#/accueil", 1500);
-  console.log("pp-tel\n" + await repsHTML(page, ["#tabbar"], { coin: "haut" }));
+  await page.click(".menu-btn"); await pause(700); // menu à trois traits (v0.191)
   await capture(page, "pp-tel");
   await browser.close();
 }

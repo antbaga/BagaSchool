@@ -7,6 +7,7 @@ import "../menu.js";
 export const GUIDES = [
   { groupe: "Bien démarrer", ico: "bienvenue", pages: [
     ["premiers-pas", "Premiers pas", "bienvenue", "Installer, l'exemple, se repérer"],
+    ["turing", "Turing, l'assistant IA", "img/turing.svg", "Demander, vérifier, valider"],
   ] },
   { groupe: "Aujourd'hui", ico: "sec-aujourdhui", pages: [
     ["cahier-journal", "Ma journée et le cahier journal", "journal", "La journée prête, le bilan, les imprévus"],
@@ -15,31 +16,36 @@ export const GUIDES = [
   { groupe: "Au tableau", ico: "sec-tableau", pages: [
     ["outils", "Les outils de classe", "minuteur", "Trouver, projeter, annoter"],
     ["mon-tableau", "Mon tableau", "cahier", "L'écran découpé en zones"],
-    ["telecommande", "Téléphone et télécommande", "telecommande", "Relier son téléphone, piloter le tableau"],
+    ["telecommande", "Téléphone et télécommande", "telecommande", "Piloter le tableau depuis ton téléphone"],
   ] },
   { groupe: "Mes documents", ico: "documents", pages: [
     ["documents", "Mes documents", "documents", "Ranger, projeter, numériser, éditer"],
+    ["rediger", "Écrire un document", "gen-papier", "Une page A4 à mettre en forme et imprimer"],
   ] },
   { groupe: "Préparer", ico: "sec-preparer", pages: [
-    ["programmations", "Programmations et progressions", "programmations", "De l'année à la semaine"],
+    ["programmations", "Programmation et progression", "programmations", "De l'année à la semaine"],
     ["emploi-du-temps", "Emploi du temps", "edt", "La semaine type et les horaires officiels"],
-    ["fiches", "Fiches de prép", "fiches", "Phases, critères, différenciation, modèles"],
+    ["fiches", "Fiches de prép", "fiches", "Phases, critères, modèles, ateliers"],
     ["imprimer", "À imprimer", "imprimer", "Exercices et supports prêts à distribuer"],
   ] },
   { groupe: "Mes élèves", ico: "sec-eleves", pages: [
-    ["eleves", "Élèves et classes", "groupes", "La liste, plusieurs classes, comportement, APC"],
+    ["eleves", "Élèves et classes", "groupes", "La liste, le bilan, comportement, APC"],
     ["evaluations", "Évaluations et résultats", "evaluations", "Par compétences, lecture chronométrée"],
   ] },
   { groupe: "Moi", ico: "sec-moi", pages: [
     ["calendrier", "Calendrier et remplacements", "calendrier", "Vacances, événements, écoles, compétences"],
-    ["donnees", "Tes données et la sauvegarde", "pret", "Ce qui reste sur l'appareil, exporter, changer d'appareil"],
-    ["reglages", "Réglages et apparence", "reglages", "Thème, niveaux, compte"],
+    ["preferences", "Mes préférences", "ecriture", "Police, feuilles, façon de préparer"],
+    ["synchro", "Synchro entre tes appareils", "aide", "Ordinateur et téléphone, sous cadenas"],
+    ["donnees", "Tes données et la sauvegarde", "pret", "Ce qui reste sur l'appareil, exporter, importer"],
+    ["reglages", "Réglages, compte et support", "reglages", "Thème, compte, écrire à l'équipe, inviter"],
   ] },
 ];
 export const PAGES = GUIDES.flatMap((g) => g.pages.map(([f, titre, ico, desc]) => ({ f, titre, ico, desc, groupe: g.groupe, gico: g.ico })));
 // Durées des vidéos (une par guide, même nom que la page), pour la liste de l'accueil.
-export const VIDEOS = { "documents": "0:30", "fiches": "0:32", "premiers-pas": "0:40", "calendrier": "0:31", "cahier-journal": "0:36", "imprimer": "0:31", "programmations": "0:36", "telecommande": "0:30", "mon-tableau": "0:35", "outils": "0:34", "eleves": "0:36", "evaluations": "0:38", "appel-devoirs": "0:36", "donnees": "0:34", "emploi-du-temps": "0:35" };
-const ICO = (n) => `../../img/ico/${n}.webp`;
+export const VIDEOS = { "synchro": "0:44", "turing": "0:47", "documents": "0:29", "fiches": "0:34", "premiers-pas": "0:40", "calendrier": "0:31", "cahier-journal": "0:36", "imprimer": "0:31", "programmations": "0:36", "telecommande": "0:30", "mon-tableau": "0:34", "outils": "0:34", "eleves": "0:35", "evaluations": "0:38", "appel-devoirs": "0:35", "donnees": "0:33", "emploi-du-temps": "0:35" };
+// Vidéo dont le fichier ne porte pas le nom du guide.
+const FICHIER_VIDEO = { synchro: "synchro-chiffree" };
+const ICO = (n) => (n.includes("/") ? n : `../../img/ico/${n}.webp`);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ici = document.body.dataset.page || "";
@@ -167,7 +173,7 @@ document.addEventListener("click", (e) => {
 
 // ---------- accueil : vidéos et guides ----------
 const lv = document.getElementById("listeVideos");
-if (lv) lv.innerHTML = PAGES.filter((p) => VIDEOS[p.f]).map((p) => `<a class="vcarte" href="${p.f}.html"><div class="v"><img src="videos/${p.f}.webp" alt="" loading="lazy"><span>${picto("play")} ${VIDEOS[p.f]}</span></div><b>${esc(p.titre)}</b><small>${esc(p.desc)}</small></a>`).join("");
+if (lv) lv.innerHTML = PAGES.filter((p) => VIDEOS[p.f]).map((p) => `<a class="vcarte" href="${p.f}.html"><div class="v"><img src="videos/${FICHIER_VIDEO[p.f] ?? p.f}.webp" alt="" loading="lazy"><span>${picto("play")} ${VIDEOS[p.f]}</span></div><b>${esc(p.titre)}</b><small>${esc(p.desc)}</small></a>`).join("");
 const lg = document.getElementById("listeGuides");
 if (lg) lg.innerHTML = GUIDES.map((g) => `<div class="guide-g"><h3><img src="${ICO(g.ico)}" alt="">${esc(g.groupe)}</h3>${g.pages.map(([f, t, ico, d]) =>
   `<a href="${f}.html"><img src="${ICO(ico)}" alt="" loading="lazy"><span>${esc(t)}<small>${esc(d)}</small></span></a>`).join("")}</div>`).join("");

@@ -17,7 +17,7 @@ await capture(page, "reglages-haut", { clip, plein: true });
 
 // Moi
 await aller(page, "#/moi", 1000);
-clip = await boite(page, "#app", 4); clip.height = Math.min(clip.height, 420);
+clip = await boite(page, "#app", 4); clip.height = Math.min(clip.height, 560);
 await capture(page, "reglages-moi", { clip, plein: true });
 
 // Thèmes : accueil en sombre, puis en vert

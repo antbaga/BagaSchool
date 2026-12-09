@@ -3,14 +3,12 @@ import { ouvrir, aller, clic, doc, enregistreur, pause } from "../lib.mjs";
 
 const { browser, page } = await ouvrir();
 page.on("dialog", (d) => d.accept()); // « Tout remettre à répartir » demande confirmation
-const ids = await page.evaluate(async () => { const db = await import("/js/db.js"); return (await db.get("programmations")).map((x) => [x.id, x.discipline]); });
-const maths = ids.find(([, d]) => d.startsWith("Math"))[0];
 await aller(page, "#/programmations", 1500);
 const rec = await enregistreur(page, "programmations");
 await rec.start();
 
 // Titre
-await doc(page, "titre", { ico: "/img/ico/programmations.webp", sur: "Préparer", h1: "Programmations", p: "De l'année à la semaine." });
+await doc(page, "titre", { ico: "/img/ico/programmations.webp", sur: "Préparer", h1: "Programmation et progression", p: "De l'année à la semaine." });
 await pause(2400);
 await doc(page, "effacer");
 
@@ -36,26 +34,24 @@ await doc(page, "effacer");
 rec.large();
 await clic(page, "#qPan [data-qfermer]", { apres: 500 });
 
-// La progression : tout remettre, puis répartir automatiquement
-await aller(page, `#/programmations/${maths}/progression`, 1000);
+// La progression, semaine par semaine, puis Répartir auto
+await aller(page, "#/progression", 1200);
+await clic(page, "#app button:has-text('Semaine par semaine')", { apres: 1000 });
 rec.legende("La progression, semaine par semaine");
 await pause(1500);
-await clic(page, "#vider", { apres: 900 });
-rec.legende("Des objectifs à placer ?");
-await doc(page, "anneau", ".prog-tray");
-await pause(1500);
+await doc(page, "anneau", ".qs-cj >> nth=0");
+await doc(page, "etiquette", ".qs-cj >> nth=0", "Ouvre la semaine du cahier journal", { cote: "bas", couleur: "#7a6cf0" });
+await pause(1800);
 await doc(page, "effacer");
-await clic(page, "#auto", { apres: 1100 });
 rec.legende("Répartis d'après ton emploi du temps");
-await pause(1200);
+await clic(page, "#qRep", { apres: 900 });
+if (await page.locator(".modal [data-rp]").count()) await clic(page, ".modal [data-rp]:has-text('Math')", { apres: 1100 });
 await doc(page, "anneau", ".modal .ae-etat", { couleur: "#2fa36b" });
 await pause(1800);
 await doc(page, "effacer");
 await clic(page, ".modal button.primary:has-text('Appliquer')", { apres: 1200 });
 rec.legende("Chaque semaine a ses objectifs");
-await rec.cameraSur(".prog-weeks", { marge: 1.05, min: 1100 });
-await pause(2400);
-rec.large();
+await pause(2200);
 
 // Importer
 await aller(page, "#/programmations", 900);

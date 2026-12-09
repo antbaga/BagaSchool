@@ -9,7 +9,7 @@ const bord = async (sel, m = 16) => { const b = await page.locator(sel).first().
 // 1. La page : barre, dossiers, catégories
 await aller(page, "#/ressources", 2000);
 let clip = { x: 235, y: 50, width: 1220, height: 300 };
-console.log("docs-accueil\n" + await repsHTML(page, [".rs-ajout", ["#rsNum", "bas"], ["#rsNouveau", "bas"], ["#app .seg button:has-text('À projeter')", "bas"], ".rs-dos-ouvrir >> nth=0"], { clip }));
+console.log("docs-accueil\n" + await repsHTML(page, [["#rsRediger", "bas"], [".rs-ajout", "bas"], ["#rsNum", "bas"], ["#rsNouveau", "bas"], ["#app .seg button:has-text('À projeter')", "bas"], ".rs-dos-ouvrir >> nth=0"], { clip }));
 await capture(page, "docs-accueil", { clip });
 
 // 2. Un dossier ouvert : vignettes et catégories
