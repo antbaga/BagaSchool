@@ -340,3 +340,17 @@ body.mt-on .ia-fpan{top:14px}
   .ia-pas-cal{gap:4px}.ia-pas-cal>div{padding:6px;min-height:60px;font-size:12px}
   .ia-pas-pied{padding:8px 12px}.ia-pas-pied .info{display:none}.ia-pas-pied button{padding-inline:11px}
 }
+/* v0.187 (Kiara 2026-12-09) : fenêtre Turing sur téléphone. Plus de bandeau : les boutons flottent sur la conversation,
+   le compteur de crédits passe dans les réglages (roue), plus de trait au-dessus de la saisie, moins d'espace au-dessus du menu du bas. */
+@media (max-width:820px){
+  .ia-fpan{bottom:calc(var(--tabbar-h, 66px) + 4px + env(safe-area-inset-bottom))}
+  .ia-fpan .ia-tete{position:absolute;top:0;left:0;right:0;z-index:4;background:none;border:0;padding:8px;pointer-events:none}
+  .ia-fpan .ia-tete>*{pointer-events:auto}
+  .ia-fpan .ia-tete .ti{visibility:hidden}
+  .ia-fpan .ia-credits{display:none}
+  .ia-fpan .ia-ico-btns,.ia-fpan .ia-gear,.ia-fpan .fa-x{background:color-mix(in srgb,var(--panel) 92%,transparent);box-shadow:0 2px 10px #3b335522;backdrop-filter:blur(6px)}
+  .ia-fpan .ia-gear,.ia-fpan .fa-x{border-radius:12px;min-height:38px;width:40px;padding:0}
+  .ia-fpan .ia-fil{padding-top:58px}
+  .ia-fpan .ia-pop2{top:54px}
+  .ia-fpan .ia-in{border-top:0;padding:4px 8px 8px}
+}
