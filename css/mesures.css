@@ -151,7 +151,7 @@ button.mes-fi-num:hover{background:#ddd5f5}
 .page.ep .mes-pr-corr .mes-pr-liste li{padding:2mm 0;border-bottom:.2mm dashed #ddd}
 .mes-pr-corr small{display:block;font-size:10.5pt;color:#444;margin-top:1mm}
 /* téléphone : le pavé de la fiche reste au-dessus de la barre d'onglets */
-@media (max-width:820px){body:not(.projection):not(.remote-mode) .mes-fi-clavier{bottom:calc(66px + env(safe-area-inset-bottom))}}
+@media (max-width:820px){body:not(.projection):not(.remote-mode) .mes-fi-clavier{bottom:env(safe-area-inset-bottom)}}
 /* overflow:hidden du tableau empêcherait le pavé « collant » : clip garde les coins arrondis sans bloquer sticky */
 .board:has(.mes-fi-clavier){overflow:clip}
 

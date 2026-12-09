@@ -848,12 +848,13 @@ export function viewMonTableau(app, ctx) {
   const miniature = () => {
     const mini = innerWidth < 900 || innerHeight < 500, de = document.documentElement;
     document.body.classList.toggle("mt-mini-on", mini);
-    if (!mini) { for (const k of ["width", "height", "transform", "left", "top", "right", "bottom"]) root.style[k] = ""; de.style.removeProperty("--mt-h"); de.style.removeProperty("--mt-s"); }
+    if (!mini) { for (const k of ["width", "height", "transform", "left", "top", "right", "bottom"]) root.style[k] = ""; de.style.removeProperty("--mt-h"); de.style.removeProperty("--mt-s"); de.style.removeProperty("--mt-top"); }
     if (mini !== miniAvant) { miniAvant = mini; dispatchEvent(new Event("mt-mini")); } // la bulle Turing de l'app revient en miniature
     if (!mini) return;
-    const barre = document.querySelector("#tabbar")?.offsetHeight || 0, sTop = parseFloat(getComputedStyle(de).getPropertyValue("--sat")) || 0;
-    const s = Math.min(innerWidth / MINI_L, (innerHeight - barre - sTop - 4) / MINI_H);
-    Object.assign(root.style, { width: MINI_L + "px", height: MINI_H + "px", right: "auto", bottom: "auto", top: "env(safe-area-inset-top)",
+    const haut = document.querySelector(".topbar")?.offsetHeight || 0; // v0.191 : en portrait, la barre du haut (bouton menu) reste au-dessus
+    const s = Math.min(innerWidth / MINI_L, (innerHeight - haut - 4) / MINI_H);
+    de.style.setProperty("--mt-top", haut + "px");
+    Object.assign(root.style, { width: MINI_L + "px", height: MINI_H + "px", right: "auto", bottom: "auto", top: haut + "px",
       left: Math.max(0, (innerWidth - MINI_L * s) / 2) + "px", transform: `scale(${s})` });
     de.style.setProperty("--mt-h", Math.round(MINI_H * s) + "px"); de.style.setProperty("--mt-s", String(s));
   };

@@ -119,6 +119,6 @@
   .sc-feuille{padding:16px 14px;border-radius:12px}
   .sc-doc hr.sc-saut{margin:1.6em -14px}
   .sc-titre{font-size:19px}
-  .sc-pop{right:12px;left:12px;width:auto;bottom:calc(84px + env(safe-area-inset-bottom))}
-  .sc-toast{bottom:calc(90px + env(safe-area-inset-bottom))}
+  .sc-pop{right:12px;left:12px;width:auto;bottom:calc(16px + env(safe-area-inset-bottom))}
+  .sc-toast{bottom:calc(24px + env(safe-area-inset-bottom))}
 }

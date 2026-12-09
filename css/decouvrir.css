@@ -80,5 +80,5 @@ body.projection .cadre.replie .explore-card{display:block}
 }
 @media (max-width:700px){.cadre .explore-card{max-height:42svh}}
 /* téléphone / tablette : l'outil tient entre l'en-tête et la barre d'onglets, sans faire défiler la page */
-@media (max-width:820px){.board:not(:fullscreen):has(>#tool>.cadre){min-height:0;height:calc(100svh - var(--top) - 104px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}}
+@media (max-width:820px){.board:not(:fullscreen):has(>#tool>.cadre){min-height:0;height:calc(100svh - var(--top) - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}}
 .cadre>.tool-top>.pl-bar{flex-wrap:nowrap;max-width:100%;overflow-x:auto;scrollbar-width:none}
