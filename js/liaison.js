@@ -10,6 +10,7 @@
 import { picto } from "./pictos.js";
 import { aide } from "./aide.js";
 import * as C from "./chiffre.js";
+import { expliquer } from "./cle.js";
 
 const DUREE = 3 * 60e3;
 const base = () => `${location.origin}${location.pathname}`;
@@ -37,47 +38,52 @@ export function panneauLiaison(el, ctx, { connecte, surConnecte } = {}) {
   const autre = autreAppareil();
   let fin = 0, code = null, timer = null, gen = 0, eph = null, acc = null, cleIci = null, uid = null;
   // recevoir : cet appareil attend la clé (pas connecté, ou connecté mais sans la clé alors que le compte en a une).
-  let recevoir = !connecte;
+  let recevoir = !connecte, besoinCle = false;
   const vivant = () => el.isConnected;
-  // Sur téléphone, on scanne surtout (l'ordinateur n'a souvent pas de caméra) : le bouton passe en premier.
+  // v0.213 (Kiara) : c'est le téléphone qui scanne. L'ordinateur affiche le QR code ; le téléphone a un grand bouton
+  // Scanner et n'affiche un code que si on le demande (pas de caméra sur l'ordinateur, deux téléphones…).
   const surTel = autre === "ordinateur";
-  const consigne = surTel
-    ? `<p><b>Sur ton ordinateur</b>, ouvre BagaSchool puis <b>Moi › Lier un appareil</b> : un QR code s'affiche. Scanne-le avec ce téléphone.</p>`
-    : connecte
-      ? `<p><b>Sur ton téléphone</b>, ouvre l'appareil photo et vise ce code, puis autorise la connexion ici. Pas de mot de passe à taper.</p>`
-      : `<p><b>Sur ton téléphone déjà connecté</b>, ouvre BagaSchool puis <b>Moi › Lier un appareil › Scanner</b>, et vise ce code. Cet ordinateur se connecte alors à ton compte.</p>`;
-  el.innerHTML = `<div class="li-grille${surTel ? " tel" : ""}">
-      <div class="li-qr-bloc">
-        <div class="qr li-qr" id="liQR"><p class="hint">Préparation du code…</p></div>
-        <p class="hint li-temps" id="liTemps"></p>
-        ${surTel ? `<p class="hint">Ou fais l'inverse : montre ce code à la caméra de l'ordinateur.</p>` : ""}
-      </div>
-      <div class="li-txt">
-        <div id="liConsigne">${consigne}</div>
-        <p id="liMsg" class="li-msg" role="status"></p>
-        <div class="row"><button class="${surTel ? "primary big" : "ghost"}" id="liScan">${picto("camera")} Scanner le code ${surTel ? "de l'ordinateur" : "du téléphone"}</button></div>
-        ${surTel ? "" : `<p class="hint">Ton téléphone affiche un code ? Scanne-le avec la caméra de cet ordinateur.</p>`}
-      </div>
-    </div>`;
   const msg = (t, ok) => { const m = el.querySelector("#liMsg"); if (m) { m.innerHTML = t; m.classList.toggle("ok", !!ok); } };
+  el.innerHTML = `<p class="hint">Un instant…</p>`;
+  (async () => {
+    if (connecte) {
+      uid = (await ctx.compte.utilisateur().catch(() => null))?.id;
+      cleIci = uid ? await ctx.cleLocale(uid) : null;
+      // Connecté mais sans la clé alors que le compte en a une : cet appareil la reçoit.
+      if (!cleIci && uid && (await ctx.compte.cleServeur?.().catch(() => null))) { besoinCle = true; recevoir = true; }
+    }
+    if (!vivant()) return;
+    const chemin = "<b>Relier un appareil</b> (dans Moi › Mon compte)";
+    const consigne = surTel
+      ? `<p><b>Sur ton ordinateur</b>, ouvre BagaSchool et touche ${chemin} : un QR code s'affiche. Scanne-le avec ce téléphone.</p>`
+        + (besoinCle ? `<p>L'ordinateur doit être un appareil où la synchro marche déjà.</p>` : "")
+      : besoinCle
+        ? `<p><b>Cet ordinateur n'a pas encore tes données.</b> Sur ton téléphone où la synchro marche, ouvre BagaSchool, touche ${chemin} puis <b>Scanner</b>, et vise ce code.</p>`
+        : connecte
+          ? `<p><b>Sur ton téléphone</b>, ouvre BagaSchool, touche ${chemin} puis <b>Scanner</b>, et vise ce code. Tu compareras ensuite un code de 4 caractères sur les deux écrans.</p>`
+          : `<p><b>Sur ton téléphone déjà connecté</b>, ouvre BagaSchool, touche ${chemin} puis <b>Scanner</b>, et vise ce code. Cet ordinateur se connecte à ton compte, sans mot de passe.</p>`;
+    el.innerHTML = `<div class="li-grille${surTel ? " tel" : ""}">
+        <div class="li-qr-bloc"${surTel ? " hidden" : ""}>
+          <div class="qr li-qr" id="liQR"><p class="hint">Préparation du code…</p></div>
+          <p class="hint li-temps" id="liTemps"></p>
+        </div>
+        <div class="li-txt">
+          <div id="liConsigne">${consigne}</div>
+          ${surTel ? `<div class="row"><button class="primary big" id="liScan">${picto("camera")} Scanner le QR code de l'ordinateur</button></div>` : ""}
+          <p id="liMsg" class="li-msg" role="status"></p>
+          ${besoinCle && ctx.kit ? `<p class="hint">Aucun de tes appareils n'a la synchro ? <button class="link" id="liKit">J'ai mon kit de secours</button></p>` : ""}
+          <p class="hint">${surTel ? `<button class="link" id="liMontrer">Afficher plutôt un code sur ce téléphone</button>`
+            : `Pas de téléphone sous la main ? <button class="link" id="liScan">Scanner avec la caméra de cet ordinateur</button>`}</p>
+        </div>
+      </div>`;
+    if (!surTel) nouveauCode();
+  })();
 
   async function nouveauCode() {
     const g = ++gen; clearInterval(timer);
     const box = el.querySelector("#liQR"); if (!box) return;
     try {
-      acc = null; eph = null; cleIci = null;
-      if (connecte) {
-        uid = (await ctx.compte.utilisateur())?.id; cleIci = uid ? await ctx.cleLocale(uid) : null;
-        // Déjà connecté mais sans la clé (ex. relié avant la v0.203 pour la télécommande) : cet appareil la demande.
-        if (!cleIci && uid && (await ctx.compte.cleServeur?.().catch(() => null))) {
-          if (!recevoir) {
-            recevoir = true; const c = el.querySelector("#liConsigne");
-            if (c) c.innerHTML = `<p><b>Cet appareil n'a pas encore la clé de tes données.</b> Scanne ce code avec un appareil où la synchro marche déjà (Moi › Mon compte › Relier un appareil).</p>
-              <p>Aucun de tes appareils n'a la synchro ? Utilise ton kit de secours.</p>
-              ${ctx.kit ? `<div class="row"><button class="ghost" id="liKit">${picto("key-round")} J'ai mon kit</button></div>` : ""}`;
-          }
-        }
-      }
+      acc = null; eph = null;
       code = recevoir ? "r" + ctx.compte.nouveauCodeLocal() : "d" + (await ctx.compte.creerCodeLiaison());
       // Clé publique dans le QR : si cet appareil a la clé du compte (pour la donner), ou s'il l'attend (pour la recevoir).
       if (recevoir || cleIci) eph = await C.ephemere();
@@ -153,6 +159,7 @@ export function panneauLiaison(el, ctx, { connecte, surConnecte } = {}) {
   el.addEventListener("click", async (e) => {
     if (e.target.closest("#liNouveau")) { nouveauCode(); return; }
     if (e.target.closest("#liKit")) { gen++; clearInterval(timer); ctx.kit?.(); return; }
+    if (e.target.closest("#liMontrer")) { el.querySelector(".li-qr-bloc").hidden = false; e.target.closest("p")?.remove(); nouveauCode(); return; }
     const rep = e.target.closest("#liAutoriser, #liRefuser");
     if (rep && code) {
       const ok = rep.id === "liAutoriser";
@@ -288,13 +295,22 @@ export async function viewLier(app, ctx, arg) {
   }
   const autre = autreAppareil();
   const ici = u ? await ctx.cleLocale(u.id) : null;
+  const srv = u && !ici ? await ctx.compte.cleServeur?.().catch(() => null) : null;
+  const deuxSens = `tout ce que tu fais sur l'un arrive sur l'autre.`;
   app.innerHTML = `<div class="sheet li-page">
       <h2>${picto("monitor-smartphone")} Relier un appareil</h2>
-      <p class="bv-lead">${ici ? `Relie ton ${autre} : tes données y arriveront toutes seules.` : u ? `Connecte ton ${autre} au même compte : ton téléphone pourra servir de télécommande du tableau.` : `Ton compte est déjà sur ton ${autre} ? Connecte cet appareil sans taper de mot de passe.`}</p>
+      <p class="bv-lead">${ici || srv ? `Relie ton ${autre} : ${deuxSens}`
+        : u ? `Connecte ton ${autre} au même compte : ton téléphone pourra servir de télécommande du tableau.`
+        : `Ton compte est déjà sur ton ${autre} ? Connecte cet appareil sans taper de mot de passe : si ta synchro est activée, ${deuxSens}`}</p>
       <div id="liPanneau"></div>
       ${ici ? `<p class="hint">Avant d'autoriser, compare le code de 4 caractères sur les deux écrans.${aide("Le QR code ne contient rien de secret. Si quelqu'un d'autre le scanne, son code sera différent : refuse. N'affiche pas ce QR code au tableau.")}</p>`
-        : `<p class="hint">${u ? "Tes données ne passent d'un appareil à l'autre qu'avec la synchro." : "Si ton compte a la synchro, tes données arriveront ensuite."}${aide(u ? `Active-la dans <a href="#/reglages">Moi › Mon compte</a>. Sinon, exporte un fichier dans Mon compte et importe-le sur ton ${autre}.` : "Compare le code de 4 caractères sur les deux écrans avant de valider.")}</p>`}
+        : u && !srv ? `<p class="hint">Pour que tes données passent aussi d'un appareil à l'autre, active la synchro dans <a href="#/reglages">Moi › Mon compte</a>.</p>` : ""}
       ${u ? "" : `<p class="hint">Pas encore de compte ? <a href="#/bienvenue">Créer mon compte</a> · <a href="#/connexion">Me connecter avec mon e-mail</a></p>`}
     </div>`;
-  panneauLiaison(app.querySelector("#liPanneau"), ctx, { connecte: !!u, surConnecte: () => setTimeout(apres, 1200) });
+  // v0.213 : l'explication d'abord, le QR code ou le scan après « J'ai compris ».
+  const box = app.querySelector("#liPanneau");
+  const lancer = () => panneauLiaison(box, ctx, { connecte: !!u, surConnecte: () => setTimeout(apres, 1200) });
+  box.innerHTML = `<div class="row"><button class="primary big" id="liGo">${picto("monitor-smartphone")} Commencer</button></div>`;
+  box.querySelector("#liGo").onclick = () => expliquer(ctx, lancer);
+  expliquer(ctx, lancer);
 }

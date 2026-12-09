@@ -61,8 +61,9 @@ try {
   await t("Relier sans clé alors que le compte en a une : consigne claire + bouton kit", async () => {
     srv.cle = { empreinte: "ABCD2345", kit: {}, maj_le: new Date().toISOString() };
     await p.goto("http://localhost:8765/index.html#/lier");
+    await p.waitForSelector("#cGo", { timeout: 15000 }); await p.click("#cGo"); // l'explication passe d'abord (v0.213)
     await p.waitForSelector("#liKit", { timeout: 15000 });
-    assert.match(await p.textContent("#liConsigne"), /n'a pas encore la clé/);
+    assert.match(await p.textContent("#liConsigne"), /pas encore tes données/);
     await p.screenshot({ path: "/tmp/shots/relier-sans-cle-pc.png" });
   });
 

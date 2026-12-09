@@ -81,25 +81,32 @@ function fenetreKit(ctx, { titre, intro, code, email, empreinte, enregistrer, fi
 const VIDEO = "site/aide/videos/synchro-chiffree";
 const videoHTML = (auto) => `<video class="cle-video" src="${VIDEO}.mp4" poster="${VIDEO}.webp" muted playsinline ${auto ? "autoplay" : ""} controls preload="${auto ? "auto" : "none"}" aria-label="Vidéo sans son : comment marche la synchro entre tes appareils"></video>`;
 // Fenêtre « comment ça marche » : la vidéo et trois phrases. suite : bouton principal (activation), sinon simple fermeture.
-export function expliquer(ctx, suite) {
-  ctx.openModal(`<h2>${picto("lock")} Tes données sur tous tes appareils</h2>
-    ${videoHTML(true)}
+// v0.213 (Kiara) : l'explication passe toujours avant de mettre en place la synchro ; on continue avec « J'ai compris ».
+// Les profs ne connaissent pas ces notions : dire d'abord ce que ça fait (téléphone ↔ ordinateur), sans jargon.
+export function explicationHTML() {
+  return `${videoHTML(true)}
     <ul class="cle-points">
+      <li>${picto("monitor-smartphone")} <span><b>Tout ce que tu fais sur ton téléphone arrive sur ton ordinateur, et inversement.</b> Élèves, cahier journal, préparations : tout est à jour partout.</span></li>
       <li>${picto("lock")} <span>Tes données voyagent sous cadenas. Personne ne peut les lire, même pas nous.</span></li>
-      <li>${picto("qr-code")} <span>Pour relier un appareil : scanne le QR code, et vérifie que le code est le même sur les deux écrans.</span></li>
+      <li>${picto("qr-code")} <span>Pour relier ton téléphone : ton ordinateur affiche un QR code, ton téléphone le scanne. Tu vérifies que le même code de 4 caractères s'affiche sur les deux écrans.</span></li>
       <li>${picto("key-round")} <span>Ton kit de secours est ta clé de rechange. Imprime-le et range-le.</span></li>
-    </ul>
-    <div class="actions"><button type="button" class="ghost" data-close>${suite ? "Plus tard" : "Fermer"}</button>${suite ? `<button class="primary" id="cGo">C'est parti</button>` : ""}</div>`, (m) => {
+    </ul>`;
+}
+export function expliquer(ctx, suite, { titre = "Tes données sur tous tes appareils", intro = "", plusTard = null } = {}) {
+  ctx.openModal(`<h2>${picto("lock")} ${titre}</h2>${intro ? `<p>${intro}</p>` : ""}
+    ${explicationHTML()}
+    <div class="actions"><button type="button" class="ghost" id="cTard">${suite ? "Plus tard" : "Fermer"}</button>${suite ? `<button class="primary" id="cGo">J'ai compris</button>` : ""}</div>`, (m) => {
+    m.querySelector("#cTard").onclick = () => { ctx.closeModal(true); plusTard?.(); };
     const b = m.querySelector("#cGo");
     if (b) b.onclick = () => { ctx.closeModal(true); suite(); };
   });
 }
 // Première activation sur ce compte : vidéo, puis crée la clé, fait faire le kit, enregistre la copie fermée, garde la clé ici.
-export async function activer(ctx, fini) {
+export async function activer(ctx, fini, options = {}) {
   const e = await etat(ctx.compte);
   if (!e) return;
   if (e.serveur) return alert(ctx.compte.messageErreur(new Error("CLE_EXISTE")));
-  expliquer(ctx, () => creerKit(ctx, e, fini));
+  expliquer(ctx, () => creerKit(ctx, e, fini), options);
 }
 async function creerKit(ctx, e, fini, cleExistante = null) {
   const cle = cleExistante || (await C.nouvelleCle()), empreinte = await C.empreinte(cle), code = C.nouveauCodeKit();
@@ -107,7 +114,7 @@ async function creerKit(ctx, e, fini, cleExistante = null) {
     titre: "Ton kit de secours", code, email: e.email, empreinte,
     intro: "Si tu perds tous tes appareils, ce code est le seul moyen de retrouver tes données. Personne d'autre ne pourra te le redonner, même pas nous.",
     enregistrer: async (c) => { await ctx.compte.enregistrerKit(empreinte, await C.fermerKit(cle, c, e.uid), true); await garderCle(e.uid, cle); },
-    fini,
+    fini: () => { fini?.(); ctx.apresActivation?.(); },
   });
 }
 // Kit perdu et aucun appareil avec la clé (v0.212) : on efface la copie illisible du serveur et on repart de cet appareil.
@@ -193,8 +200,8 @@ export async function remplirSection(box, ctx) {
     return;
   }
   if (e.serveur) {
-    box.innerHTML = `<p>${picto("lock")} <b>Synchro</b> : ton compte est déjà synchronisé sur un autre appareil.${bulle()}</p>
-      <p>Relie celui-ci avec le QR code ci-dessous, ou avec ton kit de secours : tes données arrivent ensuite toutes seules.</p>
+    box.innerHTML = `<p>${picto("lock")} <b>Synchro</b> : activée sur ton autre appareil, pas encore sur celui-ci.${bulle()}</p>
+      <p>Touche <b>Relier un appareil</b> ci-dessous : ensuite, tout ce que tu fais sur l'un arrive sur l'autre.</p>
       <div class="colle"><button class="ghost" id="cKitU" title="J'ai mon kit de secours">${picto("key-round")} J'ai mon kit</button>${voir}</div>
       <p class="hint"><a href="#" id="cPerdu">J'ai perdu mon kit</a></p>`;
     box.querySelector("#cPerdu").onclick = (ev) => { ev.preventDefault(); perduKit(ctx, () => { ctx.relancer?.(); remplirSection(box, ctx); }); };
@@ -202,7 +209,7 @@ export async function remplirSection(box, ctx) {
     box.querySelector("#cVid").onclick = () => expliquer(ctx);
     return;
   }
-  box.innerHTML = `<p>${picto("lock")} <b>Synchro entre tes appareils</b> : retrouve tes données sur ton ordinateur et ton téléphone. Elles voyagent sous cadenas, personne d'autre que toi ne peut les lire.${bulle()}</p>
+  box.innerHTML = `<p>${picto("lock")} <b>Synchro entre tes appareils</b> : tout ce que tu fais sur ton téléphone arrive sur ton ordinateur, et inversement. Tes données voyagent sous cadenas : personne d'autre que toi ne peut les lire.${bulle()}</p>
     <div class="row"><button class="primary" id="cAct">${picto("lock")} Activer la synchro</button></div>`;
   box.querySelector("#cAct").onclick = () => activer(ctx, () => { ctx.relancer?.(); remplirSection(box, ctx); });
 }
