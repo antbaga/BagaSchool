@@ -98,7 +98,7 @@ export function viewPartager(ctx, dateISO) {
   };
 
   app.innerHTML = `
-    <div class="toolbar no-print"><a class="pill" href="#/journal/${date}">← Cahier journal</a></div>
+    <div class="toolbar no-print"><a class="pill ico-tel" href="#/journal/${date}">${picto("arrow-left")} Cahier journal</a></div>
     <div class="sheet partage">
       <h2>${picto("users")} Partager ma journée</h2>
       <p class="intro">Un lien à envoyer à la personne qui te remplace, à l'AESH ou à un collègue. Il s'ouvre dans n'importe quel navigateur, sans compte, et s'arrête tout seul.</p>
