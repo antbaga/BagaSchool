@@ -32,7 +32,7 @@ import { CALENDRIERS, ZONES, joursFeries } from "./data/calendrier.js";
 import { sync, initSync, marquer, demarrer, arreter, oublier, appareil, actif as syncActif, appareilsConnectes, merge3, collectionsSynchronisees, SYNC_COLLS, envoyerRc } from "./sync.js";
 import * as compte from "./compte.js";
 import { transportChiffre } from "./chiffre.js";
-import { cleLocale, garderCle, oublierCle, utiliserKit, activer as activerSynchro, remplirSection as remplirChiffrement } from "./cle.js";
+import { cleLocale, garderCle, oublierCle, utiliserKit, expliquer, activer as activerSynchro, remplirSection as remplirChiffrement } from "./cle.js";
 import { ecran, surveiller, quitterProjection, surRcEcran, surRcTel, viewTelecommande, rafraichirTel } from "./telecommande.js";
 import qrcode from "./vendor/qrcode.mjs";
 import { ISSR_BAREMES, baremeISSR, issrJour, trancheISSR, nomTrancheISSR } from "./data/issr.js";
@@ -6008,22 +6008,13 @@ async function proposerSynchro() {
   const srv = await compte.cleServeur().catch(() => undefined);
   if (srv === undefined || !modal.hidden) return;
   sessionStorage.setItem("bagaschool-propSync", "1");
-  const plusTard = () => { localStorage.setItem("bagaschool-propSync-apres", Date.now() + (srv ? 1 : 7) * 864e5); closeModal(true); };
-  if (srv) {
-    openModal(`<h2>${picto("lock")} Synchroniser cet appareil</h2>
-      <p>Ta synchro est activée sur un autre appareil. Relie celui-ci pour retrouver tes données ici, et que tes changements passent de l'un à l'autre.</p>
-      <div id="mLi"></div><div class="actions"><button class="ghost" id="psTard">Plus tard</button></div>`, (m) => {
-      panneauLiaison(m.querySelector("#mLi"), ctxLiaison(), { connecte: true });
-      m.querySelector("#psTard").onclick = plusTard;
-    });
-  } else {
-    openModal(`<h2>${picto("lock")} Synchroniser tes appareils ?</h2>
-      <p>Retrouve tes élèves et tes préparations sur ton ordinateur et ton téléphone. Tes données voyagent sous cadenas : personne d'autre que toi ne peut les lire.</p>
-      <div class="actions"><button class="ghost" id="psTard">Plus tard</button><button class="primary" id="psAct">${picto("lock")} Activer la synchro</button></div>`, (m) => {
-      m.querySelector("#psTard").onclick = plusTard;
-      m.querySelector("#psAct").onclick = () => { closeModal(true); activerSynchro(ctxChiffrement(), () => { lancerSync(); if (location.hash === "#/reglages") route(); }); };
-    });
-  }
+  const plusTard = () => localStorage.setItem("bagaschool-propSync-apres", Date.now() + (srv ? 1 : 7) * 864e5);
+  // Toujours l'explication d'abord, puis « J'ai compris » lance la mise en place.
+  if (srv) expliquer(ctxChiffrement(), () => fenetreRelier("Synchroniser cet appareil"), {
+    titre: "Synchroniser cet appareil", plusTard,
+    intro: "La synchro est activée sur ton autre appareil. Relie celui-ci : tu y retrouveras toutes tes données.",
+  });
+  else activerSynchro(ctxChiffrement(), () => { lancerSync(); if (location.hash === "#/reglages") route(); }, { titre: "Synchroniser tes appareils ?", plusTard });
 }
 // Juste après l'activation (ou un nouveau départ) : les appareils déjà connectés n'ont pas la clé, on propose de les relier tout de suite.
 async function apresActivation() {
@@ -6165,11 +6156,13 @@ async function actionCompte(t) {
 }
 const ctxLiaison = () => ({ compte, qrcode, openModal, closeModal, esc, lancerSync, cleLocale, garderCle, introVue: () => !!state.reglages._introVue,
   kit: () => utiliserKit(ctxChiffrement(), () => { lancerSync(); route(); }) });
-function afficherQR() {
-  openModal(`<h2>Relier un appareil</h2><div id="mLi"></div><div class="actions"><button data-close class="primary">Terminé</button></div>`, (m) => {
+function fenetreRelier(titre = "Relier un appareil") {
+  openModal(`<h2>${picto("monitor-smartphone")} ${titre}</h2><div id="mLi"></div><div class="actions"><button data-close class="primary">Terminé</button></div>`, (m) => {
     panneauLiaison(m.querySelector("#mLi"), ctxLiaison(), { connecte: true });
   });
 }
+// « Relier un appareil » : l'explication d'abord (v0.213), puis le QR code.
+const afficherQR = () => expliquer(ctxChiffrement(), () => fenetreRelier());
 const scannerQR = () => scanner(ctxLiaison(), { surConnecte: () => route() });
 function pasConfigure() { app.innerHTML = `<div class="sheet"><h2>Comptes</h2><p>Les comptes ne sont pas encore activés sur cette version. BagaSchool fonctionne sans compte, sur cet appareil.</p><a class="btn ghost" href="#/accueil">Retour</a></div>`; }
 // Mot de passe oublié : demande du lien, puis (au retour du lien) choix du nouveau mot de passe.
