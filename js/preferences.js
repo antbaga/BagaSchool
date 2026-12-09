@@ -7,12 +7,30 @@
 // - jour de préparation, durée, modèle de fiche, répartition, vue : pages Préparer.
 // Un module qui n'a pas accès à state lit les préférences par pref(k) : app.js appelle lierPrefs() au démarrage.
 
-export const POLICES_ELEVES = [
-  ["ecole", "École", "'Andika', sans-serif"],
-  ["lisible", "Très lisible", "'Atkinson Hyperlegible', sans-serif"],
-  ["classique", "Classique", "Arial, Helvetica, sans-serif"],
-  ["arrondie", "Arrondie", "'Fredoka', sans-serif"],
+// Toutes les polices proposées (fiches, éditeur, Turing) : [clé, nom, famille CSS, groupe]. Fichiers dans fonts/,
+// déclarés dans css/polices.css (SIL OFL 1.1 ; Arial et Georgia viennent de l'appareil).
+export const POLICES = [
+  ["ecole", "École (Andika)", "'Andika', sans-serif", "Pour apprendre à lire"],
+  ["cursive", "Cursive (Marelle)", "'Marelle', cursive", "Pour apprendre à lire"],
+  ["baton", "Cursive, majuscules bâton", "'Marelle Baton', cursive", "Pour apprendre à lire"],
+  ["lisible", "Très lisible (Atkinson)", "'Atkinson Hyperlegible', sans-serif", "Lisibilité, élèves dys"],
+  ["lexend", "Lexend", "'Lexend', sans-serif", "Lisibilité, élèves dys"],
+  ["dys", "OpenDyslexic", "'OpenDyslexic', sans-serif", "Lisibilité, élèves dys"],
+  ["arrondie", "Arrondie (Fredoka)", "'Fredoka', sans-serif", "Rondes"],
+  ["nunito", "BagaSchool (Nunito)", "'Nunito', sans-serif", "Rondes"],
+  ["quicksand", "Quicksand", "'Quicksand', sans-serif", "Rondes"],
+  ["grandstander", "Grandstander", "'Grandstander', sans-serif", "Rondes"],
+  ["comic", "Comic Neue", "'Comic Neue', sans-serif", "Comme écrites à la main"],
+  ["playpen", "Playpen Sans", "'Playpen Sans', sans-serif", "Comme écrites à la main"],
+  ["patrick", "Patrick Hand", "'Patrick Hand', sans-serif", "Comme écrites à la main"],
+  ["delius", "Delius", "'Delius', sans-serif", "Comme écrites à la main"],
+  ["shortstack", "Short Stack", "'Short Stack', sans-serif", "Comme écrites à la main"],
+  ["classique", "Classique (Arial)", "Arial, Helvetica, sans-serif", "Classiques"],
+  ["lato", "Lato", "'Lato', sans-serif", "Classiques"],
+  ["livre", "Livre (Georgia)", "Georgia, 'Times New Roman', serif", "Classiques"],
 ];
+export const POLICES_ELEVES = POLICES;
+export const nomPolice = (k) => (POLICES.find((p) => p[0] === k) ?? POLICES[0])[1];
 
 export const PREFS_DEF = {
   police: "ecole", maj: "cursives", seyes: "auto", entete: "prenom-date", encre: "couleur",
@@ -61,7 +79,7 @@ export function appliquerPrefs() {
 export function prefsIA() {
   const p = prefs();
   return {
-    police: POLICES_ELEVES.find((x) => x[0] === p.police)?.[1] ?? "École",
+    police: nomPolice(p.police),
     enTete: { "prenom-date": "Prénom et date", prenom: "Prénom", aucun: "aucun" }[p.entete],
     impression: p.encre === "nb" ? "noir et blanc (photocopies)" : "couleurs",
     adresseAuxEleves: p.adresse === "vous" ? "vous" : "tu",

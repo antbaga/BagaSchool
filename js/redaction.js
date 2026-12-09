@@ -12,7 +12,7 @@
 // Le HTML reprend les classes des numérisations (sc-encadre, sc-cols, sc-ligne, sc-saut…) pour l'export Word.
 // Turing prépare un document en Markdown simple : depuisMarkdown() le transforme en document de l'éditeur.
 import { picto } from "./pictos.js";
-import { prefs } from "./preferences.js";
+import { prefs, POLICES } from "./preferences.js";
 import { lire, enregistrer, supprimer } from "./numeriser.js";
 import { versDocx } from "./scan-docx.js";
 import { nomPropre } from "./pdf.js";
@@ -23,15 +23,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const MM = 96 / 25.4;
 
 // ---------- réglages du document ----------
-export const POLICES = [
-  ["classique", "Classique", "Arial, Helvetica, sans-serif"],
-  ["ecole", "École (Andika)", "'Andika', sans-serif"],
-  ["lisible", "Très lisible (dys)", "'Atkinson Hyperlegible', sans-serif"],
-  ["cursive", "Cursive", "'Marelle', cursive"],
-  ["baton", "Bâton (maternelle)", "'Marelle Baton', sans-serif"],
-  ["arrondie", "Arrondie", "'Fredoka', sans-serif"],
-  ["livre", "Livre", "Georgia, 'Times New Roman', serif"],
-];
+export { POLICES }; // liste commune (js/preferences.js)
 const TAILLES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 60, 72];
 const MARGES = [["etroites", "Étroites", 10], ["normales", "Normales", 15], ["larges", "Larges", 22]];
 const INTERLIGNES = [["1", "Simple"], ["1.15", "1,15"], ["1.5", "1,5"], ["2", "Double"]];

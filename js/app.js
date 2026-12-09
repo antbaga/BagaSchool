@@ -62,7 +62,7 @@ import { lireHTML, lireDuTexte, lireFichier, isoDe } from "./progression-import.
 import { NIVEAUX_MAT, DISCIPLINES_MAT, domaineMat, sousPartiesMat, MOMENTS_MAT, ORGANISATIONS, MODELES_EDT_MAT, FREQUENCES_MAT, AUTRES_REPERES_MAT, SOURCE_MATERNELLE } from "./data/maternelle.js";
 import { initInstallation, estInstallee, contenuInstallation, lancerInstallation, plateforme } from "./installer.js";
 import { picto } from "./pictos.js";
-import { prefs, pref, lierPrefs, appliquerPrefs, PREFS_DEF, POLICES_ELEVES, policeEleves, seyesMM, defautPref, prefsIA } from "./preferences.js";
+import { prefs, pref, lierPrefs, appliquerPrefs, PREFS_DEF, POLICES, POLICES_ELEVES, nomPolice, policeEleves, seyesMM, defautPref, prefsIA } from "./preferences.js";
 import { viewMonTableau, nouveauTableau, arbreZones, rondsTableau, resumeTableau } from "./montableau.js";
 import { panneauLiaison, scanner, viewLier, autreAppareil } from "./liaison.js";
 import { lancerVisite } from "./visite.js";
@@ -77,7 +77,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.204";
+export const VERSION = "0.205";
 
 // ---------- état ----------
 let state = {};
@@ -3668,7 +3668,7 @@ function viewPreferences() {
   app.innerHTML = `<div class="pref-page">
     <div class="pref-col">
       <section class="sheet pref-sec"><h2>${picto("file-text")} Feuilles pour les élèves</h2>
-        ${ligne("Police", "<p>Fiches d'exercices de « À imprimer », nouveaux documents et documents préparés par Turing.</p><p>Très lisible : Atkinson Hyperlegible, dessinée pour les lecteurs fragiles, utile aux élèves dys.</p>", segP("police", POLICES_ELEVES.map(([k, n, f]) => [k, n, `font-family:${f}`]), "pref-polices"))}
+        ${ligne("Police", "<p>Fiches d'exercices de « À imprimer », nouveaux documents et documents préparés par Turing.</p><p>Pour les élèves dys : Très lisible, Lexend ou OpenDyslexic, avec un interligne plus grand.</p>", `<button type="button" class="ghost pref-police" id="prefPolice" style="font-family:${policeEleves(p.police)}" aria-haspopup="dialog">${esc(nomPolice(p.police))} ${picto("chevron-down")}</button>`)}
         ${ligne("Majuscules en cursive", "Modèle d'écriture, Mon prénom, étiquettes. Les fiches de lettres et de tracé de maternelle restent en bâton.", segP("maj", [["cursives", "Liées"], ["baton", "Bâton"]]))}
         ${ligne("Lignes Seyès", `Feuilles lignées et Modèle d'écriture. « Selon la classe » : ${nivs.length ? esc(nivs.join(", ")) : "aucun niveau choisi"}, donc ${auto}.`, segP("seyes", [["auto", `<span class="pc-seul">Selon la classe</span><span class="tel-seul">Auto</span>`], ["4", "4 mm"], ["3", "3 mm"], ["2.5", "2,5"], ["2", "2 mm"]]))}
         ${ligne("En-tête", "La ligne en haut des fiches d'exercices.", segP("entete", [["prenom-date", "Prénom et date"], ["prenom", "Prénom"], ["aucun", "Aucun"]]))}
@@ -3698,6 +3698,7 @@ function viewPreferences() {
   const maj = () => { appliquerPrefs(); save("reglages"); const a = $(".pref-apercu", app); if (a) a.innerHTML = apercuPrefs(); };
   const poser = (k, v) => { if (String(v) === String(PREFS_DEF[k])) delete R[k]; else R[k] = typeof PREFS_DEF[k] === "number" ? +v : v; maj(); };
   app.onclick = (e) => {
+    if (e.target.closest("#prefPolice")) return choisirPolice(p.police, (k) => { poser("police", k); viewPreferences(); });
     const b = e.target.closest("[data-pref] [data-v]"); if (!b) return;
     const g = b.parentElement; $$("button", g).forEach((x) => x.classList.toggle("on", x === b));
     poser(g.dataset.pref, b.dataset.v);
@@ -3706,13 +3707,25 @@ function viewPreferences() {
   app.oninput = (e) => { const t = e.target.closest("[data-pref-txt]"); if (t) poser(t.dataset.prefTxt, t.value); };
 }
 // Mini fiche d'exercices qui suit les préférences (police, en-tête, lignes, couleurs, majuscules).
+// Choix de la police : une tuile par police, rangées par usage, chacune écrite dans sa police.
+function choisirPolice(actuelle, choisir) {
+  const groupes = [...new Set(POLICES.map((x) => x[3]))];
+  openModal(`<h2>${picto("type")} Police des fiches</h2>
+    ${groupes.map((g) => `<h3 class="pol-g">${esc(g)}</h3><div class="pol-grille separes">${POLICES.filter((x) => x[3] === g).map(([k, n, f]) => `<button type="button" class="pol-t${k === actuelle ? " on" : ""}" data-pol="${k}" style="font-family:${f}"><span class="pol-ex">Le chat lit. 123</span><span class="pol-n">${esc(n)}</span></button>`).join("")}</div>`).join("")}
+    <div class="actions"><button data-close class="ghost">Fermer</button></div>`, (m) => {
+    m.classList.add("modal-large");
+    m.onclick = (e) => { const b = e.target.closest("[data-pol]"); if (!b) return; closeModal(true); choisir(b.dataset.pol); };
+  });
+}
 function apercuPrefs() {
   const p = prefs(), nb = p.encre === "nb", mm = +seyesMM(niveauxClasse());
   const tete = p.entete === "aucun" ? "" : `<div class="pa-tete"><span>Prénom : <i></i></span>${p.entete === "prenom-date" ? `<span>Date : <i></i></span>` : ""}</div>`;
   return `<p class="pa-titre">Aperçu</p><div class="pa-page${nb ? " nb" : ""}" style="font-family:${policeEleves(p.police)}">${tete}
     <h3>Les nombres jusqu’à 100</h3><p class="pa-consigne"><b>1</b> ${p.adresse === "vous" ? "Écrivez" : "Écris"} le nombre qui suit.</p>
     <div class="pa-exos">${[23, 49, 78].map((a) => `<span><b>${a}</b> → <i></i></span>`).join("")}</div>
-    <p class="pa-consigne"><b>2</b> ${p.adresse === "vous" ? "Recopiez" : "Recopie"} la phrase.</p>
+    <p class="pa-consigne"><b>2</b> ${p.adresse === "vous" ? "Lisez" : "Lis"} puis ${p.adresse === "vous" ? "répondez" : "réponds"}.</p>
+    <p class="pa-texte">Le chat de Léa dort sur le tapis du salon. Où dort le chat ?</p><div class="pa-rep"></div>
+    <p class="pa-consigne"><b>3</b> ${p.adresse === "vous" ? "Recopiez" : "Recopie"} la phrase.</p>
     <div class="pa-seyes" style="--mm:${mm}"><span style="font-family:'${p.maj === "baton" ? "Marelle Baton" : "Marelle"}',cursive">Éva aime les nombres.</span></div><div class="pa-seyes" style="--mm:${mm}"></div></div>`;
 }
 
