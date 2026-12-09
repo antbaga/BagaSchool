@@ -16,15 +16,15 @@ function chargerHtmlToImage() {
 }
 
 // Polices de l'app (css/polices.css, fichiers dans fonts/) : html-to-image ne sait pas les retrouver seul.
-// On garde Andika et Nunito (celles des fiches) et on intègre leurs fichiers en data: URL.
-// cursive : ajoute aussi Marelle et Marelle Baton (600 Ko), seulement si une page les utilise.
+// On intègre en data: URL les fichiers des polices utilisées par les pages (Andika et Nunito toujours,
+// celles des fiches) ; v0.196 : n'importe quelle police de l'app (documents rédigés : Atkinson, Fredoka…).
 const policesCSS = {};
-async function polices(cursive = false) {
-  return (policesCSS[cursive] ??= (async () => {
+async function polices(familles = []) {
+  const voulues = [...new Set(["Andika", "Nunito", ...familles])].sort(), cle = voulues.join("|");
+  return (policesCSS[cle] ??= (async () => {
     const url = new URL("../css/polices.css", import.meta.url);
     const css = await (await fetch(url)).text();
-    const blocs = css.split(/(?=\/\* [a-z-]+-\d+-normal \*\/)/).filter((b) => /^\/\* (andika|nunito)-latin/.test(b));
-    if (cursive) blocs.push(...(css.match(/@font-face\s*{[^}]*font-family:\s*'Marelle( Baton)?'[^}]*}/g) ?? []));
+    const blocs = (css.match(/@font-face\s*{[^}]*}/g) ?? []).filter((b) => voulues.includes((b.match(/font-family:\s*'([^']+)'/) ?? [])[1]));
     const enData = async (u) => {
       const b = await (await fetch(u)).blob();
       return new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); });
@@ -35,7 +35,7 @@ async function polices(cursive = false) {
       out.push(m ? b.replace(m[1], await enData(new URL(m[1], url))) : b);
     }
     return out.join("\n");
-  })().catch(() => { delete policesCSS[cursive]; return null; }));
+  })().catch(() => { delete policesCSS[cle]; return null; }));
 }
 
 const enc = new TextEncoder();
@@ -74,8 +74,9 @@ function figerSvg(racine) {
 }
 export async function pagesEnPDF(pages, nomFichier, progres = () => {}) {
   const lib = await chargerHtmlToImage();
-  const cursive = [...pages].some((p) => [...p.querySelectorAll("*")].some((e) => /Marelle/.test(getComputedStyle(e).fontFamily)));
-  const fontEmbedCSS = await polices(cursive); // null : polices inaccessibles, police de secours
+  const familles = new Set();
+  for (const p of pages) for (const e of [p, ...p.querySelectorAll("*")]) for (const f of getComputedStyle(e).fontFamily.split(",")) familles.add(f.trim().replace(/^["']|["']$/g, ""));
+  const fontEmbedCSS = await polices([...familles]); // null : polices inaccessibles, police de secours
   const images = [];
   for (const [i, el] of [...pages].entries()) {
     progres(i, pages.length);

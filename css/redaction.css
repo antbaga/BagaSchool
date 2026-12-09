@@ -1,0 +1,115 @@
+/* v0.196 : « Rédiger un document » (js/redaction.js) : éditeur, feuille A4, aperçu des cartes de Turing, impression. */
+.rd-ed [hidden]{display:none!important}
+.rd-ed{position:relative;display:flex;flex-direction:column;gap:8px}
+.rd-tete{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rd-titre{flex:1 1 220px;min-width:0;font-size:20px;font-weight:800}
+.rd-etat{white-space:nowrap}
+.rd-barre{position:sticky;top:calc(var(--top, 0px) + env(safe-area-inset-top));z-index:6;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--bg);padding:6px 0}
+.rd-barre button,.rd-ctx button{min-height:36px;padding:5px 9px;font-size:14px;position:relative}
+.rd-barre button.on,.rd-ctx button.on{background:var(--primary-soft);color:var(--primary-fort)}
+.rd-barre select{width:auto;padding:5px 6px;min-height:36px;font-size:14px;border-width:1px}
+.rd-barre select[data-s=police]{max-width:150px}
+.rd-coul-barre{position:absolute;left:9px;right:9px;bottom:5px;height:3px;border-radius:2px;background:var(--c,#111)}
+.rd-surl .rd-coul-barre{background:var(--c,#fff176)}
+.rd-ctx{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;border-radius:12px;background:var(--primary-soft)}
+.rd-ctx-t{display:inline-flex;align-items:center;gap:6px;font-weight:800;color:var(--primary-fort);margin-right:4px}
+.rd-ctx .seg button{min-height:32px}
+/* Feuille : du papier, blanche aussi en mode sombre */
+.rd-zone{overflow-x:auto;padding:6px 0 24px}
+.rd-feuille{position:relative;margin:0 auto;background:#fff;color:#111;border-radius:4px;box-shadow:0 2px 0 #00000008,0 10px 30px #3b335522}
+.rd-texte{outline:0;min-height:inherit;caret-color:#111}
+.rd-texte:empty::before{content:"Écris ton document ici…";color:#9a94ad}
+.rd-sauts{position:absolute;inset:0;pointer-events:none}
+.rd-saut{position:absolute;left:0;right:0;border-top:2px dashed #c9c1e6}
+.rd-saut span{position:absolute;right:8px;top:-11px;background:#fff;color:#7a72a0;font:700 12px var(--font);padding:0 6px;border-radius:6px}
+.rd-pied{display:flex;justify-content:center}
+/* Menus de la barre */
+.rd-pop{position:absolute;z-index:30;background:var(--panel);color:var(--ink);border-radius:14px;box-shadow:0 12px 40px #2b244a33,0 0 0 1px var(--line);padding:8px;max-width:min(340px,calc(100vw - 16px))}
+.rd-menu{display:flex;flex-direction:column;gap:2px;min-width:200px}
+.rd-menu>button{justify-content:flex-start;text-align:left;background:none;box-shadow:none;min-height:38px;font-weight:600;gap:8px}
+.rd-menu>button:hover{background:var(--primary-soft)}
+.rd-menu-t{margin:2px 6px 6px;font-size:13px;color:var(--muted);font-weight:700}
+.rd-nuances{display:grid;grid-template-columns:repeat(5,30px);gap:6px;margin-bottom:8px}
+.rd-nuances button{width:30px;height:30px;min-height:0;padding:0;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px #0002}
+.rd-aucune{width:100%}
+.rd-grille-tab{display:grid;grid-template-columns:repeat(8,22px);grid-template-rows:repeat(8,22px);gap:3px}
+.rd-grille-tab button{min-height:0;padding:0;border-radius:4px;background:var(--doux);box-shadow:inset 0 0 0 1px var(--line)}
+.rd-grille-tab button.on{background:var(--primary-soft);box-shadow:inset 0 0 0 1.5px var(--primary)}
+.rd-tab-t{margin:6px 0 0;text-align:center}
+/* Choix d'une image */
+.rd-img-onglets{margin-bottom:10px}
+.rd-img-liste{max-height:min(55vh,460px);overflow:auto}
+.rd-img-liste:not(.rd-img-liste[data-l=imagier]),.rd-img-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.rd-img-themes{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+.rd-img-themes button{min-height:30px;padding:3px 10px;font-size:13px}
+.rd-img-themes button.on{background:var(--primary-soft);color:var(--primary-fort)}
+.rd-img-c{display:flex;flex-direction:column;gap:4px;padding:6px;min-height:0;align-items:stretch;background:var(--doux)}
+.rd-img-c img{width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:6px}
+.rd-img-c span{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ---------- Contenu du document : éditeur, impression (.page.rd-doc), aperçus ---------- */
+.rd-doc{font-family:var(--rd-f,Arial,sans-serif);font-size:var(--rd-t,14pt);line-height:var(--rd-li,1.15);color:#111;overflow-wrap:break-word}
+.rd-texte{padding:var(--rd-m,15mm)}
+.rd-doc.rd-doc :is(h1,h2,h3){font-family:inherit;color:inherit;background:none;padding:0;border-radius:0;line-height:1.2;font-weight:800}
+.rd-doc.rd-doc h1{font-size:1.9em;margin:0 0 .45em}
+.rd-doc.rd-doc h2{font-size:1.4em;margin:.7em 0 .35em}
+.rd-doc.rd-doc h3{font-size:1.15em;margin:.6em 0 .3em}
+.rd-doc.rd-doc p{margin:0 0 .5em}
+.rd-doc.rd-doc :is(ul,ol){margin:.2em 0 .6em;padding-left:1.6em}
+.rd-doc.rd-doc li{margin:.12em 0}
+.rd-doc.rd-doc table{border-collapse:collapse;width:100%;margin:.3em 0 .8em;table-layout:fixed}
+.rd-doc.rd-doc :is(td,th){border:1px solid #444;padding:.3em .5em;vertical-align:top;text-align:left;overflow-wrap:anywhere}
+.rd-doc.rd-doc th{font-weight:800;background:#f1eef9}
+.rd-doc.rd-doc table.rd-sans-bord :is(td,th){border-color:transparent;background:none}
+.rd-texte table.rd-sans-bord :is(td,th){outline:1px dashed #d8d2ea;outline-offset:-1px}
+.rd-doc.rd-doc .sc-cols{display:grid;grid-template-columns:repeat(var(--n,2),minmax(0,1fr));gap:2em;margin:.2em 0 .6em}
+.rd-doc.rd-doc .sc-cols.rd-sep>.sc-col+.sc-col{border-left:1px solid #999;padding-left:1em;margin-left:-1em}
+.rd-texte .sc-cols>.sc-col{outline:1px dashed #e2ddf2;outline-offset:3px}
+.rd-doc.rd-doc .sc-col{min-width:0}
+.rd-doc.rd-doc .sc-col>:last-child,.rd-doc.rd-doc .sc-encadre>:last-child{margin-bottom:0}
+.rd-doc.rd-doc .sc-encadre{border:1.5px solid #333;border-radius:8px;padding:.55em .85em;margin:.3em 0 .8em}
+.rd-doc.rd-doc .sc-encadre.sc-pointille{border-style:dashed}
+.rd-doc.rd-doc .sc-encadre.rd-fond{background:#f1eef9;border-color:#b9b0dc}
+.rd-doc.rd-doc .sc-ligne{border-bottom:1px solid #666;min-height:1.7em;margin:0 0 .35em}
+.rd-doc.rd-doc .sc-deux{display:flex;justify-content:space-between;gap:.3em 2em;flex-wrap:wrap}
+.rd-doc.rd-doc hr.rd-trait{border:0;border-top:1.5px solid #888;margin:.7em 0}
+.rd-doc.rd-doc figure{margin:.3em auto .6em;max-width:100%}
+.rd-doc.rd-doc figure img{width:100%;height:auto;display:block}
+.rd-doc.rd-doc figure.sc-gauche{float:left;margin:.15em 1em .5em 0}
+.rd-doc.rd-doc figure.sc-droite{float:right;margin:.15em 0 .5em 1em}
+.rd-doc.rd-doc sup{font-size:.65em;line-height:0}
+.rd-texte figure{cursor:pointer}
+.rd-texte figure.rd-sel{outline:3px solid var(--primary);outline-offset:2px;border-radius:2px}
+.rd-texte hr.sc-saut{border:0;border-top:2px dashed #c9c1e6;margin:1.2em calc(-1 * var(--rd-m,15mm));position:relative;overflow:visible;clear:both}
+.rd-texte hr.sc-saut::after{content:"Saut de page";position:absolute;left:50%;top:-.8em;transform:translateX(-50%);background:#fff;padding:0 10px;color:#7a72a0;font:700 12px var(--font)}
+/* Impression (fenêtre d'impression commune) : la feuille .page.ep reçoit les réglages du document */
+.page.ep.rd-doc{padding:var(--rd-m,15mm);font-size:calc(var(--rd-t,14pt) * var(--fs,1));line-height:var(--rd-li,1.15);font-family:var(--rd-f,Arial,sans-serif);color:#111}
+.page.ep.rd-doc .ep-corps{display:block;gap:0}
+.page.ep.rd-doc .ep-corps::after{content:"";display:block;clear:both}
+.page.ep.rd-doc .ep-suite h2::after{content:none}
+.ep-sobre.rd-doc :is(img,span,b,i,u,s,h1,h2,h3,p,li,td,th){filter:grayscale(1)}
+.ep-sobre.rd-doc .sc-encadre.rd-fond,.ep-sobre.rd-doc th{background:none!important}
+/* Aperçu (cartes de Turing) : une feuille réduite */
+.rd-mini{position:relative;overflow:hidden;background:#fff;border-radius:4px;box-shadow:0 2px 10px #3b335522;margin:0 auto;flex:none}
+.rd-mini-in{position:absolute;left:0;top:0;transform-origin:0 0;box-sizing:border-box;padding:var(--rd-m,15mm);overflow:hidden;pointer-events:none}
+/* Vignette dans Mes documents : le haut de la première page */
+.rs-vig .rd-mini{align-self:start;margin-top:14px;border-radius:3px}
+.rs-vig .rd-mini img{position:static;inset:auto;width:100%;height:auto;object-fit:initial}
+/* Grande fenêtre « Ajuster » (Turing) : l'éditeur entier */
+.rd-ajuste .ia-ajuste-in{overflow:auto;padding-top:0}
+.rd-ajuste .rd-tete{position:sticky;top:0;z-index:7;background:var(--bg);padding-top:14px}
+.rd-ajuste .rd-barre{top:var(--rd-tete-h,58px)}
+body.rd-ajuste-on .modal-backdrop{z-index:80}
+
+@media (max-width:600px){
+  .rd-tete{gap:6px}
+  .rd-tete .rd-titre{display:none} /* téléphone : pas de nom coupé ; Renommer est dans le menu « … » */
+  .rd-tete-act{margin-left:auto}
+  .rd-barre{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:6px 14px}
+  .rd-barre>*{flex:none}
+  .rd-barre select[data-s=police]{max-width:116px}
+  .rd-ctx{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .rd-ctx>*{flex:none}
+  .rd-feuille{border-radius:2px}
+}
+@media print{.rd-ed{display:none!important}}

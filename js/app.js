@@ -66,6 +66,7 @@ import { lancerVisite } from "./visite.js";
 import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.js";
 import { viewAteliers, nouveauxAteliers, rotationDuJour } from "./ateliers.js";
 import { viewEditer } from "./editer.js";
+import { viewRediger, nouveauDoc, estRedaction, blocsImpression, styleFeuille, miseDe, documentDepuisIA, apercuFeuille, monterEditeur, texteDe } from "./redaction.js";
 import { viewMessages, viewInviter, listeConversations } from "./messagerie.js";
 import { exempleComplet, DOCUMENTS_EXEMPLE } from "./demo.js";
 import { monterAssistant, demanderAccord } from "./assistant-ia.js";
@@ -73,7 +74,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.196";
+export const VERSION = "0.197";
 
 // ---------- état ----------
 let state = {};
@@ -7235,6 +7236,44 @@ function toast(t) {
   const d = document.createElement("div"); d.className = "sc-toast"; d.setAttribute("role", "status"); d.textContent = t;
   document.body.append(d); setTimeout(() => d.remove(), 3200);
 }
+// ---------- v0.196 : documents rédigés (js/redaction.js), rangés avec les numérisations ----------
+// Impression par la fenêtre commune : sens de la page imposé par le document (réglé dans sa mise en page).
+function imprimerRedaction(doc) {
+  const mise = miseDe(doc);
+  ouvrirImpression({
+    kind: "redaction", titre: "Imprimer le document", nom: () => doc.titre || "Document", force: { o: mise.o }, sens: false,
+    feuille: () => ({ classe: "rd-doc", style: styleFeuille(mise), blocs: blocsImpression(doc.html) }),
+  });
+}
+const imagesDocuments = async () => (await res.lister()).filter((f) => res.genre(f) === "image" && f.blob);
+function ctxRedaction() {
+  return { openModal, closeModal, toast, imprimer: imprimerRedaction, images: imagesDocuments,
+    dupliquer: async (d) => { const c = nouveauDoc({ titre: `${d.titre} (copie)`, html: d.html, mise: d.mise, cats: d.cats, dossierId: d.dossierId, dossier: d.dossier }); await numEnregistrer(c); location.hash = `#/rediger/${c.id}`; } };
+}
+// Grande fenêtre (comme « Ajuster » d'un modèle) avec l'éditeur entier, au-dessus de la page en cours.
+// ref : document déjà dans Mes documents (modifié en place) ; sinon le document de la carte (change() reçoit chaque version).
+async function ajusterDocumentIA(d, ref, change, fin) {
+  $(".ia-ajuste")?.remove();
+  let doc = ref ? await numLire(ref).catch(() => null) : null;
+  if (ref && !doc) ref = null;
+  doc ??= { ...nouveauDoc({ titre: d.titre, html: d.html, mise: d.mise }), id: "carte" };
+  const voile = document.createElement("div"); voile.className = "ia-ajuste rd-ajuste no-print"; voile.setAttribute("role", "dialog"); voile.setAttribute("aria-modal", "true"); voile.setAttribute("aria-label", `Ajuster : ${doc.titre}`);
+  voile.innerHTML = `<div class="ia-ajuste-in"></div>`; document.body.append(voile); document.body.classList.add("rd-ajuste-on");
+  const racine = voile.firstElementChild;
+  const finEd = monterEditeur(racine, doc, { ...ctxRedaction(), dupliquer: null,
+    fin: `<button type="button" class="primary small" data-fermer title="Revenir à la conversation">${picto("check")} Terminé</button>`,
+    sauver: async (x) => {
+      // Une image ajoutée rend le document trop lourd pour la conversation : il est rangé dans Mes documents.
+      if (!ref && /data:image/.test(x.html)) { x.id = nouveauDoc().id; ref = x.id; }
+      if (ref) await numEnregistrer(x);
+      change({ titre: x.titre, html: x.html, mise: { ...x.mise }, ref });
+    } });
+  const tete = $(".rd-tete", racine); if (tete) racine.style.setProperty("--rd-tete-h", `${tete.offsetHeight}px`);
+  const fermer = () => { finEd?.(); document.removeEventListener("keydown", touche); voile.remove(); document.body.classList.remove("rd-ajuste-on"); fin?.(); };
+  const touche = (e) => { if (e.key === "Escape" && modal.hidden && !$(".rd-pop:not([hidden])", racine)) fermer(); };
+  document.addEventListener("keydown", touche);
+  voile.addEventListener("click", (e) => { if (e.target === voile || e.target.closest("[data-fermer]")) fermer(); });
+}
 async function viewRessources() {
   let liste = [], dossiers = [];
   try {
@@ -7253,18 +7292,18 @@ async function viewRessources() {
   const nomChemin = (id) => res.chemin(dossiers, id).map((d) => d.nom).join(" › ");
   const pl = await res.place();
   const urls = [];
-  const vignette = (f) => { if (f._num) return f.vignette ? `<img src="${f.vignette}" alt="" class="rs-vig-pdf" draggable="false">` : `<span class="rs-ico">${picto("scan-text")}</span>`; const g = res.genre(f); if (g === "image") { const u = URL.createObjectURL(f.blob); urls.push(u); return `<img src="${u}" alt="" loading="lazy" draggable="false">`; } return `<span class="rs-ico">${res.ICONES[g]}</span>`; };
+  const vignette = (f) => { if (f._num && estRedaction(f)) return apercuFeuille(f, 0.24); if (f._num) return f.vignette ? `<img src="${f.vignette}" alt="" class="rs-vig-pdf" draggable="false">` : `<span class="rs-ico">${picto("scan-text")}</span>`; const g = res.genre(f); if (g === "image") { const u = URL.createObjectURL(f.blob); urls.push(u); return `<img src="${u}" alt="" loading="lazy" draggable="false">`; } return `<span class="rs-ico">${res.ICONES[g]}</span>`; };
   const fil = res.chemin(dossiers, dossierCourant);
   const carteDossier = (d) => { const c = contenu(d.id); return `
       <div class="rs-carte rs-dos" data-dos="${d.id}">
         <button type="button" class="rs-dos-ouvrir" data-ouvrir="${d.id}"><span class="rs-dos-ic">${picto("folder")}</span><span class="rs-info"><b class="rs-nom">${esc(d.nom)}</b><span class="hint">${c.n} document${c.n > 1 ? "s" : ""}${c.s ? ` · ${c.s} dossier${c.s > 1 ? "s" : ""}` : ""}</span></span></button>
         <button type="button" class="rs-menu-btn" data-menu-dos="${d.id}" aria-label="Plus d'actions sur ce dossier" title="Renommer, supprimer">${picto("ellipsis-vertical")}</button>
       </div>`; };
-  const lienDoc = (f) => (f._num ? `#/numeriser/${f.id}` : `#/ressources/${f.id}`);
+  const lienDoc = (f) => (f._num ? `#/${estRedaction(f) ? "rediger" : "numeriser"}/${f.id}` : `#/ressources/${f.id}`);
   const carteFichier = (f) => `
       <div class="rs-carte ${rsSel.has(f.id) ? "sel" : ""}" data-id="${f.id}" ${tactile ? "" : 'draggable="true"'}><span class="rs-coche" aria-hidden="true">${picto("check")}</span>
         <div class="rs-vig-box"><a class="rs-vig" href="${lienDoc(f)}" draggable="false">${vignette(f)}</a>${rsCats(f)}</div>
-        <div class="rs-info-l"><div class="rs-info"><a href="${lienDoc(f)}" class="rs-nom" draggable="false">${esc(f.nom)}</a><span class="hint">${filtreRang && f.dossierId ? `${picto("folder")} ${esc(nomChemin(f.dossierId))} · ` : ""}${f._num ? `${picto("scan-text")} Numérisé · ${f.pages?.length || 1} page${(f.pages?.length || 1) > 1 ? "s" : ""}` : res.taille(f.taille || f.blob?.size || 0)}</span></div>
+        <div class="rs-info-l"><div class="rs-info"><a href="${lienDoc(f)}" class="rs-nom" draggable="false">${esc(f.nom)}</a><span class="hint">${filtreRang && f.dossierId ? `${picto("folder")} ${esc(nomChemin(f.dossierId))} · ` : ""}${f._num && estRedaction(f) ? `${picto("file-pen")} Document · ${new Date(f.modifie || f.cree || Date.now()).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}` : f._num ? `${picto("scan-text")} Numérisé · ${f.pages?.length || 1} page${(f.pages?.length || 1) > 1 ? "s" : ""}` : res.taille(f.taille || f.blob?.size || 0)}</span></div>
         <button type="button" class="rs-menu-btn" data-menu="${f.id}" aria-label="Plus d'actions sur ce document" title="Renommer, déplacer, supprimer">${picto("ellipsis-vertical")}</button></div>
       </div>`;
   const vide = !vus.length && !sousDossiers.length;
@@ -7272,6 +7311,7 @@ async function viewRessources() {
   app.innerHTML = `
     <div class="rs-barre">
       <span class="colle rs-actions">
+        <button type="button" class="primary ico-tel" id="rsRediger" title="Nouveau document : écrire et mettre en page un texte à imprimer (paroles, poème, affiche, questionnaire…)">${picto("file-pen")} <span class="pc-seul">Nouveau document</span><span class="tel-seul">Écrire</span></button>
         <label class="btn primary rs-ajout" title="Ajouter des PDF, images, vidéos, sons…">${picto("upload")} <span class="pc-seul">Ajouter des fichiers</span><span class="tel-seul">Ajouter</span><input type="file" id="rsFile" multiple hidden accept=".pdf,image/*,video/*,audio/*,.ppt,.pptx,.odp,.key,.doc,.docx,.odt,.xls,.xlsx,.ods"></label>
         ${tactile ? `<label class="btn primary ico-tel" title="Photographier une feuille et la refaire en document modifiable">${picto("camera")} Numériser<input type="file" id="rsPhoto" accept="image/*" capture="environment" hidden></label>`
           : `<a class="btn primary ico-tel" href="#/numeriser" id="rsNum" title="Photographier une feuille et la refaire en document modifiable">${picto("scan-text")} Numériser<span class="pc-seul"> une feuille</span></a>`}
@@ -7299,6 +7339,8 @@ async function viewRessources() {
   // Une numérisation lancée d'ici arrive dans le dossier ouvert (et la catégorie choisie, sinon « Cours »).
   const destNum = () => { const dos = dossiers.find((d) => d.id === dossierCourant); return { dossierId: dos?.id || "", dossier: dos?.nom || "", cats: [filtreRang || "cours"] }; };
   const lienNum = $("#rsNum"); if (lienNum) lienNum.onclick = () => viserDossier(destNum());
+  // v0.196 : nouveau document rédigé, rangé dans le dossier ouvert (même base que les numérisations)
+  $("#rsRediger").onclick = async () => { const d = nouveauDoc(destNum()); try { await numEnregistrer(d); location.hash = `#/rediger/${d.id}`; } catch (err) { toast(`Impossible de créer le document (${err?.message || err}).`); } };
   const photo = $("#rsPhoto");
   if (photo) photo.onchange = async (e) => { const files = [...e.target.files]; if (!files.length) return; try { if (!(await numeriserFichiers(files, destNum()))) toast("Aucune image dans ce que tu as choisi."); } catch (err) { toast(`Impossible d'ouvrir cette photo (${err?.message || err}).`); } };
   // Vignettes des PDF (première page), une par une.
@@ -7420,7 +7462,7 @@ async function viewRessources() {
     const f = await lireDoc(id); if (!f) return;
     if (a === "dep") return deplacerRessource(rsSel.has(id) && rsSel.size > 1 ? (await Promise.all([...rsSel].map(lireDoc))).filter(Boolean) : f, dossiers, () => rsSel.clear());
     if (a === "ren") { const n = prompt("Nouveau nom :", f.nom); if (n && n.trim()) { f.nom = n.trim(); await enregistrerDoc(f); } }
-    if (a === "sup" && confirm(f._num ? `Supprimer la numérisation « ${f.nom} » ?` : `Supprimer « ${f.nom} » de BagaSchool ? (Le fichier d'origine sur ton ordinateur n'est pas touché.)`)) await (f._num ? numSupprimer(id) : res.supprimer(id));
+    if (a === "sup" && confirm(f._num ? `Supprimer ${estRedaction(f) ? "le document" : "la numérisation"} « ${f.nom} » ?` : `Supprimer « ${f.nom} » de BagaSchool ? (Le fichier d'origine sur ton ordinateur n'est pas touché.)`)) await (f._num ? numSupprimer(id) : res.supprimer(id));
     viewRessources();
   };
   app.onkeydown = (e) => { if (e.key === "Escape") fermerMenus(); };
@@ -7597,7 +7639,7 @@ function visiteApp() {
 const SECTIONS = [
   { id: "aujourdhui", ico: ico("sec-aujourdhui"), nom: "Aujourd'hui", accueil: "accueil", pages: [["accueil", "Ma journée"], ["journal", "Cahier journal"], ["appel", "Appel"], ["devoirs", "Devoirs"]], aussi: ["partager"] },
   { id: "tableau", ico: ico("sec-tableau"), nom: "Au tableau", accueil: "outils", pages: [["montableau", "Mon tableau"], ["outils", "Outils"], ["telecommande", "Télécommande"]] },
-  { id: "documents", ico: ico("documents"), nom: "Mes documents", court: "Documents", accueil: "ressources", pages: [["ressources", "Mes documents"], ["editer", "Éditer"], ["numeriser", "Numériser"]] },
+  { id: "documents", ico: ico("documents"), nom: "Mes documents", court: "Documents", accueil: "ressources", aussi: ["rediger"], pages: [["ressources", "Mes documents"], ["editer", "Éditer"], ["numeriser", "Numériser"]] },
   { id: "preparer", ico: ico("sec-preparer"), nom: "Préparer", accueil: "preparer", pages: [["programmations", "Programmation"], ["edt", "Emploi du temps"], ["fiches", "Fiches de prép"], ["imprimer", "À imprimer"]] },
   { id: "eleves", ico: ico("sec-eleves"), nom: "Mes élèves", accueil: "classe", pages: [["classe", "Élèves"], ["evaluations", "Évaluations"], ["suivi", "Résultats"], ["comportement", "Comportement"], ["apc", "APC"]] },
   { id: "moi", ico: ico("sec-moi"), nom: "Moi", accueil: "moi", pages: [["remplacements", "Mes remplacements"], ["calendrier", "Calendrier"], ["competences", "Compétences"], ["reglages", "Réglages et compte"], ["lier", "Lier un appareil"], ["messages", "Messages"], ["inviter", "Inviter des collègues"], ["aide", "Installer et projeter"]], aussi: ["connexion", "credits"] },
@@ -7610,7 +7652,7 @@ const PAGES_ECOLE = new Set(["apc"]);
 const pagesDe = (s) => (collegeSeul() ? s.pages.filter(([p]) => !PAGES_ECOLE.has(p)) : s.pages);
 // Lien discret vers la page de l'aide (site/aide) qui explique l'endroit où l'on est, à côté du titre de la barre du haut.
 const GUIDE = { accueil: "cahier-journal#ma-journee", journal: "cahier-journal", appel: "appel-devoirs#appel", devoirs: "appel-devoirs#devoirs", partager: "appel-devoirs#partager",
-  outils: "outils", montableau: "mon-tableau", telecommande: "telecommande#piloter", ressources: "documents", editer: "documents#editer", numeriser: "documents#numeriser",
+  outils: "outils", montableau: "mon-tableau", telecommande: "telecommande#piloter", ressources: "documents", rediger: "documents", editer: "documents#editer", numeriser: "documents#numeriser",
   preparer: "programmations", programmations: "programmations", edt: "emploi-du-temps", fiches: "fiches", imprimer: "imprimer",
   classe: "eleves", evaluations: "evaluations", suivi: "evaluations#resultats", comportement: "eleves#comportement", apc: "eleves#apc",
   moi: "reglages#moi", remplacements: "calendrier#remplacements", calendrier: "calendrier", competences: "calendrier#competences", reglages: "reglages#reglages", lier: "telecommande#lier", aide: "reglages#installer" };
@@ -7680,7 +7722,7 @@ function majNavigation(page, id) {
   } else { sn.hidden = true; sn.innerHTML = ""; }
 }
 // Choix de la classe dans la barre du haut, seulement quand il y en a plusieurs et sur les pages qui en dépendent.
-const PAGES_SANS_CLASSE = new Set(["classe", "bienvenue", "connexion", "inscription", "lier", "admin", "voir", "montableau", "preparer", "programmations", "progressions", "edt", "fiches", "moi", "remplacements", "calendrier", "competences", "reglages", "aide", "credits", "ressources", "telecommande", "numeriser", "editer", "messages", "inviter"]);
+const PAGES_SANS_CLASSE = new Set(["classe", "bienvenue", "connexion", "inscription", "lier", "admin", "voir", "montableau", "preparer", "programmations", "progressions", "edt", "fiches", "moi", "remplacements", "calendrier", "competences", "reglages", "aide", "credits", "ressources", "telecommande", "numeriser", "editer", "rediger", "messages", "inviter"]);
 function majClasseSel(page) {
   const box = $("#classeSel"), l = classes();
   box.hidden = l.length < 2 || PAGES_SANS_CLASSE.has(page);
@@ -7945,6 +7987,19 @@ function ctxAssistant(extra = {}) {
       state.reglages.imprimer ??= {}; state.reglages.imprimer[id] = { ...m.p, _seed: seed }; save("reglages");
       if (location.hash === `#/imprimer/${id}`) route(true); else location.hash = `#/imprimer/${id}`;
     },
+    // v0.196 : document de texte préparé par Turing (éditeur de documents) : aperçu, impression, Ajuster, Mes documents
+    documentIA: (a) => documentDepuisIA(a),
+    apercuDocument: (d, echelle) => apercuFeuille(d, echelle),
+    texteDocument: (d) => texteDe(d.html),
+    imprimerDocumentIA: (d) => imprimerRedaction(d),
+    ajusterDocument: (d, ref, change, fin) => ajusterDocumentIA(d, ref, change, fin),
+    async enregistrerDocumentIA(d) {
+      const x = nouveauDoc({ titre: d.titre, html: d.html, mise: d.mise });
+      await numEnregistrer(x);
+      return { ref: x.id, annuler: () => numSupprimer(x.id).catch(() => {}) };
+    },
+    lireDocumentIA: (ref) => numLire(ref),
+    ouvrirDocumentIA: (ref) => { if (ref && location.hash !== `#/rediger/${ref}`) location.hash = `#/rediger/${ref}`; },
     // v0.177 : adresse que l'assistant propose d'ouvrir (page, outil du tableau, modèle à imprimer) ; renvoie son nom ou "".
     nomAdresse(h) {
       const m = /^#\/([a-z]+)(?:\/([\w-]+))?$/.exec(String(h ?? "")); if (!m || !(m[1] in TITLES) || ["assistant", "admin", "connexion", "inscription", "voir", "lier", "bienvenue"].includes(m[1])) return "";
@@ -8237,7 +8292,7 @@ function verifierTableauSeance() {
   if (auto) setTimeout(() => { if (propoTableau?.el === el) fermerPropoTableau(); }, 30000);
 }
 // ---------- routeur ----------
-const TITLES = { assistant: "Turing", accueil: "Aujourd'hui", outils: "Au tableau", montableau: "Mon tableau", imprimer: "À imprimer", edt: "Emploi du temps", programmations: "Programmation", fiches: "Fiches de préparation", evaluations: "Évaluations", classe: "Mes élèves", competences: "Compétences", reglages: "Réglages", journal: "Cahier journal", appel: "Appel et cantine", calendrier: "Calendrier", telecommande: "Télécommande", lier: "Lier un appareil", devoirs: "Devoirs", suivi: "Résultats de la classe", comportement: "Comportement", preparer: "Préparer", moi: "Moi", apc: "APC", aide: "Installer et projeter", credits: "Crédits et sources", remplacements: "Mes remplacements", ressources: "Mes documents", numeriser: "Numériser un document", editer: "Éditer un document", partager: "Partager ma journée", voir: "Journée de classe", connexion: "Se connecter", inscription: "Créer mon compte", bienvenue: "Bienvenue", admin: "Administration", messages: "Messages", inviter: "Inviter des collègues" };
+const TITLES = { assistant: "Turing", accueil: "Aujourd'hui", outils: "Au tableau", montableau: "Mon tableau", imprimer: "À imprimer", edt: "Emploi du temps", programmations: "Programmation", fiches: "Fiches de préparation", evaluations: "Évaluations", classe: "Mes élèves", competences: "Compétences", reglages: "Réglages", journal: "Cahier journal", appel: "Appel et cantine", calendrier: "Calendrier", telecommande: "Télécommande", lier: "Lier un appareil", devoirs: "Devoirs", suivi: "Résultats de la classe", comportement: "Comportement", preparer: "Préparer", moi: "Moi", apc: "APC", aide: "Installer et projeter", credits: "Crédits et sources", remplacements: "Mes remplacements", ressources: "Mes documents", numeriser: "Numériser un document", editer: "Éditer un document", rediger: "Document", partager: "Partager ma journée", voir: "Journée de classe", connexion: "Se connecter", inscription: "Créer mon compte", bienvenue: "Bienvenue", admin: "Administration", messages: "Messages", inviter: "Inviter des collègues" };
 function setTitle(t) { $("#viewTitle").textContent = t; document.title = `${t} · BagaSchool`; }
 function notFound() { app.innerHTML = `<p>Élément introuvable. <a href="#/accueil">Retour</a></p>`; }
 function route(doux = false) {
@@ -8296,6 +8351,10 @@ function route(doux = false) {
     journal: () => (id === "semaine" ? viewEdtDetail({ journal: true, date: sub }) : viewJournal(id)), appel: () => (id === "bilan" ? viewAppelBilan() : viewAppel(id)), calendrier: viewCalendrier, remplacements: viewRemplacements, partager: () => viewPartager(ctxPartage(), id), voir: () => viewVoir(ctxPartage(), location.hash.slice("#/voir/".length)), ressources: () => (id ? viewRessource(id) : viewRessources()),
     numeriser: () => { toolCleanup = viewNumeriser(app, id, { openModal, closeModal }); },
     editer: () => { toolCleanup = viewEditer(app, id); },
+    rediger: () => {
+      if (!id) { const d = nouveauDoc(); numEnregistrer(d).then(() => location.replace(`#/rediger/${d.id}`)).catch((err) => { app.innerHTML = `<p class="err">Impossible de créer le document (${esc(err?.message || err)}).</p>`; }); return; }
+      toolCleanup = viewRediger(app, id, ctxRedaction());
+    },
     messages: () => { toolCleanup = viewMessages(app, { pageAvant: () => pageAvantMessages, version: VERSION, surLu: rafraichirNonLus }, id); },
     inviter: () => viewInviter(app),
     assistant: viewAssistant,
