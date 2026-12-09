@@ -108,9 +108,9 @@ export function viewAteliers(app, ctx, f) {
     const info = ctx.infoSemaine(f.semaine);
     const nbEleves = f.groupes.reduce((n, g) => n + (g.eleves?.length ?? 0), 0);
     app.innerHTML = `
-      <div class="toolbar no-print"><a href="#/fiches" class="ghost btn">← Fiches</a><span class="grow hint">Enregistrement automatique</span>
-        <button class="ghost" id="suiv">${picto("copy")} Pour la semaine suivante</button>
-        <button class="ghost" id="imp">${picto("printer")} Imprimer ou PDF</button><button class="danger" id="del">Supprimer</button></div>
+      <div class="toolbar no-print"><a href="#/fiches" class="ghost btn ico-tel">${picto("arrow-left")} Fiches</a><span class="grow"></span>
+        <button class="ghost ico-tel" id="suiv" title="Copier pour la semaine suivante">${picto("copy")} Pour la semaine suivante</button>
+        <button class="ghost ico-tel" id="imp" title="Imprimer ou PDF">${picto("printer")} Imprimer ou PDF</button><button class="danger" id="del" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}<span class="pc-seul"> Supprimer</span></button></div>
       <div class="sheet fiche ateliers">
         <input class="title-input" data-g="titre" value="${esc(f.titre)}" aria-label="Titre" placeholder="Ateliers de la semaine">
         <div class="grid4">

@@ -73,7 +73,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.184";
+export const VERSION = "0.185";
 
 // ---------- état ----------
 let state = {};
@@ -2766,8 +2766,8 @@ function viewFiche(id) {
     const tot = totalPhases(f), an = ficheAnnee(f);
     const ancien = ["criteresReussite", "criteresRealisation", "differenciation"].filter((c) => f[c]?.trim());
     app.innerHTML = `
-      <div class="toolbar no-print"><a href="#/fiches" class="ghost btn">← ${modele ? "Modèles" : "Fiches"}</a><span class="grow hint">${modele ? "" + picto("star") + " Modèle · " : ""}Enregistrement automatique</span>
-        ${modele ? `<button class="primary" id="use">Utiliser ce modèle</button>` : `${iaVisible() ? `<span class="colle"><button class="${panneauIA ? "primary" : "ia-btn-ia"}" id="iaOuvrir" aria-pressed="${!!panneauIA}">${picto("sparkles")} <span class="ia-nom">Hey Turing !<small class="ia-nom-ia">IA</small></span></button>` : ""}<button class="${faOuvert ? "primary" : "ghost fa-attire"}" id="faOuvrir" aria-pressed="${faOuvert}">${picto("sparkles")} Assistant</button>${iaVisible() ? "</span>" : ""}`}<span class="colle">${modele ? "" : `<button class="ghost" id="dup">Dupliquer</button><button class="ghost" id="mod" title="Enregistrer comme modèle">${picto("star")} <span class="pc-seul">Enregistrer comme modèle</span><span class="tel-seul">Modèle</span></button>`}<button class="ghost" id="imp">${picto("printer")} Imprimer<span class="pc-seul"> ou PDF</span></button></span><button class="danger" id="del" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}<span class="pc-seul"> Supprimer</span></button></div>
+      <div class="toolbar no-print"><a href="#/fiches" class="ghost btn ico-tel">${picto("arrow-left")} ${modele ? "Modèles" : "Fiches"}</a><span class="grow hint">${modele ? `${picto("star")} Modèle` : ""}</span>
+        ${modele ? `<button class="primary" id="use">Utiliser ce modèle</button>` : `<button class="${faOuvert ? "primary" : "ghost fa-attire"} ico-tel" id="faOuvrir" aria-pressed="${faOuvert}" title="Assistant de fiche : critères, aides, différenciation">${picto("lightbulb")} Assistant</button>`}<span class="colle">${modele ? "" : `<button class="ghost ico-tel" id="dup">${picto("copy")} Dupliquer</button><button class="ghost ico-tel" id="mod" title="Enregistrer comme modèle">${picto("star")} Enregistrer comme modèle</button>`}<button class="ghost ico-tel" id="imp">${picto("printer")} Imprimer<span class="pc-seul"> ou PDF</span></button></span><button class="danger" id="del" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}<span class="pc-seul"> Supprimer</span></button></div>
       ${!modele && an !== anneeScolaire() ? `<p class="notice no-print">Fiche de l'année ${esc(an)}. <button class="ghost small" id="reuse">${picto("recycle")} La réutiliser cette année</button> <span class="hint">(copie sans la date ni le bilan)</span></p>` : ""}
       <form class="sheet fiche no-print" id="f" autocomplete="off" style="--dc:${discCoul(f.discipline)}">
         <input class="title-input" name="titre" value="${esc(f.titre)}" aria-label="Titre de la séance" placeholder="Titre de la séance">
@@ -2817,7 +2817,6 @@ function viewFiche(id) {
   };
   app.onclick = (e) => {
     const t = e.target.closest("button, a"); if (!t) return;
-    if (t.id === "iaOuvrir") { if (panneauIA) fermerPanneauIA(); else { if (faOuvert) { faOuvert = false; localStorage.setItem("bagaschool-fa", "0"); draw(); } ouvrirPanneauIA(); } return draw(); }
     if (t.id === "faOuvrir" && panneauIA && !faOuvert) fermerPanneauIA();
     if (t.id === "faOuvrir" || t.closest(".fa-pan")) return clicFA(t);
     const ph = (k) => f.phases[+k];
@@ -3038,7 +3037,7 @@ function imprimerDocument(cfg) {
   });
 }
 // Bouton commun : <button data-imprimer="suivi" data-arg="…">, la fonction est dans IMPRESSIONS (plus bas).
-const boutonImprimer = (quoi, arg = "", label = `Imprimer<span class="pc-seul"> ou PDF</span>`) => `<button type="button" class="ghost no-print" data-imprimer="${quoi}" data-arg="${esc(arg)}">${picto("printer")} ${label}</button>`;
+const boutonImprimer = (quoi, arg = "", label = `Imprimer<span class="pc-seul"> ou PDF</span>`) => `<button type="button" class="ghost no-print" data-imprimer="${quoi}" data-arg="${esc(arg)}">${picto("printer")} ${label}</button>`.replace('class="ghost no-print"', 'class="ghost no-print ico-tel"');
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-imprimer]"); if (b) IMPRESSIONS[b.dataset.imprimer]?.(b.dataset.arg); });
 const IMPRESSIONS = {
   suivi: (d) => imprimerSuivi(d),
@@ -3153,7 +3152,7 @@ function viewEval(id, tab = "prep") {
     const eleves = elevesClasse();
     const sx = $(".scroll-x", app)?.scrollLeft ?? 0;
     app.innerHTML = `
-      <div class="toolbar no-print"><a href="#/evaluations" class="ghost btn">← Évaluations</a>
+      <div class="toolbar no-print"><a href="#/evaluations" class="ghost btn ico-tel">${picto("arrow-left")} Évaluations</a>
         <div class="tabs grow"><button class="${tab === "prep" ? "on" : ""}" data-tab="prep">1. Compétences</button><button class="${tab === "res" ? "on" : ""}" data-tab="res">2. Saisir les résultats</button></div>
         ${boutonImprimer("eval", `${ev.id}:${tab}`)}<button class="danger" id="del" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}<span class="pc-seul"> Supprimer</span></button></div>
       ${tab === "prep" ? `
@@ -3271,7 +3270,7 @@ function viewClasse() {
     <div class="barre" role="search">${els.length ? `<input type="search" id="clCherche" placeholder="Rechercher un élève" aria-label="Rechercher un élève" autocomplete="off">` : ""}<button type="button" class="primary" id="clAjout">${picto("plus")} Ajouter</button></div>
     <ul class="pupils">${els.map((e) => `<li data-nom="${esc(e.prenom.toLowerCase())}"><input data-el="${e.id}" value="${esc(e.prenom)}" aria-label="Prénom">
       ${plusieurs ? `<select data-dep="${e.id}" aria-label="Changer de classe" title="Changer de classe"><option value="">Déplacer</option>${liste.filter((c) => c.id !== cl.id).map((c) => `<option value="${c.id}">Vers ${esc(c.nom)}</option>`).join("")}</select>` : ""}
-      <a class="btn ghost small" href="#/classe/${e.id}">${picto("chart-column")} Suivi</a>
+      <a class="btn ghost small ico-tel" href="#/classe/${e.id}" title="Suivi de ${esc(e.prenom)}">${picto("chart-column")} Suivi</a>
       <button type="button" class="ghost small pupil-rm" data-rm="${e.id}" aria-label="Retirer ${esc(e.prenom)}" title="Retirer">${picto("x")}</button></li>`).join("")}</ul>
     <p class="hint" id="clVide" hidden>Aucun élève ne correspond.</p>
     ${els.length ? `<p class="hint">${els.length} élève${els.length > 1 ? "s" : ""}</p>` : vide(ico("sec-eleves"), "Ajoute les prénoms de tes élèves avec le bouton Ajouter. Ils servent à l'appel, au tirage au sort et aux évaluations.")}`;
@@ -4522,7 +4521,7 @@ function viewJournal(dateISO) {
       <span class="colle jt-nav"><a class="btn ghost" href="#/journal/${addDays(date, -1)}" aria-label="Jour précédent">${picto("chevron-left")}</a><input type="date" id="dp" value="${date}"><a class="btn ghost" href="#/journal/${addDays(date, 1)}" aria-label="Jour suivant">${picto("chevron-right")}</a><a class="btn ghost" href="#/journal/${isoLocal(new Date())}">Aujourd'hui</a></span>
       <span class="grow"></span>
       <button class="primary" id="jtRemplir">${picto("sparkles")} Remplir<span class="pc-seul"> ma semaine</span></button>
-      <span class="colle jt-actions"><a class="btn ghost" href="#/partager/${date}">${picto("users")} Partager la journée</a><button class="ghost" id="imprevu">${picto("zap")} Imprévu</button><button class="ghost" id="dup">${picto("clipboard-list")} Dupliquer</button><button class="ghost" id="pmenu">${picto("printer")} Imprimer ou PDF</button></span>
+      <span class="colle jt-actions"><a class="btn ghost ico-tel" href="#/partager/${date}" title="Partager la journée">${picto("share")} Partager la journée</a><button class="ghost ico-tel" id="imprevu" title="Imprévu">${picto("zap")} Imprévu</button><button class="ghost ico-tel" id="dup" title="Dupliquer">${picto("copy")} Dupliquer</button><button class="ghost ico-tel" id="pmenu" title="Imprimer ou PDF">${picto("printer")} Imprimer ou PDF</button></span>
     </div>
     <div class="sheet journal">
       <h2 class="journal-date">${capit(fmtLong(date))}</h2>
@@ -5344,7 +5343,7 @@ function viewAppelBilan() {
       return { e, a, r, c };
     });
     app.innerHTML = `
-      <div class="toolbar"><a class="pill" href="#/appel">← Appel</a><input type="month" id="mo" value="${ym}" style="width:auto"><span class="grow"></span>${boutonImprimer("appelBilan", ym)}</div>
+      <div class="toolbar"><a class="pill ico-tel" href="#/appel">${picto("arrow-left")} Appel</a><input type="month" id="mo" value="${ym}" style="width:auto"><span class="grow"></span>${boutonImprimer("appelBilan", ym)}</div>
       <div class="sheet"><h2>Bilan ${new Date(ym + "-15").toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}</h2>
       <p class="hint">${jours.length} jour(s) d'appel enregistrés. Les absences sont comptées en demi-journées.</p>
       <table><thead><tr><th>Élève</th><th>Demi-journées d'absence</th><th>Retards</th><th>Repas à la cantine</th></tr></thead>
@@ -5520,7 +5519,7 @@ function viewEleve(id, sub) {
   for (const x of Object.values(state.appel)) for (const k of ["matin", "aprem"]) { if (x[k]?.[id] === "A") absA++; if (x[k]?.[id] === "R") absR++; }
   el.observations ??= "";
   app.innerHTML = `
-    <div class="toolbar no-print"><a class="pill" href="#/classe">← Mes élèves</a>${onglets}${boutonImprimer("bilanEleve", id, "Imprimer le bilan")}</div>
+    <div class="toolbar no-print"><a class="pill ico-tel" href="#/classe">${picto("arrow-left")} Mes élèves</a>${onglets}${boutonImprimer("bilanEleve", id, "Imprimer le bilan")}</div>
     <div class="sheet">
       <h2>${esc(el.prenom)}</h2>
       <div class="stats"><div><b>${evs.length}</b><span>évaluation(s)</span></div><div><b>${total ? Math.round(((counts.A + counts.D) / total) * 100) + " %" : "—"}</b><span>items atteints ou dépassés</span></div><div><b>${absA}</b><span>demi-journée(s) d'absence</span></div><div><b>${absR}</b><span>retard(s)</span></div></div>
@@ -5546,7 +5545,7 @@ function viewFicheEleve(el, onglets) {
     const notes = [...f.notes].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
     const bilans = [...f.bilans].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
     app.innerHTML = `
-    <div class="toolbar no-print"><a class="pill" href="#/classe">← Mes élèves</a>${onglets}${boutonImprimer("ficheEleve", el.id, "Imprimer la fiche")}</div>
+    <div class="toolbar no-print"><a class="pill ico-tel" href="#/classe">${picto("arrow-left")} Mes élèves</a>${onglets}${boutonImprimer("ficheEleve", el.id, "Imprimer la fiche")}</div>
     <p class="notice no-print">${picto("lock")} <b>Informations sensibles.</b> Elle reste sur cet appareil, mais elle figure dans le fichier que tu exportes : range-le en lieu sûr. Note ce qui sert en classe plutôt que des diagnostics détaillés, et évite d'afficher cette page au tableau.</p>
     <div class="sheet fiche-eleve">
       <h2>${esc(el.prenom)} <span class="hint print-only">· fiche élève, confidentiel</span></h2>
@@ -6568,7 +6567,7 @@ function viewDevoirs(dateISO) {
         <b>Semaine du ${fmtCourt(lundi)}</b>
         <a class="round-btn ghost" href="#/devoirs/${addDays(lundi, 7)}" aria-label="Semaine suivante">›</a>
         <span class="no-print">${aide("Rangés par jour où ils sont à faire. Touche un devoir pour le modifier ou le déplacer. Tu peux aussi les saisir depuis le cahier journal.")}</span>
-        <span class="grow"></span><span class="colle">${boutonImprimer("devoirs", lundi)}<button class="primary" id="proj">${picto("tv")} Afficher au tableau</button></span>
+        <span class="grow"></span><span class="colle">${boutonImprimer("devoirs", lundi)}<button class="primary ico-tel" id="proj">${picto("tv")} Afficher au tableau</button></span>
       </div>
       <div class="dv-week">${dates.map((x) => { const st = statutJour(x), n = nb(x); return `<section class="sheet dv-day${x === prochain ? " prochain" : ""}">
         <div class="dv-tete"><h3><span class="pc-seul">Pour le ${fmtJourDv(x).toLowerCase()}</span><span class="tel-seul">${fmtJourDv(x)}</span></h3>${x === prochain ? `<span class="dv-badge">Prochain<span class="pc-seul"> jour de classe</span></span>` : ""}<span class="grow"></span>
@@ -6658,7 +6657,7 @@ let periodeCompo = "mois";
 function viewComportementEleve(el, onglets) {
   const { l, pos, neg, np, lib: libPeriode } = comportementPeriode(el, periodeCompo);
   app.innerHTML = `
-    <div class="toolbar no-print"><a class="pill" href="#/classe">← Mes élèves</a>${onglets}${boutonImprimer("comportement", el.id, "Bilan pour les parents")}</div>
+    <div class="toolbar no-print"><a class="pill ico-tel" href="#/classe">${picto("arrow-left")} Mes élèves</a>${onglets}${boutonImprimer("comportement", el.id, "Bilan pour les parents")}</div>
     <div class="sheet cp-eleve">
       <h2>${esc(el.prenom)} <span class="hint">· comportement ${libPeriode}</span></h2>
       <div class="seg no-print">${PERIODES_COMPO.map(([k, n]) => `<button data-per="${k}" class="${periodeCompo === k ? "on" : ""}">${n}</button>`).join("")}</div>
@@ -6713,7 +6712,7 @@ function viewApc(id) {
       return `<li class="apc-sup"><a class="apc-vig" href="#/ressources/${f.id}">${vig}</a><a href="#/ressources/${f.id}">${esc(f.nom)}</a><button class="ghost small no-print" data-rms="${i}" aria-label="Retirer">×</button></li>`;
     };
     app.innerHTML = `
-      <div class="toolbar no-print"><a href="#/apc" class="ghost btn">← Séances d'APC</a><span class="grow"></span>${boutonImprimer("apc", a.id)}<button class="danger" id="del" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}<span class="pc-seul"> Supprimer</span></button></div>
+      <div class="toolbar no-print"><a href="#/apc" class="ghost btn ico-tel">${picto("arrow-left")} Séances d'APC</a><span class="grow"></span>${boutonImprimer("apc", a.id)}<button class="danger" id="del" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}<span class="pc-seul"> Supprimer</span></button></div>
       <div class="sheet apc" id="apcDrop">
         <h2>APC <span class="hint">${a.date ? capit(fmtLong(a.date)) : ""}</span></h2>
         ${a.source ? (() => { const ev = state.evaluations.find((x) => x.id === a.source); return ev ? `<p class="hint no-print">${picto("users")} Groupe proposé d'après l'évaluation <a href="#/evaluations/${ev.id}">« ${esc(ev.titre)} »</a>.</p>` : ""; })() : ""}
@@ -7671,10 +7670,7 @@ function majNavigation(page, id) {
     + `<a href="site/aide/" target="_blank" rel="noopener" title="Guides et vidéos, dans un nouvel onglet"><span>${ico("fiche-lecture")}</span>Aide</a>`
     // Comptes administrateurs seulement (le serveur revérifie dans chaque fonction admin).
     + (compte.configure() && adminConnu ? `<a href="#/admin" class="${page === "admin" ? "on" : ""}"><span>${ico("reglages")}</span>Administration</a>` : "");
-  // Téléphone : la barre du bas a déjà 6 entrées, l'assistant a son bouton dans la barre du haut.
-  let bIA = $("#iaTel");
-  if (iaVisible() && !bIA) { bIA = document.createElement("a"); bIA.id = "iaTel"; bIA.href = "#/assistant"; bIA.className = "btn ia-btn-ia ia-tel-btn no-print"; bIA.innerHTML = `${picto("sparkles")} <span class="ia-nom">Turing<small class="ia-nom-ia">IA</small></span>`; bIA.setAttribute("aria-label", "Hey Turing, l'assistant IA"); $(".topbar").append(bIA); }
-  if (bIA) { bIA.hidden = !iaVisible() || page === "assistant"; }
+  // v0.185 : plus de bouton Turing dans la barre du haut sur téléphone, la bulle flottante suffit (son panneau a l'historique).
   $("#tabbar").innerHTML = SECTIONS.map((s) => lien(s, true)).join("");
   // Onglets en haut de page : sur les listes de la section, pas dans un outil ou une fiche ouverte.
   const sn = $("#subnav");
