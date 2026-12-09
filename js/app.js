@@ -73,7 +73,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.185";
+export const VERSION = "0.186";
 
 // ---------- état ----------
 let state = {};
@@ -629,7 +629,7 @@ function viewEdtListe() {
       <div class="edt-carte-t"><button type="button" class="edt-carte-nom" data-voir="${e.id}">${estVariante(e) ? picto("calendar-range") + " " : ""}${esc(e.nom)}</button><button type="button" class="ghost small edt-it-plus" data-plus="${e.id}" title="Actions" aria-label="Actions pour ${esc(e.nom)}">${picto("ellipsis")}</button></div>
       <span class="edt-carte-s">${badgeEdt(e)}${esc(sousTitreEdt(e))}${estVariante(e) ? ` · remplace « ${esc(edts().find((x) => x.id === e.base)?.nom ?? "")} »` : ""}</span>
     </article>`;
-  app.innerHTML = `<div class="toolbar"><a class="btn ghost" href="#/edt">${picto("chevron-left")} Emploi du temps</a><span class="grow"></span><span class="colle"><button type="button" class="ghost" id="elNew">${picto("plus")} Nouveau<span class="pc-seul"> emploi du temps</span></button><button type="button" class="ghost" id="elVar">${picto("calendar-range")} Semaines modifiées</button></span></div>
+  app.innerHTML = `<div class="toolbar"><a class="btn ghost ico-tel" href="#/edt">${picto("arrow-left")} Emploi du temps</a><span class="grow"></span><span class="colle"><button type="button" class="ghost ico-tel" id="elNew" title="Nouvel emploi du temps">${picto("plus")} Nouveau<span class="pc-seul"> emploi du temps</span></button><button type="button" class="ghost" id="elVar">${picto("calendar-range")} Semaines modifiées</button></span></div>
     <div class="edt-cartes">${edtsOrdonnes().map(carte).join("")}</div>`;
   app.onclick = (ev) => {
     const v = ev.target.closest("[data-voir]"); if (v) { edtVu = v.dataset.voir; edtSel = null; location.hash = "#/edt"; return; }
@@ -658,7 +658,7 @@ function viewEdt() {
     <div class="toolbar edt-barre">
       <div class="days-pick colle" role="group" aria-label="Jours de classe">${JOURS.map((d) => `<label title="${d}"><input type="checkbox" value="${d}" ${days.includes(d) ? "checked" : ""}> ${d.slice(0, 3)}</label>`).join("")}</div>
       <span class="no-print">${aide(`<span class="pc-seul">Glisse un créneau : sur un cours, il le remplace ; entre deux cours, il s'insère et pousse la suite. Alt ou Ctrl en lâchant : il est dupliqué. Tire son bas pour changer sa durée.</span><span class="tel-seul">Touche un créneau pour le choisir, garde le doigt appuyé pour le déplacer, tire son bas pour changer sa durée.</span>`, "Comment déplacer les créneaux")}</span>
-      <span class="colle plein-tel"><button class="primary" id="edtAuto">${picto("sparkles")} Générer<span class="pc-seul"> un emploi du temps</span></button><button class="ghost" id="edtImp">${picto("printer")} Imprimer<span class="pc-seul"> ou PDF</span></button></span>
+      <span class="colle"><button class="primary ico-tel" id="edtAuto" title="Générer un emploi du temps">${picto("sparkles")} Générer<span class="pc-seul"> un emploi du temps</span></button><button class="ghost ico-tel" id="edtImp" title="Imprimer ou PDF">${picto("printer")} Imprimer<span class="pc-seul"> ou PDF</span></button></span>
     </div>
     ${!mesSlots.length && !mat ? `<div class="banner-soft edt-modeles">${picto("sparkles")} Pas encore de créneau. Donne tes matières et leur temps par semaine : l'app te propose des emplois du temps. <button type="button" class="primary small" id="edtAuto2">Générer un emploi du temps</button></div>` : ""}
     ${!mesSlots.length && mat ? `<div class="banner-soft edt-modeles">${picto("sparkles")} Pars d'une journée type de maternelle, puis adapte-la : ${NIVEAUX_MAT.map((n) => `<button type="button" class="pill" data-modele="${n}">Modèle ${n}</button>`).join("")}</div>` : ""}
@@ -3912,7 +3912,7 @@ function viewOutil(id) {
     <section class="board" id="board" style="--tile:${o.couleur}">
       <header class="board-head">
         ${(() => { const r = retourDepuis(`#/outils/${id}`, "#/outils"); return `<a href="${r}" class="round-btn" aria-label="${r === "#/outils" ? "Retour aux outils" : "Retour à la fiche"}">←</a>`; })()}
-        <h2><span>${o.icone}</span> ${esc(o.nom)}</h2>
+        <h2><span>${o.icone}</span> <span class="bh-nom">${esc(o.nom)}</span></h2>
         <button class="round-btn" id="ech" aria-label="Taille de l'outil" title="Taille de l'outil" aria-expanded="false">${picto("scaling")}</button>
         <button class="round-btn" id="fs" aria-label="Plein écran" title="Plein écran">${picto("maximize")}</button>
         <div class="echelle-pop" id="echPop" hidden>${echelleHTML(state.reglages.echelles?.[id] ?? 1)}</div>
@@ -7272,10 +7272,10 @@ async function viewRessources() {
   [...rsSel].forEach((id) => vus.some((f) => f.id === id) || rsSel.delete(id));
   app.innerHTML = `
     <div class="rs-barre">
-      <span class="colle plein-tel rs-actions">
+      <span class="colle rs-actions">
         <label class="btn primary rs-ajout" title="Ajouter des PDF, images, vidéos, sons…">${picto("upload")} <span class="pc-seul">Ajouter des fichiers</span><span class="tel-seul">Ajouter</span><input type="file" id="rsFile" multiple hidden accept=".pdf,image/*,video/*,audio/*,.ppt,.pptx,.odp,.key,.doc,.docx,.odt,.xls,.xlsx,.ods"></label>
-        ${tactile ? `<label class="btn primary" title="Photographier une feuille et la refaire en document modifiable">${picto("camera")} Numériser<input type="file" id="rsPhoto" accept="image/*" capture="environment" hidden></label>`
-          : `<a class="btn primary" href="#/numeriser" id="rsNum" title="Photographier une feuille et la refaire en document modifiable">${picto("scan-text")} <span class="pc-seul">Numériser une feuille</span><span class="tel-seul">Numériser</span></a>`}
+        ${tactile ? `<label class="btn primary ico-tel" title="Photographier une feuille et la refaire en document modifiable">${picto("camera")} Numériser<input type="file" id="rsPhoto" accept="image/*" capture="environment" hidden></label>`
+          : `<a class="btn primary ico-tel" href="#/numeriser" id="rsNum" title="Photographier une feuille et la refaire en document modifiable">${picto("scan-text")} Numériser<span class="pc-seul"> une feuille</span></a>`}
       </span>
       <button type="button" class="ghost rs-nouveau" id="rsNouveau" title="Nouveau dossier" aria-label="Nouveau dossier">${picto("folder-plus")}<span class="pc-seul">Nouveau dossier</span></button>
       <div class="seg rs-rangs"><button data-rang="" class="${!filtreRang ? "on" : ""}" title="Tous les documents">Tout</button>${res.RANGEMENTS.map(([k, nom, ic]) => `<button data-rang="${k}" class="${filtreRang === k ? "on" : ""}" title="${esc(RS_AIDE[k])}">${ic} ${nom}<span class="rs-n">${nCat(k)}</span></button>`).join("")}</div>

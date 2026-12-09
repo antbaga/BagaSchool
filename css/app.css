@@ -187,6 +187,7 @@ label>input,label>select,label>textarea{margin-top:4px;color:var(--ink)}
   .ico-tel>.pi{width:20px;height:20px}
   .ico-tel.small>.pi{width:18px;height:18px}
   .topbar-title{display:none}
+  .board-head .bh-nom{font-size:0} /* outil : le logo suffit, le nom reste lu par les lecteurs d'écran */
 }
 .colle.v{flex-direction:column}
 .colle.v>:not(:last-child){border-bottom-left-radius:0!important;border-bottom-right-radius:0!important}
