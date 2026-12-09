@@ -32,7 +32,7 @@ import { CALENDRIERS, ZONES, joursFeries } from "./data/calendrier.js";
 import { sync, initSync, marquer, demarrer, arreter, oublier, appareil, actif as syncActif, appareilsConnectes, merge3, collectionsSynchronisees, SYNC_COLLS, envoyerRc } from "./sync.js";
 import * as compte from "./compte.js";
 import { transportChiffre } from "./chiffre.js";
-import { cleLocale, garderCle, oublierCle, utiliserKit, remplirSection as remplirChiffrement } from "./cle.js";
+import { cleLocale, garderCle, oublierCle, utiliserKit, activer as activerSynchro, remplirSection as remplirChiffrement } from "./cle.js";
 import { ecran, surveiller, quitterProjection, surRcEcran, surRcTel, viewTelecommande, rafraichirTel } from "./telecommande.js";
 import qrcode from "./vendor/qrcode.mjs";
 import { ISSR_BAREMES, baremeISSR, issrJour, trancheISSR, nomTrancheISSR } from "./data/issr.js";
@@ -77,7 +77,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.212";
+export const VERSION = "0.213";
 
 // ---------- état ----------
 let state = {};
@@ -3572,14 +3572,14 @@ async function viewReglages() {
     <div class="sheet">
       <p class="reg-renvoi">${picto("school")} Niveaux, jours de classe et zone de vacances : dans <a href="#/classe">Mes élèves</a>.</p>
       <h2>Sauvegarde et transfert</h2>
-      ${SYNC_COLLS.length ? `<p>Tes données sont <strong>sur cet appareil</strong> et passent, sous cadenas, sur tes autres appareils. Exporte quand même un fichier de temps en temps.${aide(`<p>Synchro entre tes appareils : voir Compte et synchro, plus bas.</p>${persisted ? "<p>Stockage protégé par le navigateur : oui.</p>" : ""}`)}</p>`
-        : `<p>Tes données restent <strong>sur cet appareil</strong>. Exporte régulièrement un fichier pour ne rien perdre.${aide(`<p>Élèves, préparations et réglages sont gardés dans ce navigateur. Pour les retrouver sur ton autre appareil, active la synchro (Compte et synchro, plus bas).</p>${persisted ? "<p>Stockage protégé par le navigateur : oui.</p>" : ""}`)}</p>`}
+      ${SYNC_COLLS.length ? `<p>Tes données sont <strong>sur cet appareil</strong> et passent, sous cadenas, sur tes autres appareils. Exporte quand même un fichier de temps en temps.${aide(`<p>Synchro entre tes appareils : voir Synchronisation des données, plus bas.</p>${persisted ? "<p>Stockage protégé par le navigateur : oui.</p>" : ""}`)}</p>`
+        : `<p>Tes données restent <strong>sur cet appareil</strong>. Exporte régulièrement un fichier pour ne rien perdre.${aide(`<p>Élèves, préparations et réglages sont gardés dans ce navigateur. Pour les retrouver sur ton autre appareil, active la synchro (Synchronisation des données, plus bas).</p>${persisted ? "<p>Stockage protégé par le navigateur : oui.</p>" : ""}`)}</p>`}
       ${persisted ? "" : `<p class="hint">Stockage non protégé : le navigateur peut effacer les données s'il manque de place.</p>`}
       <div class="colle plein-tel"><button class="primary" id="exp">${picto("download")} Exporter<span class="pc-seul"> mes données</span></button>${navigator.canShare ? `<button class="ghost" id="bshare">${picto("share")} Envoyer</button>` : ""}<label class="btn ghost">${picto("upload")} Importer<span class="pc-seul"> un fichier</span><input type="file" id="imp" accept="application/json,.json" hidden></label></div>
       <p class="hint">Dernier export : ${state.reglages._lastBackup ? dateLongue(state.reglages._lastBackup) : "jamais"}. Le fichier contient tes élèves : ne le partage pas.${aide("Il contient aussi leurs fiches (difficultés, bilans) : garde-le en lieu sûr. Les fichiers de « Mes documents » n'y sont pas.")}</p>
       ${avantImport?.date ? `<p class="hint">${avantImport.exemple ? `Exemple chargé le ${dateLongue(avantImport.date)}.` : `Import du ${dateLongue(avantImport.date)}.`} <button class="link" id="impAnnul">${picto("rotate-ccw")} Revenir aux données d'avant ${avantImport.exemple ? "l'exemple" : "cet import"}</button></p>` : ""}
       ${SYNC_COLLS.length ? "" : `<h3>Passer d'un appareil à l'autre</h3>
-      <p>Le plus simple : la synchro (Compte et synchro, plus bas). Sans compte : exporte ici, puis importe le fichier sur l'autre appareil.${aide(`<ol>
+      <p>Le plus simple : la synchro (Synchronisation des données, plus bas). Sans compte : exporte ici, puis importe le fichier sur l'autre appareil.${aide(`<ol>
         <li>Sur l'appareil qui a tes données à jour : <b>Exporter</b>${navigator.canShare ? " (ou <b>Envoyer</b>, pour l'envoyer par mail, Drive, AirDrop…)" : ""}.</li>
         <li>Fais passer le fichier sur l'autre appareil : mail, Drive, clé USB…</li>
         <li>Sur l'autre appareil : Moi › Mon compte › <b>Importer</b>, puis choisis de remplacer ou d'ajouter.</li>
@@ -3588,7 +3588,9 @@ async function viewReglages() {
       ${canAutoFile() ? `<div class="reg-ligne"><span class="hint">${backup.etat === "on" ? `${picto("circle-check")} Activée${backup.handle?.name ? ` (fichier « ${esc(backup.handle.name)} »)` : ""}` : backup.etat === "pause" ? "" + picto("pause") + " En pause : le navigateur demande ton accord après un redémarrage" : "Désactivée : une copie dans un fichier de ton choix, à chaque modification."}</span>
         <span class="colle">${backup.etat === "pause" ? `<button class="primary" id="bres">Reprendre</button>` : ""}<button class="ghost" id="bpick">${backup.handle ? "Changer de fichier" : "Choisir le fichier de sauvegarde"}</button></span></div>`
       : `<p class="hint">Pas possible sur ce navigateur. ${navigator.canShare ? "« Envoyer » met le fichier dans tes mails ou dans Drive en deux gestes." : "Exporte régulièrement un fichier."}</p>`}
-      <h2>Compte et synchro</h2>
+      <h2>Synchronisation des données</h2>
+      <div id="syncBox"><p class="hint">…</p></div>
+      <h2>Compte</h2>
       <div id="compteBox"><p class="hint">…</p></div>
       <h2>Données d'exemple</h2>
       <p>Une classe de CM1 fictive, remplie comme celle d'une vraie enseignante, pour découvrir toute l'app.${aide("<p>25 élèves aux prénoms inventés, emploi du temps avec une semaine modifiée, cahier journal depuis la rentrée et semaine prochaine préparée, programmations et progressions de toutes les matières, fiches de prép, évaluations et résultats, suivi des élèves, APC, appel, comportement, devoirs, lecture chronométrée, calendrier et quelques documents.</p><p>Les dates suivent le jour du chargement. Rien n'est envoyé sur internet.</p>")}</p>
@@ -3643,7 +3645,7 @@ async function viewReglages() {
     if (connecte) lancerSync();
     route();
   };
-  remplirCompte($("#compteBox"));
+  remplirCompte($("#compteBox"), $("#syncBox"));
 }
 
 // ---------- MES PRÉFÉRENCES (v0.198, js/preferences.js) ----------
@@ -5988,37 +5990,81 @@ async function lancerSync() {
   try {
     const u = await compte.utilisateur().catch(() => null);
     const k = u ? await cleLocale(u.id) : null;
-    if (!k) { collectionsSynchronisees([]); await demarrer(await compte.transportSupabase(appareil())); return; }
+    if (!k) { collectionsSynchronisees([]); await demarrer(await compte.transportSupabase(appareil())); if (u) setTimeout(proposerSynchro, 2500); return; }
     const srv = await compte.cleServeur().catch(() => undefined); // undefined : hors ligne, on réessaiera
     collectionsSynchronisees(srv === null || (srv && srv.empreinte !== k.empreinte) ? [] : db.COLLECTIONS);
     const t = await compte.transportSupabase(appareil(), { chiffre: true });
     await demarrer(t && transportChiffre(t, k.cle, k.empreinte));
   } catch (e) { console.warn("sync", e); }
 }
-const ctxChiffrement = () => ({ compte, openModal, closeModal, esc, afficherQR, relancer: lancerSync, texteEtat: texteEtatSync, oublierSync: oublier });
+const ctxChiffrement = () => ({ compte, openModal, closeModal, esc, afficherQR, relancer: lancerSync, texteEtat: texteEtatSync, oublierSync: oublier, apresActivation });
+// v0.213 (Kiara) : appareil connecté sans la synchro → une fenêtre la propose et accompagne (une fois par session, « Plus tard » = 1 jour, 7 si jamais activée).
+async function proposerSynchro() {
+  if (sessionStorage.getItem("bagaschool-propSync") || !modal.hidden || !state.reglages._introVue) return;
+  if (/^#\/(lier|bienvenue|connexion|inscription|telecommande)/.test(location.hash)) return;
+  if (Date.now() < (+localStorage.getItem("bagaschool-propSync-apres") || 0)) return;
+  const u = await compte.utilisateur().catch(() => null);
+  if (!u || (await cleLocale(u.id))) return;
+  const srv = await compte.cleServeur().catch(() => undefined);
+  if (srv === undefined || !modal.hidden) return;
+  sessionStorage.setItem("bagaschool-propSync", "1");
+  const plusTard = () => { localStorage.setItem("bagaschool-propSync-apres", Date.now() + (srv ? 1 : 7) * 864e5); closeModal(true); };
+  if (srv) {
+    openModal(`<h2>${picto("lock")} Synchroniser cet appareil</h2>
+      <p>Ta synchro est activée sur un autre appareil. Relie celui-ci pour retrouver tes données ici, et que tes changements passent de l'un à l'autre.</p>
+      <div id="mLi"></div><div class="actions"><button class="ghost" id="psTard">Plus tard</button></div>`, (m) => {
+      panneauLiaison(m.querySelector("#mLi"), ctxLiaison(), { connecte: true });
+      m.querySelector("#psTard").onclick = plusTard;
+    });
+  } else {
+    openModal(`<h2>${picto("lock")} Synchroniser tes appareils ?</h2>
+      <p>Retrouve tes élèves et tes préparations sur ton ordinateur et ton téléphone. Tes données voyagent sous cadenas : personne d'autre que toi ne peut les lire.</p>
+      <div class="actions"><button class="ghost" id="psTard">Plus tard</button><button class="primary" id="psAct">${picto("lock")} Activer la synchro</button></div>`, (m) => {
+      m.querySelector("#psTard").onclick = plusTard;
+      m.querySelector("#psAct").onclick = () => { closeModal(true); activerSynchro(ctxChiffrement(), () => { lancerSync(); if (location.hash === "#/reglages") route(); }); };
+    });
+  }
+}
+// Juste après l'activation (ou un nouveau départ) : les appareils déjà connectés n'ont pas la clé, on propose de les relier tout de suite.
+async function apresActivation() {
+  const l = await compte.mesAppareils().catch(() => null);
+  const autres = Array.isArray(l) ? l.filter((a) => !a.ici) : [];
+  const qui = autres.length ? ` (${[...new Set(autres.map((a) => nomAppareil(a.agent)))].map(esc).join(", ")})` : "";
+  openModal(`<h2>${picto("monitor-smartphone")} Relie tes autres appareils</h2>
+    <p>${autres.length ? `${autres.length > 1 ? `${autres.length} autres appareils sont connectés` : "Un autre appareil est connecté"} à ton compte${qui}. Ils n'ont pas encore la clé de tes données : relie-les maintenant.`
+      : `Relie maintenant ton ${autreAppareil()} : tes données y arriveront toutes seules.`}</p>
+    <div id="mLi"></div><div class="actions"><button data-close class="ghost">Plus tard</button></div>`, (m) => {
+    panneauLiaison(m.querySelector("#mLi"), ctxLiaison(), { connecte: true });
+  });
+}
 // Se déconnecter : la clé quitte toujours l'appareil ; effacer les données, conseillé sur un ordinateur partagé.
 async function toutEffacerIci() {
   await db.clear(); await res.toutSupprimer().catch(() => {}); await numerisationsToutSupprimer().catch(() => {});
   state = await db.loadAll(); rebuildComp(); backup.handle = null; backup.etat = "off";
 }
-async function remplirCompte(box) {
+// v0.213 (Kiara) : deux sections, « Synchronisation des données » (syncBox) et « Compte » (box).
+async function remplirCompte(box, syncBox) {
   if (!box) return;
-  if (!compte.configure()) { box.innerHTML = `<p class="hint">Les comptes ne sont pas encore activés sur cette version. Tout fonctionne sans compte, sur cet appareil.</p>`; return; }
+  if (!compte.configure()) { box.innerHTML = `<p class="hint">Les comptes ne sont pas encore activés sur cette version. Tout fonctionne sans compte, sur cet appareil.</p>`; if (syncBox) syncBox.innerHTML = `<p class="hint">Pas disponible sur cette version.</p>`; return; }
   const u = await compte.utilisateur().catch(() => null);
   if (!box.isConnected) return;
   if (!u) {
-    box.innerHTML = `<p>Avec un compte, ton téléphone devient la télécommande du tableau.${aide("Tes données, elles, restent sur chaque appareil : pour les copier sur un autre, utilise l'export ci-dessus.")}</p>
-      <div class="colle"><a class="btn primary" href="#/connexion">Se connecter</a><a class="btn ghost" href="#/inscription">J'ai un code d'invitation</a><a class="btn ghost" href="#/lier">${picto("camera")} Relier à mon ${autreAppareil()} (QR code)</a></div>`;
+    if (syncBox) syncBox.innerHTML = `<p>Retrouve tes données sur ton ordinateur et ton téléphone, sous cadenas. Il faut un compte : connecte-toi, ou relie cet appareil à ton ${autreAppareil()} déjà connecté.</p>
+      <div class="row"><a class="btn primary" href="#/lier">${picto("monitor-smartphone")} Relier à mon ${autreAppareil()}</a></div>`;
+    box.innerHTML = `<p>Avec un compte, tu synchronises tes appareils et ton téléphone devient la télécommande du tableau.</p>
+      <div class="colle"><a class="btn primary" href="#/connexion">Se connecter</a><a class="btn ghost" href="#/inscription">J'ai un code d'invitation</a></div>`;
     return;
   }
   const admin = await compte.estAdmin();
   if (!box.isConnected) return;
-  box.innerHTML = `<p>Connectée avec <b>${esc(u.email)}</b>.${aide("Le compte sert à la synchro entre tes appareils, à la télécommande, au partage de ta journée, au Support (écrire à la développeuse) et aux invitations. Sans la synchro, tes données restent sur cet appareil.")}</p>
-    <div id="chiffreBox" class="cle-bloc"></div>
-    <div class="row"><button class="primary" id="cQR">${picto("monitor-smartphone")} Relier un appareil</button></div>
+  if (syncBox) {
+    syncBox.innerHTML = `<div id="chiffreBox" class="cle-bloc"></div>
+      <div class="row"><button class="primary" id="cQR">${picto("monitor-smartphone")} Relier un appareil</button></div>`;
+    remplirChiffrement(syncBox.querySelector("#chiffreBox"), ctxChiffrement());
+  }
+  box.innerHTML = `<p>Connectée avec <b>${esc(u.email)}</b>.${aide("Le compte sert à la synchro entre tes appareils, à la télécommande, au partage de ta journée, au Support (écrire à la développeuse) et aux invitations.")}</p>
     <div id="appareilsBox"></div>
     <div class="row"><button class="ghost" id="cMdp">Changer de mot de passe</button><button class="ghost" id="cOut">Se déconnecter</button>${admin ? `<a class="btn ghost" href="#/admin">${picto("settings")} Administration</a>` : ""}<button class="danger" id="cDel">${picto("trash-2")} Supprimer mon compte</button></div>`;
-  remplirChiffrement(box.querySelector("#chiffreBox"), ctxChiffrement());
   remplirAppareils(box.querySelector("#appareilsBox"));
 }
 // ---------- Mes appareils (v0.211, supabase/appareils.sql) : sessions du compte, déconnexion à distance ----------

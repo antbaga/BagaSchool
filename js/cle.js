@@ -107,7 +107,7 @@ async function creerKit(ctx, e, fini, cleExistante = null) {
     titre: "Ton kit de secours", code, email: e.email, empreinte,
     intro: "Si tu perds tous tes appareils, ce code est le seul moyen de retrouver tes données. Personne d'autre ne pourra te le redonner, même pas nous.",
     enregistrer: async (c) => { await ctx.compte.enregistrerKit(empreinte, await C.fermerKit(cle, c, e.uid), true); await garderCle(e.uid, cle); },
-    fini,
+    fini: () => { fini?.(); ctx.apresActivation?.(); },
   });
 }
 // Kit perdu et aucun appareil avec la clé (v0.212) : on efface la copie illisible du serveur et on repart de cet appareil.

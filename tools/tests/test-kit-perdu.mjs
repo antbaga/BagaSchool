@@ -48,6 +48,12 @@ try {
     await p.waitForFunction(() => /kit de secours/i.test(document.querySelector("#modal")?.textContent || ""), null, { timeout: 5000 });
     assert.ok(srv.appels.includes("reinitialiser_ma_synchro"));
     assert.equal(srv.cle, null, "la copie serveur n'a pas été effacée");
+    // kit rangé → proposition de relier tout de suite les autres appareils (v0.213)
+    const code = (await p.textContent(".cle-code")).replace(/[^0-9A-Z]/g, "");
+    await p.fill("#kF input[name=fin]", code.slice(-4)); await p.click("#kF button.primary");
+    await p.waitForFunction(() => /Relie tes autres appareils/.test(document.querySelector("#modal")?.textContent || ""), null, { timeout: 5000 });
+    assert.ok(srv.cle?.empreinte, "nouvelle clé pas enregistrée");
+    await p.waitForSelector("#mLi .li-qr svg, #mLi .li-qr img", { timeout: 5000 });
   });
 
   await t("Synchro réinitialisée alors que cet appareil a la clé : bouton Relancer", async () => {
