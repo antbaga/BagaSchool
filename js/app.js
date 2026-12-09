@@ -73,7 +73,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.191";
+export const VERSION = "0.192";
 
 // ---------- état ----------
 let state = {};
@@ -8316,13 +8316,9 @@ installerAides();
 introsEnAide(app, $("#viewTitle"));
 coinsColles();
 $("#navBackdrop").onclick = () => document.body.classList.remove("nav-open");
-// v0.191 : téléphone, le bouton menu (trois lignes) ouvre la navigation ; la ligne Turing ouvre la fenêtre Turing sur la page.
+// v0.191 : téléphone, le bouton menu (trois lignes) ouvre la navigation ; la ligne Turing ouvre la page Turing en grand (v0.192).
 $("#menuBtn").onclick = () => { const o = document.body.classList.toggle("nav-open"); $("#menuBtn").setAttribute("aria-expanded", String(o)); };
 new MutationObserver(() => $("#menuBtn").setAttribute("aria-expanded", String(document.body.classList.contains("nav-open")))).observe(document.body, { attributes: true, attributeFilter: ["class"] });
-$("#sidebar").addEventListener("click", (e) => {
-  if (!e.target.closest("#navIA") || !matchMedia("(max-width:820px)").matches || !bulleIAPermise()) return;
-  e.preventDefault(); document.body.classList.remove("nav-open"); ouvrirPanneauIA();
-});
 
 (async () => {
   state = await db.loadAll();
