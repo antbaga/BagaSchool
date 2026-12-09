@@ -368,3 +368,8 @@ body.mt-on .ia-fpan{top:14px}
 html.sombre .ia-fpan{--ia-verre:color-mix(in srgb,#0f0d18 78%,transparent);box-shadow:0 18px 50px #00000080,inset 0 0 0 1px #ffffff1c}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.ia-fpan{--ia-verre:#dcd6ee}html.sombre .ia-fpan{--ia-verre:#15131f}}
 @media (max-width:820px){.ia-fpan .ia-vide .gros{display:none}}
+/* v0.190 (Kiara 2026-12-09) : fenêtre Turing sur toute la largeur du téléphone ; le groupe d'icônes en haut à gauche garde ses coins arrondis */
+@media (max-width:820px){
+  .ia-fpan{left:0;right:0;border-radius:22px 22px 0 0}
+  .ia-fpan .ia-ico-btns{border-radius:var(--r-sm);overflow:hidden}
+}
