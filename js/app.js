@@ -73,7 +73,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.181";
+export const VERSION = "0.182";
 
 // ---------- état ----------
 let state = {};
@@ -2767,7 +2767,7 @@ function viewFiche(id) {
     const ancien = ["criteresReussite", "criteresRealisation", "differenciation"].filter((c) => f[c]?.trim());
     app.innerHTML = `
       <div class="toolbar no-print"><a href="#/fiches" class="ghost btn">← ${modele ? "Modèles" : "Fiches"}</a><span class="grow hint">${modele ? "" + picto("star") + " Modèle · " : ""}Enregistrement automatique</span>
-        ${modele ? `<button class="primary" id="use">Utiliser ce modèle</button>` : `${iaVisible() ? `<span class="colle"><button class="${panneauIA ? "primary" : "ia-btn-ia"}" id="iaOuvrir" aria-pressed="${!!panneauIA}">${picto("sparkles")} Demander à l'IA</button>` : ""}<button class="${faOuvert ? "primary" : "ghost fa-attire"}" id="faOuvrir" aria-pressed="${faOuvert}">${picto("sparkles")} Assistant</button>${iaVisible() ? "</span>" : ""}`}<span class="colle">${modele ? "" : `<button class="ghost" id="dup">Dupliquer</button><button class="ghost" id="mod" title="Enregistrer comme modèle">${picto("star")} <span class="pc-seul">Enregistrer comme modèle</span><span class="tel-seul">Modèle</span></button>`}<button class="ghost" id="imp">${picto("printer")} Imprimer<span class="pc-seul"> ou PDF</span></button></span><button class="danger" id="del" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}<span class="pc-seul"> Supprimer</span></button></div>
+        ${modele ? `<button class="primary" id="use">Utiliser ce modèle</button>` : `${iaVisible() ? `<span class="colle"><button class="${panneauIA ? "primary" : "ia-btn-ia"}" id="iaOuvrir" aria-pressed="${!!panneauIA}">${picto("sparkles")} <span class="ia-nom">Hey Turing !<small class="ia-nom-ia">IA</small></span></button>` : ""}<button class="${faOuvert ? "primary" : "ghost fa-attire"}" id="faOuvrir" aria-pressed="${faOuvert}">${picto("sparkles")} Assistant</button>${iaVisible() ? "</span>" : ""}`}<span class="colle">${modele ? "" : `<button class="ghost" id="dup">Dupliquer</button><button class="ghost" id="mod" title="Enregistrer comme modèle">${picto("star")} <span class="pc-seul">Enregistrer comme modèle</span><span class="tel-seul">Modèle</span></button>`}<button class="ghost" id="imp">${picto("printer")} Imprimer<span class="pc-seul"> ou PDF</span></button></span><button class="danger" id="del" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}<span class="pc-seul"> Supprimer</span></button></div>
       ${!modele && an !== anneeScolaire() ? `<p class="notice no-print">Fiche de l'année ${esc(an)}. <button class="ghost small" id="reuse">${picto("recycle")} La réutiliser cette année</button> <span class="hint">(copie sans la date ni le bilan)</span></p>` : ""}
       <form class="sheet fiche no-print" id="f" autocomplete="off" style="--dc:${discCoul(f.discipline)}">
         <input class="title-input" name="titre" value="${esc(f.titre)}" aria-label="Titre de la séance" placeholder="Titre de la séance">
@@ -7659,13 +7659,13 @@ function majNavigation(page, id) {
   const lien = (s, court) => `<a href="#/${s.accueil}" class="${s === sec ? "on" : ""}"><span>${s.ico}</span>${esc(court && s.court || s.nom)}${s.id === "moi" && s !== sec ? pastille(nonLusMessages) : ""}</a>`;
   // Sous les sections : l'aide (guides et vidéos du site), dans un nouvel onglet. Sur téléphone : carte « Aide » dans Moi.
   $("#sidebar").innerHTML = SECTIONS.map((s) => lien(s) + (s === sec ? `<div class="nav-sub">${pagesDe(s).map(([p, nom]) => `<a href="#/${p}" class="${p === page ? "on" : ""}">${esc(p === "messages" ? nomMessages() : nom)}${p === "messages" ? pastille(nonLusMessages) : ""}</a>`).join("")}</div>` : "")).join("")
-    + (iaVisible() ? `<div class="ia-sep"></div><a href="#/assistant" class="${page === "assistant" ? "on" : ""}"><span class="ia-secico">${picto("sparkles")}</span>Assistant IA</a>` : "")
+    + (iaVisible() ? `<div class="ia-sep"></div><a href="#/assistant" class="${page === "assistant" ? "on" : ""}"><span class="ia-secico">${picto("sparkles")}</span>Hey Turing !<small class="ia-nom-ia">IA</small></a>` : "")
     + `<a href="site/aide/" target="_blank" rel="noopener" title="Guides et vidéos, dans un nouvel onglet"><span>${ico("fiche-lecture")}</span>Aide</a>`
     // Comptes administrateurs seulement (le serveur revérifie dans chaque fonction admin).
     + (compte.configure() && adminConnu ? `<a href="#/admin" class="${page === "admin" ? "on" : ""}"><span>${ico("reglages")}</span>Administration</a>` : "");
   // Téléphone : la barre du bas a déjà 6 entrées, l'assistant a son bouton dans la barre du haut.
   let bIA = $("#iaTel");
-  if (iaVisible() && !bIA) { bIA = document.createElement("a"); bIA.id = "iaTel"; bIA.href = "#/assistant"; bIA.className = "btn ia-btn-ia ia-tel-btn no-print"; bIA.innerHTML = `${picto("sparkles")} IA`; $(".topbar").append(bIA); }
+  if (iaVisible() && !bIA) { bIA = document.createElement("a"); bIA.id = "iaTel"; bIA.href = "#/assistant"; bIA.className = "btn ia-btn-ia ia-tel-btn no-print"; bIA.innerHTML = `${picto("sparkles")} <span class="ia-nom">Turing<small class="ia-nom-ia">IA</small></span>`; bIA.setAttribute("aria-label", "Hey Turing, l'assistant IA"); $(".topbar").append(bIA); }
   if (bIA) { bIA.hidden = !iaVisible() || page === "assistant"; }
   $("#tabbar").innerHTML = SECTIONS.map((s) => lien(s, true)).join("");
   // Onglets en haut de page : sur les listes de la section, pas dans un outil ou une fiche ouverte.
@@ -8064,8 +8064,8 @@ function majBulleIA() {
   let b = $("#iaBulle");
   if (ok && !panneauIA && !b) {
     b = document.createElement("button");
-    b.type = "button"; b.id = "iaBulle"; b.className = "ia-bulle no-print"; b.title = "Demander à l'IA sur cette page"; b.setAttribute("aria-label", "Demander à l'IA sur cette page");
-    b.innerHTML = picto("sparkles"); b.onclick = ouvrirPanneauIA;
+    b.type = "button"; b.id = "iaBulle"; b.className = "ia-bulle no-print"; b.title = "Demander à Turing, l'assistant IA, sur cette page"; b.setAttribute("aria-label", "Hey Turing, l'assistant IA, sur cette page");
+    b.innerHTML = `${picto("sparkles")}<span class="ia-nom">Hey Turing !<small class="ia-nom-ia">IA</small></span>`; b.onclick = ouvrirPanneauIA;
     document.body.append(b);
   }
   if (b) b.hidden = !ok || !!panneauIA;
@@ -8074,7 +8074,7 @@ function ouvrirPanneauIA(conv = null) {
   if (panneauIA || !bulleIAPermise()) return;
   $(".fa-pan [data-fa-x]")?.click(); // l'assistant de fiche prend la même place
   panneauIA = document.createElement("aside");
-  panneauIA.className = "ia-fpan ia-conv ia-glob no-print"; panneauIA.setAttribute("aria-label", "Assistant IA");
+  panneauIA.className = "ia-fpan ia-conv ia-glob no-print"; panneauIA.setAttribute("aria-label", "Turing, assistant IA");
   document.body.append(panneauIA);
   finPanneauIA = monterAssistant(ctxAssistant({ page: true, apres: () => { if (rafraichirPageIA) rafraichirPageIA(); else if (modal.hidden) route(true); } }),
     { el: panneauIA, panneau: true, fermer: fermerPanneauIA, page: pageCouranteIA, conv: typeof conv === "string" ? conv : null });
@@ -8179,7 +8179,7 @@ function verifierTableauSeance() {
   if (auto) setTimeout(() => { if (propoTableau?.el === el) fermerPropoTableau(); }, 30000);
 }
 // ---------- routeur ----------
-const TITLES = { assistant: "Assistant IA", accueil: "Aujourd'hui", outils: "Au tableau", montableau: "Mon tableau", imprimer: "À imprimer", edt: "Emploi du temps", programmations: "Programmation", fiches: "Fiches de préparation", evaluations: "Évaluations", classe: "Mes élèves", competences: "Compétences", reglages: "Réglages", journal: "Cahier journal", appel: "Appel et cantine", calendrier: "Calendrier", telecommande: "Télécommande", lier: "Lier un appareil", devoirs: "Devoirs", suivi: "Résultats de la classe", comportement: "Comportement", preparer: "Préparer", moi: "Moi", apc: "APC", aide: "Installer et projeter", credits: "Crédits et sources", remplacements: "Mes remplacements", ressources: "Mes documents", numeriser: "Numériser un document", editer: "Éditer un document", partager: "Partager ma journée", voir: "Journée de classe", connexion: "Se connecter", inscription: "Créer mon compte", bienvenue: "Bienvenue", admin: "Administration", messages: "Messages", inviter: "Inviter des collègues" };
+const TITLES = { assistant: "Turing", accueil: "Aujourd'hui", outils: "Au tableau", montableau: "Mon tableau", imprimer: "À imprimer", edt: "Emploi du temps", programmations: "Programmation", fiches: "Fiches de préparation", evaluations: "Évaluations", classe: "Mes élèves", competences: "Compétences", reglages: "Réglages", journal: "Cahier journal", appel: "Appel et cantine", calendrier: "Calendrier", telecommande: "Télécommande", lier: "Lier un appareil", devoirs: "Devoirs", suivi: "Résultats de la classe", comportement: "Comportement", preparer: "Préparer", moi: "Moi", apc: "APC", aide: "Installer et projeter", credits: "Crédits et sources", remplacements: "Mes remplacements", ressources: "Mes documents", numeriser: "Numériser un document", editer: "Éditer un document", partager: "Partager ma journée", voir: "Journée de classe", connexion: "Se connecter", inscription: "Créer mon compte", bienvenue: "Bienvenue", admin: "Administration", messages: "Messages", inviter: "Inviter des collègues" };
 function setTitle(t) { $("#viewTitle").textContent = t; document.title = `${t} · BagaSchool`; }
 function notFound() { app.innerHTML = `<p>Élément introuvable. <a href="#/accueil">Retour</a></p>`; }
 function route(doux = false) {

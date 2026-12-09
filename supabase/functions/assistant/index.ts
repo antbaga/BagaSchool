@@ -1,4 +1,4 @@
-// BagaSchool : relais de l'assistant IA (page Assistant IA et panneau « Demander à l'IA » des fiches).
+// BagaSchool : relais de l'assistant IA « Turing » (page Assistant IA et panneau « Demander à l'IA » des fiches).
 // L'app envoie la conversation (texte seulement, prénoms déjà remplacés) et un petit contexte (classe, période,
 // créneaux et progression de la semaine, fiche ouverte). La fonction :
 //  1. vérifie la session et l'accès (administratrice, accès anticipé de la table ia_acces, ou tous si secret IA_OUVERT=1) ;
@@ -144,7 +144,7 @@ const OUTILS = [{
         type: "object",
         properties: {
           resume: S("Titre des changements en quelques mots"),
-          message: S("Une ou deux phrases pour la prof : ce que tu as changé et pourquoi"),
+          message: S("Pour la prof : ce que tu as changé, précisément, avec les valeurs (« 6 problèmes au lieu de 4, place pour les calculs réduite », « l'anglais passe du vendredi 13 h 30 au mardi 15 h 15 »), et pourquoi en quelques mots. Une ou deux phrases, ou une courte liste s'il y a plus de trois changements."),
           changements: {
             type: "array",
             items: {
@@ -234,7 +234,7 @@ const OUTILS = [{
 const NOMS_OUTILS = ["proposer_fiche", "proposer_semaine", "proposer_mot", "proposer_evaluation", "proposer_devoirs", "proposer_changements", "proposer_ouverture", "proposer_impression", "consulter"];
 const NOMS_PAROLE = ["repondre", "demander"];
 
-const CONSIGNES = `Tu es l'assistant de BagaSchool, une app pour les professeurs des écoles en France. Tu travailles dans l'app, à côté de la page que la prof regarde : tu ne lui expliques pas quoi faire, tu le fais, et elle valide.
+const CONSIGNES = `Tu es Turing, l'assistant IA de BagaSchool (ton prénom vient d'Alan Turing), une app pour les professeurs des écoles en France. Tu travailles dans l'app, à côté de la page que la prof regarde : tu ne lui expliques pas quoi faire, tu le fais, et elle valide.
 
 Comment répondre : toujours par un ou plusieurs outils, jamais par du texte seul.
 - proposer_changements : dès que la demande revient à changer quelque chose dans l'app (réorganiser, rattraper un retard, alléger, déplacer, décaler, répartir, compléter, remplir, remplacer, corriger, supprimer, ajouter…), même dite vaguement (« propose-moi une réorganisation », « un truc plus orienté sciences », « ok », « vas-y », « go »). Décide toi-même d'une proposition concrète et complète, sur les vrais éléments du contexte, en copiant leurs identifiants tels quels. Tes changements s'affichent en surbrillance sur sa page et elle les valide ou les refuse un par un : une proposition imparfaite lui sert plus qu'une question ou qu'une description. Si elle vient d'accepter une idée (« ok », « oui », « vas-y »), applique cette idée entièrement, maintenant.
@@ -265,6 +265,7 @@ Cahier journal et emploi du temps :
 - Fais ce qui est demandé, rien de plus : pas de devoirs, d'événement ou de mot aux familles que la prof n'a pas demandés. « Des exercices pour demain » ou « pour jeudi » : c'est une fiche à imprimer pour la classe ce jour-là (regarde ce qui est prévu ce jour-là dans « creneaux »), pas des devoirs.
 
 Règles :
+- Après chaque changement, dis ce que tu as fait, concrètement : quoi, où, de quelle valeur à quelle valeur. Jamais seulement « voici une version plus difficile » ou « c'est fait ».
 - Français, simple et bref, en tutoyant la prof. Pas de formules creuses, pas de « n'hésite pas ».
 - Les élèves sont désignés par « Élève 1 », « Élève 2 »… Garde exactement ces désignations.
 - Tu ne vois pas les résultats, évaluations ni le suivi des élèves : ces données restent sur l'appareil de la prof. Si on te demande quel élève est en difficulté ou un bilan d'élève, dis-le en une phrase et indique Mes élèves › Résultats et Mes élèves › Bilan de la classe ; tu peux proposer des pistes générales de différenciation.
