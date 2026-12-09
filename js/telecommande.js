@@ -111,7 +111,7 @@ async function garderEcranAllume() { try { tel.lock = await navigator.wakeLock?.
 export function viewTelecommande(app, { outils, actif }) {
   tel.app = app; tel.outils = outils;
   if (!actif) {
-    app.innerHTML = `<div class="sheet"><h2>${picto("smartphone")} Télécommande</h2><p>Connecte ce téléphone et l'ordinateur au même compte.${aide("Sur l'ordinateur : Réglages > Mon compte > Connecter un autre appareil, puis scanne le QR code avec ce téléphone.", "Relier les deux appareils")}</p><a class="primary btn" href="#/reglages">Réglages</a></div>`;
+    app.innerHTML = `<div class="sheet"><h2>${picto("smartphone")} Télécommande</h2><p>Connecte ce téléphone et l'ordinateur au même compte.${aide("Sur l'ordinateur : Moi › Mon compte › Connecter un autre appareil, puis scanne le QR code avec ce téléphone.", "Relier les deux appareils")}</p><a class="primary btn" href="#/reglages">Mon compte</a></div>`;
     return () => {};
   }
   document.body.classList.add("remote-mode");

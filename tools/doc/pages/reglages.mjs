@@ -1,4 +1,4 @@
-// Captures de la page d'aide « Réglages et apparence ». Lancer depuis tools/doc : node pages/reglages.mjs
+// Captures des pages d'aide « Mon compte et support » et « Mes préférences » (affichage). Lancer depuis tools/doc : node pages/reglages.mjs
 import { ouvrir, aller, capture, repsHTML, pause } from "../lib.mjs";
 const boite = async (page, sel, m = 16) => {
   const b = await page.locator(sel).first().evaluate((e, m) => { const r = e.getBoundingClientRect(); return { x: r.left + scrollX - m, y: r.top + scrollY - m, width: r.width + 2 * m, height: r.height + 2 * m }; }, m);
@@ -9,11 +9,11 @@ const entre = async (page, a, b, m = 14) => {
   return { x: sheet.x, y: A.y - m, width: sheet.width, height: B.y + B.height - A.y + 2 * m };
 };
 const { browser, page } = await ouvrir({ largeur: 1180, hauteur: 820 });
-await aller(page, "#/reglages", 1300);
-let clip = await entre(page, ".reg-renvoi", "#suggR");
-clip.width = Math.round(clip.width * 0.66); // les réglages sont à gauche : on garde la partie utile, plus lisible
-console.log("reglages-haut\n" + await repsHTML(page, [".reg-renvoi", "#app .theme-reg .seg", "#app .theme-teintes", "#animR", ["#ecrR + span", "droite"], "#listeEdtR", "#suggR"], { clip }));
-await capture(page, "reglages-haut", { clip, plein: true });
+// Affichage de cet appareil, dans Mes préférences (v0.209)
+await aller(page, "#/preferences", 1300);
+let clip = await boite(page, "#app .pref-sec:has([data-dev=themeMode])", 4);
+console.log("pref-affichage\n" + await repsHTML(page, ["#app [data-dev=themeMode]", "#app .theme-teintes", "#app [data-dev=anim]", "#app [data-dev=stylo]"], { clip }));
+await capture(page, "pref-affichage", { clip, plein: true });
 
 // Moi
 await aller(page, "#/moi", 1000);

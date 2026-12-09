@@ -2875,3 +2875,4 @@ html[data-entete="aucun"] .ws-head{display:none}
 .cle-points li{display:flex;gap:10px;align-items:flex-start}
 .cle-points li svg{flex:none;margin-top:3px;color:var(--primary)}
 .li-code{display:inline-block;font:800 1.5em/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:4px;background:var(--primary-soft);color:var(--ink);border-radius:8px;padding:2px 10px;margin:2px 0}
+.pref-ctrl .theme-teintes{justify-content:flex-end}

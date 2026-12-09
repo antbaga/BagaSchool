@@ -284,7 +284,7 @@ export async function viewLier(app, ctx, arg) {
       <p class="bv-lead">${ici ? `Relie ton ${autre} : tes données y arriveront toutes seules.` : u ? `Connecte ton ${autre} au même compte : ton téléphone pourra servir de télécommande du tableau.` : `Ton compte est déjà sur ton ${autre} ? Connecte cet appareil sans taper de mot de passe.`}</p>
       <div id="liPanneau"></div>
       ${ici ? `<p class="hint">Avant d'autoriser, compare le code de 4 caractères sur les deux écrans.${aide("Le QR code ne contient rien de secret. Si quelqu'un d'autre le scanne, son code sera différent : refuse. N'affiche pas ce QR code au tableau.")}</p>`
-        : `<p class="hint">${u ? "Tes données ne passent d'un appareil à l'autre qu'avec la synchro." : "Si ton compte a la synchro, tes données arriveront ensuite."}${aide(u ? `Active-la dans <a href="#/reglages">Réglages › Mon compte</a>. Sinon, exporte un fichier dans Réglages et importe-le sur ton ${autre}.` : "Compare le code de 4 caractères sur les deux écrans avant de valider.")}</p>`}
+        : `<p class="hint">${u ? "Tes données ne passent d'un appareil à l'autre qu'avec la synchro." : "Si ton compte a la synchro, tes données arriveront ensuite."}${aide(u ? `Active-la dans <a href="#/reglages">Moi › Mon compte</a>. Sinon, exporte un fichier dans Mon compte et importe-le sur ton ${autre}.` : "Compare le code de 4 caractères sur les deux écrans avant de valider.")}</p>`}
       ${u ? "" : `<p class="hint">Pas encore de compte ? <a href="#/bienvenue">Créer mon compte</a> · <a href="#/connexion">Me connecter avec mon e-mail</a></p>`}
     </div>`;
   panneauLiaison(app.querySelector("#liPanneau"), ctx, { connecte: !!u, surConnecte: () => setTimeout(apres, 1200) });
