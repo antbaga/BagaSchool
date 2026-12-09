@@ -1363,14 +1363,9 @@ function disciplineDe(s) {
   return "";
 }
 let volNiveau = null, dernierBilan = null;
-const hTxt = (m) => { m = Math.round(m); const h = Math.floor(Math.abs(m) / 60), r = Math.abs(m) % 60; if (!m) return "0 h"; return `${m < 0 ? "−" : ""}${h ? `${h} h${r ? String(r).padStart(2, "0") : ""}` : `${r} min`}`; };
-function volumesHTML(days) {
-  const nivs = niveauxEdt().filter((n) => grilleHoraire(n, anneeScolaire())), mesSlots = slotsEdt(edtAffiche().id);
-  const tete = `<div class="label-row"><h3>Heures par matière</h3></div>`;
-  if (!mesSlots.length || collegeSeul()) return ""; // grille de l'école élémentaire : sans objet au collège
-  if (!nivs.length) return edtMaternelle() ? "" : `<section class="sheet vol no-print">${tete}<p class="hint">Indique le niveau de ta classe pour comparer ton emploi du temps aux horaires officiels. <button class="link" id="volProfil">Choisir le niveau</button></p></section>`;
-  if (!nivs.includes(volNiveau)) volNiveau = nivs[0];
-  const slots = mesSlots.filter((s) => days.includes(s.jour) && (!s.niveau || s.niveau === volNiveau));
+// Minutes prévues par matière dans des créneaux, comparées à la grille officielle d'un niveau (panneau « Heures par matière », et Turing).
+function volumesDe(mesSlots, days, niveau) {
+  const slots = mesSlots.filter((s) => days.includes(s.jour) && (!s.niveau || s.niveau === niveau));
   const parDisc = {}, autres = {};
   let pauses = 0, recres = 0;
   for (const s of slots) {
@@ -1378,12 +1373,59 @@ function volumesHTML(days) {
     if (d === "pause" && /r[ée]cr[ée]ation/i.test(s.discipline ?? "")) recres += m;
     if (d === "pause") pauses += m; else if (d) parDisc[d] = (parDisc[d] ?? 0) + m; else autres[s.discipline || "Sans nom"] = (autres[s.discipline || "Sans nom"] ?? 0) + m;
   }
-  let grille = grilleHoraire(volNiveau, anneeScolaire());
+  let grille = grilleHoraire(niveau, anneeScolaire()) ?? [];
   if (parDisc["Questionner le monde"]) grille = fusionQLM(grille);
   // Les 24 h officielles comprennent les récréations : on les retire de chaque matière au prorata (v0.72).
   const part = recres ? (TOTAL_HEBDO - Math.min(recres, TOTAL_HEBDO)) / TOTAL_HEBDO : 1, cibleTot = TOTAL_HEBDO - Math.min(recres, TOTAL_HEBDO);
   const lignes = grille.map((r) => ({ ...r, cible: Math.round((r.min * part) / 5) * 5, prevu: r.disc.reduce((t, d) => t + (parDisc[d] ?? 0), 0) }));
   const compte = lignes.reduce((t, r) => t + r.prevu, 0) + Object.values(autres).reduce((t, m) => t + m, 0);
+  return { slots, autres, pauses, recres, cibleTot, lignes, compte };
+}
+// v0.214 : le même bilan, en phrases, pour que Turing vérifie un emploi du temps avant de le proposer.
+function bilanHeuresIA() {
+  const e = edtAffiche(), niv = niveauxEdt(e).find((n) => grilleHoraire(n, anneeScolaire())), mes = slotsEdt(e.id);
+  if (!niv) return null;
+  const jours = JOURS.filter((j) => mes.some((s) => s.jour === j));
+  const V = volumesDe(mes, jours, niv);
+  const ecarts = V.lignes.filter((r) => Math.abs(r.prevu - r.cible) > 15).map((r) => `${r.nom} : ${hTxt(r.prevu)} sur ${hTxt(r.cible)} (${r.prevu > r.cible ? "+" : ""}${hTxt(r.prevu - r.cible)})`);
+  const nonClasse = Object.entries(V.autres).map(([k, m]) => `${k} (${hTxt(m)})`);
+  return { niveau: niv, total: `${hTxt(V.compte)} sur ${hTxt(V.cibleTot)}`, recreations: hTxt(V.recres),
+    heures: V.lignes.map((r) => `${r.nom} : ${hTxt(r.prevu)} sur ${hTxt(r.cible)}${r.note ? ` (${r.note})` : ""}`), ecarts, nonClasse, diffs: Object.fromEntries(V.lignes.map((r) => [r.nom, r.prevu - r.cible])), cles: Object.keys(V.autres),
+    matieres: V.lignes.map((r) => `${r.nom} = ${r.disc.join(" + ")}`) };
+}
+// v0.214 : Turing fait calculer un emploi du temps entier par l'assistant local (js/edt-auto.js), aux horaires officiels du niveau.
+function genererEdtIA(c = {}) {
+  const p = parametresAssistant(), annee = anneeScolaire();
+  const niv = niveauxDe(c.niveau).find((n) => grilleHoraire(n, annee)) ?? p.niv ?? niveauxClasse().find((n) => grilleHoraire(n, annee));
+  if (!niv) return { erreur: "Niveau manquant : donne le niveau de la classe (CP à CM2)" };
+  const hh = (v) => (/^\d\d:\d\d$/.test(String(v ?? "")) ? v : null);
+  const paire = (a, b, d) => (hh(a) && hh(b) && a < b ? { debut: a, fin: b } : d);
+  const jours = (Array.isArray(c.jours) ? c.jours : []).map((j) => JOURS.find((x) => x.toLowerCase() === String(j).trim().toLowerCase())).filter(Boolean);
+  const q = { ...p, niv, jours: jours.length ? JOURS.filter((j) => jours.includes(j)) : p.jours, verrous: [],
+    matin: paire(c.matinDebut, c.matinFin, p.matin), aprem: paire(c.apremDebut, c.apremFin, p.aprem),
+    recreMatin: c.recreMatin === "aucune" ? null : paire(c.recreMatinDebut, c.recreMatinFin, p.recreMatin), recreAprem: c.recreAprem === "aucune" ? null : paire(c.recreApremDebut, c.recreApremFin, p.recreAprem),
+    matieres: matieresDepuisGrille(grilleHoraire(niv, annee)) };
+  // préférences de Turing par matière : moment de la journée, durée d'une séance, chaque jour ou en séances
+  for (const x of Array.isArray(c.organisation) ? c.organisation : []) {
+    const nx = String(x?.matiere ?? x?.nom ?? "").trim().toLowerCase(), m = q.matieres.find((y) => y.nom.toLowerCase() === nx) ?? q.matieres.find((y) => nx && (y.nom.toLowerCase().includes(nx) || nx.includes(y.nom.toLowerCase()))); if (!m) continue;
+    if (["matin", "aprem", ""].includes(x.moment)) m.moment = x.moment;
+    const d = parseInt(x.duree, 10); if (d >= 20 && d <= 120) { m.rythme = "seance"; m.duree = d; }
+    if (x.rythme === "jour" || x.tousLesJours === true) { m.rythme = "jour"; m.duree = 0; }
+  }
+  // la meilleure de quelques variantes : le moins de temps sans place
+  let r = null;
+  for (let v = 0; v < 4; v++) { const t = proposerEmploiDuTemps(q, v); if (!r || cout(t) < cout(r)) r = t; if (!cout(r)) break; }
+  return { niveau: niv, jours: q.jours, slots: r.slots.filter((s) => !s.libre).map((s) => ({ jour: s.jour, debut: s.debut, fin: s.fin, discipline: s.discipline, libelle: s.libelle ?? "", couleur: s.pause ? COULEURS[7] : couleurMatiere(s.discipline) })),
+    manques: r.manques.map((x) => `${x.nom} : ${hTxt(x.minutes)} sans place`), reduction: r.reduction };
+}
+const hTxt = (m) => { m = Math.round(m); const h = Math.floor(Math.abs(m) / 60), r = Math.abs(m) % 60; if (!m) return "0 h"; return `${m < 0 ? "−" : ""}${h ? `${h} h${r ? String(r).padStart(2, "0") : ""}` : `${r} min`}`; };
+function volumesHTML(days) {
+  const nivs = niveauxEdt().filter((n) => grilleHoraire(n, anneeScolaire())), mesSlots = slotsEdt(edtAffiche().id);
+  const tete = `<div class="label-row"><h3>Heures par matière</h3></div>`;
+  if (!mesSlots.length || collegeSeul()) return ""; // grille de l'école élémentaire : sans objet au collège
+  if (!nivs.length) return edtMaternelle() ? "" : `<section class="sheet vol no-print">${tete}<p class="hint">Indique le niveau de ta classe pour comparer ton emploi du temps aux horaires officiels. <button class="link" id="volProfil">Choisir le niveau</button></p></section>`;
+  if (!nivs.includes(volNiveau)) volNiveau = nivs[0];
+  const { slots, autres, pauses, recres, cibleTot, lignes, compte } = volumesDe(mesSlots, days, volNiveau);
   const desequilibre = lignes.some((r) => Math.abs(r.prevu - r.cible) > 15);
   dernierBilan = { lignes, slots, days, niveau: volNiveau };
   const barre = (prevu, cible) => {
@@ -8101,6 +8143,12 @@ function contexteIA(ficheId, avecPage = false) {
   const donnees = {
     aujourdhui: isoLocal(new Date()), classe: { nom: cl.nom, niveaux: state.reglages.niveaux ?? [], eleves: elevesClasse().length }, periode: periodeCourante(),
     preferences: prefsIA(),
+    // v0.214 : de quoi raisonner sur un emploi du temps (noms exacts des disciplines, horaires officiels du niveau, ce qui existe)
+    disciplines: disciplinesPour().filter((x) => x !== "Autre").join("|"),
+    emploiDuTemps: (() => { const e = edtAffiche(), n = slotsEdt(e.id).length, b = n ? bilanHeuresIA() : null, niv = niveauxClasse().find((x) => grilleHoraire(x, anneeScolaire()));
+      return { nom: e.nom, creneaux: n, joursDeClasse: state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"],
+        ...(b ? { heuresParMatiere: b.heures, ...(b.ecarts.length ? { ecartsAuxHorairesOfficiels: b.ecarts } : {}), ...(b.nonClasse.length ? { nonClasse: b.nonClasse } : {}) }
+          : niv ? { horairesOfficiels: grilleHoraire(niv, anneeScolaire()).map((r) => `${r.nom} : ${hTxt(r.min)}${r.note ? ` (${r.note})` : ""}`) } : {}) }; })(),
     semaines: [l1, l2], creneaux: creneaux.map(({ id, debut, fin, discipline, libelle, niveau, contenu }) => ({ id, debut, fin, discipline, libelle, niveau, contenu })), progression,
     ...(f ? { ficheOuverte: { id: f.id, ...ficheIA(f) } } : {}),
     // v0.176 : ce que l'assistant peut modifier, avec les identifiants à reprendre dans ses changements
@@ -8239,6 +8287,12 @@ function ctxAssistant(extra = {}) {
     apercevoir: (cle, ops) => actionsIA.apercevoir(cle, ops),
     etatApercu: (cle) => actionsIA.etat(cle),
     essayerApercu: (ops) => actionsIA.apercevoir("", ops, true),
+    // v0.214 : l'emploi du temps tel qu'il serait après ces changements, comparé aux horaires officiels (rien n'est gardé)
+    // seuls les écarts que la proposition crée ou aggrave comptent : ce qui était déjà déséquilibré avant n'est pas reproché à Turing
+    bilanEdtApres: (ops) => { const av = bilanHeuresIA(); let b = null; actionsIA.apercevoir("", ops, true, () => { b = bilanHeuresIA(); }); if (!b) return null;
+      const noms = Object.keys(b.diffs);
+      return { ...b, ecarts: b.ecarts.filter((_, i) => { const n = noms.filter((k) => Math.abs(b.diffs[k]) > 15)[i]; return Math.abs(b.diffs[n]) > Math.abs(av?.diffs?.[n] ?? 0); }),
+        nonClasse: b.nonClasse.filter((_, i) => !(av?.cles ?? []).includes(b.cles[i])) }; },
     validerApercu: (cles) => actionsIA.valider(cles),
     refuserApercu: (cles) => actionsIA.refuser(cles),
     annulerApercu: (cles) => actionsIA.annuler(cles),
@@ -8508,7 +8562,10 @@ actionsIA = creerActionsIA({
   TYPES_DEVOIR: DV_TYPES.map((t) => t[0]), TYPES_EVT: Object.keys(TYPES_EVT), GENERATEURS: () => GENERATEURS, nouvelleFiche: ficheVierge, ficheDepuisIA, libItem: libItemIA,
   NOMS_CHAMPS_FICHE: { titre: "titre", discipline: "discipline", domaine: "domaine", niveau: "niveau", sequence: "séquence", numSeance: "numéro de séance", duree: "durée", objectif: "objectif", materiel: "matériel", traceEcrite: "trace écrite", phases: "déroulement" },
   // v0.179 : en vue « période », on affiche la période où l'assistant a fait ses changements
-  nomOutil: (id) => OUTILS.find((o) => o.id === id)?.nom ?? "", competence: (id) => compById[id], matieres: matieresEdt, nouveauTableau, arbreZones, rondsTableau, resumeTableau,
+  nomOutil: (id) => OUTILS.find((o) => o.id === id)?.nom ?? "", competence: (id) => compById[id], matieres: matieresEdt,
+  // v0.214 : emploi du temps entier, profil de la classe, élèves
+  genererEdt: (c) => genererEdtIA(c), slotsEdt: () => slotsEdt(edtAffiche().id), rangerDiscipline: (v) => { const x = disciplineDe({ discipline: v }); return x && x !== "pause" ? x : ""; },
+  couleurMatiere: (n) => couleurMatiere(n), NIVEAUX, classeActiveId: () => (state.reglages.classes?.length ? classeActive().id : null), nouveauTableau, arbreZones, rondsTableau, resumeTableau,
   montrer: ({ periodes, tableau }) => {
     // v0.183 : sur Mon tableau, on affiche le tableau que Turing vient de créer ou de changer
     if (tableau && (location.hash.split("/")[1] || "") === "montableau") tableauAMontrer = tableau;

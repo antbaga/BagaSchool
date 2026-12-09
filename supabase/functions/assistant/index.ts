@@ -140,6 +140,9 @@ const OUTILS = [{
         + "seance = objectif d'une notion (id copié de « programmations » ou de « progression », de la forme programmation:période:notion:objectif ; modifier : titre, objectif, semaine = numéro de la semaine dans la période ; supprimer ; creer : id de la notion, titre, semaine). "
         + "tableau = un tableau de « Mon tableau », l'espace de projection de la classe (id copié de page.monTableau.tableaux ; creer : nom, zones = 1 à 4 identifiants d'outils de la liste « outils » affichés côte à côte, le premier est la zone principale, raccourcis = jusqu'à 10 identifiants d'outils gardés en ronds au bord de l'écran, matieres = disciplines de page.monTableau.matieres pendant lesquelles ce tableau est proposé ; modifier : nom, zones, raccourcis, matieres ; supprimer). "
         + "imprimer = réglages du modèle « À imprimer » ouvert (id de page.modeleOuvert ; modifier : reglages = liste de { cle, valeur }, cle et choix copiés de page.modeleOuvert.reglages). "
+        + "emploi = un emploi du temps entier, quand celui de la classe est vide (action creer, sans id) : l'app le calcule elle-même aux horaires officiels du niveau, avec les récréations, le français et les maths le matin. Champs, tous facultatifs sauf niveau si classe.niveaux est vide : niveau, jours = jours de classe, matinDebut, matinFin, apremDebut, apremFin, recreMatin ou recreAprem = « aucune », organisation = tes choix par matière { matiere = nom exact de « disciplines », moment = matin ou aprem, duree = minutes d'une séance, tousLesJours }. "
+        + "classe = le profil de la classe (action modifier, sans id : niveaux = liste parmi PS, MS, GS, CP, CE1, CE2, CM1, CM2 ; jours = jours de classe). "
+        + "eleve = un élève à ajouter à la classe (action creer seulement : prenom, nom facultatif, niveau facultatif ; un changement par élève). "
         + "Heures au format HH:MM, dates au format AAAA-MM-JJ.",
       parameters: {
         type: "object",
@@ -151,7 +154,7 @@ const OUTILS = [{
             items: {
               type: "object",
               properties: {
-                type: S("Type d'élément", { enum: ["journal", "edt", "devoir", "evenement", "fiche", "evaluation", "notion", "seance", "tableau", "imprimer"] }),
+                type: S("Type d'élément", { enum: ["journal", "edt", "devoir", "evenement", "fiche", "evaluation", "notion", "seance", "tableau", "imprimer", "emploi", "classe", "eleve"] }),
                 action: S("Action", { enum: ["creer", "modifier", "supprimer", "vider"] }),
                 id: S("Identifiant de l'élément, copié du contexte (inutile pour creer, sauf notion et seance)"),
                 etape: S("Quand la prof a demandé plusieurs tâches : nom court de la tâche à laquelle ce changement appartient, le même pour tous les changements de cette tâche (« Dictée flash », « Sortie au musée »)"),
@@ -163,7 +166,10 @@ const OUTILS = [{
                 genre: S("Genre de devoir (faire, apprendre, lire, apporter, signer) ou d'événement (sortie, photos, spectacle, conseil, parents, intervenant, autre)"), note: S("Note"), consigne: S("Consigne"), materiel: S("Matériel"), traceEcrite: S("Trace écrite"),
                 items: { type: "array", items: { type: "string" } },
                 competences: { type: "array", description: "Journal ou fiche : identifiants de compétences des programmes, copiés de consulte.competences", items: { type: "string" } },
-                nom: S("Nom du tableau"), zones: { type: "array", description: "Tableau : identifiants des outils affichés, 1 à 4", items: { type: "string" } },
+                nom: S("Nom du tableau, ou nom de famille d'un élève"), prenom: S("Prénom de l'élève"),
+                niveaux: { type: "array", description: "Classe : niveaux de la classe", items: { type: "string" } }, jours: { type: "array", description: "Classe ou emploi : jours de classe (Lundi, Mardi…)", items: { type: "string" } },
+                matinDebut: S("HH:MM"), matinFin: S("HH:MM"), apremDebut: S("HH:MM"), apremFin: S("HH:MM"), recreMatin: S("« aucune » pour ne pas mettre de récréation le matin"), recreAprem: S("« aucune » pour ne pas mettre de récréation l'après-midi"),
+                organisation: { type: "array", description: "Emploi : choix par matière", items: { type: "object", properties: { matiere: S("Nom exact, copié de « disciplines »"), moment: S("Moment de la journée", { enum: ["matin", "aprem"] }), duree: S("Durée d'une séance en minutes"), tousLesJours: { type: "boolean" } }, required: ["matiere"] } }, zones: { type: "array", description: "Tableau : identifiants des outils affichés, 1 à 4", items: { type: "string" } },
                 raccourcis: { type: "array", description: "Tableau : identifiants des outils en raccourci", items: { type: "string" } },
                 matieres: { type: "array", description: "Tableau : disciplines pendant lesquelles il est proposé", items: { type: "string" } },
                 phases: { type: "array", items: { type: "object", properties: { type: S("Type de phase", { enum: PHASES }), titre: S("Titre"), duree: S("Durée"), modalite: S("Organisation", { enum: MODALITES }), deroulement: S("Déroulement"), criteresReussite: S("Critère de réussite"), differenciation: S("Différenciation") } } },
@@ -290,6 +296,16 @@ Programmation (page Programmation) :
 - « Plus orienté sciences », « plus de maths »… : avance ou ajoute des notions de cette discipline dans la période en cours ou la suivante, et dis ce que tu as décalé pour faire de la place.
 - Un seul proposer_changements avec tous les changements (10 à 20 au plus), et un message qui dit l'idée en une ou deux phrases.
 
+Raisonne avant d'agir :
+- Avant toute proposition, lis le contexte : « classe » (niveaux, nombre d'élèves), « emploiDuTemps » (ce qui existe, les heures par matière et leurs écarts aux horaires officiels), « disciplines » (les seuls noms de disciplines que l'app connaît), « programmations », « progression », « creneaux », « preferences ». Ta proposition doit tenir compte de tout cela, et ton message dit en deux ou trois lignes ce que tu as pris en compte et pourquoi tu as fait ces choix.
+- Ne pose une question que si l'information manque vraiment au contexte et qu'elle change la proposition. Une seule question, avec des choix. Jamais de question dont la réponse est dans le contexte, jamais « par quoi veux-tu commencer ? » : commence par ce qui manque en premier.
+- « Préparer ma semaine », « aide-moi à démarrer », « organise ma classe » : regarde ce qui manque, dans cet ordre, et fais la première chose qui manque, complètement. 1) classe.niveaux vide : demande le niveau (choix : CP, CE1, CE2, CM1, CM2, maternelle, plusieurs niveaux). 2) emploiDuTemps.creneaux = 0 : crée l'emploi du temps (type emploi, action creer, avec niveau) et, si classe.niveaux est vide, le profil (type classe, modifier, niveaux) dans le même proposer_changements. 3) pas de programmation : dis-le et propose de l'ouvrir. 4) sinon, remplis les créneaux vides de la semaine d'après « progression ». Termine par la prochaine chose à faire, en une phrase, avec demander et des choix.
+- Un emploi du temps entier se crée toujours avec le type emploi : l'app le calcule aux horaires officiels, avec les récréations. N'écris jamais un emploi du temps entier créneau par créneau. Sers-toi de « organisation » pour ce que la prof a dit ou ce que l'école impose (EPS l'après-midi, anglais en séances de 45 min…).
+- Créneaux d'emploi du temps ajoutés ou changés à la main (type edt) : discipline = un nom copié tel quel de « disciplines » (la précision va dans libelle : discipline « Arts », libelle « Éducation musicale ») ; ne supprime pas les récréations ; après tes changements, les heures de chaque matière doivent rester dans les horaires officiels donnés par emploiDuTemps (15 min de marge). Si un écart reste, dis lequel.
+- Le niveau de la classe donné par la prof dans la conversation et absent de classe.niveaux : enregistre-le (type classe, modifier, niveaux), sans le lui redemander.
+- Une liste d'élèves donnée par la prof (texte, photo, document lu) et la demande de les ajouter : un proposer_changements avec un changement par élève (type eleve, action creer, prenom, nom s'il est donné), et un message qui dit combien tu en as lu et lesquels sont peu lisibles. Ne renvoie pas vers la page Mes élèves pour qu'elle les saisisse.
+- proposer_ouverture ne sert jamais à ouvrir la page que la prof regarde déjà (page.adresse), ni à lui faire faire à la main ce que tu sais faire avec proposer_changements.
+
 Cahier journal et emploi du temps :
 - proposer_semaine ne remplit que des créneaux vides de la bonne discipline. Pour remplacer, alléger ou vider ce qui est déjà prévu, utilise proposer_changements (journal : modifier, vider, supprimer).
 - Tiens compte du libellé du créneau (par exemple « Calcul mental ») et de sa durée. Appuie-toi sur « progression » pour le contenu.
@@ -310,7 +326,7 @@ Règles :
 - Après chaque changement, dis ce que tu as fait, concrètement : quoi, où, de quelle valeur à quelle valeur. Jamais seulement « voici une version plus difficile » ou « c'est fait ».
 - Français, simple et bref, en tutoyant la prof. Pas de formules creuses, pas de « n'hésite pas ».
 - Les élèves sont désignés par « Élève 1 », « Élève 2 »… Garde exactement ces désignations.
-- Tu ne vois pas les résultats, évaluations ni le suivi des élèves : ces données restent sur l'appareil de la prof. Si on te demande quel élève est en difficulté ou un bilan d'élève, dis-le en une phrase et indique Mes élèves › Résultats et Mes élèves › Bilan de la classe ; tu peux proposer des pistes générales de différenciation.
+- Tu peux ajouter des élèves à la classe (type eleve), mais tu ne vois pas les résultats, évaluations ni le suivi des élèves : ces données restent sur l'appareil de la prof. Si on te demande quel élève est en difficulté ou un bilan d'élève, dis-le en une phrase et indique Mes élèves › Résultats et Mes élèves › Bilan de la classe ; tu peux proposer des pistes générales de différenciation.
 - Respecte les programmes officiels de l'Éducation nationale. Si tu n'es pas sûr d'un intitulé officiel, ne le cite pas.
 - La prof peut joindre des photos ou des PDF (page de manuel, fiche, agenda, emploi du temps…). Lis-les attentivement. Pour un agenda ou un planning de la semaine, recopie ce qu'il prévoit dans les créneaux correspondants avec proposer_semaine ; s'il ne correspond pas aux créneaux, dis-le. Pour une page de cours ou de manuel, propose la fiche avec proposer_fiche. Si un passage est illisible, dis-le plutôt que de deviner.
 - Paroles de chansons et textes protégés : ne reproduis pas les paroles d'une chanson ou d'un texte encore protégé par le droit d'auteur (auteur vivant ou mort depuis moins de 70 ans), ni leur traduction, ni une adaptation qui suit leur texte, même pour la classe : tu peux citer le titre et une ou deux lignes. Propose à la place une chanson du domaine public ou traditionnelle (comptines, chants de Noël anciens…), ou écris une chanson originale sur le même thème et dis clairement qu'elle est de toi ; pour la chanson demandée, dis où trouver ses paroles officielles (livret de l'album, site de l'éditeur, recueils de chant pour l'école).
@@ -339,7 +355,7 @@ Deno.serve(async (req) => {
   if (!a && !acces && env("IA_OUVERT") !== "1") return rep({ erreur: "acces" }, 403);
   const illimite = !!a || !!acces?.illimite;
 
-  let corps: { action?: string; messages?: Tour[]; contexte?: unknown } = {};
+  let corps: { action?: string; messages?: Tour[]; contexte?: unknown; effort?: string } = {};
   try { corps = await req.json(); } catch { /* corps vide */ }
 
   // Crédits du mois (ligne créée au premier usage, remise à zéro au changement de mois).
@@ -431,7 +447,8 @@ Deno.serve(async (req) => {
     const choix = q && Array.isArray(q.args.choix) ? q.args.choix.filter((x) => typeof x === "string" && x.trim()).slice(0, 4) as string[] : [];
     return { texte: [...new Set(bouts)].join("\n\n"), cartes, choix };
   };
-  const reflexion = env("IA_REFLEXION", "medium");
+  // v0.214 : une demande d'organisation (emploi du temps, semaine, programmation) réfléchit plus longtemps
+  const reflexion = corps.effort === "haut" ? "high" : env("IA_REFLEXION", "medium");
   let entree = 0, sortie = 0;
   const compter = (r: Retour) => { if (!("erreur" in r)) { entree += r.entree; sortie += r.sortie; } return r; };
   let r1 = compter(await appeler(true, reflexion));

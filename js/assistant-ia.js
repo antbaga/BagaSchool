@@ -151,6 +151,8 @@ const ETAPES = {
   programmation: ["Programmation", "La programmation", "Voici ce que je change dans la programmation."],
   devoir: ["Devoirs", "Les devoirs", "Voici ce que je change dans les devoirs."],
   tableau: ["Mon tableau", "Mon tableau", "Voici les tableaux que je prépare."],
+  classe: ["Ma classe", "Ta classe", "Voici ce que je règle dans le profil de ta classe."],
+  eleve: ["Élèves", "Les élèves", "Voici les élèves que j'ajoute à ta classe."],
   fiche: ["Fiche de prép", "La fiche de prép", "Une fiche de préparation, à relire."],
   evaluation: ["Évaluation", "L'évaluation", "Une évaluation, à relire."],
   imprimer: ["À imprimer", "Les réglages à imprimer", "Voici les réglages que je change."],
@@ -159,14 +161,14 @@ const ETAPES = {
   document: ["Document", "Le document", "Un document prêt à imprimer. Ajuste-le si besoin ; en validant, il est rangé dans Mes documents."],
   autre: ["Autres changements", "Les autres changements", "Voici ce que je change."],
 };
-const ORDRE_ETAPES = ["calendrier", "retirer", "journal", "rattrapage", "edt", "programmation", "devoir", "tableau", "fiche", "evaluation", "imprimer", "autre"];
+const ORDRE_ETAPES = ["classe", "eleve", "calendrier", "retirer", "journal", "rattrapage", "edt", "programmation", "devoir", "tableau", "fiche", "evaluation", "imprimer", "autre"];
 const jourDe = (id) => String(id ?? "").split("|")[0];
 export function planDe(cartes) {
   const vides = new Set(), G = new Map();
   const bon = (c, i) => c.lignes?.[i] && c.lignes[i].etat !== "erreur";
   cartes.forEach((c) => { if (c.type === "changements") c.ops.forEach((o, i) => { if (bon(c, i) && o.type === "journal" && (o.action === "vider" || o.action === "supprimer")) vides.add(jourDe(o.id)); }); });
   const genre = (o) => (o.type === "evenement" ? "calendrier" : o.type === "journal" ? (!vides.size ? "journal" : vides.has(jourDe(o.id)) ? "retirer" : "rattrapage")
-    : o.type === "notion" || o.type === "seance" ? "programmation" : ORDRE_ETAPES.includes(o.type) ? o.type : "autre");
+    : o.type === "notion" || o.type === "seance" ? "programmation" : o.type === "emploi" ? "edt" : ORDRE_ETAPES.includes(o.type) ? o.type : "autre");
   // v0.195 : plusieurs tâches demandées. Turing nomme la tâche de chaque changement (« etape ») : une étape par tâche.
   // Sans nom, les changements sont rangés par sorte ; plusieurs objets créés (tableaux, fiches, évaluations) font une étape chacun.
   const noms = new Set(cartes.flatMap((c) => (c.type === "changements" ? c.ops.filter((o, i) => bon(c, i) && o.etape).map((o) => o.etape.toLowerCase()) : [])));
@@ -575,9 +577,12 @@ export function monterAssistant(ctx, opts) {
     // ajoute au contexte et redemande, deux fois au plus.
     // v0.199 : et demander à l'app des données qui lui manquent (fiches, évaluations, une autre semaine…), même boucle.
     const consulte = { modeles: [] };
+    // v0.214 : préparer, organiser, répartir, emploi du temps… : le serveur demande au modèle de réfléchir davantage
+    const lourd = /pr[ée]par|organis|emploi du temps|r[ée]parti|[ée]quilibr|programmation|progression|ma semaine|p[ée]riode|rattrap|planifi/i.test(conv.messages.filter((m) => m.role === "user").slice(-3).map((m) => m.texte).join(" "))
+      || ["edt", "programmations", "progression"].includes((location.hash.split("/")[1] || ""));
     const avecConsulte = () => ({ ...JSON.parse(masquer(JSON.stringify(cx.donnees))), ...(consulte.modeles.length || Object.keys(consulte).length > 1 ? { consulte: JSON.parse(masquer(JSON.stringify(consulte))) } : {}) });
     for (let tour = 0; tour < 3; tour++) {
-      try { r = await ctx.invoquer({ messages, contexte: avecConsulte() }); }
+      try { r = await ctx.invoquer({ messages, contexte: avecConsulte(), ...(lourd ? { effort: "haut" } : {}) }); }
       catch (e) { r = { erreur: e?.code || "reseau" }; }
       if (r.erreur) break;
       cout += r.cout ?? 0;
@@ -599,15 +604,20 @@ export function monterAssistant(ctx, opts) {
     // inconnu, champ manquant, élément déjà fait…), l'assistant reçoit les raisons et refait sa proposition, une fois.
     // essai à blanc d'une réponse : la liste des changements impossibles, et « bons » = combien passent
     const rates = (rep) => { let bons = 0; const E = (rep.appels ?? []).flatMap((a) => { const ops = versChangements({ nom: a.nom, args: demasquer(a.args ?? {}) }, pg); if (!ops?.length || !ctx.essayerApercu) return [];
-      return ctx.essayerApercu(ops).map((l, i) => (l.etat === "erreur" ? `- ${ops[i].type} ${ops[i].action} ${ops[i].id ?? ""} : ${l.erreur}` : (bons++, null))).filter(Boolean); }); E.bons = bons; return E; };
+      return ctx.essayerApercu(ops).map((l, i) => (l.etat === "erreur" ? `- ${ops[i].type} ${ops[i].action} ${ops[i].id ?? ""} : ${l.erreur}` : (bons++, null))).filter(Boolean); }); E.bons = bons;
+      // v0.214 : un emploi du temps touché créneau par créneau est comparé aux horaires officiels avant d'être montré
+      const tous = (rep.appels ?? []).flatMap((a) => versChangements({ nom: a.nom, args: demasquer(a.args ?? {}) }, pg) ?? []);
+      if (tous.some((o) => o.type === "edt") && ctx.bilanEdtApres) { const b = ctx.bilanEdtApres(tous);
+        if (b && (b.ecarts.length || b.nonClasse.length)) { E.bilan = b; E.push(...b.ecarts.map((x) => `- horaires officiels ${b.niveau} non respectés : ${x}`), ...b.nonClasse.map((x) => `- discipline inconnue de l'app, comptée nulle part : ${x}`)); } }
+      return E; };
     if (!r.erreur) {
       const E = rates(r);
       if (E.length) {
         const suite = [...messages, { role: "model", texte: masquer(`${r.texte || ""}\n[Changements proposés : ${JSON.stringify((r.appels ?? []).filter((a) => a.nom === "proposer_changements").map((a) => a.args)).slice(0, 3000)}]`) },
-          { role: "user", texte: masquer(`Message automatique de l'app : ${E.length} changement(s) de ta proposition sont impossibles et la prof ne les verra pas.\n${E.slice(0, 20).join("\n")}\nRefais ta proposition complète avec proposer_changements : garde ce qui marchait, corrige ou retire ce qui est impossible, et donne bien les champs à changer pour chaque changement. Ton message doit décrire seulement ce que tu fais vraiment.`) }];
-        let r2; try { r2 = await ctx.invoquer({ messages: suite, contexte: avecConsulte() }); } catch { r2 = { erreur: "reseau" }; }
+          { role: "user", texte: masquer(`Message automatique de l'app : ${E.length} changement(s) de ta proposition sont impossibles et la prof ne les verra pas.\n${E.slice(0, 20).join("\n")}\n${E.bilan ? `Pour l'emploi du temps : respecte les horaires officiels du ${E.bilan.niveau} à 15 minutes près (${E.bilan.heures.join(" ; ")}), avec les noms exacts des disciplines (${E.bilan.matieres.join(" ; ")}), et garde les récréations. ` : ""}Refais ta proposition complète avec proposer_changements : garde ce qui marchait, corrige ou retire ce qui est impossible, et donne bien les champs à changer pour chaque changement. Ton message doit décrire seulement ce que tu fais vraiment.`) }];
+        let r2; try { r2 = await ctx.invoquer({ messages: suite, contexte: avecConsulte(), ...(lourd ? { effort: "haut" } : {}) }); } catch { r2 = { erreur: "reseau" }; }
         if (!r2.erreur) { r2.appels = (r2.appels ?? []).filter((a) => a.nom !== "consulter"); r2.cout = (r.cout ?? 0) + (r2.cout ?? 0); if (r2.credits) r.credits = r2.credits;
-          const E2 = rates(r2); if (E2.length < E.length && E2.bons >= E.bons && (r2.appels.length || r2.texte)) r = { ...r2, credits: r.credits }; else r.cout = r2.cout; }
+          const E2 = rates(r2); if (E2.length < E.length && (E2.bons >= E.bons || (E.bilan && E2.bons > 0)) && (r2.appels.length || r2.texte)) r = { ...r2, credits: r.credits }; else r.cout = r2.cout; }
       }
     }
     enCours = false;
@@ -631,7 +641,7 @@ export function monterAssistant(ctx, opts) {
       if (a.nom === "proposer_ouverture") return { type: "ouvrir", args: { adresse: String(args.adresse ?? ""), raison: String(args.raison ?? "").slice(0, 120) }, nom: ctx.nomAdresse?.(args.adresse) ?? "", etat: "" };
       if (ops) return { type: "changements", titre: String(args.resume ?? args.titre ?? "").slice(0, 80), ops, lignes: [] };
       return { type: TYPE_OUTIL[a.nom], args, etat: "" };
-    }).filter((c) => (c.type === "ouvrir" || c.type === "impression" ? c.nom : c.type === "document" ? c.args.contenu.trim() : c.type === "changements" ? c.ops.length : c.type === "evaluation" ? c.args.items?.length : c.type === "mot" ? c.args.texte : true));
+    }).filter((c) => !(c.type === "ouvrir" && c.args.adresse === location.hash)).filter((c) => (c.type === "ouvrir" || c.type === "impression" ? c.nom : c.type === "document" ? c.args.contenu.trim() : c.type === "changements" ? c.ops.length : c.type === "evaluation" ? c.args.items?.length : c.type === "mot" ? c.args.texte : true));
     // v0.178 : jamais de réponse vide. Des changements que la page ne sait pas lire sont dits, pas avalés.
     const perdus = (r.appels ?? []).some((a) => a.nom === "proposer_changements") && !cartes.some((c) => c.type === "changements");
     let reponse = demasquer(r.texte || "");
