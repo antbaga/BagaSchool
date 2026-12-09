@@ -173,7 +173,7 @@ function vueListe(el, ctx) {
     if (fini) return;
     el.innerHTML = `
       <div class="sheet sc-accueil">
-        <p class="sc-intro">Photographie une fiche imprimée : l'app redresse la page, lit le texte et la refait en <b>document modifiable</b>, avec ses titres, listes, tableaux et images. Tout se passe sur cet appareil : rien n'est envoyé.${aide("Marche bien : texte imprimé, listes, tableaux à traits, schémas. Moins bien : écriture à la main, pages très chargées. Les mots dont l'app n'est pas sûre sont surlignés pour que tu les vérifies.")}</p>
+        <p class="sc-intro">Une photo d'une fiche imprimée devient un <b>document modifiable</b>. Rien ne quitte l'appareil.${aide("L'app redresse la page, lit le texte et refait les titres, listes, tableaux et images. Marche bien : texte imprimé, listes, tableaux à traits, schémas. Moins bien : écriture à la main, pages très chargées. Les mots dont l'app n'est pas sûre sont surlignés pour que tu les vérifies.")}</p>
         <div class="sc-sources">${sources()}</div>
         ${session?.pages.length ? `<p class="sc-reprise">${picto("rotate-ccw")} <a href="#/numeriser/nouveau">Reprendre la numérisation en cours (${session.pages.length} page${session.pages.length > 1 ? "s" : ""})</a></p>` : ""}
         <p class="sc-attente hint" hidden></p>

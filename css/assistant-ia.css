@@ -354,3 +354,11 @@ body.mt-on .ia-fpan{top:14px}
   .ia-fpan .ia-pop2{top:54px}
   .ia-fpan .ia-in{border-top:0;padding:4px 8px 8px}
 }
+/* v0.188 : poignée pour agrandir ou réduire la fenêtre Turing (téléphone seulement) */
+.ia-poignee{display:none}
+@media (max-width:820px){
+  .ia-fpan .ia-poignee{display:block;position:absolute;top:0;left:50%;transform:translateX(-50%);width:96px;height:22px;cursor:ns-resize;touch-action:none;pointer-events:auto}
+  .ia-fpan .ia-poignee::before{content:"";position:absolute;left:50%;top:7px;transform:translateX(-50%);width:40px;height:5px;border-radius:3px;background:color-mix(in srgb,var(--muted) 45%,transparent)}
+  .ia-fpan .ia-poignee:focus-visible::before,.ia-fpan.ia-tire .ia-poignee::before{background:var(--primary)}
+  .ia-fpan.ia-tire{transition:none;user-select:none}
+}
