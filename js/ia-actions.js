@@ -367,7 +367,8 @@ export function creerActionsIA(d) {
     // raccourcis = outils en ronds au bord, matieres = disciplines pendant lesquelles ce tableau est proposé.
     tableau: {
       nom: "tableau",
-      conf(R) { if (!S().reglages.monTableau) R.set(S().reglages, "monTableau", { tableaux: [], actif: null }); return S().reglages.monTableau; },
+      // la liste vide est posée hors aperçu : chaque tableau créé s'y ajoute et s'en retire seul (plusieurs créations, validées ou refusées une par une)
+      conf() { S().reglages.monTableau ??= { tableaux: [], actif: null }; return S().reglages.monTableau; },
       outils(v, max) { return [...new Set((Array.isArray(v) ? v : txt(v).split(/[,;|]/)).map((x) => txt(x).split(":")[0].trim()).filter((x) => d.nomOutil(x)))].slice(0, max); },
       matieres(v) { const L = d.matieres(); return [...new Set((Array.isArray(v) ? v : txt(v).split(/[,;|]/)).map((x) => L.find(([k, lib]) => [k, lib].some((y) => y.toLowerCase() === txt(x).toLowerCase()))?.[0]).filter(Boolean))]; },
       dit(t) { const r = d.resumeTableau(t), noms = (L) => L.map((x) => d.nomOutil(x)).join(", ");

@@ -111,10 +111,10 @@ const EVTS_IA = ["sortie", "photos", "spectacle", "conseil", "parents", "interve
 function versChangements(a, pg) {
   const g = a.args ?? {};
   // v0.181 : les champs arrivent à plat dans le changement (ou dans « champs », ancienne forme)
-  if (a.nom === "proposer_changements") return (Array.isArray(g.changements) ? g.changements : []).filter((x) => x && x.type && x.action).map(({ type, action, id, champs, genre, ...reste }) => {
+  if (a.nom === "proposer_changements") return (Array.isArray(g.changements) ? g.changements : []).filter((x) => x && x.type && x.action).map(({ type, action, id, champs, genre, etape, ...reste }) => {
     // « genre » = le champ type d'un devoir ou d'un événement ; un genre mis à la place du type d'élément est remis à sa place
     const evt = EVTS_IA.includes(type), dev = DEVOIRS_IA.includes(type), g2 = genre ?? (evt || dev ? type : undefined);
-    return { type: evt ? "evenement" : dev ? "devoir" : type, action, id: id ?? (type === "imprimer" ? pg.modele : undefined), champs: { ...reste, ...(g2 ? { type: g2 } : {}), ...(champs && typeof champs === "object" ? champs : {}) } };
+    return { type: evt ? "evenement" : dev ? "devoir" : type, action, id: id ?? (type === "imprimer" ? pg.modele : undefined), ...(typeof etape === "string" && etape.trim() ? { etape: etape.trim().slice(0, 40) } : {}), champs: { ...reste, ...(g2 ? { type: g2 } : {}), ...(champs && typeof champs === "object" ? champs : {}) } };
   });
   if (a.nom === "proposer_semaine") return (g.seances ?? []).filter((x) => x?.creneau && x.contenu).map((x) => ({ type: "journal", action: "modifier", id: x.creneau, champs: { contenu: x.contenu, objectif: x.objectif } }));
   if (a.nom === "proposer_devoirs") return (g.devoirs ?? []).filter((x) => x?.texte).map((x) => ({ type: "devoir", action: "creer", champs: x }));
@@ -165,14 +165,28 @@ export function planDe(cartes) {
   cartes.forEach((c) => { if (c.type === "changements") c.ops.forEach((o, i) => { if (bon(c, i) && o.type === "journal" && (o.action === "vider" || o.action === "supprimer")) vides.add(jourDe(o.id)); }); });
   const genre = (o) => (o.type === "evenement" ? "calendrier" : o.type === "journal" ? (!vides.size ? "journal" : vides.has(jourDe(o.id)) ? "retirer" : "rattrapage")
     : o.type === "notion" || o.type === "seance" ? "programmation" : ORDRE_ETAPES.includes(o.type) ? o.type : "autre");
-  cartes.forEach((c, ci) => { if (c.type === "changements") c.ops.forEach((o, i) => { if (!bon(c, i)) return; const g = genre(o); if (!G.has(g)) G.set(g, []); G.get(g).push([ci, i]); }); });
-  const etapes = ORDRE_ETAPES.filter((g) => G.has(g)).map((g) => ({ g, lignes: G.get(g) }));
+  // v0.195 : plusieurs tâches demandées. Turing nomme la tâche de chaque changement (« etape ») : une étape par tâche.
+  // Sans nom, les changements sont rangés par sorte ; plusieurs objets créés (tableaux, fiches, évaluations) font une étape chacun.
+  const noms = new Set(cartes.flatMap((c) => (c.type === "changements" ? c.ops.filter((o, i) => bon(c, i) && o.etape).map((o) => o.etape.toLowerCase()) : [])));
+  const T = new Map(); // tâche nommée -> étape
+  cartes.forEach((c, ci) => { if (c.type === "changements") c.ops.forEach((o, i) => { if (!bon(c, i)) return; const g = genre(o);
+    if (noms.size > 1 && o.etape) { const k = o.etape.toLowerCase(); if (!T.has(k)) T.set(k, { g, nom: o.etape, lignes: [] }); T.get(k).lignes.push([ci, i]); return; }
+    if (!G.has(g)) G.set(g, []); G.get(g).push([ci, i]); }); });
+  const OBJETS = ["tableau", "fiche", "evaluation"];
+  const parSorte = ORDRE_ETAPES.filter((g) => G.has(g)).flatMap((g) => {
+    const L = G.get(g), creations = L.filter(([ci, i]) => cartes[ci].ops[i].action === "creer");
+    if (!OBJETS.includes(g) || creations.length < 2 || creations.length !== L.length) return [{ g, lignes: L }];
+    return L.map(([ci, i]) => ({ g, nom: String(cartes[ci].lignes[i].lib || ETAPES[g][0]).slice(0, 40), lignes: [[ci, i]] }));
+  });
+  const etapes = [...T.values(), ...parSorte];
   cartes.forEach((c, ci) => { if (["mot", "impression", "fiche", "evaluation"].includes(c.type)) etapes.push({ g: c.type, carte: ci }); });
-  // Deux choses se relisent bien avec les cartes habituelles : le pas à pas commence à trois étapes.
-  if (etapes.length < 3) return null;
+  // Le pas à pas commence dès deux étapes (Kiara, 2026-12-09 : « pas hésiter »).
+  if (etapes.length < 2) return null;
   const titre = cartes.find((c) => c.type === "changements" && c.titre)?.titre || cartes.find((c) => c.type === "mot" && c.args?.titre)?.args.titre || "Plusieurs choses à relire";
-  return { titre: String(titre).slice(0, 80), etapes };
+  const impossibles = cartes.reduce((n, c) => n + (c.type === "changements" ? c.lignes.filter((l) => l.etat === "erreur").length : 0), 0);
+  return { titre: String(titre).slice(0, 80), etapes, ...(impossibles ? { impossibles } : {}) };
 }
+const nomEtape = (et) => et.nom || ETAPES[et.g]?.[0] || et.g;
 const pluriel = (n, un, des) => `${n} ${n > 1 ? des : un}`;
 const isoPlus = (d, n) => { const x = new Date(d + "T12:00"); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
 const lundiDe = (d) => isoPlus(d, -((new Date(d + "T12:00").getDay() + 6) % 7));
@@ -473,7 +487,7 @@ export function monterAssistant(ctx, opts) {
               `  affiché : ${[l.lib, l.avant && `avant « ${l.avant} »`, l.apres && `après « ${l.apres} »`].filter(Boolean).join(" · ")}`, `  champs : ${court(o.champs, 600)}`); });
         } else L.push(`[carte ${ci} ${c.type}${c.etat ? ` · ${c.etat}` : ""}${c.pas ? ` · étape ${c.pas}` : ""}${c.nom ? ` · ${c.nom}` : ""}] ${court(c.args, 1500)}`);
       });
-      if (m.plan) L.push(`[plan « ${m.plan.titre} »] ${m.plan.etapes.map((et, i) => `${i + 1}. ${ETAPES[et.g]?.[0] ?? et.g} (${et.carte != null ? `carte ${et.carte}` : `${et.lignes.length} ligne(s)`}) : ${etatEtape(m, mi, et)}`).join(" ; ")}`);
+      if (m.plan) L.push(`[plan « ${m.plan.titre} »] ${m.plan.etapes.map((et, i) => `${i + 1}. ${nomEtape(et)} (${et.carte != null ? `carte ${et.carte}` : `${et.lignes.length} ligne(s)`}) : ${etatEtape(m, mi, et)}`).join(" ; ")}`);
       if (t) L.push(`Appels reçus : ${court(t.brut, 5000)}`, ...contexteLu(t.contexte));
       else L.push("(réponse d'une session précédente : appels et contexte non gardés)");
       L.push("");
@@ -607,6 +621,7 @@ export function monterAssistant(ctx, opts) {
       return etat === "non" ? "Passé" : c.type === "mot" ? (etat === "ok" ? "dans À imprimer" : "prêt à imprimer") : c.type === "impression" ? (c.nom || "") : (c.args?.titre || ""); }
     const L = et.lignes.map(([ci, i]) => m.cartes[ci].lignes[i]), n = (etat === "ok" ? L.filter((l) => l.etat === "valide") : L).length;
     if (etat === "non") return L.some((l) => l.etat === "annule") ? "Annulé" : "Passé";
+    if (L.length === 1 && L[0].apres && et.nom) return L[0].apres.length > 64 ? `${L[0].apres.slice(0, 62)}…` : L[0].apres; // une tâche = un objet : ce qu'il contient
     return et.g === "calendrier" ? pluriel(n, "date notée", "dates notées") : et.g === "retirer" ? pluriel(n, "séance retirée", "séances retirées")
       : et.g === "rattrapage" ? pluriel(n, "séance replacée", "séances replacées") : pluriel(n, "changement", "changements");
   }
@@ -652,7 +667,8 @@ export function monterAssistant(ctx, opts) {
     const attente = etats.includes("attente"), perdu = !attente && etats.includes("perdu"), faits = etats.filter((x) => x === "ok").length;
     return `<div class="ia-carte ia-plan ${attente ? "ia-vivant" : faits ? "fait" : ""}">
       <div class="ia-c-h"><span class="ia-chg-ic">${picto("sparkles")}</span> <span>${esc(m.plan.titre)}</span><span class="sp"></span><small>${E.length} étapes</small></div>
-      <ol class="ia-plan-l">${E.map((et, i) => `<li class="${etats[i]}"><span class="n">${etats[i] === "ok" ? picto("check") : etats[i] === "non" ? picto("x") : i + 1}</span><b>${ETAPES[et.g][0]}</b><em>${esc(resumeEtape(m, et, etats[i]))}</em>${etats[i] === "ok" && annulable(m, mi, et) ? `<button class="link" data-plan="${mi}" data-e="${i}" data-act="plan-annuler" title="Annuler cette étape">Annuler</button>` : ""}</li>`).join("")}</ol>
+      <ol class="ia-plan-l">${E.map((et, i) => `<li class="${etats[i]}"><span class="n">${etats[i] === "ok" ? picto("check") : etats[i] === "non" ? picto("x") : i + 1}</span><b>${esc(nomEtape(et))}</b><em>${esc(resumeEtape(m, et, etats[i]))}</em>${etats[i] === "ok" && annulable(m, mi, et) ? `<button class="link" data-plan="${mi}" data-e="${i}" data-act="plan-annuler" title="Annuler cette étape">Annuler</button>` : ""}</li>`).join("")}</ol>
+      ${m.plan.impossibles ? `<p class="ia-note">${picto("info")} ${pluriel(m.plan.impossibles, "changement impossible laissé de côté", "changements impossibles laissés de côté")}.</p>` : ""}
       ${attente ? `<p class="ia-note">${picto("info")} Rien n'est enregistré tant que tu n'as pas validé.</p>` : ""}
       <div class="ia-c-a">${attente ? `<span class="colle"><button class="primary small" data-plan="${mi}" data-act="pas">${picto("list-ordered")} Voir pas à pas</button><button class="ghost small" data-plan="${mi}" data-act="plan-ok">${picto("check")} Tout valider</button><button class="ghost small" data-plan="${mi}" data-act="plan-non">Refuser</button></span>`
         : perdu ? `<button class="ghost small" data-plan="${mi}" data-act="plan-revoir">${picto("sparkles")} Revoir l'aperçu</button>`
@@ -681,7 +697,7 @@ export function monterAssistant(ctx, opts) {
   }
   function corpsEtape(m, mi, et, etat) {
     const [, titre, phrase] = ETAPES[et.g];
-    const tete = `<h2>${titre}</h2><p class="exp">${phrase}</p>`;
+    const tete = et.nom ? `<h2>${esc(et.nom)}</h2><p class="exp">Voici ce que je propose pour cette tâche.</p>` : `<h2>${titre}</h2><p class="exp">${phrase}</p>`;
     if (et.carte != null) {
       const c = m.cartes[et.carte], k = `${mi}:${et.carte}`;
       if (etat === "non") return `${tete}<p class="ia-chg-rien">Tu as passé cette étape.</p>`;
@@ -713,11 +729,11 @@ export function monterAssistant(ctx, opts) {
     const E = m.plan.etapes, n = E.length, etats = E.map((et) => etatEtape(m, mi, et)), fini = pas.e >= n, et = E[pas.e], etat = etats[pas.e];
     const haut = box.querySelector(".ia-pas-corps")?.scrollTop ?? 0, meme = box.dataset.e === String(pas.e);
     const faits = etats.filter((x) => x === "ok").length, mot = E.find((x, i) => x.g === "mot" && etats[i] === "ok");
-    const rail = E.map((x, i) => `<button type="button" class="ia-pas-et ${i === pas.e ? "on" : ""} ${etats[i] === "ok" ? "ok" : etats[i] === "non" ? "non" : ""}" data-pas="aller" data-e="${i}" ${i === pas.e ? `aria-current="step"` : ""}><span class="n">${etats[i] === "ok" ? picto("check") : etats[i] === "non" ? picto("x") : i + 1}</span><span class="t">${ETAPES[x.g][0]}<small>${etats[i] === "ok" ? "Validé" : esc(resumeEtape(m, x, etats[i]))}</small></span></button>`).join("");
+    const rail = E.map((x, i) => `<button type="button" class="ia-pas-et ${i === pas.e ? "on" : ""} ${etats[i] === "ok" ? "ok" : etats[i] === "non" ? "non" : ""}" data-pas="aller" data-e="${i}" ${i === pas.e ? `aria-current="step"` : ""}><span class="n">${etats[i] === "ok" ? picto("check") : etats[i] === "non" ? picto("x") : i + 1}</span><span class="t">${esc(nomEtape(x))}<small>${etats[i] === "ok" ? "Validé" : esc(resumeEtape(m, x, etats[i]))}</small></span></button>`).join("");
     const corps = fini
       ? `<div class="ia-pas-fin"><div><span class="rond ${faits ? "" : "vide"}">${picto(faits ? "check" : "x")}</span><h2>${faits ? "C'est fait" : "Rien n'a été changé"}</h2>
           <p class="exp">${faits ? "Voilà ce qui a changé. Chaque étape peut encore être annulée depuis la conversation." : "Tu as passé toutes les étapes."}</p>
-          <div class="ia-pas-recap">${E.map((x, i) => `<div class="${etats[i]}">${picto(etats[i] === "ok" ? "check" : etats[i] === "non" ? "x" : "clock")}<b>${ETAPES[x.g][0]}</b><em>${etats[i] === "attente" || etats[i] === "perdu" ? "À relire" : esc(resumeEtape(m, x, etats[i]))}</em></div>`).join("")}</div></div></div>`
+          <div class="ia-pas-recap">${E.map((x, i) => `<div class="${etats[i]}">${picto(etats[i] === "ok" ? "check" : etats[i] === "non" ? "x" : "clock")}<b>${esc(nomEtape(x))}</b><em>${etats[i] === "attente" || etats[i] === "perdu" ? "À relire" : esc(resumeEtape(m, x, etats[i]))}</em></div>`).join("")}</div></div></div>`
       : corpsEtape(m, mi, et, etat);
     const nb = !fini && et.carte == null ? et.lignes.filter(([ci, i]) => !pas.non.has(`${ci}:${i}`) && m.cartes[ci].lignes[i].etat === "attente").length : 0;
     const dernier = pas.e === n - 1;
