@@ -26,12 +26,19 @@ const entete = (p, esc, titre = p.titre, consigne = p.consigne) => `
 // peut pas héberger. On utilise Marelle (DNE, SIL OFL 1.1, fonts/LICENSE-Marelle.txt), même modèle scolaire, liaisons par
 // variantes contextuelles, proportions Seyès (hampes à 3 interlignes, t et d à 2, jambages à 2). En maternelle, comme Dumont
 // maternelle : majuscules bâton (Marelle Bâton). Apostrophe typographique, guillemets français, aucun interlettrage.
+// Kiara (2026-12-09) : une majuscule cursive se lie à la lettre qui suit (« Éva ») ; Mon prénom et Étiquettes de mots prennent
+// par défaut Marelle (majuscules cursives liées, sauf P, F, O, V, W, B dans la police), Bâton reste au choix (réglage maj).
 // corps = hauteur des majuscules (capitales) ou des minuscules sans hampe (script, cursive), en mm.
 export const POLICE = { capitales: "'Andika','Nunito',sans-serif", script: "'Andika','Nunito',sans-serif", cursive: "'Marelle Baton',cursive" };
 // Métriques mesurées des polices, en em (Chromium, canvas measureText) : x = hauteur de référence (capitale ou minuscule sans hampe),
 // haut = plus haut tracé (hampes 1,45 ; capitale bâton accentuée 1,30), bas = plus bas jambage. La cursive prend le x mesuré au chargement (xr).
 const METRIQUE = { capitales: { x: 0.72, haut: 1.0, bas: 0.1 }, script: { x: 0.5, haut: 1.0, bas: 0.24 }, cursive: { x: 0.49, haut: 1.46, bas: 0.97 } };
 const LETTRE_ACCENT = /[ÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŸ]/;
+// Majuscules cursives (Marelle) : même tracé de minuscules que Marelle Bâton ; capitale 1,45 em, capitale accentuée 1,78 em.
+const CURSIVE_LIEE = "'Marelle',cursive", HAUT_ACCENT_LIEE = 1.78;
+export const MAJ = { key: "maj", label: "Majuscules en cursive", type: "seg", options: [["cursives", "Cursives (liées)"], ["baton", "Bâton"]], def: "cursives" };
+const lie = (e, maj) => e === "cursive" && maj === "cursives";
+export const policeDe = (e, maj) => (lie(e, maj) ? CURSIVE_LIEE : POLICE[e]);
 const xDe = (e, xr) => (e === "cursive" ? xr || METRIQUE.cursive.x : METRIQUE[e].x);
 // Typographie du modèle Dumont : apostrophe typographique, guillemets français.
 // Entre deux nombres : - devient le signe moins, * le signe fois (comme la police Dumont).
@@ -40,25 +47,31 @@ export const typoCursive = (t) => String(t).replace(/'/g, "’").replace(/"([^"]
 export const enGraphie = (t, e) => (e === "capitales" ? String(t).toLocaleUpperCase("fr-FR") : e === "cursive" ? typoCursive(t) : String(t));
 export const taillePolice = (e, corps, xr) => corps / xDe(e, xr);
 // Zone d'une ligne, en multiples du corps : au-dessus et au-dessous de la ligne de base (marge de 0,12 corps).
-export const zoneLigne = (e, xr) => { const m = METRIQUE[e], x = xDe(e, xr); return { haut: m.haut / x + 0.12, bas: m.bas / x + 0.12 }; };
+// Avec les majuscules cursives liées, une capitale accentuée (É, À…) monte à 1,78 em : la zone grandit si un des textes en a une.
+export const zoneLigne = (e, xr, textes = [], maj) => {
+  const m = METRIQUE[e], x = xDe(e, xr), accent = lie(e, maj) && textes.some((t) => LETTRE_ACCENT.test(t ?? ""));
+  return { haut: (accent ? HAUT_ACCENT_LIEE : m.haut) / x + 0.12, bas: m.bas / x + 0.12 };
+};
 // Largeur d'un texte en em, mesurée sur la vraie police (les polices sont chargées avant le rendu).
 let ctxMesure = null;
-function largeurEm(texte, e) {
+function largeurEm(texte, e, maj) {
   try {
     ctxMesure ??= document.createElement("canvas").getContext("2d");
-    ctxMesure.font = `${e === "capitales" ? 700 : 400} 100px ${POLICE[e]}`;
+    ctxMesure.font = `${e === "capitales" ? 700 : 400} 100px ${policeDe(e, maj)}`;
     return ctxMesure.measureText(texte).width / 100;
   } catch { return String(texte).length * (e === "cursive" ? 0.7 : 0.62); }
 }
 export const ECRITURES = [["capitales", "Capitales"], ["script", "Script"], ["cursive", "Cursive"]];
 const NOM_ECR = { capitales: "capitales", script: "script", cursive: "cursive" };
 // Texte HTML dans une écriture (étiquettes, cartes) : taille en pt.
-export const txt = (t, e, pt, esc, cls = "") => `<span class="mt-ecr ${e} ${cls}" style="font-size:${pt}pt">${esc(enGraphie(t, e))}</span>`;
+// maj "cursives" : majuscules cursives liées (classe liee, police Marelle).
+export const txt = (t, e, pt, esc, cls = "", maj) => `<span class="mt-ecr ${e}${lie(e, maj) ? ` liee${LETTRE_ACCENT.test(t) ? " acc" : ""}` : ""} ${cls}" style="font-size:${pt}pt">${esc(enGraphie(t, e))}</span>`;
 
 // Une ligne d'écriture en SVG, avec ses lignes guides. ton : "modele" (foncé), "repasser" (gris clair), "vide" (lignes seules).
 // La zone contient les hampes, les accents des capitales et les jambages ; guides cursive à 1, 2 et 3 corps (comme le Seyès).
-export function ligneSVG(texte, e, { corps, xr, ton = "modele", W = 182, esc }) {
-  const caps = e === "capitales", z = zoneLigne(e, xr);
+// textes : tous les textes qui partagent ces lignes (même hauteur de zone pour le modèle, les lignes à repasser et les vides).
+export function ligneSVG(texte, e, { corps, xr, ton = "modele", W = 182, esc, maj, textes = [texte] }) {
+  const caps = e === "capitales", z = zoneLigne(e, xr, textes, maj);
   const haut = corps * z.haut, bas = corps * z.bas, H = haut + bas;
   let s = `<svg class="mt-ligne" viewBox="0 0 ${W} ${H.toFixed(2)}" width="${W}mm" height="${H.toFixed(2)}mm">`;
   const y0 = haut, ligne = (y, c, w, d = "") => `<line x1="0" x2="${W}" y1="${y.toFixed(2)}" y2="${y.toFixed(2)}" stroke="${c}" stroke-width="${w}"${d}/>`;
@@ -68,14 +81,14 @@ export function ligneSVG(texte, e, { corps, xr, ton = "modele", W = 182, esc }) 
   if (ton !== "vide" && texte) {
     const fill = ton === "modele" ? "#2b2b55" : "#c3c7de";
     const fs = taillePolice(e, corps, xr), t = enGraphie(texte, e);
-    s += `<text x="4" y="${y0.toFixed(2)}" font-family="${POLICE[e]}" font-size="${fs.toFixed(2)}" fill="${fill}"${caps ? ' letter-spacing="1.5"' : ""}>${esc(t)}</text>`;
+    s += `<text x="4" y="${y0.toFixed(2)}" font-family="${policeDe(e, maj)}" font-size="${fs.toFixed(2)}" fill="${fill}"${caps ? ' letter-spacing="1.5"' : ""}>${esc(t)}</text>`;
   }
   return s + "</svg>";
 }
 // Corps maximal pour qu'un texte tienne sur une ligne de largeur W (départ à 4 mm, marge de 4 mm à droite).
-export function corpsPourLargeur(texte, e, W, xr) {
+export function corpsPourLargeur(texte, e, W, xr, maj) {
   const t = enGraphie(texte, e), place = W - 8 - (e === "capitales" ? 1.5 * [...t].length : 0);
-  return (Math.max(10, place) / Math.max(0.1, largeurEm(t, e))) * xDe(e, xr);
+  return (Math.max(10, place) / Math.max(0.1, largeurEm(t, e, maj))) * xDe(e, xr);
 }
 // Hauteur d'une ligne d'écriture de ligneSVG, en multiples du corps.
 export const hauteurLigne = (e, xr) => { const z = zoneLigne(e, xr); return z.haut + z.bas; };
@@ -178,6 +191,7 @@ export const GEN_MAT = [
       { key: "source", label: "Prénoms", type: "seg", options: [["classe", "Mes élèves"], ["liste", "Liste ci-dessous"]], def: "classe" },
       { key: "liste", label: "Liste (un prénom par ligne)", type: "textarea", def: "" },
       { key: "ecriture", label: "Écriture", type: "seg", options: ECRITURES, def: "capitales" },
+      { ...MAJ, si: (p) => p.ecriture === "cursive" },
       { key: "repasser", label: "Lignes à repasser", type: "seg", options: [["0", "0"], ["1", "1"], ["2", "2"], ["3", "3"]], def: "2" },
       { key: "ecrire", label: "Lignes pour écrire seul", type: "seg", options: [["0", "0"], ["1", "1"], ["2", "2"], ["3", "3"]], def: "2" },
       { key: "cases", label: "Capitales : une case par lettre", type: "toggle", def: true },
@@ -197,15 +211,15 @@ export const GEN_MAT = [
       const mobMax = p.mobiles ? Math.max(...noms.map(rangeesMobiles)) : 0;
       // Hauteur d'un cadre : page utile 273 mm, écart 4 mm, en-tête, bordure et padding 15,5 mm, rangées de lettres 17,3 mm + 2 mm.
       const hauteurBloc = (273 - 4 * (n - 1)) / n - (mobMax ? mobMax * 17.3 + 2 : 0) - 15.5;
-      const z = zoneLigne(e, xRatio), facteur = cases ? 1.5 : z.haut + z.bas;
+      const maj = p.maj, z = zoneLigne(e, xRatio, noms, maj), facteur = cases ? 1.5 : z.haut + z.bas;
       const place = hauteurBloc - 1.5 * (nbL - 1) - (cases ? nbL + 1.5 : 0);
       const corpsMax = Math.max(1.5, Math.min(e === "capitales" ? 26 : 13, place / (nbL * facteur)));
       const bloc = (nom) => {
         // Prénom long : on réduit le corps de ce prénom pour qu'il tienne en largeur (les cases rétrécissent d'elles-mêmes).
-        const corps = cases ? corpsMax : Math.min(corpsMax, corpsPourLargeur(nom, e, W, xRatio));
-        const L = (ton) => (cases ? casesSVG(nom, { corps, ton, esc, W }) : ligneSVG(nom, e, { corps, xr: xRatio, ton, esc, W }));
+        const corps = cases ? corpsMax : Math.min(corpsMax, corpsPourLargeur(nom, e, W, xRatio, maj));
+        const L = (ton) => (cases ? casesSVG(nom, { corps, ton, esc, W }) : ligneSVG(nom, e, { corps, xr: xRatio, ton, esc, W, maj, textes: [nom] }));
         const rows = [L("modele"), ...Array.from({ length: +p.repasser }, () => L("repasser")), ...Array.from({ length: +p.ecrire }, () => L("vide"))];
-        const mob = p.mobiles ? `<div class="mt-mobiles${e === "cursive" ? " cursive" : ""}">${(p.mobOrdre === "ordre" ? (a) => a : (a) => melangeVrai(a, seedRnd(nom)))([...enGraphie(nom, e)].filter((c) => c.trim())).map((l) => `<span>${txt(l, e, e === "cursive" ? 16 : 26, esc)}</span>`).join("")}</div>` : "";
+        const mob = p.mobiles ? `<div class="mt-mobiles${e === "cursive" ? " cursive" : ""}">${(p.mobOrdre === "ordre" ? (a) => a : (a) => melangeVrai(a, seedRnd(nom)))([...enGraphie(nom, e)].filter((c) => c.trim())).map((l) => `<span>${txt(l, e, e === "cursive" ? 16 : 26, esc, "", maj)}</span>`).join("")}</div>` : "";
         return `<div class="mt-prenom n${n}"><div class="mt-prenom-tete"><b>${esc(nom)}</b><span>Écriture ${NOM_ECR[e]}</span></div><div class="mt-rows">${rows.join("")}</div>${mob}</div>`;
       };
       const pages = [];
@@ -221,6 +235,7 @@ export const GEN_MAT = [
       { key: "liste", label: "Mots", type: "seg", options: [["jours", "Jours"], ["mois", "Mois"], ["saisons", "Saisons"], ["couleurs", "Couleurs"], ["libre", "Mes mots"]], def: "jours" },
       { key: "texte", label: "Mes mots : un mot, un titre ou une phrase par ligne", type: "textarea", def: "Roule galette\nLa moufle\nPetit ours brun" },
       { key: "ecritures", label: "Écritures sur chaque étiquette", type: "multi", options: ECRITURES, def: ["capitales", "script", "cursive"] },
+      { ...MAJ, si: (p) => (p.ecritures ?? []).includes("cursive") },
       { key: "mode", label: "Présentation", type: "seg", options: [["etiquettes", "Étiquettes"], ["reconstituer", "Modèle et cases à découper"]], def: "etiquettes" },
       { key: "decoupe", label: "Une case par", type: "seg", options: [["mots", "Mot entier"], ["lettres", "Lettre"]], def: "mots", si: (p) => p.mode === "reconstituer" },
       { key: "ordre", label: "Cases à découper", type: "seg", options: [["melange", "Mélangées"], ["ordre", "Dans l'ordre"]], def: "melange", si: (p) => p.mode === "reconstituer" },
@@ -238,7 +253,7 @@ export const GEN_MAT = [
         // Une case par mot entier (reformer une phrase) ou une case par lettre (reformer un mot) ; dans l'ordre ou mélangées.
         // Largeur utile d'un bloc : 182 mm de page moins padding et bordure du bloc (≈ 9 mm). Rien ne doit dépasser.
         const e = ecr[0], W = 172, lettres = p.decoupe === "lettres", ordre = p.ordre === "ordre", mm = 25.4 / 72;
-        const largeur = (t, pt) => (largeurEm(enGraphie(t, e), e) + (e === "capitales" ? 0.04 * [...t].length : 0)) * pt * mm; // + interlettrage des capitales (CSS)
+        const largeur = (t, pt) => (largeurEm(enGraphie(t, e), e, p.maj) + (e === "capitales" ? 0.04 * [...t].length : 0)) * pt * mm; // + interlettrage des capitales (CSS)
         // Lettres : l'apostrophe reste collée à la lettre qui la précède (l', j'), les espaces séparent les mots.
         const decoupeLettres = (w) => w.match(/[^\s'’]['’]?|['’]/gu) ?? [];
         const ptL = e === "cursive" ? 18 : 26, caseL = 15.3, hautL = e === "cursive" ? 17 : 15;
@@ -249,18 +264,18 @@ export const GEN_MAT = [
           let cases, colle;
           if (lettres) {
             const groupes = ordre ? ws.map(decoupeLettres) : [melangeVrai(ws.flatMap(decoupeLettres), rnd)];
-            cases = groupes.map((g) => `<div class="mt-recon-mots lettres${e === "cursive" ? " cursive" : ""}">${g.map((l) => `<span>${txt(l, e, ptL, esc)}</span>`).join("")}</div>`).join("");
+            cases = groupes.map((g) => `<div class="mt-recon-mots lettres${e === "cursive" ? " cursive" : ""}">${g.map((l) => `<span>${txt(l, e, ptL, esc, "", p.maj)}</span>`).join("")}</div>`).join("");
             const n = ws.reduce((a, w) => a + decoupeLettres(w).length, 0) + ws.length - 1;
             colle = Math.ceil((n * caseL) / W) * (hautL + 1);
           } else {
             // Un mot entier par case ; un mot trop long pour la largeur réduit son corps.
             const ptW = (w) => Math.min(pt, (W - 10) / Math.max(0.1, largeur(w, 1)));
             const ordreMots = ordre ? ws : melangeVrai(ws, rnd);
-            cases = `<div class="mt-recon-mots">${ordreMots.map((w) => `<span>${txt(w, e, ptW(w), esc)}</span>`).join("")}</div>`;
+            cases = `<div class="mt-recon-mots">${ordreMots.map((w) => `<span>${txt(w, e, ptW(w), esc, "", p.maj)}</span>`).join("")}</div>`;
             const total = ws.reduce((a, w) => a + largeur(w, ptW(w)) + 8.6, 0);
             colle = Math.ceil(total / W) * (pt * mm * (e === "cursive" ? 1.6 : 1.15) + 5);
           }
-          return `<div class="mt-recon"><div class="mt-recon-modele">${txt(m, e, pt, esc)}</div><div class="mt-recon-colle" style="height:${Math.max(16, colle).toFixed(1)}mm"></div><div class="mt-recon-cases">${cases}</div></div>`;
+          return `<div class="mt-recon"><div class="mt-recon-modele">${txt(m, e, pt, esc, "", p.maj)}</div><div class="mt-recon-colle" style="height:${Math.max(16, colle).toFixed(1)}mm"></div><div class="mt-recon-cases">${cases}</div></div>`;
         });
         const consigne = lettres ? "Découpe les lettres et colle-les dans l'ordre, sous le modèle." : "Découpe les mots et colle-les dans l'ordre, sous le modèle.";
         return paginer(blocs, { cls: "mat", debut: entete({ titre: "Je reconstitue", consigne }, esc), suite: "" });
@@ -271,7 +286,7 @@ export const GEN_MAT = [
       for (let i = 0; i < mots.length; i += per) {
         pages.push(page(`<div class="mt-etiq cols${cols}">${mots.slice(i, i + per).map((m, k) => {
           const coul = p.liste === "couleurs" ? COULEURS[m] : null;
-          return `<div class="mt-etiq-c" style="--lc:${coul ? (m === "blanc" ? "#d6d6dc" : coul) : pal[(i + k) % pal.length]};min-height:${haut}mm">${coul ? `<span class="mt-pastille" style="background:${coul}"></span>` : ""}<div>${ecr.map((e) => `<div>${txt(m, e, e === "cursive" ? pt * 0.95 : pt, esc)}</div>`).join("")}</div></div>`;
+          return `<div class="mt-etiq-c" style="--lc:${coul ? (m === "blanc" ? "#d6d6dc" : coul) : pal[(i + k) % pal.length]};min-height:${haut}mm">${coul ? `<span class="mt-pastille" style="background:${coul}"></span>` : ""}<div>${ecr.map((e) => `<div>${txt(m, e, e === "cursive" ? pt * 0.95 : pt, esc, "", p.maj)}</div>`).join("")}</div></div>`;
         }).join("")}</div>`, "etiquettes"));
       }
       return pages;
