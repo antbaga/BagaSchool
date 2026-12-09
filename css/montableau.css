@@ -210,10 +210,12 @@ body.mt-on .topbar,body.mt-on .sidebar,body.mt-on .tabbar,body.mt-on .subnav,bod
 .mt-mini-aide{display:none}
 body.mt-mini-on .mt{transform-origin:0 0;border-radius:calc(14px / var(--mt-s, 1));box-shadow:0 calc(8px / var(--mt-s,1)) calc(30px / var(--mt-s,1)) #3b335530;overflow:hidden}
 @media (max-width:820px){
-  body.mt-on.mt-mini-on .tabbar{display:flex!important}
-  body.mt-mini-on .mt-mini-aide{display:flex;position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + var(--mt-h, 0px) + 22px);justify-content:center;align-items:center;gap:8px;margin:0;color:var(--muted);font-weight:700;font-size:14px}
+  body.mt-on.mt-mini-on .topbar{display:flex!important}
+  body.mt-mini-on .mt-mini-aide{display:flex;position:fixed;left:0;right:0;top:calc(var(--mt-top, 0px) + var(--mt-h, 0px) + 22px);justify-content:center;align-items:center;gap:8px;margin:0;color:var(--muted);font-weight:700;font-size:14px}
   body.mt-mini-on .mt-mini-aide .pi{width:18px;height:18px}
-  body.mt-on.mt-mini-on .ia-fpan{top:min(calc(env(safe-area-inset-top) + var(--mt-h, 0px) + 8px), 45vh);height:auto!important}
+  body.mt-on.mt-mini-on .ia-fpan{top:min(calc(var(--mt-top, 0px) + var(--mt-h, 0px) + 8px), 45vh);height:auto!important}
+  body.mt-on.mt-mini-on .sidebar{display:block!important}
 }
 @media (orientation:landscape){body.mt-mini-on .mt-mini-aide{display:none}}
 @media (min-width:821px){body.mt-mini-on #iaBulle{display:none!important}} /* paysage : le bouton Turing du dock suffit */
+@media (max-width:820px){body.mt-mini-on .sidebar{z-index:46}body.mt-mini-on.nav-open .nav-backdrop{z-index:45}}

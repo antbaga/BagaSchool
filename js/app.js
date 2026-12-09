@@ -73,7 +73,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.190";
+export const VERSION = "0.191";
 
 // ---------- état ----------
 let state = {};
@@ -7665,7 +7665,7 @@ function majNavigation(page, id) {
   const lien = (s, court) => `<a href="#/${s.accueil}" class="${s === sec ? "on" : ""}"><span>${s.ico}</span>${esc(court && s.court || s.nom)}${s.id === "moi" && s !== sec ? pastille(nonLusMessages) : ""}</a>`;
   // Sous les sections : l'aide (guides et vidéos du site), dans un nouvel onglet. Sur téléphone : carte « Aide » dans Moi.
   $("#sidebar").innerHTML = SECTIONS.map((s) => lien(s) + (s === sec ? `<div class="nav-sub">${pagesDe(s).map(([p, nom]) => `<a href="#/${p}" class="${p === page ? "on" : ""}">${esc(p === "messages" ? nomMessages() : nom)}${p === "messages" ? pastille(nonLusMessages) : ""}</a>`).join("")}</div>` : "")).join("")
-    + (iaVisible() ? `<div class="ia-sep"></div><a href="#/assistant" class="${page === "assistant" ? "on" : ""}"><span class="ia-secico">${picto("sparkles")}</span>Hey Turing !<small class="ia-nom-ia">IA</small></a>` : "")
+    + (iaVisible() ? `<div class="ia-sep"></div><a href="#/assistant" id="navIA" class="${page === "assistant" ? "on" : ""}"><span class="ia-secico">${picto("sparkles")}</span>Hey Turing !<small class="ia-nom-ia">IA</small></a>` : "")
     + `<a href="site/aide/" target="_blank" rel="noopener" title="Guides et vidéos, dans un nouvel onglet"><span>${ico("fiche-lecture")}</span>Aide</a>`
     // Comptes administrateurs seulement (le serveur revérifie dans chaque fonction admin).
     + (compte.configure() && adminConnu ? `<a href="#/admin" class="${page === "admin" ? "on" : ""}"><span>${ico("reglages")}</span>Administration</a>` : "");
@@ -8316,6 +8316,13 @@ installerAides();
 introsEnAide(app, $("#viewTitle"));
 coinsColles();
 $("#navBackdrop").onclick = () => document.body.classList.remove("nav-open");
+// v0.191 : téléphone, le bouton menu (trois lignes) ouvre la navigation ; la ligne Turing ouvre la fenêtre Turing sur la page.
+$("#menuBtn").onclick = () => { const o = document.body.classList.toggle("nav-open"); $("#menuBtn").setAttribute("aria-expanded", String(o)); };
+new MutationObserver(() => $("#menuBtn").setAttribute("aria-expanded", String(document.body.classList.contains("nav-open")))).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+$("#sidebar").addEventListener("click", (e) => {
+  if (!e.target.closest("#navIA") || !matchMedia("(max-width:820px)").matches || !bulleIAPermise()) return;
+  e.preventDefault(); document.body.classList.remove("nav-open"); ouvrirPanneauIA();
+});
 
 (async () => {
   state = await db.loadAll();

@@ -50,19 +50,25 @@ main{margin-left:var(--nav);padding:8px 24px 40px;max-width:1240px}
 @media (max-width:820px){
   .brand{width:auto}
   .topbar-title{color:var(--muted);font-size:15px}
-  .sidebar{left:auto;right:0;top:0;width:min(290px,85vw);padding-top:calc(20px + env(safe-area-inset-top));transform:translateX(105%);transition:transform .25s ease;background:var(--bg)}
-  body.nav-open .sidebar{transform:none;box-shadow:-8px 0 30px #0002}
+  .sidebar{left:0;right:auto;top:0;width:min(290px,85vw);padding-top:calc(20px + env(safe-area-inset-top));transform:translateX(-105%);transition:transform .25s ease;background:var(--bg);z-index:30}
+  body.nav-open .sidebar{transform:none;box-shadow:8px 0 30px #0002}
   body.nav-open .nav-backdrop{display:block;position:fixed;inset:0;background:#3b335540;z-index:25}
-  .tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:20;background:#fffffff2;backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+  .tabbar{display:none!important;position:fixed;left:0;right:0;bottom:0;z-index:20;background:#fffffff2;backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
   .tabbar a,.tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font:700 11px var(--font);color:var(--muted);text-decoration:none;background:none;border:0;padding:4px 0}
   .tabbar span{font-size:21px;line-height:1.2;display:grid;place-items:center;width:48px;height:30px;border-radius:15px}
   .tabbar .on{color:var(--primary)}.tabbar .on span{background:var(--primary-soft)}
-  main{margin-left:0;padding:4px 14px calc(96px + env(safe-area-inset-bottom))}
+  main{margin-left:0;padding:4px 14px calc(28px + env(safe-area-inset-bottom))}
   .subnav{display:block;margin-left:0;padding:4px 14px 0}
   /* La bannière d'installation passe au-dessus de la barre d'onglets et s'efface quand le menu est ouvert. */
-  .inst-ban{bottom:calc(78px + env(safe-area-inset-bottom))}
+  .inst-ban{bottom:calc(16px + env(safe-area-inset-bottom))}
   body.nav-open .inst-ban{display:none}
+  /* v0.191 (Kiara 2026-12-09) : plus de barre du bas ni de logo ; le bouton menu (trois lignes) ouvre la navigation à gauche */
+  .brand{display:none}
+  .menu-btn{display:inline-flex;flex:none;width:44px;height:44px;min-height:0;padding:0;margin-left:-6px;border-radius:12px;color:var(--ink)}
+  .menu-btn .pi{width:24px;height:24px}
+  body.nav-open .menu-btn{background:var(--primary-soft);color:var(--primary)}
 }
+@media (min-width:821px){.menu-btn{display:none}}
 /* ----- contrôles ----- */
 button,.btn{font:700 15px var(--font);border-radius:var(--r-sm);border:0;padding:10px 16px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;color:var(--ink);background:none;min-height:42px;transition:transform .08s,background .15s}
 /* Bouton sans style propre dans un groupe collé : même surface que .ghost (fond à peine teinté + liseré), sinon il flotte à côté de ses voisins (v0.128).
@@ -841,7 +847,7 @@ body.projection,body.remote-mode{padding-top:0!important;padding-bottom:0!import
 .inst-etapes li{margin:.3em 0}
 .inst-ico{width:1.3em;height:1.3em;vertical-align:-.3em;color:#1e63d6}
 #instLater{margin-top:4px}
-@media (max-width:760px){.inst-ban{bottom:calc(78px + env(safe-area-inset-bottom))}}
+@media (max-width:760px){.inst-ban{bottom:calc(16px + env(safe-area-inset-bottom))}}
 /* ===== v0.7 ===== */
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0 12px}
 .seg a.seg-link{border-radius:12px;min-height:38px;padding:6px 12px;display:inline-flex;align-items:center;color:var(--ink);text-decoration:none;font-weight:700}
@@ -2218,7 +2224,7 @@ body.rs-selection .rs-carte[data-id]{-webkit-user-select:none;user-select:none}
 .rs-selbar{flex-wrap:nowrap}.rs-selbar>b{white-space:nowrap}.rs-selbar .hint{margin:0;min-width:0;flex:1 1 auto;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.rs-selbar>.colle{flex:none;flex-wrap:nowrap}
 @media (min-width:821px){.rs-selbar{left:calc(50% + var(--nav) / 2)}}
 body.rs-selection #app{padding-bottom:90px}
-@media (max-width:600px){.rs-selbar{left:8px;right:8px;width:auto;transform:none;bottom:calc(76px + env(safe-area-inset-bottom))}}
+@media (max-width:600px){.rs-selbar{left:8px;right:8px;width:auto;transform:none;bottom:calc(12px + env(safe-area-inset-bottom))}}
 
 /* ===== v0.91 : plein écran et projection d'un outil ouvert seul (modePlein dans js/app.js) =====
    La page fait exactement la hauteur de l'écran ; l'outil (#tool) devient un conteneur de taille, comme une zone
@@ -2479,7 +2485,7 @@ main:has(.q-wrap){max-width:none}
 /* curseur (téléphone et écrans étroits) : on le fait glisser, les étiquettes grossissent au passage */
 .rf-scrub{position:fixed;right:0;top:calc(var(--top) + env(safe-area-inset-top) + 56px);bottom:24px;width:44px;z-index:15;pointer-events:none;user-select:none;-webkit-user-select:none}
 .rf-scrub[hidden]{display:none}
-@media (max-width:820px){.rf-scrub{bottom:calc(84px + env(safe-area-inset-bottom))}.rf-dom-pad{padding-left:16px}.rf-niv-t{font-size:21px}.rf-dom-nom{font-size:16px}.rf-liste{padding-right:22px}}
+@media (max-width:820px){.rf-scrub{bottom:calc(20px + env(safe-area-inset-bottom))}.rf-dom-pad{padding-left:16px}.rf-niv-t{font-size:21px}.rf-dom-nom{font-size:16px}.rf-liste{padding-right:22px}}
 .rf-scrub-poignee{position:absolute;right:4px;top:0;width:30px;height:44px;border-radius:15px;display:grid;place-items:center;background:var(--panel);color:var(--primary);box-shadow:var(--shadow),inset 0 0 0 1px var(--line);cursor:grab;touch-action:none;opacity:0;pointer-events:none;transition:opacity var(--mv),background var(--mv-rapide),color var(--mv-rapide)}
 .rf-scrub:is(.vu,.glisse) .rf-scrub-poignee{opacity:1;pointer-events:auto}
 .rf-scrub-poignee .pi{width:18px;height:18px}
@@ -2544,7 +2550,7 @@ a.aide-guide[hidden]{display:none}
 .propo-tableau .pt-x{background:none;min-height:32px;padding:4px 8px;color:var(--muted)}
 body.mt-on .propo-tableau{bottom:auto;top:12px}
 @keyframes pt-entre{from{opacity:0;transform:translateY(14px) scale(.97)}}
-@media (max-width:700px){.propo-tableau{right:12px;bottom:calc(76px + env(safe-area-inset-bottom))}}
+@media (max-width:700px){.propo-tableau{right:12px;bottom:calc(12px + env(safe-area-inset-bottom))}}
 @media (prefers-reduced-motion:reduce){.propo-tableau{animation:none}}
 /* ---------- v0.152 : assistant « Préparer ma semaine » (js/app.js, assistantSemaine) ---------- */
 .as-entree{display:flex;align-items:center;gap:16px;width:100%;text-align:left;margin:0 0 16px;padding:14px 18px;border-radius:var(--r);background:linear-gradient(120deg,color-mix(in srgb,var(--primary) 14%,var(--panel)),color-mix(in srgb,var(--pink) 12%,var(--panel)));box-shadow:var(--shadow);color:var(--ink)}
@@ -2676,7 +2682,7 @@ body.mt-on .propo-tableau{bottom:auto;top:12px}
 .sidebar .nav-sub a .nav-n,.sidebar a .nav-n{font-style:normal}
 /* ----- v0.157 : assistant de fiche (panneau à côté de la fiche de prép) ----- */
 .fa-pan{position:fixed;z-index:60;background:var(--panel);border-radius:22px;box-shadow:0 12px 40px #3b335530;display:flex;flex-direction:column;overflow:hidden;
-  left:8px;right:8px;bottom:calc(76px + env(safe-area-inset-bottom));max-height:58vh}
+  left:8px;right:8px;bottom:calc(12px + env(safe-area-inset-bottom));max-height:58vh}
 #app:has(> .fa-pan){padding-bottom:60vh}
 @media (min-width:1100px){
   .fa-pan{left:auto;right:14px;top:calc(var(--top) + 10px);bottom:14px;width:400px;max-height:none}
