@@ -77,7 +77,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.205";
+export const VERSION = "0.206";
 
 // ---------- état ----------
 let state = {};
@@ -5937,12 +5937,21 @@ function choisirImport(j) {
 // ---------- SYNCHRO & TÉLÉCOMMANDE ----------
 const ETATS_SYNC = { off: "Synchronisation arrêtée", connexion: "Connexion…", ok: "Synchronisé", "hors-ligne": "Hors ligne : les modifications seront envoyées au retour du réseau" };
 function majEtatSync(e) {
-  const dot = $("#syncDot");
-  // v0.68 : plus aucune donnée synchronisée, le point d'état reste caché.
-  if (dot) { dot.hidden = true; dot.className = "sync-dot s-" + e; dot.title = ETATS_SYNC[e] ?? ""; }
   const el = $("#syEtat"); if (el) el.textContent = texteEtatSync();
   rafraichirTel();
 }
+// v0.206 (demande de Kiara) : petites flèches qui tournent en haut à droite, seulement pendant qu'une synchro est
+// en cours (connexion, envoi, modification à envoyer, données reçues). Affichées 0,8 s au moins pour ne pas clignoter.
+let syncRecuJusqua = 0, syncVisibleJusqua = 0;
+function majIconeSync() {
+  const ico = document.getElementById("syncIco"); if (!ico) return;
+  const now = Date.now();
+  const enCours = SYNC_COLLS.length > 0 && !!sync.t && (sync.etat === "connexion" || sync.enVol.size > 0 || (sync.etat === "ok" && sync.dirty.size > 0) || now < syncRecuJusqua);
+  if (enCours) syncVisibleJusqua = now + 800;
+  const voir = enCours || now < syncVisibleJusqua;
+  if (ico.hidden === voir) ico.hidden = !voir;
+}
+setInterval(majIconeSync, 250);
 // Une autre machine a modifié des données : on redessine la vue, sauf si on est en train d'écrire.
 let rafraichirEnAttente = false;
 function rafraichir() {
@@ -8570,7 +8579,7 @@ new MutationObserver(() => $("#menuBtn").setAttribute("aria-expanded", String(do
   await initBackup().catch(() => {});
   initSync({
     lire: (c) => state[c],
-    ecrire: async (c, v) => { state[c] = v; await db.set(c, v); planifierBackup(); if (c === "reglages") rebuildComp(); rafraichir(); },
+    ecrire: async (c, v) => { syncRecuJusqua = Date.now() + 600; state[c] = v; await db.set(c, v); planifierBackup(); if (c === "reglages") rebuildComp(); rafraichir(); },
     etat: majEtatSync,
     rc: (msg) => { surRcEcran(msg); surRcTel(msg); },
   });

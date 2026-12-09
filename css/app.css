@@ -800,8 +800,15 @@ a.pill{text-decoration:none;color:inherit}
 .ws-mm span.on{background:#ffe3a3}
 .ws-mm-list{list-style:none;padding:0;margin:4mm 10mm;columns:3;font-size:13pt}
 /* ===== v0.6 : synchro, projection, télécommande ===== */
-.sync-dot{width:12px;height:12px;border-radius:50%;margin-left:auto;margin-right:4px;flex:none;background:#c9c4d6}
-.sync-dot.s-ok{background:#43c26b}.sync-dot.s-connexion{background:#f2c14e}.sync-dot.s-hors-ligne,.sync-dot.s-non-configure{background:#e0556a}
+/* v0.206 : synchro en cours, discret, en haut à droite */
+.sync-ico{margin-left:auto;margin-right:2px;flex:none;display:inline-grid;place-items:center;color:var(--muted);opacity:.75}
+.sync-ico[hidden]{display:none}
+.sync-ico .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.classe-sel:not([hidden]) ~ .sync-ico{margin-left:0}
+.sync-ico .pi{width:18px;height:18px;animation:sync-tourne 1.1s linear infinite}
+@keyframes sync-tourne{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.sync-ico .pi{animation:sync-pulse 1.6s ease-in-out infinite}}
+@keyframes sync-pulse{50%{opacity:.35}}
 .qr{display:grid;place-items:center;margin:10px auto;width:min(300px,80vw);background:var(--panel);border-radius:16px;padding:8px}
 .qr svg{width:100%;height:auto}
 .scan video{width:100%;max-height:60vh;border-radius:16px;background:#000;object-fit:cover}
