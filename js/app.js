@@ -77,7 +77,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.208";
+export const VERSION = "0.209";
 
 // ---------- état ----------
 let state = {};
@@ -3571,49 +3571,30 @@ async function viewReglages() {
   app.innerHTML = `
     <div class="sheet">
       <p class="reg-renvoi">${picto("school")} Niveaux, jours de classe et zone de vacances : dans <a href="#/classe">Mes élèves</a>.</p>
-      <h2>Affichage</h2>
-      ${(() => { const t = window.bagaTheme?.lire() ?? { mode: "clair", teinte: "violet" }; const M = [["clair", "sun", "Clair"], ["sombre", "moon", "Sombre"], ["auto", "monitor-smartphone", `<span class="pc-seul">Comme l'appareil</span><span class="tel-seul">Auto</span>`]]; const T = [["violet", "#7a6cf0", "Violet"], ["bleu", "#3f7fe0", "Bleu"], ["vert", "#2e9a6a", "Vert"], ["rose", "#d9577a", "Rose"]];
-        return `<div class="theme-reg"><div class="seg" role="group" aria-label="Thème">${M.map(([v, p, n]) => `<button type="button" data-theme-mode="${v}" class="${t.mode === v ? "on" : ""}">${picto(p)} ${n}</button>`).join("")}</div>
-        <div class="theme-teintes" role="group" aria-label="Teinte">${T.map(([v, c, n]) => `<button type="button" data-theme-teinte="${v}" class="${t.teinte === v ? "on" : ""}" style="--c:${c}" title="${n}" aria-label="Teinte ${n}"></button>`).join("")}</div>${aide("<p>Pour cet appareil seulement. Les logos ne changent pas.</p><p>En mode sombre, les outils de classe restent clairs pour bien se lire au TBI, et tout ce qui s'imprime reste sur fond blanc.</p>")}</div>`; })()}
-      <label class="check"><input type="checkbox" id="animR" ${animReduites() ? "checked" : ""}> <span>Réduire les animations${aide("Pour cet appareil seulement. Utile si le TBI ou l'ordinateur est lent, ou si un élève est gêné par ce qui bouge.")}</span></label>
-      ${matchMedia("(prefers-reduced-motion: reduce)").matches ? `<p class="hint">Ton système demande déjà moins d'animations : elles sont coupées.</p>` : ""}
-      <label class="check"><input type="checkbox" id="ecrR" ${ecritureActive() ? "checked" : ""}> <span>Écrire au stylo dans les cases${aide("<p>Calcul posé, tableau de conversion, conversions, défi des tables : on écrit le chiffre dans la case au stylet du TBI, au doigt ou à la souris.</p><p>Un trait penché barre, un gribouillis efface. Sur téléphone, le doigt fait défiler : écrire au stylet.</p><p>La reconnaissance se fait sur cet appareil, rien n'est envoyé.</p>")}</span></label>
-      <h2>Préparation</h2>
-      <div class="field reg-listeedt"><span class="field-label">Liste des emplois du temps${aide("Menu déroulant : un bouton en haut de la page Emploi du temps ouvre la liste. Cartes : une page avec un aperçu de chaque emploi du temps.")}</span><div class="seg" id="listeEdtR">${[["menu", "Menu déroulant"], ["cartes", "Cartes"]].map(([v, n]) => `<button type="button" data-v="${v}" class="${modeListeEdt() === v ? "on" : ""}">${n}</button>`).join("")}</div></div>
-      <label class="check"><input type="checkbox" id="suggR" ${suggOn() ? "checked" : ""}> <span>Proposer des compétences des programmes${aide("Dans les fiches, le cahier journal et les séquences, quand aucune compétence n'est choisie : quelques objectifs du programme adaptés à la discipline et au niveau, à ajouter d'un clic. Rien n'est ajouté tout seul.")}</span></label>
       <h2>Sauvegarde et transfert</h2>
-      ${SYNC_COLLS.length ? `<p>Tes données sont <strong>sur cet appareil</strong> et passent, sous cadenas, sur tes autres appareils. Exporte quand même un fichier de temps en temps.${aide(`<p>Synchro entre tes appareils : voir Mon compte, plus bas.</p>${persisted ? "<p>Stockage protégé par le navigateur : oui.</p>" : ""}`)}</p>`
-        : `<p>Tes données restent <strong>sur cet appareil</strong>. Exporte régulièrement un fichier pour ne rien perdre.${aide(`<p>Élèves, préparations et réglages sont gardés dans ce navigateur. Pour les retrouver sur ton autre appareil, active la synchro (Mon compte, plus bas).</p>${persisted ? "<p>Stockage protégé par le navigateur : oui.</p>" : ""}`)}</p>`}
+      ${SYNC_COLLS.length ? `<p>Tes données sont <strong>sur cet appareil</strong> et passent, sous cadenas, sur tes autres appareils. Exporte quand même un fichier de temps en temps.${aide(`<p>Synchro entre tes appareils : voir Compte et synchro, plus bas.</p>${persisted ? "<p>Stockage protégé par le navigateur : oui.</p>" : ""}`)}</p>`
+        : `<p>Tes données restent <strong>sur cet appareil</strong>. Exporte régulièrement un fichier pour ne rien perdre.${aide(`<p>Élèves, préparations et réglages sont gardés dans ce navigateur. Pour les retrouver sur ton autre appareil, active la synchro (Compte et synchro, plus bas).</p>${persisted ? "<p>Stockage protégé par le navigateur : oui.</p>" : ""}`)}</p>`}
       ${persisted ? "" : `<p class="hint">Stockage non protégé : le navigateur peut effacer les données s'il manque de place.</p>`}
       <div class="colle plein-tel"><button class="primary" id="exp">${picto("download")} Exporter<span class="pc-seul"> mes données</span></button>${navigator.canShare ? `<button class="ghost" id="bshare">${picto("share")} Envoyer</button>` : ""}<label class="btn ghost">${picto("upload")} Importer<span class="pc-seul"> un fichier</span><input type="file" id="imp" accept="application/json,.json" hidden></label></div>
       <p class="hint">Dernier export : ${state.reglages._lastBackup ? dateLongue(state.reglages._lastBackup) : "jamais"}. Le fichier contient tes élèves : ne le partage pas.${aide("Il contient aussi leurs fiches (difficultés, bilans) : garde-le en lieu sûr. Les fichiers de « Mes documents » n'y sont pas.")}</p>
       ${avantImport?.date ? `<p class="hint">${avantImport.exemple ? `Exemple chargé le ${dateLongue(avantImport.date)}.` : `Import du ${dateLongue(avantImport.date)}.`} <button class="link" id="impAnnul">${picto("rotate-ccw")} Revenir aux données d'avant ${avantImport.exemple ? "l'exemple" : "cet import"}</button></p>` : ""}
       ${SYNC_COLLS.length ? "" : `<h3>Passer d'un appareil à l'autre</h3>
-      <p>Le plus simple : la synchro (Mon compte, plus bas). Sans compte : exporte ici, puis importe le fichier sur l'autre appareil.${aide(`<ol>
+      <p>Le plus simple : la synchro (Compte et synchro, plus bas). Sans compte : exporte ici, puis importe le fichier sur l'autre appareil.${aide(`<ol>
         <li>Sur l'appareil qui a tes données à jour : <b>Exporter</b>${navigator.canShare ? " (ou <b>Envoyer</b>, pour l'envoyer par mail, Drive, AirDrop…)" : ""}.</li>
         <li>Fais passer le fichier sur l'autre appareil : mail, Drive, clé USB…</li>
-        <li>Sur l'autre appareil : Moi › Réglages › <b>Importer</b>, puis choisis de remplacer ou d'ajouter.</li>
+        <li>Sur l'autre appareil : Moi › Mon compte › <b>Importer</b>, puis choisis de remplacer ou d'ajouter.</li>
       </ol><p>Les changements ne passent pas tout seuls d'un appareil à l'autre : refais un export à chaque fois que tu changes d'appareil.</p>`, "Comment faire")}</p>`}
       <h3>Sauvegarde automatique${canAutoFile() ? `${aide("Sur cet ordinateur, BagaSchool peut écrire tout seul une copie de tes données dans un fichier (par exemple dans ton dossier Google Drive, OneDrive ou Dropbox), à chaque modification.")}` : ""}</h3>
       ${canAutoFile() ? `<div class="reg-ligne"><span class="hint">${backup.etat === "on" ? `${picto("circle-check")} Activée${backup.handle?.name ? ` (fichier « ${esc(backup.handle.name)} »)` : ""}` : backup.etat === "pause" ? "" + picto("pause") + " En pause : le navigateur demande ton accord après un redémarrage" : "Désactivée : une copie dans un fichier de ton choix, à chaque modification."}</span>
         <span class="colle">${backup.etat === "pause" ? `<button class="primary" id="bres">Reprendre</button>` : ""}<button class="ghost" id="bpick">${backup.handle ? "Changer de fichier" : "Choisir le fichier de sauvegarde"}</button></span></div>`
       : `<p class="hint">Pas possible sur ce navigateur. ${navigator.canShare ? "« Envoyer » met le fichier dans tes mails ou dans Drive en deux gestes." : "Exporte régulièrement un fichier."}</p>`}
-      <h2>Mon compte</h2>
+      <h2>Compte et synchro</h2>
       <div id="compteBox"><p class="hint">…</p></div>
       <h2>Données d'exemple</h2>
       <p>Une classe de CM1 fictive, remplie comme celle d'une vraie enseignante, pour découvrir toute l'app.${aide("<p>25 élèves aux prénoms inventés, emploi du temps avec une semaine modifiée, cahier journal depuis la rentrée et semaine prochaine préparée, programmations et progressions de toutes les matières, fiches de prép, évaluations et résultats, suivi des élèves, APC, appel, comportement, devoirs, lecture chronométrée, calendrier et quelques documents.</p><p>Les dates suivent le jour du chargement. Rien n'est envoyé sur internet.</p>")}</p>
       <div class="row"><button class="ghost" id="demo">${picto("graduation-cap")} Charger l'exemple complet</button><button class="danger" id="wipe">Tout effacer</button></div>
       <p class="hint">BagaSchool version ${VERSION} · <a href="#/credits">Crédits et sources</a></p>
     </div>`;
-  $("#animR").onchange = (e) => setAnimReduites(e.target.checked);
-  app.querySelector(".theme-reg")?.addEventListener("click", (e) => {
-    const b = e.target.closest("[data-theme-mode],[data-theme-teinte]"); if (!b) return;
-    window.bagaTheme?.ecrire(b.dataset.themeMode ? { mode: b.dataset.themeMode } : { teinte: b.dataset.themeTeinte });
-    const groupe = b.parentElement; groupe.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
-  });
-  $("#ecrR").onchange = (e) => setEcritureActive(e.target.checked);
-  $("#listeEdtR").onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; state.reglages.listeEdt = b.dataset.v; save("reglages"); $$("#listeEdtR button").forEach((x) => x.classList.toggle("on", x === b)); };
-  $("#suggR").onchange = (e) => { if (e.target.checked) delete state.reglages.suggProg; else state.reglages.suggProg = false; save("reglages"); };
   $("#exp").onclick = () => fichierSauvegarde((texte) => {
     const blob = new Blob([texte], { type: "application/json" });
     const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `bagaschool-${new Date().toISOString().slice(0, 10)}.json` });
@@ -3661,6 +3642,9 @@ function viewPreferences() {
   const p = prefs(), R = (state.reglages.prefs ??= {});
   const segP = (k, liste, cls = "") => `<div class="seg wrap ${cls}" data-pref="${k}">${liste.map(([v, l, st]) => `<button type="button" data-v="${esc(v)}" class="${String(p[k]) === String(v) ? "on" : ""}"${st ? ` style="${st}"` : ""}>${l}</button>`).join("")}</div>`;
   const ligne = (lib, bulle, ctrl) => `<div class="pref-ligne"><span class="pref-lib">${lib}${bulle ? aide(bulle) : ""}</span><span class="pref-ctrl">${ctrl}</span></div>`;
+  // Réglages gardés à leur place d'origine (thème et animations par appareil, reglages.listeEdt / suggProg) : data-dev.
+  const segD = (k, liste, val) => `<div class="seg wrap" data-dev="${k}">${liste.map(([v, l]) => `<button type="button" data-v="${v}" class="${val === v ? "on" : ""}">${l}</button>`).join("")}</div>`;
+  const th = window.bagaTheme?.lire() ?? { mode: "clair", teinte: "violet" };
   const sel = (k, liste, lib) => `<select data-pref-sel="${k}" aria-label="${lib}">${liste.map(([v, l]) => `<option value="${esc(v)}" ${String(p[k]) === String(v) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
   const nivs = niveauxClasse(), auto = { 4: "4 mm", 3: "3 mm", 2.5: "2,5 mm", 2: "2 mm" }[seyesMM(nivs)];
   idsModeles();
@@ -3691,6 +3675,14 @@ function viewPreferences() {
         ${ligne("Durée d'une séance", "Durée de départ d'une fiche vierge.", segP("duree", [["30", "30 min"], ["45", "45 min"], ["60", "1 h"]]))}
         ${ligne("Modèle de fiche", "Mis en premier quand tu crées une fiche.", sel("modeleFiche", fiches, "Modèle de fiche"))}
         ${ligne("Répartir les objectifs", "Choix de départ de « Répartir auto » dans la progression.", segP("repartition", [["etaler", "Étaler"], ["suite", "Au fil des cours"]]))}
+        ${ligne("Liste des emplois du temps", "Menu déroulant : un bouton en haut de la page Emploi du temps ouvre la liste. Cartes : une page avec un aperçu de chaque emploi du temps.", segD("listeEdt", [["menu", "Menu déroulant"], ["cartes", "Cartes"]], modeListeEdt()))}
+        ${ligne("Proposer des compétences", "Dans les fiches, le cahier journal et la programmation, quand aucune compétence n'est choisie : quelques objectifs du programme adaptés à la discipline et au niveau, à ajouter d'un clic. Rien n'est ajouté tout seul.", segD("sugg", [["oui", "Oui"], ["non", "Non"]], suggOn() ? "oui" : "non"))}
+      </section>
+      <section class="sheet pref-sec"><h2>${picto("monitor-smartphone")} Affichage de cet appareil</h2>
+        ${ligne("Thème", "<p>Pour cet appareil seulement. Les logos ne changent pas.</p><p>En mode sombre, les outils de classe restent clairs pour bien se lire au TBI, et tout ce qui s'imprime reste sur fond blanc.</p>", segD("themeMode", [["clair", `${picto("sun")} Clair`], ["sombre", `${picto("moon")} Sombre`], ["auto", `${picto("monitor-smartphone")} <span class="pc-seul">Comme l'appareil</span><span class="tel-seul">Auto</span>`]], th.mode))}
+        ${ligne("Teinte", "La couleur de l'interface sur cet appareil.", `<span class="theme-teintes" role="group" aria-label="Teinte">${[["violet", "#7a6cf0", "Violet"], ["bleu", "#3f7fe0", "Bleu"], ["vert", "#2e9a6a", "Vert"], ["rose", "#d9577a", "Rose"]].map(([v, c, n]) => `<button type="button" data-teinte="${v}" class="${th.teinte === v ? "on" : ""}" style="--c:${c}" title="${n}" aria-label="Teinte ${n}"></button>`).join("")}</span>`)}
+        ${ligne("Animations", `Pour cet appareil seulement. « Réduites » est utile si le TBI ou l'ordinateur est lent, ou si un élève est gêné par ce qui bouge.${matchMedia("(prefers-reduced-motion: reduce)").matches ? " Ton système demande déjà moins d'animations : elles sont coupées." : ""}`, segD("anim", [["normales", "Normales"], ["reduites", "Réduites"]], animReduites() ? "reduites" : "normales"))}
+        ${ligne("Écrire au stylo dans les cases", "<p>Calcul posé, tableau de conversion, conversions, défi des tables : on écrit le chiffre dans la case au stylet du TBI, au doigt ou à la souris.</p><p>Un trait penché barre, un gribouillis efface. Sur téléphone, le doigt fait défiler : écrire au stylet.</p><p>La reconnaissance se fait sur cet appareil, rien n'est envoyé.</p>", segD("stylo", [["oui", "Oui"], ["non", "Non"]], ecritureActive() ? "oui" : "non"))}
       </section>
     </div>
     <aside class="pref-apercu" aria-label="Aperçu d'une fiche">${apercuPrefs()}</aside>
@@ -3699,6 +3691,19 @@ function viewPreferences() {
   const poser = (k, v) => { if (String(v) === String(PREFS_DEF[k])) delete R[k]; else R[k] = typeof PREFS_DEF[k] === "number" ? +v : v; maj(); };
   app.onclick = (e) => {
     if (e.target.closest("#prefPolice")) return choisirPolice(p.police, (k) => { poser("police", k); viewPreferences(); });
+    const t = e.target.closest(".theme-teintes [data-teinte]");
+    if (t) { window.bagaTheme?.ecrire({ teinte: t.dataset.teinte }); $$("button", t.parentElement).forEach((x) => x.classList.toggle("on", x === t)); return; }
+    const d = e.target.closest("[data-dev] [data-v]");
+    if (d) {
+      const k = d.parentElement.dataset.dev, v = d.dataset.v;
+      $$("button", d.parentElement).forEach((x) => x.classList.toggle("on", x === d));
+      if (k === "themeMode") window.bagaTheme?.ecrire({ mode: v });
+      else if (k === "anim") setAnimReduites(v === "reduites");
+      else if (k === "stylo") setEcritureActive(v === "oui");
+      else if (k === "listeEdt") { state.reglages.listeEdt = v; save("reglages"); }
+      else if (k === "sugg") { if (v === "oui") delete state.reglages.suggProg; else state.reglages.suggProg = false; save("reglages"); }
+      return;
+    }
     const b = e.target.closest("[data-pref] [data-v]"); if (!b) return;
     const g = b.parentElement; $$("button", g).forEach((x) => x.classList.toggle("on", x === b));
     poser(g.dataset.pref, b.dataset.v);
@@ -3731,7 +3736,7 @@ function apercuPrefs() {
 
 // ---------- EXEMPLE COMPLET (js/demo.js) ----------
 // L'exemple remplace les données de l'appareil, comme « Remplacer » à l'import : l'état d'avant est gardé dans
-// « _avantImport » (marqué exemple) et se restaure depuis Réglages. Les réglages de l'appareil (thème, outils,
+// « _avantImport » (marqué exemple) et se restaure depuis Mon compte. Les réglages de l'appareil (thème, outils,
 // impression…) sont gardés ; seuls la classe, les emplois du temps et le calendrier viennent de l'exemple.
 const CLES_EXEMPLE = ["niveaux", "jours", "classes", "edts", "edtActif", "evenements", "remplacant", "college"];
 const aDesDonnees = () => state.eleves.length || state.fiches.length || state.edt.length || state.evaluations.length || Object.keys(state.journal ?? {}).length || state.programmations.length;
@@ -3740,7 +3745,7 @@ function proposerExemple() {
   openModal(`<h2>${picto("graduation-cap")} Charger l'exemple complet</h2>
     <p>Une classe de CM1 fictive (25 élèves) remplit toutes les pages : emploi du temps, cahier journal, programmations, fiches, évaluations, suivi, appel, devoirs, calendrier.</p>
     ${plein ? `<p><b>L'exemple remplace ce qui est sur cet appareil</b> : ${esc(resumeDonnees(state))}.</p>
-    <p class="hint">${picto("rotate-ccw")} Tes données sont gardées : tu pourras revenir en arrière depuis Réglages. Par prudence, exporte-les aussi.</p>` : ""}
+    <p class="hint">${picto("rotate-ccw")} Tes données sont gardées : tu pourras revenir en arrière depuis Mon compte. Par prudence, exporte-les aussi.</p>` : ""}
     <div class="actions"><button data-close class="ghost">Annuler</button>${plein ? `<button class="ghost" id="exExp">${picto("download")} Exporter d'abord</button>` : ""}<button class="primary" id="exOk">${plein ? "Remplacer par l'exemple" : "Charger l'exemple"}</button></div>`, (m) => {
     $("#exExp", m)?.addEventListener("click", () => { closeModal(true); $("#exp")?.click(); });
     $("#exOk", m).onclick = async (e) => {
@@ -5893,7 +5898,7 @@ function importerCompetences(apres = null) {
 // ---------- TRANSFERT ENTRE APPAREILS (export / import d'un fichier) ----------
 // Solution provisoire tant que les données restent sur l'appareil (v0.68) : on importe sur l'appareil B
 // le fichier exporté sur l'appareil A. Avant chaque import, l'état actuel est gardé dans « _avantImport »
-// (une seule copie) pour pouvoir revenir en arrière depuis Réglages.
+// (une seule copie) pour pouvoir revenir en arrière depuis Mon compte.
 const videColl = (c) => (db.OBJETS.includes(c) ? {} : []);
 async function remplacerDonnees(data) {
   for (const c of db.COLLECTIONS) { state[c] = data?.[c] ?? videColl(c); await save(c); }
@@ -5915,7 +5920,7 @@ function choisirImport(j) {
       <button class="bv-opt prim" id="iRem"><span>${picto("refresh-cw")}</span><b>Remplacer</b><small>Cet appareil devient identique à celui du fichier. Ce qui est ici et pas dans le fichier disparaît.</small></button>
       <button class="bv-opt" id="iAjo"><span>${picto("merge")}</span><b>Ajouter</b><small>On garde ce qui est ici et on ajoute le contenu du fichier. Si un même élément a changé des deux côtés, la version du fichier l'emporte.</small></button>
     </div>
-    <p class="hint">${picto("rotate-ccw")} Dans les deux cas, les données actuelles de cet appareil sont gardées : tu peux revenir en arrière depuis Réglages.</p>
+    <p class="hint">${picto("rotate-ccw")} Dans les deux cas, les données actuelles de cet appareil sont gardées : tu peux revenir en arrière depuis Mon compte.</p>
     <div class="actions"><button data-close class="ghost">Annuler</button></div>`, (m) => {
     const faire = async (ajouter) => {
       await db.set("_avantImport", { date: new Date().toISOString(), data: structuredClone(state) });
@@ -6170,7 +6175,7 @@ async function viewBienvenue(codePre) {
   const points = () => `<div class="bv-pts" aria-hidden="true">${etapes().map((_, k) => `<span class="${k === idx() ? "on" : k < idx() ? "fait" : ""}"></span>`).join("")}</div>`;
   const nav = (suivant = "Continuer", passer = true, passerTxt = "Passer") => `<div class="bv-nav">${idx() > 0 ? `<button class="ghost" data-bv="prec">Retour</button>` : "<span></span>"}
     <div class="row">${passer ? `<button class="ghost" data-bv="passer">${passerTxt}</button>` : ""}${suivant ? `<button class="primary big" data-bv="suiv">${suivant}</button>` : ""}</div></div>`;
-  const sansCompte = `<p class="hint bv-sans">${picto("info")} Avec ou sans compte, tes données restent sur cet appareil. Pense à les exporter de temps en temps (Moi › Réglages).</p>`;
+  const sansCompte = `<p class="hint bv-sans">${picto("info")} Avec ou sans compte, tes données restent sur cet appareil. Pense à les exporter de temps en temps (Moi › Mon compte).</p>`;
 
   const ecrans = {
     salut: () => `<div class="bv-hero">${ico("bienvenue")}</div><h2>Bienvenue dans BagaSchool !</h2>
@@ -6186,7 +6191,7 @@ async function viewBienvenue(codePre) {
       ${nav("C'est parti", false)}`,
     compte: () => {
       if (!compte.configure()) return `<h2>Ton compte</h2><p>Les comptes ne sont pas disponibles sur cette version. Tout fonctionne sur cet appareil.</p>${nav()}`;
-      if (compteFait) return `<div class="bv-hero">${ico("pret")}</div><h2>Ton compte est prêt</h2><p class="bv-lead">Ton téléphone pourra servir de télécommande. Pour y retrouver tes données, active la synchro dans Moi › Réglages et compte.</p>${nav("Continuer", false)}`;
+      if (compteFait) return `<div class="bv-hero">${ico("pret")}</div><h2>Ton compte est prêt</h2><p class="bv-lead">Ton téléphone pourra servir de télécommande. Pour y retrouver tes données, active la synchro dans Moi › Mon compte.</p>${nav("Continuer", false)}`;
       if (code && codeOk !== false) return ecrans.creer();
       return `<div class="bv-hero">${ico("pret")}</div><h2>Ton compte</h2>
         <p class="bv-lead">Le compte sert à retrouver tes données sur tes autres appareils (sous cadenas), à utiliser ton téléphone comme télécommande et à partager ta journée.</p>
@@ -6231,14 +6236,14 @@ async function viewBienvenue(codePre) {
       <p class="hint">Fais-le aussi sur ton ${autre} : ouvre <b>${esc(location.host + location.pathname)}</b>.</p>
       ${nav()}`,
     lier: () => `<h2>Relie ton ${autre}</h2>
-      <p class="bv-lead">Pour utiliser ton téléphone comme télécommande du tableau. Tes données ne sont pas copiées : pour ça, exporte un fichier (Moi › Réglages).</p>
+      <p class="bv-lead">Pour utiliser ton téléphone comme télécommande du tableau. Tes données ne sont pas copiées : pour ça, exporte un fichier (Moi › Mon compte).</p>
       <div id="bvLi"></div>
       <p class="hint">Tu pourras le faire plus tard : Moi › Lier un appareil.</p>
       ${nav()}`,
     classe: () => `<h2>Ta classe</h2>
         <p class="bv-lead">Quelques réglages pour que l'app colle à ta classe. Tu pourras les changer dans Mes élèves.</p>
         ${champsProfil()}
-        ${!compteExistant && !state.edt.length && !state.fiches.length ? `<label class="check bv-ex"><input type="checkbox" id="bvDemo"> Charger un exemple complet pour découvrir (une classe de CM1 fictive). Tu pourras revenir en arrière depuis Réglages.</label>` : ""}
+        ${!compteExistant && !state.edt.length && !state.fiches.length ? `<label class="check bv-ex"><input type="checkbox" id="bvDemo"> Charger un exemple complet pour découvrir (une classe de CM1 fictive). Tu pourras revenir en arrière depuis Mon compte.</label>` : ""}
         ${nav()}`,
     tour: () => `<div class="bv-hero">${ico("fete")}</div><h2>C'est prêt !</h2>
       <p class="bv-lead">Par où commencer :</p>
@@ -7777,7 +7782,7 @@ const SECTIONS = [
   { id: "documents", ico: ico("documents"), nom: "Mes documents", court: "Documents", accueil: "ressources", aussi: ["rediger"], pages: [["ressources", "Mes documents"], ["editer", "Éditer"], ["numeriser", "Numériser"]] },
   { id: "preparer", ico: ico("sec-preparer"), nom: "Préparer", accueil: "preparer", pages: [["programmations", "Programmation"], ["progression", "Progression"], ["edt", "Emploi du temps"], ["fiches", "Fiches de prép"], ["imprimer", "À imprimer"]] },
   { id: "eleves", ico: ico("sec-eleves"), nom: "Mes élèves", accueil: "classe", pages: [["classe", "Élèves"], ["evaluations", "Évaluations"], ["suivi", "Résultats"], ["comportement", "Comportement"], ["apc", "APC"]] },
-  { id: "moi", ico: ico("sec-moi"), nom: "Moi", accueil: "moi", pages: [["remplacements", "Mes remplacements"], ["calendrier", "Calendrier"], ["competences", "Compétences"], ["preferences", "Mes préférences"], ["reglages", "Réglages et compte"], ["lier", "Lier un appareil"], ["messages", "Messages"], ["inviter", "Inviter des collègues"], ["aide", "Installer et projeter"]], aussi: ["connexion", "credits"] },
+  { id: "moi", ico: ico("sec-moi"), nom: "Moi", accueil: "moi", pages: [["remplacements", "Mes remplacements"], ["calendrier", "Calendrier"], ["competences", "Compétences"], ["preferences", "Mes préférences"], ["reglages", "Mon compte"], ["lier", "Lier un appareil"], ["messages", "Messages"], ["inviter", "Inviter des collègues"], ["aide", "Installer et projeter"]], aussi: ["connexion", "credits"] },
 ];
 const sectionDe = (page) => SECTIONS.find((s) => s.accueil === page || s.pages.some(([p]) => p === page) || s.aussi?.includes(page));
 // Pages dont l'identifiant est une date ou un filtre : on garde les onglets de section.
@@ -7790,7 +7795,7 @@ const GUIDE = { accueil: "cahier-journal#ma-journee", journal: "cahier-journal",
   outils: "outils", montableau: "mon-tableau", telecommande: "telecommande#piloter", ressources: "documents", rediger: "rediger", editer: "documents#editer", numeriser: "documents#numeriser",
   preparer: "programmations", programmations: "programmations", progression: "programmations", edt: "emploi-du-temps", fiches: "fiches", imprimer: "imprimer",
   classe: "eleves", evaluations: "evaluations", suivi: "evaluations#resultats", comportement: "eleves#comportement", apc: "eleves#apc",
-  moi: "reglages#moi", remplacements: "calendrier#remplacements", calendrier: "calendrier", competences: "calendrier#competences", preferences: "preferences", reglages: "reglages#reglages", lier: "synchro#relier", messages: "reglages#support", inviter: "reglages#inviter", aide: "reglages#installer", assistant: "turing" };
+  moi: "reglages#moi", remplacements: "calendrier#remplacements", calendrier: "calendrier", competences: "calendrier#competences", preferences: "preferences", reglages: "reglages#compte", lier: "synchro#relier", messages: "reglages#support", inviter: "reglages#inviter", aide: "reglages#installer", assistant: "turing" };
 const GUIDE_OUTIL = { fluence: "evaluations#fluence", telecommande: "telecommande#piloter" };
 function majGuide(page, id) {
   let a = $("#guideLien");
@@ -8402,8 +8407,8 @@ function viewMoi() {
       ${bigCard("#/remplacements", ico("remplacements"), "Mes remplacements", "Écoles, kilomètres, ISSR", "#ffe3ec")}
       ${bigCard("#/calendrier", ico("calendrier"), "Calendrier", "Sorties, réunions, photos, vacances", "#dff1ff")}
       ${bigCard("#/competences", ico("competences"), "Compétences", "Les programmes officiels", "#f4f1fb")}
-      ${bigCard("#/preferences", ico("ecriture"), "Mes préférences", "Police, mise en page, façon de préparer", "#ffe9d6")}
-      ${bigCard("#/reglages", ico("reglages"), "Réglages et compte", "Compte, sauvegarde, transfert, zone", "#e6f7e3")}
+      ${bigCard("#/preferences", ico("ecriture"), "Mes préférences", "Police, préparation, affichage", "#ffe9d6")}
+      ${bigCard("#/reglages", ico("reglages"), "Mon compte", "Compte, synchro, sauvegarde, transfert", "#e6f7e3")}
       ${compte.configure() ? bigCard("#/lier", ico("telecommande"), "Lier un appareil", "Synchro et télécommande, par QR code", "#e9e4ff") : ""}
       <a class="big-card" href="site/aide/" target="_blank" rel="noopener" style="--tile:#ece9ff"><span class="ic">${ico("fiche-lecture")}</span><span><b>Aide</b><span class="d">Guides et vidéos de chaque page</span></span></a>
       ${bigCard("#/aide", ico("aide"), "Installer et projeter", "Ordinateur, téléphone, TBI", "#fff0c2")}
@@ -8479,7 +8484,7 @@ function verifierTableauSeance() {
   if (auto) setTimeout(() => { if (propoTableau?.el === el) fermerPropoTableau(); }, 30000);
 }
 // ---------- routeur ----------
-const TITLES = { assistant: "Turing", accueil: "Aujourd'hui", outils: "Au tableau", montableau: "Mon tableau", imprimer: "À imprimer", edt: "Emploi du temps", programmations: "Programmation", progression: "Progression", fiches: "Fiches de préparation", evaluations: "Évaluations", classe: "Mes élèves", competences: "Compétences", preferences: "Mes préférences", reglages: "Réglages", journal: "Cahier journal", appel: "Appel et cantine", calendrier: "Calendrier", telecommande: "Télécommande", lier: "Lier un appareil", devoirs: "Devoirs", suivi: "Résultats de la classe", comportement: "Comportement", preparer: "Préparer", moi: "Moi", apc: "APC", aide: "Installer et projeter", credits: "Crédits et sources", remplacements: "Mes remplacements", ressources: "Mes documents", numeriser: "Numériser un document", editer: "Éditer un document", rediger: "Document", partager: "Partager ma journée", voir: "Journée de classe", connexion: "Se connecter", inscription: "Créer mon compte", bienvenue: "Bienvenue", admin: "Administration", messages: "Messages", inviter: "Inviter des collègues" };
+const TITLES = { assistant: "Turing", accueil: "Aujourd'hui", outils: "Au tableau", montableau: "Mon tableau", imprimer: "À imprimer", edt: "Emploi du temps", programmations: "Programmation", progression: "Progression", fiches: "Fiches de préparation", evaluations: "Évaluations", classe: "Mes élèves", competences: "Compétences", preferences: "Mes préférences", reglages: "Mon compte", journal: "Cahier journal", appel: "Appel et cantine", calendrier: "Calendrier", telecommande: "Télécommande", lier: "Lier un appareil", devoirs: "Devoirs", suivi: "Résultats de la classe", comportement: "Comportement", preparer: "Préparer", moi: "Moi", apc: "APC", aide: "Installer et projeter", credits: "Crédits et sources", remplacements: "Mes remplacements", ressources: "Mes documents", numeriser: "Numériser un document", editer: "Éditer un document", rediger: "Document", partager: "Partager ma journée", voir: "Journée de classe", connexion: "Se connecter", inscription: "Créer mon compte", bienvenue: "Bienvenue", admin: "Administration", messages: "Messages", inviter: "Inviter des collègues" };
 function setTitle(t) { $("#viewTitle").textContent = t; document.title = `${t} · BagaSchool`; }
 function notFound() { app.innerHTML = `<p>Élément introuvable. <a href="#/accueil">Retour</a></p>`; }
 function route(doux = false) {

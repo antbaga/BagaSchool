@@ -145,7 +145,7 @@ export async function utiliserKit(ctx, fini) {
   });
 }
 
-// ---------- bloc « Synchro chiffrée » de Réglages › Mon compte ----------
+// ---------- bloc « Synchro chiffrée » de Moi › Mon compte ----------
 export async function remplirSection(box, ctx) {
   if (!box) return;
   const e = await etat(ctx.compte);

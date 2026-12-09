@@ -37,7 +37,7 @@ export const GUIDES = [
     ["preferences", "Mes préférences", "ecriture", "Police, feuilles, façon de préparer"],
     ["synchro", "Synchro entre tes appareils", "aide", "Ordinateur et téléphone, sous cadenas"],
     ["donnees", "Tes données et la sauvegarde", "pret", "Ce qui reste sur l'appareil, exporter, importer"],
-    ["reglages", "Réglages, compte et support", "reglages", "Thème, compte, écrire à l'équipe, inviter"],
+    ["reglages", "Mon compte et support", "reglages", "Compte, synchro, écrire à l'équipe, inviter"],
   ] },
 ];
 export const PAGES = GUIDES.flatMap((g) => g.pages.map(([f, titre, ico, desc]) => ({ f, titre, ico, desc, groupe: g.groupe, gico: g.ico })));
