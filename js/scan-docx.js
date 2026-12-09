@@ -48,7 +48,7 @@ const hexDe = (c) => {
 const x = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const LARGEUR_TEXTE = 9638; // twips : A4 moins 2 cm de marge de chaque côté
 const EMU_TEXTE = 6120000;
-export const POLICES_WORD = { classique: "Arial", ecole: "Andika", cursive: "Marelle", lisible: "Atkinson Hyperlegible" };
+export const POLICES_WORD = { classique: "Arial", ecole: "Andika", cursive: "Marelle", baton: "Marelle Baton", lisible: "Atkinson Hyperlegible", lexend: "Lexend", dys: "OpenDyslexic", arrondie: "Fredoka", nunito: "Nunito", quicksand: "Quicksand", grandstander: "Grandstander", comic: "Comic Neue", playpen: "Playpen Sans", patrick: "Patrick Hand", delius: "Delius", shortstack: "Short Stack", lato: "Lato", livre: "Georgia" };
 
 async function tailleImage(src) {
   return new Promise((ok) => { const i = new Image(); i.onload = () => ok({ w: i.naturalWidth, h: i.naturalHeight }); i.onerror = () => ok({ w: 1, h: 1 }); i.src = src; });

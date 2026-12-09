@@ -20,7 +20,7 @@ const IMAGES = [
   ["Illustrations 3D (jeux d'anglais, vocabulaire)", `${lien("https://github.com/microsoft/fluentui-emoji", "Microsoft Fluent Emoji")}, licence MIT.`],
   ["Illustrations des cartes d'anglais", "Créées pour BagaSchool (aucune image source)."],
   ["Petites icônes des boutons", `${lien("https://lucide.dev", "Lucide")}, licence ISC.`],
-  ["Polices d'écriture", "Nunito, Andika, Atkinson Hyperlegible, Comic Neue, Fredoka, Lato, Lexend, Marelle (Ministère de l’Éducation nationale, L. Bourcellier, J. Fabreguettes, R. Wagner), Playwrite France Traditionnelle, Quicksand : SIL Open Font License 1.1."],
+  ["Polices d'écriture", "Nunito, Andika, Atkinson Hyperlegible, Comic Neue, Delius, Fredoka, Grandstander, Lato, Lexend, OpenDyslexic, Patrick Hand, Playpen Sans, Short Stack, Marelle (Ministère de l’Éducation nationale, L. Bourcellier, J. Fabreguettes, R. Wagner), Playwrite France Traditionnelle, Quicksand : SIL Open Font License 1.1."],
   ["Polices des outils Éditer", "Caveat, Dancing Script, Anton : SIL Open Font License 1.1. Homemade Apple : licence Apache 2.0. DejaVu (PDF créés depuis un livre, du Markdown ou du HTML) : licence Bitstream Vera, libre."],
   ["Icônes des outils Éditer", "Dessinées pour BagaPDF par l’autrice de BagaSchool."],
 ];
