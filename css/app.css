@@ -174,12 +174,20 @@ label>input,label>select,label>textarea{margin-top:4px;color:var(--ink)}
 .row.colle{display:flex;flex-wrap:nowrap}.colle>select[data-fiche]{flex:1 1 auto;min-width:0}
 /* Cahier journal sur téléphone : navigation du jour sur une ligne, les 4 actions en bloc 2 × 2. */
 .jt-nav{flex-wrap:nowrap}.jt-nav input{min-width:0;flex:1 1 auto}
-@media (max-width:600px){.jt-nav{display:flex;width:100%}.jt-actions{display:grid;grid-template-columns:1fr 1fr;width:100%;gap:0!important}.jt-actions>*{border-radius:0!important;box-shadow:inset 1px 1px 0 var(--line)!important}.jt-actions>:nth-child(1){border-top-left-radius:var(--r-sm)!important}.jt-actions>:nth-child(2){border-top-right-radius:var(--r-sm)!important}.jt-actions>:nth-child(3){border-bottom-left-radius:var(--r-sm)!important}.jt-actions>:nth-child(4){border-bottom-right-radius:var(--r-sm)!important}.jt-actions{border-radius:var(--r-sm);box-shadow:var(--shadow)}}
+@media (max-width:600px){.jt-nav{display:flex;width:100%}} /* v0.185 : les 4 actions du journal = icônes collées sur une rangée (.ico-tel), plus de grille 2x2 */
 /* .colle.plein (v0.78) : le groupe prend toute la largeur et ses boutons se partagent la rangée au lieu de passer à la ligne. */
 .colle.plein{display:flex;flex-wrap:nowrap;width:100%}.colle.plein>*{flex:1 1 0;min-width:0;justify-content:center;text-align:center}
 @media (min-width:601px){.tel-seul{display:none}}
 .barres{display:flex;flex-wrap:wrap;gap:8px;max-width:960px;margin:4px 0 12px}.barres>.barre{margin:0;flex:1 1 300px;max-width:none}.barres>.barre:first-child{flex-grow:2}
 @media (max-width:600px){.toolbar>.colle>:is(button,.btn){padding-left:11px;padding-right:11px}.toolbar>.danger:has(>.pc-seul){padding-left:12px;padding-right:12px}.colle.plein-tel{display:flex;flex-wrap:nowrap;width:100%}.colle.plein-tel>*{flex:1 1 0;min-width:0;justify-content:center;text-align:center;padding-left:8px;padding-right:8px}.pc-seul{display:none}}
+/* v0.185 (Kiara 2026-12-09) : sur téléphone, l'icône suffit. Le texte d'un .ico-tel est mis à taille 0 (pas display:none) :
+   les lecteurs d'écran le lisent encore. Le titre de page de la barre du haut disparaît (tronqué, déjà dit par la barre du bas et les onglets). */
+@media (max-width:600px){
+  .ico-tel{font-size:0 !important;gap:0;min-width:44px;padding-left:12px;padding-right:12px}
+  .ico-tel>.pi{width:20px;height:20px}
+  .ico-tel.small>.pi{width:18px;height:18px}
+  .topbar-title{display:none}
+}
 .colle.v{flex-direction:column}
 .colle.v>:not(:last-child){border-bottom-left-radius:0!important;border-bottom-right-radius:0!important}
 .colle.v>:not(:first-child){border-top-left-radius:0!important;border-top-right-radius:0!important}
