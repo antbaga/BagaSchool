@@ -188,7 +188,7 @@ export function planDe(cartes) {
   const impossibles = cartes.reduce((n, c) => n + (c.type === "changements" ? c.lignes.filter((l) => l.etat === "erreur").length : 0), 0);
   return { titre: String(titre).slice(0, 80), etapes, ...(impossibles ? { impossibles } : {}) };
 }
-// v0.200 : une prof qui écrit ses journées dans l'emploi du temps détaillé (préférence) ne lit pas « cahier journal ».
+// v0.202 : une prof qui écrit ses journées dans l'emploi du temps détaillé (préférence) ne lit pas « cahier journal ».
 let journeesEdt = false;
 const ETAPES_EDT = {
   retirer: ["Mes journées", "Tes journées", "Ces séances n'auront pas lieu : je les retire de ton emploi du temps."],
@@ -585,7 +585,7 @@ export function monterAssistant(ctx, opts) {
       const neufs = (ctx.detailsModeles?.(ids.filter((id) => !consulte.modeles.some((m) => m.id === id))) ?? []);
       const dem = (r.appels ?? []).filter((a) => a.nom === "consulter"), voulues = dem.flatMap((a) => (Array.isArray(a.args?.donnees) ? a.args.donnees : [])).map(String);
       const semaine = dem.map((a) => a.args?.semaine).find(Boolean);
-      // v0.200 : compétences des programmes, pour une discipline, un niveau et des mots (redemandées si la question change)
+      // v0.202 : compétences des programmes, pour une discipline, un niveau et des mots (redemandées si la question change)
       const q = dem.map((a) => ({ discipline: a.args?.discipline, niveau: a.args?.niveau, recherche: a.args?.recherche })).find((x) => x.discipline || x.recherche) ?? {}, cleQ = JSON.stringify(q);
       const recues = ctx.detailsDonnees?.(voulues.filter((n) => !(n in consulte) || (n === "journal" && semaine && consulte.journal?.demande !== semaine) || (n === "competences" && consulte.competences?.demande !== cleQ)), semaine, q) ?? {};
       if (recues.journal && semaine) recues.journal.demande = semaine;
@@ -647,7 +647,7 @@ export function monterAssistant(ctx, opts) {
     // Cahier journal, devoirs : si la prof regarde un autre jour que celui qui change, la page va sur le jour modifié.
     { const page = location.hash.split("/")[1] || "", L = cartes.flatMap((c) => (c.type === "changements" ? c.lignes ?? [] : [])).filter((l) => l.etat !== "erreur" && l.hash?.startsWith(`#/${page}/`));
       if (["journal", "devoirs"].includes(page) && L.length && !L.some((l) => l.hash === location.hash)) ctx.allerA(L[0].hash);
-      // v0.200 : sur l'emploi du temps, un changement daté s'affiche en vue Détaillé, sur la semaine changée
+      // v0.202 : sur l'emploi du temps, un changement daté s'affiche en vue Détaillé, sur la semaine changée
       const T = cartes.flatMap((c) => (c.type === "changements" ? c.lignes ?? [] : [])).filter((l) => l.etat !== "erreur");
       const jours = T.filter((l) => /^#\/journal\/\d{4}-/.test(l.hash ?? "")).map((l) => l.hash).sort();
       if (page === "edt" && jours.length && !T.some((l) => l.hash === "#/edt")) ctx.allerA(jours[0]); }

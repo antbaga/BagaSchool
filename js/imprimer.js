@@ -45,6 +45,11 @@ function largeurCursive(t, famille = "Marelle") {
   try { ctxCursive ??= document.createElement("canvas").getContext("2d"); ctxCursive.font = `100px "${famille}"`; return ctxCursive.measureText(t).width / 100; }
   catch { return t.length * 0.7; }
 }
+// Hauteur d'un tracé d'Andika (« x » ou « H »), en em ; valeur mesurée par défaut si le canvas manque.
+function hauteurAndika(c, def) {
+  try { ctxCursive ??= document.createElement("canvas").getContext("2d"); ctxCursive.font = '100px "Andika"'; return ctxCursive.measureText(c).actualBoundingBoxAscent / 100 || def; }
+  catch { return def; }
+}
 function seyesLines(W, H, inter, marge = 18) {
   let s = "";
   for (let y = 0, i = 0; y <= H + 0.01; y += inter, i++) {
@@ -278,20 +283,25 @@ export const GENERATEURS = [
     },
   },
   {
-    id: "ecriture", cat: "francais", niveaux: ["GS", ...ELEM], cursive: true, nom: "Modèle d'écriture", icone: picto("pen-line"), couleur: "#ffd0dc", desc: "Mots en cursive sur lignes Seyès", aleatoire: false,
+    id: "ecriture", cat: "francais", niveaux: ["GS", ...ELEM], cursive: true, nom: "Modèle d'écriture", icone: picto("pen-line"), couleur: "#ffd0dc", desc: "Mots en cursive ou en script sur lignes Seyès", aleatoire: false,
     params: [
       { key: "titre", label: "Titre", type: "text", def: "Écriture" },
       { key: "consigne", label: "Consigne", type: "text", def: "Recopie chaque mot sur les lignes." },
       { key: "mots", label: "Mots ou phrases (un par ligne)", type: "textarea", def: "le\nla\nl'école\nl'écriture" },
+      { key: "ecriture", label: "Écriture", type: "seg", options: [["cursive", "Cursive"], ["script", "Script minuscule"], ["capitales", "Script majuscule"]], def: "cursive",
+        aide: "Script minuscule : lettres d’imprimerie, hauteur des minuscules = 1 interligne. Script majuscule : tout en capitales, hauteur = 2 interlignes." },
       { key: "taille", label: "Lignes", type: "seg", options: [["4", "Très grandes (GS)"], ["3", "Grand Seyès (CP)"], ["2", "Seyès classique"]], def: "3" },
       { key: "repasser", label: "Une ligne en pointillés à repasser", type: "toggle", def: true },
       { key: "lignes", label: "Lignes vides par mot", type: "seg", options: [["1", "1"], ["2", "2"], ["3", "3"]], def: "2" },
-      { ...MAJ_CURSIVE, def: "cursives" },
+      { ...MAJ_CURSIVE, def: "cursives", si: (p) => (p.ecriture ?? "cursive") === "cursive" },
     ],
     render(p, { esc, xRatio }) {
       const inter = +p.taille, row = inter * 4, W = 182;
-      const fs = inter / (xRatio || 0.42);
-      const mots = String(p.mots).split("\n").map((s) => typoCursive(s.trim())).filter(Boolean); // typographie du modèle Dumont
+      // Cursive : hauteur de x = 1 interligne. Script (Andika) : minuscules = 1 interligne ; capitales = 2 interlignes.
+      const ecr = ["script", "capitales"].includes(p.ecriture) ? p.ecriture : "cursive";
+      const fs = ecr === "cursive" ? inter / (xRatio || 0.42) : ecr === "script" ? inter / hauteurAndika("x", 0.5) : (2 * inter) / hauteurAndika("H", 0.72);
+      const mots = String(p.mots).split("\n").map((s) => typoCursive(s.trim())).filter(Boolean) // typographie du modèle Dumont
+        .map((m) => (ecr === "capitales" ? m.toLocaleUpperCase("fr-FR") : m));
       const rowsPer = 1 + (p.repasser ? 1 : 0) + +p.lignes;
       const usable = 297 - 16 - 48; // hauteur dispo sous l'en-tête (mm)
       const perPage = Math.max(1, Math.floor(usable / (rowsPer * row)));
@@ -304,9 +314,10 @@ export const GENERATEURS = [
           const y0 = j * rowsPer * row;
           const base = (r) => y0 + r * row + row; // ligne foncée du bas de la rangée
           // Phrase trop longue pour la ligne (de la marge à 4 mm du bord) : on réduit sa taille plutôt que de la couper.
-          const fam = policeCursive(p.maj), f = Math.min(fs, (W - 24) / largeurCursive(m, fam)).toFixed(2);
-          svg += `<text x="20" y="${base(0)}" font-family="'${fam}', cursive" font-size="${f}" fill="#2b2b55">${esc(m)}</text>`;
-          if (p.repasser) svg += `<text x="20" y="${base(1)}" font-family="'${fam}', cursive" font-size="${f}" fill="#c3c9e6">${esc(m)}</text>`;
+          const fam = ecr === "cursive" ? policeCursive(p.maj) : "Andika", f = Math.min(fs, (W - 24) / largeurCursive(m, fam)).toFixed(2);
+          const ff = ecr === "cursive" ? `'${fam}', cursive` : "'Andika','Nunito',sans-serif";
+          svg += `<text x="20" y="${base(0)}" font-family="${ff}" font-size="${f}" fill="#2b2b55">${esc(m)}</text>`;
+          if (p.repasser) svg += `<text x="20" y="${base(1)}" font-family="${ff}" font-size="${f}" fill="#c3c9e6">${esc(m)}</text>`;
         });
         pages.push(page((i === 0 ? entete(p, esc) : "") + svg + "</svg>"));
       }

@@ -92,7 +92,7 @@ export function creerActionsIA(d) {
     }
   }
 
-  // v0.200 : compétences des programmes rattachées à un créneau ou à une fiche (identifiants donnés par consulter)
+  // v0.202 : compétences des programmes rattachées à un créneau ou à une fiche (identifiants donnés par consulter)
   const competences = (c) => {
     const ids = [...new Set((Array.isArray(c.competences) ? c.competences : [c.competences]).map((x) => txt(x, 160)))].filter((id) => d.competence?.(id)).slice(0, 8);
     ids.length || refus("Compétence inconnue : copie les identifiants donnés par consulter (competences)");
