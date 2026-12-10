@@ -2905,3 +2905,19 @@ html[data-entete="aucun"] .ws-head{display:none}
 .bx-suppr:not(:disabled):hover{color:var(--danger)}
 .bx-maj{margin:0 0 10px;padding:10px 12px;border-radius:var(--r-sm)}
 @media (max-width:600px){.boite h2{font-size:20px}.bx-barre .seg{width:100%;flex-wrap:nowrap;overflow-x:auto}.bx-barre .seg-link{white-space:nowrap;padding-left:10px;padding-right:10px}.bx-l{gap:4px;padding:4px 6px 4px 0}.bx-corps{padding-left:10px}.bx-act .mini{padding:5px 8px}.colle.v.bx-act{gap:0!important}}
+/* Bilan du soir (js/bilan-soir.js) */
+.modal.bs{display:flex;flex-direction:column;max-height:min(92dvh,760px);padding:18px}
+.bs-tete{display:flex;align-items:baseline;gap:10px;margin-bottom:4px}.bs-tete h2{margin:0}.bs-tete .hint{flex:1;min-width:0}.bs-tete button{align-self:center;padding:6px 8px}
+.bs-corps{flex:1;min-height:0;overflow-y:auto;margin:0 -6px;padding:0 6px}
+.bs-liste{display:flex;flex-direction:column}
+.bs-ligne{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:9px 0 9px 10px;border-top:1px solid var(--line);position:relative}
+.bs-ligne:first-child{border-top:0}.bs-ligne::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:4px;border-radius:4px;background:var(--c,var(--line))}
+.bs-quoi{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}.bs-quoi span{color:var(--muted);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bs-quoi .bs-long{white-space:normal}
+.bs-seg{flex:none;flex-wrap:nowrap}.bs-seg button{white-space:nowrap}
+.bs-seg button.on.fait{background:var(--ok,#2e9a6a);color:#fff}.bs-seg button.on.pasfini{background:#e8a33a;color:#fff}.bs-seg button.on.pasfait{background:var(--primary);color:#fff}
+.bs-suite{flex-basis:100%;margin:0;color:var(--muted);font-size:14px;line-height:1.3}.bs-suite svg{vertical-align:-3px}
+.bs-h{flex:none;width:58px;color:var(--muted);font-weight:800;font-size:14px}.bs-trou .bs-quoi span{color:#b9770e}
+.bs-rien,.bs-vides{margin:8px 0}.bs-ok{margin:0 0 6px;font-weight:800;color:var(--ok,#2a7a50)}.bs-ok svg{vertical-align:-3px}
+.bs-dv{margin:10px 0 2px;max-width:none}.bs-dv select{flex:none;max-width:38%}.bs-dv input{flex:1;min-width:0}
+.bs-actions{margin-top:12px;display:flex;gap:8px;align-items:center}.bs-actions .colle{flex:1;display:flex}.bs-actions .colle>.primary{flex:1}
+@media (max-width:520px){.modal.bs{padding:14px}.bs-seg button{padding:4px 8px;font-size:13.5px}}
