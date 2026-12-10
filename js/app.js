@@ -80,7 +80,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.244";
+export const VERSION = "0.245";
 
 // ---------- état ----------
 let state = {};
@@ -1414,6 +1414,83 @@ function bilanHeuresIA() {
   return { niveau: niv, total: `${hTxt(V.compte)} sur ${hTxt(V.cibleTot)}`, recreations: hTxt(V.recres),
     heures: V.lignes.map((r) => `${r.nom} : ${hTxt(r.prevu)} sur ${hTxt(r.cible)}${r.note ? ` (${r.note})` : ""}`), ecarts, nonClasse, diffs: Object.fromEntries(V.lignes.map((r) => [r.nom, r.prevu - r.cible])), cles: Object.keys(V.autres),
     matieres: V.lignes.map((r) => `${r.nom} = ${r.disc.join(" + ")}`) };
+}
+// v0.245 (Kiara : « alterner français et maths le matin, pas 2 h de la même matière » ; Turing refaisait toute la semaine et rien
+// ne bougeait là où elle regardait). Quand la demande ne porte que sur les matières
+// de chaque jour (français, maths), on garde tout le reste en place et on redécoupe ces matières dans chaque demi-journée :
+// mêmes minutes par matière et par demi-journée, en alternance, pas plus que la durée voulue d'affilée, le jour suivant commence
+// par l'autre matière. null quand ce n'est pas le cas : Turing refait alors tout l'emploi du temps (genererEdtIA).
+function relayerEdtIA(c = {}) {
+  const mes = slotsEdt(edtAffiche().id);
+  if (!mes.length || mes.some((s) => s.niveau)) return null;
+  if (["niveau", "jours", "matinDebut", "matinFin", "apremDebut", "apremFin", "recreMatin", "recreAprem", "recreMatinDebut", "recreApremDebut"].some((k) => c[k] != null && c[k] !== "")) return null;
+  const b = bilanHeuresIA(); if (!b) return null; // les heures par matière ne changent pas : un écart déjà là reste (bouton Équilibrer)
+  const souples = matieresDepuisGrille(grilleHoraire(b.niveau, anneeScolaire())).filter((m) => m.rythme === "jour").map((m) => m.nom);
+  const quelle = (v) => { const n = String(v ?? "").trim().toLowerCase(); return souples.find((x) => x.toLowerCase() === n) ?? souples.find((x) => n && (x.toLowerCase().startsWith(n.slice(0, 4)) || n.includes(x.toLowerCase().slice(0, 5)))); };
+  const org = Array.isArray(c.organisation) ? c.organisation : [];
+  if (!org.length || org.some((x) => (x?.moment && x.moment !== "") || !quelle(x?.matiere ?? x?.nom) || x?.dureeMin != null)) return null;
+  const regles = dureesSeances(), dPref = Math.max(45, Math.min(60, parseInt(prefs().duree, 10) || 60));
+  const maxDe = Object.fromEntries(souples.map((n) => { const x = org.find((y) => quelle(y?.matiere ?? y?.nom) === n), v = parseInt(x?.dureeMax ?? x?.duree, 10);
+    return [n, v >= 20 && v <= 120 ? v : regles[n]?.max ?? dPref]; }));
+  const min = (t) => hm2min(t), hm = (n) => min2hm(n), souple = (s) => souples.includes(s.discipline);
+  const jours = JOURS.filter((j) => mes.some((s) => s.jour === j)), out = [];
+  let ordre = 0; // la journée commence par une matière, la suivante par l'autre
+  const vus = new Map(); // Kiara : « ne pas avoir tous les jours le même » : une demi-journée déjà vue telle quelle coûte plus cher
+  for (const j of jours) {
+    const L = mes.filter((s) => s.jour === j).sort(parDebut), demi = [[]];
+    L.forEach((s, i) => { const avant = L[i - 1];
+      if (avant && (min(s.debut) - min(avant.fin) >= 45 || /m[ée]ridienne|d[ée]jeuner|cantine|repas/i.test(s.discipline))) demi.push([]);
+      demi.at(-1).push(s); });
+    for (const D of demi) {
+      // morceaux : suites de créneaux souples qui se touchent ; le reste (récréation, autre matière) ne bouge pas
+      const segs = []; let cur = null;
+      for (const s of D) { if (souple(s) && cur && cur.fin === s.debut) { cur.fin = s.fin; cur.slots.push(s); } else if (souple(s)) { cur = { debut: s.debut, fin: s.fin, slots: [s] }; segs.push(cur); } else { cur = null; out.push(s); } }
+      const pool = {}; for (const g of segs) for (const s of g.slots) pool[s.discipline] = (pool[s.discipline] ?? 0) + min(s.fin) - min(s.debut);
+      const noms = Object.keys(pool);
+      if (noms.length < 2) { segs.forEach((g) => out.push(...g.slots)); continue; }
+      const premier = souples.filter((n) => pool[n])[ordre % noms.length];
+      const caps = segs.map((g) => min(g.fin) - min(g.debut)), cleD = JSON.stringify(caps), plan = decouper(caps, pool, maxDe, premier, vus.get(cleD) ?? []);
+      if (plan) vus.set(cleD, [...(vus.get(cleD) ?? []), JSON.stringify(plan)]);
+      if (!plan) { segs.forEach((g) => out.push(...g.slots)); continue; }
+      // le libellé (« Calcul mental », « Étude de la langue ») suit comme le contenu : la plus longue séance sur le plus long créneau
+      const neufs = [], dur = (x) => min(x.fin) - min(x.debut), tri = (x, y) => dur(y) - dur(x) || x.debut.localeCompare(y.debut);
+      segs.forEach((g, k) => { let t = min(g.debut); for (const [nom, d] of plan[k]) { neufs.push({ jour: j, debut: hm(t), fin: hm(t + d), discipline: nom, libelle: "", couleur: g.slots.find((s) => s.discipline === nom)?.couleur ?? couleurMatiere(nom) }); t += d; } });
+      for (const nom of noms) { const A = segs.flatMap((g) => g.slots).filter((s) => s.discipline === nom).sort(tri), B = neufs.filter((s) => s.discipline === nom).sort(tri);
+        B.forEach((x, i) => { x.libelle = A[i]?.libelle ?? ""; }); }
+      out.push(...neufs);
+    }
+    if (demi.some((D) => D.filter(souple).length)) ordre++;
+  }
+  out.sort((x, y) => JOURS.indexOf(x.jour) - JOURS.indexOf(y.jour) || x.debut.localeCompare(y.debut));
+  const cle = (s) => `${s.jour}|${s.debut}|${s.fin}|${s.discipline}`, avant = new Set(mes.map(cle));
+  const identique = out.length === mes.length && out.every((s) => avant.has(cle(s)));
+  const noms = souples.filter((n) => mes.some((s) => s.discipline === n)).map((n) => n.toLowerCase().replace("mathématiques", "maths"));
+  return { niveau: b.niveau, jours, slots: out.map((s) => ({ jour: s.jour, debut: s.debut, fin: s.fin, discipline: s.discipline, libelle: s.libelle ?? "", couleur: s.couleur || couleurMatiere(s.discipline) })),
+    manques: [], regles: [], identique, relaye: `${noms.join(" et ")} alternés, ${hTxt(Math.max(...out.filter(souple).map((s) => min(s.fin) - min(s.debut))))} d'affilée au plus, mêmes heures` };
+}
+// Découpe des minutes de chaque matière dans des morceaux de longueur fixe : en alternance dans un morceau, peu de séances,
+// des séances d'au moins 45 min, une courte (rituel) plutôt en fin de morceau, au-delà de la durée voulue seulement si rien de mieux.
+function decouper(caps, pool, maxDe, premier, deja = []) {
+  const vals = [...caps, ...Object.values(pool)], pgcd = (a, b) => (b ? pgcd(b, a % b) : a), u = Math.max(5, vals.reduce(pgcd));
+  const noms = Object.keys(pool); let best = null, bestCout = Infinity, essais = 0;
+  const rec = (k, place, reste, der, plan, cout, avant = null) => {
+    if (cout >= bestCout || ++essais > 200000) return;
+    if (k === caps.length) { if (!noms.every((n) => !reste[n])) return; const cle = JSON.stringify(plan), c2 = cout + (deja.includes(cle) ? 9 : 0);
+      if (c2 < bestCout) { best = plan.map((p) => p.slice()); bestCout = c2; } return; }
+    if (place === 0) return rec(k + 1, caps[k + 1] ?? 0, reste, null, plan, cout, der);
+    for (const n of noms) {
+      if (n === der || !reste[n]) continue;
+      const debut = k === 0 && place === caps[0];
+      for (let d = Math.min(reste[n], place, maxDe[n] + 30); d >= u; d -= u) {
+        const c = 15 + (d < 30 ? 8 : d < 45 ? 6 : 0) + (d > maxDe[n] ? 12 * Math.ceil((d - maxDe[n]) / 15) : 0) + (debut && n !== premier ? 6 : 0) + (d < 30 && plan[k].length && place - d > 0 ? 5 : 0) + (!plan[k].length && n === avant ? 3 : 0);
+        plan[k].push([n, d]); reste[n] -= d;
+        rec(k, place - d, reste, n, plan, cout + c, avant);
+        reste[n] += d; plan[k].pop();
+      }
+    }
+  };
+  rec(0, caps[0], { ...pool }, null, caps.map(() => []), 0);
+  return best;
 }
 // v0.215 : Turing fait calculer un emploi du temps entier par l'assistant local (js/edt-auto.js), aux horaires officiels du niveau.
 function genererEdtIA(c = {}) {
@@ -8664,6 +8741,18 @@ function ctxAssistant(extra = {}) {
     essayerApercu: (ops) => actionsIA.apercevoir("", ops, true),
     // v0.215 : l'emploi du temps tel qu'il serait après ces changements, comparé aux horaires officiels (rien n'est gardé)
     // v0.219 : créneaux qui se chevauchent après la proposition (emploi du temps de base et jours du cahier journal touchés), hors ceux d'avant
+    // v0.245 : une même matière trop longtemps d'affilée (créneaux qui se suivent), sur les jours de classe des deux semaines à venir.
+    // Sert à vérifier qu'une demande « alterner, pas 2 h de la même matière » est vraiment tenue sur ce que la prof voit.
+    enchainementsApres: (ops, max = 60) => {
+      const auj = isoLocal(new Date()), dates = Array.from({ length: 14 }, (_, i) => addDays(auj, i)); const jourCourt = (d) => capit(new Date(d + "T12:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric" }));
+      const lire = () => dates.flatMap((dt) => { const L = creneauxDuJour(dt).filter((x) => !PAS_COURS.test(x.discipline || "") && !/r[ée]cr[ée]ation|pause/i.test(x.discipline || "")), out = []; let run = null;
+        const v = varianteDu(dt), fin = () => { if (run && run.n > 1 && hm2min(run.fin) - hm2min(run.debut) > max) out.push(`${jourCourt(dt)} : ${run.discipline} de ${run.debut.replace(":", "h")} à ${run.fin.replace(":", "h")} (${hTxt(hm2min(run.fin) - hm2min(run.debut))})${v ? `, jour de l'emploi du temps « ${v.nom} »` : ""}`); };
+        for (const x of L) { if (run && x.discipline === run.discipline && x.debut === run.fin && (x.niveau || "") === (run.niveau || "")) { run.fin = x.fin; run.n++; } else { fin(); run = { ...x, n: 1 }; } }
+        fin(); return out; });
+      const avant = new Set(lire()); let apres = [];
+      actionsIA.apercevoir("", ops, true, () => { apres = lire(); });
+      return { apres, avant };
+    },
     chevauchementsApres: (ops) => {
       const dates = [...new Set(ops.filter((o) => o.type === "journal").map((o) => String(o.id ?? o.champs?.date ?? "").split("|")[0]).filter((x) => /^\d{4}-\d\d-\d\d$/.test(x)))];
       const lire = () => { const out = [], paires = (L, ou) => { const S = [...L].sort(parDebut); S.forEach((a, i) => S.slice(i + 1).forEach((b) => { if (b.debut < a.fin && (!a.niveau || !b.niveau || a.niveau === b.niveau)) out.push(`${ou} : ${a.discipline} ${a.debut}-${a.fin} et ${b.discipline} ${b.debut}-${b.fin}`); })); };
@@ -8970,7 +9059,7 @@ actionsIA = creerActionsIA({
   disciplinesProg: () => disciplinesPour().filter((x) => x !== "Autre"),
   // v0.220 : séance faite / reportée, préférences
   prochainsCours, contenuVide, PREFS_CHOIX, PREFS_DEF, COUL_ECOLES, elevesClasse, CATS_COMPORTEMENT,
-  genererEdt: (c) => genererEdtIA(c), slotsEdt: () => slotsEdt(edtAffiche().id),
+  genererEdt: (c) => genererEdtIA(c), relayerEdt: (c) => relayerEdtIA(c), slotsEdt: () => slotsEdt(edtAffiche().id), edtIdDuJour: (date) => edtDuJour(date).id,
   // v0.231 : ateliers de la semaine (maternelle)
   maternelle: () => niveauxMat().length > 0, ateliersDe, lundiDe,
   ficheAteliers: (lundi) => { const nm = niveauxMat(); return nouveauxAteliers(uid, lundi, { annee: anneeDeDate(lundi), periode: semaineDans(lundi)?.periode ?? "", niveau: nm.length === 1 ? nm[0] : nm.join("-") }); },

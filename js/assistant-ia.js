@@ -760,6 +760,13 @@ export function monterAssistant(ctx, opts) {
       const v = { lu: [page ? `la page ${page}` : "", ...Object.keys(LUS).filter((k) => k in consulte).map((k) => LUS[k])].filter(Boolean), corrige: repris, ok: [`${n} changement${n > 1 ? "s" : ""} testé${n > 1 ? "s" : ""}`], reste: [] };
       if (tous.some((o) => o.type === "edt" || o.type === "journal" || o.type === "emploi") && ctx.chevauchementsApres) { const C = ctx.chevauchementsApres(tous);
         if (C.length) v.reste.push(...C.slice(0, 3).map((x) => ({ t: "Deux créneaux se chevauchent", d: x }))); else v.ok.push("aucun chevauchement"); }
+      // v0.245 : demande « alterner, pas 2 h de la même matière » : vérifiée sur les jours que la prof va voir, pas seulement sur la base
+      if (tous.some((o) => o.type === "edt" || o.type === "emploi" || o.type === "journal") && ctx.enchainementsApres) {
+        const org = tous.flatMap((o) => (Array.isArray(o.champs?.organisation) ? o.champs.organisation : [])).map((x) => parseInt(x?.dureeMax ?? x?.duree, 10)).filter((n) => n >= 20 && n <= 120);
+        const max = org.length ? Math.max(...org) : 60, demande = /altern|affil[ée]e|encha[iî]n|m[eê]me mati[eè]re|\b2 ?h\b|deux heures|trop long|moins long/i.test(texte);
+        const E = ctx.enchainementsApres(tous, max), L = E.apres.filter((x) => demande || !E.avant.has(x));
+        if (L.length) v.reste.push(...L.slice(0, 4).map((x) => ({ t: "Même matière trop longtemps", d: `${x}${E.avant.has(x) ? ", rien n'a changé ce jour-là" : ""}` })));
+        else if (demande) v.ok.push(`pas plus de ${max} min d'affilée dans la même matière`); }
       if (tous.some((o) => o.type === "edt" || o.type === "emploi") && ctx.bilanEdtApres) { const b = ctx.bilanEdtApres(tous);
         if (b) { const neufs = new Set(b.ecarts);
           if (b.tous.length || b.nonClasse.length) v.reste.push(...b.tous.slice(0, 4).map((x) => ({ t: "Il reste un écart", d: `${x}${neufs.has(x) ? "" : ", déjà là avant"}` })), ...b.nonClasse.slice(0, 2).map((x) => ({ t: "Discipline non comptée", d: x })));
