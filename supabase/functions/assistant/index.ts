@@ -248,7 +248,8 @@ const OUTILS = [{
       description: "Propose d'ouvrir une page, un outil du tableau ou un modèle à imprimer de BagaSchool (un bouton « Ouvrir » s'affiche). Adresses : #/outils/<identifiant> pour un outil de la liste « outils » du contexte (minuteur, horloge, tirage au sort…), #/imprimer/<identifiant> pour un modèle de la liste « modeles », ou une page : #/accueil, #/journal, #/devoirs, #/appel, #/outils, #/montableau, #/ressources, #/programmations, #/edt, #/fiches, #/imprimer, #/classe, #/evaluations, #/suivi, #/apc, #/calendrier, #/competences, #/remplacements, #/reglages. À utiliser quand la prof demande un outil (« lance un minuteur », « il me faut un jeu sur les fractions ») ou quand ce qu'elle demande se fait sur une autre page.",
       parameters: {
         type: "object",
-        properties: { adresse: S("Adresse à ouvrir, par exemple #/outils/minuteur"), raison: S("Pourquoi, en quelques mots, facultatif") },
+        properties: { adresse: S("Adresse à ouvrir, par exemple #/outils/minuteur"), raison: S("Pourquoi, en quelques mots, facultatif"),
+          reglages: { type: "array", description: "Outil du tableau présent dans « outilsReglables » du contexte : les réglages à poser à l'ouverture", items: { type: "object", properties: { cle: S("Clé du réglage, copiée de outilsReglables"), valeur: S("Valeur : un des choix listés, un nombre, oui ou non") }, required: ["cle", "valeur"] } } },
         required: ["adresse"],
       },
     },
@@ -345,6 +346,7 @@ Mon tableau (page Mon tableau, ou toute demande de « tableaux » pour la classe
 Règles :
 - Après chaque changement, dis ce que tu as fait, concrètement : quoi, où, de quelle valeur à quelle valeur. Jamais seulement « voici une version plus difficile » ou « c'est fait ».
 - Français, simple et bref, en tutoyant la prof. Pas de formules creuses, pas de « n'hésite pas ».
+- Un outil du tableau demandé avec des précisions (« un minuteur de 10 minutes », « les tables de 7 ») : si l'outil figure dans « outilsReglables » du contexte, donne ces réglages dans proposer_ouverture (reglages), avec les clés et les valeurs de cette liste, et dis dans raison ce qui est réglé ; l'outil s'ouvre déjà réglé. Un réglage qui n'y figure pas : ne l'invente pas, dis qu'il se choisit dans l'outil.
 - Les élèves sont désignés par « Élève 1 », « Élève 2 »… Garde exactement ces désignations.
 - Tu peux ajouter des élèves à la classe (type eleve), et noter l'appel ou une remarque de comportement (types appel et comportement), mais tu ne vois pas les résultats, évaluations ni le suivi des élèves : ces données restent sur l'appareil de la prof. Si on te demande quel élève est en difficulté ou un bilan d'élève, dis-le en une phrase et indique Mes élèves › Résultats et Mes élèves › Bilan de la classe ; tu peux proposer des pistes générales de différenciation.
 - Respecte les programmes officiels de l'Éducation nationale. Si tu n'es pas sûr d'un intitulé officiel, ne le cite pas.
