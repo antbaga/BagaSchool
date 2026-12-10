@@ -486,13 +486,14 @@ html.sombre .ia-verif .pi{color:#6fd3a0}html.sombre .ia-verif .att .pi{color:#f0
 .ia-fp-plus summary .pi{width:14px;height:14px;vertical-align:-2px}.ia-fp-plus .ia-trace{margin-top:0}
 
 /* v0.229 : ce que Turing fait pendant l'attente, et le bouton Arrêter */
-.ia-suivi{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--panel);max-width:420px}
-.ia-suivi>div{display:grid;grid-template-columns:16px 1fr;gap:8px;align-items:start;font-size:13.5px;font-weight:700;line-height:1.35}
+.ia-suivi{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--panel);max-width:420px}
+.ia-suivi-l{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.ia-suivi-l>div{display:grid;grid-template-columns:16px 1fr;gap:8px;align-items:start;font-size:13.5px;font-weight:700;line-height:1.35}
 .ia-suivi .ok{color:var(--muted)}.ia-suivi .ok .pi{width:16px;height:16px;color:#2e9e6b;margin-top:1px}
 .ia-rond{width:14px;height:14px;margin-top:2px;border-radius:50%;border:2px solid color-mix(in srgb,var(--primary) 25%,transparent);border-top-color:var(--primary);animation:ia-rond .8s linear infinite}
 @keyframes ia-rond{to{transform:rotate(360deg)}}
 .anim-reduites .ia-rond{animation:none}
-.ia-stop{align-self:flex-start;margin-top:4px;min-height:36px;padding:4px 12px;font-size:13px}.ia-stop .pi{width:13px;height:13px}
+.ia-stop{flex:none;border-radius:12px;width:36px;height:36px;min-height:36px;padding:0;display:grid;place-items:center}.ia-stop .pi{width:14px;height:14px}
 html.sombre .ia-suivi .ok .pi{color:#6fd3a0}
 
 /* v0.229 : carte de changements plus courte sur téléphone (mini-aperçu, Valider toujours visible, « Basé sur » replié) */
