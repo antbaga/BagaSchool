@@ -168,7 +168,7 @@ export function planDe(cartes) {
   const bon = (c, i) => c.lignes?.[i] && c.lignes[i].etat !== "erreur";
   cartes.forEach((c) => { if (c.type === "changements") c.ops.forEach((o, i) => { if (bon(c, i) && o.type === "journal" && (o.action === "vider" || o.action === "supprimer")) vides.add(jourDe(o.id)); }); });
   const genre = (o) => (o.type === "evenement" ? "calendrier" : o.type === "journal" ? (!vides.size ? "journal" : vides.has(jourDe(o.id)) ? "retirer" : "rattrapage")
-    : o.type === "notion" || o.type === "seance" ? "programmation" : o.type === "emploi" ? "edt" : ORDRE_ETAPES.includes(o.type) ? o.type : "autre");
+    : o.type === "notion" || o.type === "seance" ? "programmation" : o.type === "emploi" ? "edt" : o.type === "programmation" ? "programmation" : ORDRE_ETAPES.includes(o.type) ? o.type : "autre");
   // v0.195 : plusieurs tâches demandées. Turing nomme la tâche de chaque changement (« etape ») : une étape par tâche.
   // Sans nom, les changements sont rangés par sorte ; plusieurs objets créés (tableaux, fiches, évaluations) font une étape chacun.
   const noms = new Set(cartes.flatMap((c) => (c.type === "changements" ? c.ops.filter((o, i) => bon(c, i) && o.etape).map((o) => o.etape.toLowerCase()) : [])));
@@ -651,6 +651,9 @@ export function monterAssistant(ctx, opts) {
       const tous = (rep.appels ?? []).flatMap((a) => versChangements({ nom: a.nom, args: demasquer(a.args ?? {}) }, pg) ?? []);
       if (tous.some((o) => o.type === "edt") && ctx.bilanEdtApres) { const b = ctx.bilanEdtApres(tous);
         if (b && (b.ecarts.length || b.nonClasse.length)) { E.bilan = b; E.push(...b.ecarts.map((x) => `- horaires officiels ${b.niveau} non respectés : ${x}`), ...b.nonClasse.map((x) => `- discipline inconnue de l'app, comptée nulle part : ${x}`)); } }
+      // v0.219 : créneaux qui se chevauchent après la proposition
+      if (tous.some((o) => o.type === "edt" || o.type === "journal") && ctx.chevauchementsApres) { const C = ctx.chevauchementsApres(tous);
+        if (C.length) { E.souple = true; E.push(...C.slice(0, 12).map((x) => `- deux créneaux se chevauchent : ${x}. Change les heures pour qu'ils se suivent.`)); } }
       return E; };
     if (!r.erreur) {
       const E = rates(r);
@@ -659,7 +662,7 @@ export function monterAssistant(ctx, opts) {
           { role: "user", texte: masquer(`Message automatique de l'app : ${E.length} changement(s) de ta proposition sont impossibles et la prof ne les verra pas.\n${E.slice(0, 20).join("\n")}\n${E.bilan ? `Pour l'emploi du temps : respecte les horaires officiels du ${E.bilan.niveau} à 15 minutes près (${E.bilan.heures.join(" ; ")}), avec les noms exacts des disciplines (${E.bilan.matieres.join(" ; ")}), et garde les récréations. ` : ""}Refais ta proposition complète avec proposer_changements : garde ce qui marchait, corrige ou retire ce qui est impossible, et donne bien les champs à changer pour chaque changement. Ton message doit décrire seulement ce que tu fais vraiment.`) }];
         let r2; try { r2 = await ctx.invoquer({ messages: suite, contexte: avecConsulte(), ...(lourd ? { effort: "haut" } : {}) }); } catch { r2 = { erreur: "reseau" }; }
         if (!r2.erreur) { r2.appels = (r2.appels ?? []).filter((a) => a.nom !== "consulter"); r2.cout = (r.cout ?? 0) + (r2.cout ?? 0); if (r2.credits) r.credits = r2.credits;
-          const E2 = rates(r2); if (E2.length < E.length && (E2.bons >= E.bons || (E.bilan && E2.bons > 0)) && (r2.appels.length || r2.texte)) r = { ...r2, credits: r.credits }; else r.cout = r2.cout; }
+          const E2 = rates(r2); if (E2.length < E.length && (E2.bons >= E.bons || ((E.bilan || E.souple) && E2.bons > 0)) && (r2.appels.length || r2.texte)) r = { ...r2, credits: r.credits }; else r.cout = r2.cout; }
       }
     }
     enCours = false;

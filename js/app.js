@@ -77,7 +77,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.218";
+export const VERSION = "0.219";
 
 // ---------- état ----------
 let state = {};
@@ -8293,6 +8293,17 @@ function ctxAssistant(extra = {}) {
     etatApercu: (cle) => actionsIA.etat(cle),
     essayerApercu: (ops) => actionsIA.apercevoir("", ops, true),
     // v0.215 : l'emploi du temps tel qu'il serait après ces changements, comparé aux horaires officiels (rien n'est gardé)
+    // v0.219 : créneaux qui se chevauchent après la proposition (emploi du temps de base et jours du cahier journal touchés), hors ceux d'avant
+    chevauchementsApres: (ops) => {
+      const dates = [...new Set(ops.filter((o) => o.type === "journal").map((o) => String(o.id ?? o.champs?.date ?? "").split("|")[0]).filter((x) => /^\d{4}-\d\d-\d\d$/.test(x)))];
+      const lire = () => { const out = [], paires = (L, ou) => { const S = [...L].sort(parDebut); S.forEach((a, i) => S.slice(i + 1).forEach((b) => { if (b.debut < a.fin && (!a.niveau || !b.niveau || a.niveau === b.niveau)) out.push(`${ou} : ${a.discipline} ${a.debut}-${a.fin} et ${b.discipline} ${b.debut}-${b.fin}`); })); };
+        if (ops.some((o) => o.type === "edt")) for (const j of JOURS) paires(slotsEdt(edtAffiche().id).filter((s) => s.jour === j), j);
+        for (const dt of dates) paires(creneauxDuJour(dt), dt);
+        return out; };
+      const avant = new Set(lire()); let apres = [];
+      actionsIA.apercevoir("", ops, true, () => { apres = lire(); });
+      return apres.filter((x) => !avant.has(x));
+    },
     // seuls les écarts que la proposition crée ou aggrave comptent : ce qui était déjà déséquilibré avant n'est pas reproché à Turing
     bilanEdtApres: (ops) => { const av = bilanHeuresIA(); let b = null; actionsIA.apercevoir("", ops, true, () => { b = bilanHeuresIA(); }); if (!b) return null;
       const noms = Object.keys(b.diffs);
@@ -8569,6 +8580,7 @@ actionsIA = creerActionsIA({
   // v0.179 : en vue « période », on affiche la période où l'assistant a fait ses changements
   nomOutil: (id) => OUTILS.find((o) => o.id === id)?.nom ?? "", competence: (id) => compById[id], matieres: matieresEdt,
   // v0.215 : emploi du temps entier, profil de la classe, élèves
+  disciplinesProg: () => disciplinesPour().filter((x) => x !== "Autre"),
   genererEdt: (c) => genererEdtIA(c), slotsEdt: () => slotsEdt(edtAffiche().id), rangerDiscipline: (v) => { const x = disciplineDe({ discipline: v }); return x && x !== "pause" ? x : ""; },
   couleurMatiere: (n) => couleurMatiere(n), NIVEAUX, classeActiveId: () => (state.reglages.classes?.length ? classeActive().id : null), nouveauTableau, arbreZones, rondsTableau, resumeTableau,
   montrer: ({ periodes, tableau }) => {
