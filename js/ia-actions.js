@@ -104,6 +104,21 @@ export function creerActionsIA(d) {
     // v0.215 : un emploi du temps entier, calculé par l'assistant local aux horaires officiels du niveau
     emploi: {
       nom: "emploi du temps",
+      // v0.219 : refaire tout l'emploi du temps de base (heures déséquilibrées, chevauchements). Les jours déjà écrits dans le
+      // cahier journal gardent leurs créneaux : ils sont figés avant le remplacement.
+      modifier(R, { champs: c }) {
+        const cible = d.edtAffiche().id, vieux = d.slotsEdt(); vieux.length || refus("Emploi du temps vide : crée-le (type emploi, action creer)");
+        const g = d.genererEdt(c); g.erreur && refus(g.erreur);
+        let figes = 0;
+        for (const [date, J] of Object.entries(S().journal ?? {})) {
+          if (!J || J.slots || !Object.keys(J.creneaux ?? {}).some((k) => vieux.some((s) => s.id === k))) continue;
+          R.set(J, "slots", structuredClone(d.creneauxDuJour(date))); figes++;
+        }
+        for (const s of vieux) R.rem(() => S().edt, s);
+        for (const s of g.slots) R.ins(() => S().edt, S().edt.length, { id: d.uid(), edt: cible, jour: s.jour, debut: s.debut, fin: s.fin, discipline: s.discipline, libelle: s.libelle, couleur: s.couleur });
+        const cours = g.slots.filter((s) => !/r[ée]cr[ée]ation|pause/i.test(s.discipline));
+        return { lib: `Emploi du temps ${g.niveau} refait`, avant: `${vieux.length} créneaux`, apres: `${cours.length} créneaux sur ${g.jours.length} jours, aux horaires officiels du ${g.niveau}${g.manques.length ? ` · ${g.manques.join(", ")}` : ""}${figes ? ` · ${figes} jour${figes > 1 ? "s" : ""} déjà écrit${figes > 1 ? "s" : ""} gardé${figes > 1 ? "s" : ""} tel${figes > 1 ? "s" : ""} quel${figes > 1 ? "s" : ""}` : ""}`, hash: "#/edt", colls: ["edt", ...(figes ? ["journal"] : [])] };
+      },
       creer(R, { champs: c }) {
         d.slotsEdt().length && refus("Cet emploi du temps a déjà des créneaux : change-les avec le type edt (creer, modifier, supprimer)");
         const g = d.genererEdt(c); g.erreur && refus(g.erreur);
@@ -113,6 +128,39 @@ export function creerActionsIA(d) {
         if (!(S().reglages.niveaux ?? []).length) { R.set(S().reglages, "niveaux", [g.niveau]); colls.push("reglages"); }
         const cours = g.slots.filter((s) => !/r[ée]cr[ée]ation|pause/i.test(s.discipline));
         return { lib: `Emploi du temps ${g.niveau}`, apres: `${cours.length} créneaux sur ${g.jours.length} jours, aux horaires officiels du ${g.niveau}${g.manques.length ? ` · ${g.manques.join(", ")}` : ""}`, hash: "#/edt", colls };
+      },
+    },
+    // v0.219 : une programmation entière (une discipline, les 5 périodes), écrite par Turing d'après le programme du niveau.
+    // notions = [{ periode, titre, items = objectifs }] ; les objectifs de chaque période sont répartis sur ses semaines, dans l'ordre.
+    programmation: {
+      nom: "programmation",
+      creer(R, { champs: c }) {
+        const annee = d.anneeScolaire(), brut = txt(c.discipline, 60) || refus("Discipline manquante");
+        const L = d.disciplinesProg?.() ?? d.DISCIPLINES, discipline = L.find((x) => x.toLowerCase() === brut.toLowerCase()) ?? L.find((x) => x === d.rangerDiscipline?.(brut)) ?? refus(`Discipline inconnue : choisis parmi ${L.join(", ")}`);
+        const niveau = txt(c.niveau, 20).toUpperCase() || (S().reglages.niveaux ?? []).join("-") || refus("Niveau manquant");
+        const N = (Array.isArray(c.notions) ? c.notions : []).map((n) => ({ pi: Math.min(5, Math.max(1, parseInt(String(n?.periode ?? "").replace(/\D+/g, ""), 10) || 1)) - 1, titre: txt(n?.titre, 200),
+          items: (Array.isArray(n?.items) ? n.items : []).map((t) => txt(t, 300)).filter(Boolean).slice(0, 12) })).filter((n) => n.titre).slice(0, 60);
+        N.length || refus("Notions manquantes : donne notions = [{ periode, titre, items }] pour les 5 périodes");
+        let p = S().programmations.find((x) => x.annee === annee && x.discipline === discipline && txt(x.niveau).toUpperCase() === niveau && !x.partie);
+        if (p) p.periodes.flat().length && refus("Cette programmation a déjà des notions : ajoute ou change-les avec le type notion");
+        else { p = { id: d.uid(), niveau, discipline, annee, periodes: [0, 1, 2, 3, 4].map(() => []) }; R.ins(() => S().programmations, S().programmations.length, p); }
+        let nObj = 0;
+        p.periodes.forEach((seqs, pi) => {
+          const du = N.filter((n) => n.pi === pi), total = du.reduce((t, n) => t + Math.max(1, n.items.length), 0), max = Math.max(1, d.nbSemaines(annee, pi));
+          let g = 0;
+          for (const n of du) {
+            const debut = g, s = { id: d.uid(), titre: n.titre, competences: [], seances: n.items.map((t, k) => ({ id: d.uid(), titre: t, objectif: "", semaine: Math.min(max - 1, Math.floor(((debut + k) * max) / total)) })) };
+            g += Math.max(1, n.items.length); nObj += n.items.length;
+            R.ins(() => seqs, seqs.length, s);
+          }
+        });
+        return { lib: `Programmation ${discipline} · ${niveau}`, apres: `${N.length} notions, ${nObj} objectifs sur 5 périodes`, hash: "#/programmations", colls: ["programmations"] };
+      },
+      supprimer(R, { id }) {
+        const p = S().programmations.find((x) => x.id === txt(id).split(":")[0]) ?? refus("Programmation inconnue");
+        p.periodes.some((seqs, pi) => seqs.some((s, si) => s.seances.some((se, k) => d.objectifFait(p, pi, si, se, k)))) && refus("Des objectifs sont déjà faits : supprime-la toi-même dans Programmation");
+        R.rem(() => S().programmations, p);
+        return { lib: `Programmation ${p.discipline} · ${p.niveau}`, avant: `${p.periodes.flat().length} notions`, hash: "#/programmations", colls: ["programmations"] };
       },
     },
     // v0.215 : le profil de la classe (niveaux, jours de classe)
