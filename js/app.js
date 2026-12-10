@@ -77,7 +77,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.224";
+export const VERSION = "0.225";
 
 // ---------- état ----------
 let state = {};
@@ -8431,7 +8431,7 @@ function ctxAssistant(extra = {}) {
     // seuls les écarts que la proposition crée ou aggrave comptent : ce qui était déjà déséquilibré avant n'est pas reproché à Turing
     bilanEdtApres: (ops) => { const av = bilanHeuresIA(); let b = null; actionsIA.apercevoir("", ops, true, () => { b = bilanHeuresIA(); }); if (!b) return null;
       const noms = Object.keys(b.diffs);
-      return { ...b, ecarts: b.ecarts.filter((_, i) => { const n = noms.filter((k) => Math.abs(b.diffs[k]) > 15)[i]; return Math.abs(b.diffs[n]) > Math.abs(av?.diffs?.[n] ?? 0); }),
+      return { ...b, tous: b.ecarts, ecarts: b.ecarts.filter((_, i) => { const n = noms.filter((k) => Math.abs(b.diffs[k]) > 15)[i]; return Math.abs(b.diffs[n]) > Math.abs(av?.diffs?.[n] ?? 0); }),
         nonClasse: b.nonClasse.filter((_, i) => !(av?.cles ?? []).includes(b.cles[i])) }; },
     validerApercu: (cles) => actionsIA.valider(cles),
     refuserApercu: (cles) => actionsIA.refuser(cles),

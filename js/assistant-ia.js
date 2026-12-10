@@ -305,6 +305,7 @@ export function monterAssistant(ctx, opts) {
       const attente = vu.filter((l) => l.etat === "attente" && l.vif === "attente"), perdus = vu.filter((l) => l.etat === "attente" && !l.vif);
       const valides = vu.filter((l) => l.etat === "valide"), defaisables = valides.filter((l) => l.vif === "valide");
       const ailleurs = attente.find((l) => l.hash && l.hash !== location.hash) ?? (attente.length ? null : valides.find((l) => l.hash && l.hash !== location.hash));
+      const V = c.verif && c.verif.ok ? c.verif : null, aCorriger = !!V?.reste.length && k === `${conv.messages.length - 1}:${k.split(":")[1]}`;
       const ligne = (l) => {
         const cl = l.etat === "erreur" ? "err" : l.etat === "refuse" || l.etat === "annule" ? "non" : l.etat === "valide" ? "ok" : l.vif ? "vif" : "perdu";
         const fin = l.etat === "erreur" ? `<small>${esc(l.erreur || "Impossible")}</small>` : l.etat === "refuse" ? `<small>Refusé</small>` : l.etat === "annule" ? `<small>Annulé</small>`
@@ -316,8 +317,9 @@ export function monterAssistant(ctx, opts) {
       return `<div class="ia-carte ia-chg ${attente.length ? "ia-vivant" : valides.length ? "fait" : ""}">
         <div class="ia-c-h"><span class="ia-chg-ic">${picto("sparkles")}</span> <span>${attente.length ? "Aperçu sur la page" : "Changements"}${c.titre ? ` · ${esc(c.titre)}` : ""}</span><span class="sp"></span><small>${L.length} changement${L.length > 1 ? "s" : ""}</small></div>
         <div class="ia-chg-l">${vu.map(ligne).join("")}</div>
+        ${V ? `<div class="ia-verif">${V.lu.length ? `<div>${picto("check")}<span><b>Lu</b> ${esc(V.lu.join(", "))}</span></div>` : ""}${V.corrige ? `<div>${picto("check")}<span><b>Corrigé</b> ${V.corrige} point${V.corrige > 1 ? "s" : ""} avant de te montrer</span></div>` : ""}<div>${picto("check")}<span><b>Vérifié</b> ${esc(V.ok.join(", "))}</span></div>${V.reste.map((x) => `<div class="att">${picto("triangle-alert")}<span><b>${esc(x.t)}</b> ${esc(x.d)}</span></div>`).join("")}</div>` : ""}
         ${attente.length ? `<p class="ia-note">${picto("info")} Rien n'est enregistré tant que tu n'as pas validé.</p>` : ""}
-        <div class="ia-c-a">${attente.length ? `<span class="colle"><button class="primary small" data-k="${k}" data-act="chg-ok">${picto("check")} Valider${attente.length > 1 ? " tout" : ""}</button><button class="ghost small" data-k="${k}" data-act="chg-non">Refuser</button></span>`
+        <div class="ia-c-a">${attente.length ? `<span class="colle"><button class="primary small" data-k="${k}" data-act="chg-ok">${picto("check")} Valider${attente.length > 1 ? " tout" : ""}</button>${aCorriger ? `<button class="ghost small" data-k="${k}" data-act="chg-corriger" title="Demander à Turing de régler aussi ce qui reste">Corriger</button>` : ""}<button class="ghost small" data-k="${k}" data-act="chg-non">Refuser</button></span>`
           : perdus.length ? `<button class="ghost small" data-k="${k}" data-act="chg-revoir">${picto("sparkles")} Revoir l'aperçu</button>`
           : valides.length ? `<span class="ia-ok">${picto("circle-check")} ${valides.length > 1 ? `${valides.length} changements validés` : "Changement validé"}</span>` : `<span class="ia-chg-rien">Aucun changement appliqué</span>`}
           <span class="sp"></span>${ailleurs ? `<button class="ghost small" data-k="${k}" data-act="chg-voir">Voir sur la page</button>` : ""}${!attente.length && defaisables.length ? `<button class="link" data-k="${k}" data-act="chg-annuler">Annuler</button>` : ""}</div>
@@ -659,6 +661,22 @@ export function monterAssistant(ctx, opts) {
       if (tous.some((o) => o.type === "edt" || o.type === "journal") && ctx.chevauchementsApres) { const C = ctx.chevauchementsApres(tous);
         if (C.length) { E.souple = true; E.push(...C.slice(0, 12).map((x) => `- deux créneaux se chevauchent : ${x}. Change les heures pour qu'ils se suivent.`)); } }
       return E; };
+    // v0.225 : ce que l'app a vérifié sur la proposition finale, gardé sur la carte pour que la prof le voie
+    // (lu = la page et les données envoyées, corrige = points repris au tour de correction, ok = contrôles passés, reste = ce qui cloche encore).
+    let repris = 0;
+    const LUS = { journal: "ton cahier journal", fiches: "tes fiches", programmations: "tes programmations", evaluations: "tes évaluations", tableaux: "tes tableaux", competences: "les compétences des programmes" };
+    const controle = (rep) => { const tous = (rep.appels ?? []).flatMap((a) => versChangements({ nom: a.nom, args: demasquer(a.args ?? {}) }, pg) ?? []);
+      if (!tous.length || !ctx.essayerApercu) return null;
+      const ko = ctx.essayerApercu(tous).filter((l) => l.etat === "erreur").length, n = tous.length - ko; if (!n) return null;
+      const page = ctx.nomAdresse?.(location.hash) ?? "";
+      const v = { lu: [page ? `la page ${page}` : "", ...Object.keys(LUS).filter((k) => k in consulte).map((k) => LUS[k])].filter(Boolean), corrige: repris, ok: [`${n} changement${n > 1 ? "s" : ""} testé${n > 1 ? "s" : ""}`], reste: [] };
+      if (tous.some((o) => o.type === "edt" || o.type === "journal" || o.type === "emploi") && ctx.chevauchementsApres) { const C = ctx.chevauchementsApres(tous);
+        if (C.length) v.reste.push(...C.slice(0, 3).map((x) => ({ t: "Deux créneaux se chevauchent", d: x }))); else v.ok.push("aucun chevauchement"); }
+      if (tous.some((o) => o.type === "edt" || o.type === "emploi") && ctx.bilanEdtApres) { const b = ctx.bilanEdtApres(tous);
+        if (b) { const neufs = new Set(b.ecarts);
+          if (b.tous.length || b.nonClasse.length) v.reste.push(...b.tous.slice(0, 4).map((x) => ({ t: "Il reste un écart", d: `${x}${neufs.has(x) ? "" : ", déjà là avant"}` })), ...b.nonClasse.slice(0, 2).map((x) => ({ t: "Discipline non comptée", d: x })));
+          else v.ok.push(`horaires officiels du ${b.niveau} respectés`); } }
+      return v; };
     if (!r.erreur) {
       const E = rates(r);
       if (E.length) {
@@ -666,9 +684,10 @@ export function monterAssistant(ctx, opts) {
           { role: "user", texte: masquer(`Message automatique de l'app : ${E.length} changement(s) de ta proposition sont impossibles et la prof ne les verra pas.\n${E.slice(0, 20).join("\n")}\n${E.bilan ? `Pour l'emploi du temps : respecte les horaires officiels du ${E.bilan.niveau} à 15 minutes près (${E.bilan.heures.join(" ; ")}), avec les noms exacts des disciplines (${E.bilan.matieres.join(" ; ")}), et garde les récréations. ` : ""}Refais ta proposition complète avec proposer_changements : garde ce qui marchait, corrige ou retire ce qui est impossible, et donne bien les champs à changer pour chaque changement. Ton message doit décrire seulement ce que tu fais vraiment.`) }];
         let r2; try { r2 = await ctx.invoquer({ messages: suite, contexte: avecConsulte(), ...(lourd ? { effort: "haut" } : {}) }); } catch { r2 = { erreur: "reseau" }; }
         if (!r2.erreur) { r2.appels = (r2.appels ?? []).filter((a) => a.nom !== "consulter"); r2.cout = (r.cout ?? 0) + (r2.cout ?? 0); if (r2.credits) r.credits = r2.credits;
-          const E2 = rates(r2); if (E2.length < E.length && (E2.bons >= E.bons || ((E.bilan || E.souple) && E2.bons > 0)) && (r2.appels.length || r2.texte)) r = { ...r2, credits: r.credits }; else r.cout = r2.cout; }
+          const E2 = rates(r2); if (E2.length < E.length && (E2.bons >= E.bons || ((E.bilan || E.souple) && E2.bons > 0)) && (r2.appels.length || r2.texte)) { r = { ...r2, credits: r.credits }; repris = E.length - E2.length; } else r.cout = r2.cout; }
       }
     }
+    let verif = null; if (!r.erreur) { try { verif = controle(r); } catch { verif = null; } }
     enCours = false;
     if (r.credits) { solde = r.credits; ecrireJSON(CLE_SOLDE, solde); }
     if (r.erreur) {
@@ -702,6 +721,7 @@ export function monterAssistant(ctx, opts) {
     traces.set(conv.messages[conv.messages.length - 1], suivi);
     const mi = conv.messages.length - 1;
     cartes.forEach((c, ci) => { if (c.type === "changements") c.lignes = ctx.apercevoir(`${conv.id}:${mi}:${ci}`, c.ops); });
+    { const c = cartes.find((x) => x.type === "changements"); if (c && verif) c.verif = verif; }
     { const plan = planDe(cartes); if (plan) conv.messages[mi].plan = plan; }
     // Cahier journal, devoirs : si la prof regarde un autre jour que celui qui change, la page va sur le jour modifié.
     { const page = location.hash.split("/")[1] || "", L = cartes.flatMap((c) => (c.type === "changements" ? c.lignes ?? [] : [])).filter((l) => l.etat !== "erreur" && l.hash?.startsWith(`#/${page}/`));
@@ -930,6 +950,7 @@ export function monterAssistant(ctx, opts) {
     if (c.type === "changements") {
       const cle = (i) => `${conv.id}:${mi}:${ci}:${i}`, vif = (l, i, e) => l.etat === e && ctx.etatApercu(cle(i)) === e;
       const vises = (e) => c.lignes.map((l, i) => [l, i]).filter(([l, i]) => vif(l, i, e) && (ligne == null || i === +ligne));
+      if (act === "chg-corriger") return envoyer(`Garde les changements que tu viens de proposer et règle aussi ce qui reste : ${(c.verif?.reste ?? []).map((x) => `${x.t.toLowerCase()} (${x.d})`).join(" ; ")}.`);
       if (act === "chg-ok") { const L = vises("attente"); ctx.validerApercu(L.map(([, i]) => cle(i))); L.forEach(([l]) => { l.etat = "valide"; }); }
       else if (act === "chg-non") { const L = vises("attente"); ctx.refuserApercu(L.map(([, i]) => cle(i))); L.forEach(([l]) => { l.etat = "refuse"; }); }
       else if (act === "chg-annuler") { const L = vises("valide"); ctx.annulerApercu(L.map(([, i]) => cle(i))); L.forEach(([l]) => { l.etat = "annule"; }); }
