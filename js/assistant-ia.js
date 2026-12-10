@@ -332,7 +332,7 @@ export function monterAssistant(ctx, opts) {
       const ligne = (l) => {
         const cl = l.etat === "erreur" ? "err" : l.etat === "refuse" || l.etat === "annule" ? "non" : l.etat === "valide" ? "ok" : l.vif ? "vif" : "perdu";
         const fin = l.etat === "erreur" ? `<small>${esc(l.erreur || "Impossible")}</small>` : l.etat === "refuse" ? `<small>Refusé</small>` : l.etat === "annule" ? `<small>Annulé</small>`
-          : l.etat === "valide" ? `<span class="ia-ok">${picto("check")}</span>`
+          : l.etat === "valide" ? (l.hash ? `<button class="ghost small ia-chg-aller" data-k="${k}" data-l="${l.i}" data-act="chg-aller" title="Voir ce changement sur sa page" aria-label="Voir ce changement sur sa page">${picto("arrow-up-right")}</button>` : `<span class="ia-ok">${picto("check")}</span>`)
           : l.vif ? `<span class="colle"><button class="ghost small" data-k="${k}" data-l="${l.i}" data-act="chg-ok" title="Valider ce changement" aria-label="Valider ce changement">${picto("check")}</button><button class="ghost small" data-k="${k}" data-l="${l.i}" data-act="chg-non" title="Refuser ce changement" aria-label="Refuser ce changement">${picto("x")}</button></span>` : `<small>Non appliqué</small>`;
         return `<div class="ia-chg-x ${cl}"><span class="g g-${esc(l.action)}" title="${esc(VERBES[l.action] ?? "")}">${picto(l.action === "creer" ? "plus" : l.action === "modifier" ? "pencil" : "trash-2")}</span>
           <span class="t"><b>${esc(l.lib || "")}</b>${l.avant && l.action !== "creer" ? `<del>${esc(l.avant)}</del>` : ""}${l.apres ? `<span>${esc(l.apres)}</span>` : ""}</span>${fin}</div>`;
@@ -1100,6 +1100,7 @@ export function monterAssistant(ctx, opts) {
       return;
     }
     if (c.type === "changements") {
+      if (act === "chg-aller") return ctx.allerA(c.lignes[+ligne]?.hash);
       const cle = (i) => `${conv.id}:${mi}:${ci}:${i}`, vif = (l, i, e) => l.etat === e && ctx.etatApercu(cle(i)) === e;
       const vises = (e) => c.lignes.map((l, i) => [l, i]).filter(([l, i]) => vif(l, i, e) && (ligne == null || i === +ligne));
       if (act === "chg-corriger") return envoyer(`Garde les changements que tu viens de proposer et règle aussi ce qui reste : ${(c.verif?.reste ?? []).map((x) => `${x.t.toLowerCase()} (${x.d})`).join(" ; ")}.`);

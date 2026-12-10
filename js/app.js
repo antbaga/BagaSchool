@@ -80,7 +80,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.240";
+export const VERSION = "0.241";
 
 // ---------- état ----------
 let state = {};
@@ -8443,7 +8443,10 @@ function contexteIA(ficheId, avecPage = false) {
   const progression = [l1, l2].flatMap((l) => progressionSemaine(l).filter((x) => x.se).map((x) => ({ semaine: l, discipline: x.p.discipline, niveau: x.p.niveau, id: x.cle, sequence: x.s.titre, seance: x.titre, ...(x.se.objectif ? { objectif: x.se.objectif } : {}) })));
   const f = ficheId && state.fiches.find((x) => x.id === ficheId);
   const donnees = {
-    aujourdhui: isoLocal(new Date()), classe: { nom: cl.nom, niveaux: state.reglages.niveaux ?? [], eleves: elevesClasse().length }, periode: periodeCourante(),
+    aujourdhui: isoLocal(new Date()),
+    // v0.241 : le jour de la semaine de chaque date proche, pour que le modèle ne le calcule pas (il a dit « demain jeudi 11 » un jeudi 10)
+    jours: Array.from({ length: 15 }, (_, i) => { const dt = addDays(isoLocal(new Date()), i), j = new Date(dt + "T12:00").toLocaleDateString("fr-FR", { weekday: "long" }); return `${dt} ${j}${i === 0 ? " (aujourd'hui)" : i === 1 ? " (demain)" : ""}`; }),
+    classe: { nom: cl.nom, niveaux: state.reglages.niveaux ?? [], eleves: elevesClasse().length }, periode: periodeCourante(),
     preferences: prefsIA(),
     ...remplacementsIA(),
     // v0.215 : de quoi raisonner sur un emploi du temps (noms exacts des disciplines, horaires officiels du niveau, ce qui existe)
