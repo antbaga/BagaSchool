@@ -10,6 +10,9 @@
 //       verrous: [{ jour, debut, fin, discipline, libelle }] }
 //       alterner: bool (v0.240 : les matières quotidiennes alternent dans un bloc, et la journée ne commence pas par la même
 //       que la veille) ; matieres[].dureeMax : une matière quotidienne n'est jamais donnée plus de dureeMax minutes d'affilée
+//       matieres[].min / .max (v0.242) : durée d'une séance de cette matière, en minutes. La règle de la prof passe avant le
+//       volume de la semaine : une matière « en séances » peut donc recevoir un peu plus ou un peu moins que demandé.
+//       Pour une matière « chaque jour », max vaut dureeMax et min est la plus petite tranche.
 // Règles :
 // - « chaque jour » (français, maths…) : la matière est répartie sur tous les jours, dans le temps laissé libre par les séances ;
 // - « en séances » : n séances de la durée choisie, au plus une par jour si possible, jours équilibrés ;
@@ -21,6 +24,19 @@ const hm = (t) => { const [h, m] = String(t).split(":").map(Number); return h * 
 const txt = (n) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
 const arr = (n) => Math.round(n / PAS) * PAS;
 export const duree = (m) => { m = Math.round(m); const h = Math.floor(m / 60), r = m % 60; return h ? `${h} h${r ? String(r).padStart(2, "0") : ""}` : `${r} min`; };
+
+// v0.242 : longueur d'une tranche bornée [lo, hi] dans un bloc où il reste `libre` minutes : la plus proche de `voulu` qui
+// ne laisse ni miette ni bout trop court pour la matière suivante. Si rien ne tient, tout le reste du bloc (au mieux).
+function tranche(libre, lo, hi, voulu, decoupable) {
+  let best = 0;
+  for (let l = Math.min(hi, libre); l >= lo; l -= PAS) {
+    if (l !== libre && !decoupable(libre - l)) continue;
+    if (!best || Math.abs(l - voulu) < Math.abs(best - voulu)) best = l;
+  }
+  if (best) return best;
+  for (let l = Math.min(hi, libre); l >= lo; l -= PAS) if (libre - l === 0 || libre - l >= MINI) return l;
+  return libre;
+}
 
 // Petit générateur pseudo-aléatoire à graine.
 function graine(s) { return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 2 ** 32; }; }
@@ -68,6 +84,15 @@ function placer(p, strat, mat, B, verrous) {
   const seances = [];
   for (const m of mat.filter((x) => x.rythme !== "jour" && x.minutes > 0)) {
     const d = Math.max(PAS, m.duree || 45);
+    if (m.min || m.max) { // v0.242 : durée de séance bornée par la prof
+      const lo = m.min || PAS, hi = Math.max(lo, m.max || 600), dd = Math.min(hi, Math.max(lo, d));
+      // le nombre de séances qui approche le mieux le volume de la semaine, chacune dans [lo, hi]
+      const borne = (n) => Math.min(hi, Math.max(lo, arr(m.minutes / n))), n0 = Math.max(1, Math.round(m.minutes / dd));
+      const n = [n0, n0 + 1, n0 - 1, n0 + 2].filter((x) => x >= 1).reduce((a, b) => (Math.abs(b * borne(b) - m.minutes) < Math.abs(a * borne(a) - m.minutes) ? b : a));
+      let reste = m.minutes;
+      for (let k = 0; k < n; k++) { const l = Math.min(hi, Math.max(lo, k === n - 1 ? arr(reste) : borne(n))); seances.push({ m, l }); reste -= l; }
+      continue;
+    }
     // Durée normale = au plus d (on arrondit le nombre de séances vers le haut) ; durée minimale = au moins d.
     const n = Math.max(1, p.dureeMin ? Math.floor(m.minutes / d) : Math.ceil(m.minutes / d - 0.15));
     let reste = m.minutes;
@@ -78,6 +103,30 @@ function placer(p, strat, mat, B, verrous) {
   const totSeances = seances.reduce((t, s) => t + s.l, 0);
   // Chaque jour garde un peu de temps pour chaque matière quotidienne.
   const reserve = Object.fromEntries(jours.map((j) => [j, quotidiennes.reduce((t, m) => t + Math.min(30, arr((m.minutes * capJour[j]) / capTot)), 0)]));
+  // v0.242 : quand la prof a borné une matière quotidienne, un temps libre est « découpable » s'il se partage en tranches
+  // qui respectent toutes une matière quotidienne. Les séances sont alors placées de façon à laisser des restes découpables.
+  const borneQ = quotidiennes.some((m) => m.min || m.max);
+  const BQ = quotidiennes.map((m) => [Math.max(MINI, Math.min(m.min || 0, m.dureeMax || 600)), m.dureeMax || 600]);
+  // « avant » : la matière quotidienne qui précède (une matière bornée en maximum ne se suit pas elle-même).
+  const memo = new Map();
+  const decoupable = (F, avant = null) => {
+    if (F === 0) return true; if (F < 0) return false;
+    const i0 = quotidiennes.indexOf(avant), cle = F * 32 + i0 + 1; if (memo.has(cle)) return memo.get(cle);
+    let ok = false;
+    for (let i = 0; i < BQ.length && !ok; i++) { if (i === i0 && quotidiennes[i].max) continue; const [lo, hi] = BQ[i]; for (let l = lo; l <= Math.min(hi, F) && !ok; l += PAS) ok = decoupable(F - l, quotidiennes[i]); }
+    memo.set(cle, ok); return ok;
+  };
+  // Une séance sans règle s'ajuste un peu (−15 à +20 min) pour que le reste du bloc soit découpable ; l'écart est repris sur la
+  // séance suivante de la même matière. Une séance avec règle reste dans ses bornes.
+  const dette = new Map();
+  const ajuste = (s, R) => {
+    if (!borneQ) return R >= s.l ? s.l : null;
+    const lo = s.m.min || Math.max(MINI, s.l - 15), hi = s.m.max || s.l + 20, vise = Math.min(hi, Math.max(lo, s.l + (dette.get(s.m) ?? 0)));
+    let best = null;
+    for (let l = lo; l <= Math.min(hi, R); l += PAS) if (decoupable(R - l) && (best === null || Math.abs(l - vise) < Math.abs(best - vise))) best = l;
+    return best ?? (R >= s.l ? s.l : null);
+  };
+  const ecart = (s, la) => Math.abs(la - (s.l + (dette.get(s.m) ?? 0)));
   const used = B.map(() => 0), place = B.map(() => []), chargeJour = Object.fromEntries(jours.map((j) => [j, 0]));
   const ordreJour = Object.fromEntries(jours.map((j, k) => [j, strat.melangeJours ? alea() * 10 : k * 0.01]));
   const verrouJour = (nom, jour) => verrous.some((v) => v.jour === jour && v.discipline === nom);
@@ -85,14 +134,15 @@ function placer(p, strat, mat, B, verrous) {
   const manque = (nom, l) => manques.set(nom, (manques.get(nom) ?? 0) + l);
   for (let si = 0; si < seances.length; si++) {
     const s = seances[si];
-    let best = null, bestScore = Infinity;
+    let best = null, bestScore = Infinity, bestL = s.l;
     for (const relache of [false, true]) {
       B.forEach((b, k) => {
-        if (b.cap - used[k] < s.l) return;
-        if (!relache && chargeJour[b.jour] + s.l > capJour[b.jour] - reserve[b.jour]) return;
-        let sc = 0;
-        const trou = b.cap - used[k] - s.l;
+        const la = ajuste(s, b.cap - used[k]); if (la === null) return;
+        if (!relache && chargeJour[b.jour] + la > capJour[b.jour] - reserve[b.jour]) return;
+        let sc = borneQ ? (ecart(s, la) / PAS) * 8 : 0;
+        const trou = b.cap - used[k] - la;
         if (trou > 0 && trou < MINI) sc += 40; // un bout de bloc trop court pour une autre matière
+        if (borneQ) { if (!decoupable(trou)) sc += 30; else if (!decoupable(b.cap - used[k])) sc -= 60; }
         const pref = s.m.moment || (strat.apresRecre ? "" : "aprem");
         if (pref && b.moment !== pref) sc += s.m.moment ? strat.poidsMoment : 8;
         if (strat.apresRecre && !s.m.moment && b.moment === "matin" && b.i === 0) sc += 6; // le début de matinée reste au français et aux maths
@@ -102,17 +152,18 @@ function placer(p, strat, mat, B, verrous) {
         const ideal = (totSeances * capJour[b.jour]) / capTot;
         sc += Math.max(0, chargeJour[b.jour] + s.l - ideal) / 6;
         sc += ordreJour[b.jour] + alea() * 0.5 + b.i * 0.1;
-        if (sc < bestScore) { bestScore = sc; best = k; }
+        if (sc < bestScore) { bestScore = sc; best = k; bestL = la; }
       });
       if (best !== null) break;
     }
-    if (best === null && s.l > 60 && !s.coupe) { // trop longue pour tous les blocs libres : coupée en deux
+    if (best === null && s.l > 60 && !s.coupe && !(s.m.min && s.l / 2 < s.m.min)) { // trop longue pour tous les blocs libres : coupée en deux
       const a = arr(s.l / 2);
       seances.splice(si + 1, 0, { m: s.m, l: a, coupe: true }, { m: s.m, l: s.l - a, coupe: true });
       continue;
     }
     if (best === null) { manque(s.m.nom, s.l); continue; }
-    used[best] += s.l; chargeJour[B[best].jour] += s.l; place[best].push({ m: s.m, l: s.l });
+    if (bestL !== s.l) dette.set(s.m, (dette.get(s.m) ?? 0) + s.l - bestL);
+    used[best] += bestL; chargeJour[B[best].jour] += bestL; place[best].push({ m: s.m, l: bestL });
   }
   // Matières quotidiennes : réparties par jour au prorata du temps libre, puis versées dans les blocs (matin d'abord).
   const libreJour = Object.fromEntries(jours.map((j) => [j, B.reduce((t, b, k) => t + (b.jour === j ? b.cap - used[k] : 0), 0)]));
@@ -146,6 +197,16 @@ function placer(p, strat, mat, B, verrous) {
         // alterner : si seule la matière d'avant a encore du temps aujourd'hui, une autre prend sur ses jours suivants
         if (p.alterner && prec && !dernier && cands.length && cands.every((m) => m === prec)) { const a = ordreQ.filter((m) => m !== prec && resteQ.get(m) + parts.get(m) >= MINI); if (a.length) cands = a; }
         if (!cands.length) cands = dernier ? [] : ordreQ.filter((m) => resteQ.get(m) + parts.get(m) > 0);
+        // v0.242 : une matière bornée par la prof évite de se suivre elle-même (sinon ses deux séances restent deux créneaux)
+        // et ne prend pas un bout de bloc plus court que son minimum, tant qu'une autre matière peut le prendre
+        { const a = cands.filter((m) => !(m === prec && m.max)); if (a.length) cands = a; }
+        const suiteOK = (m, l) => l === libre || decoupable(libre - l, m);
+        const tient = (m) => { const lo = Math.max(MINI, Math.min(m.min || 0, m.dureeMax || 600)); for (let l = lo; l <= Math.min(m.dureeMax || 600, libre); l += PAS) if (suiteOK(m, l)) return true; return false; };
+        if (borneQ) {
+          let a = cands.filter(tient);
+          if (!a.length) a = ordreQ.filter((m) => !(m === prec && m.max) && resteQ.get(m) + parts.get(m) >= MINI && tient(m)); // une autre matière prend sur ses jours suivants
+          if (a.length) cands = a;
+        }
         if (!cands.length) break;
         const prefere = cands.filter((m) => !m.moment || m.moment === b.moment);
         let choix = prefere.length ? prefere : cands;
@@ -154,14 +215,17 @@ function placer(p, strat, mat, B, verrous) {
           if (a.length) choix = a; else if (a2.length) choix = a2;
         }
         const m = choix.reduce((x, y) => (parts.get(y) > parts.get(x) ? y : x));
-        let l = Math.min(libre, Math.max(parts.get(m), dernier ? 0 : MINI));
+        const mini = Math.max(MINI, Math.min(m.min || 0, m.dureeMax || 600));
+        let l = Math.min(libre, Math.max(parts.get(m), dernier && !m.min ? 0 : mini));
         if (m.dureeMax && libre > m.dureeMax) { // tranches égales dans le bloc, d'au plus dureeMax
-          const t = Math.max(MINI, Math.floor(libre / Math.ceil(libre / m.dureeMax) / PAS) * PAS);
+          const t = Math.max(mini, Math.floor(libre / Math.ceil(libre / m.dureeMax) / PAS) * PAS);
           l = Math.min(Math.max(l, p.alterner ? t : 0), t);
         } else if (m.dureeMax) l = Math.min(Math.max(l, p.alterner ? libre : 0), libre);
         if (l <= 0) break;
         premierJour ??= m; prec = m;
-        if (libre - l > 0 && libre - l < MINI) l = libre; // le bout de bloc restant irait seul : la matière le prend
+        const borne = borneQ ? tranche(libre, mini, m.dureeMax || 600, m === prec ? Math.min(m.dureeMax || 600, libre) : l, (r) => decoupable(r, m)) : 0;
+        if (borne) l = borne;
+        else if (libre - l > 0 && libre - l < MINI) l = libre; // le bout de bloc restant irait seul : la matière le prend
         else if (!dernier && parts.get(m) - l > 0 && parts.get(m) - l < MINI) { // garde un reste utilisable, sans laisser de miette dans le bloc
           const l2 = l - (MINI - (parts.get(m) - l));
           if (l2 >= MINI && libre - l2 >= MINI) l = l2;
@@ -187,13 +251,16 @@ function placer(p, strat, mat, B, verrous) {
     // Durées minimales : un trou d'au plus 45 min allonge la dernière séance du bloc.
     let trou = b.cap - L.reduce((t, x) => t + x.l, 0);
     const der = [...L].reverse().find((x) => !x.q);
-    if (p.dureeMin && trou > 0 && trou <= 45 && der) { L[L.indexOf(der)] = { ...der, l: der.l + trou }; trou = 0; }
+    if (p.dureeMin && trou > 0 && trou <= 45 && der && !(der.m.max && der.l + trou > der.m.max)) { L[L.indexOf(der)] = { ...der, l: der.l + trou }; trou = 0; }
     // Un petit bout libre en fin de bloc rejoint le cours d'avant (pas d'« À choisir » de 5 min).
-    if (trou > 0 && trou < MINI && L.length) { L[L.length - 1] = { ...L[L.length - 1], l: L[L.length - 1].l + trou }; trou = 0; }
+    if (trou > 0 && trou < MINI && L.length) { // v0.242 : de préférence à un cours qui reste sous son maximum
+      const max = (x) => x.m.max || x.m.dureeMax || 600, i = L.findLastIndex((x) => x.l + trou <= max(x)), k = i < 0 ? L.length - 1 : i;
+      L[k] = { ...L[k], l: L[k].l + trou }; trou = 0;
+    }
     let t = b.debut;
     for (const x of L) {
       const d = slots[slots.length - 1];
-      if (d && !d.verrou && d.jour === b.jour && d.fin === txt(t) && d.m === x.m) d.fin = txt(t + x.l);
+      if (d && !d.verrou && d.jour === b.jour && d.fin === txt(t) && d.m === x.m && !(x.m.max && hm(d.fin) - hm(d.debut) + x.l > x.m.max)) d.fin = txt(t + x.l);
       else slots.push({ jour: b.jour, debut: txt(t), fin: txt(t + x.l), discipline: x.m.nom, libelle: x.m.precision || "", m: x.m });
       t += x.l;
     }
@@ -209,7 +276,10 @@ function placer(p, strat, mat, B, verrous) {
     if (!p.demiJours?.includes(jour) && hm(p.aprem.debut) > hm(p.matin.fin)) slots.push({ jour, debut: p.matin.fin, fin: p.aprem.debut, discipline: "Pause méridienne", libelle: "", pause: true });
   }
   slots.sort((a, b) => p.jours.indexOf(a.jour) - p.jours.indexOf(b.jour) || a.debut.localeCompare(b.debut));
-  return { slots: slots.map(({ m, ...s }) => s), manques: [...manques].map(([nom, minutes]) => ({ nom, minutes })), libres };
+  // v0.242 : séances qui sortent de la durée voulue par la prof (quand les blocs de la journée ne permettent pas mieux)
+  const hors = new Map();
+  for (const s of slots) { const x = s.m; if (!x || s.verrou || !(x.min || x.max)) continue; const dd = hm(s.fin) - hm(s.debut); if ((x.min && dd < x.min) || (x.max && dd > x.max)) hors.set(x.nom, (hors.get(x.nom) ?? 0) + 1); }
+  return { slots: slots.map(({ m, ...s }) => s), manques: [...manques].map(([nom, minutes]) => ({ nom, minutes })), libres, horsRegles: [...hors].map(([nom, n]) => ({ nom, n })) };
 }
 
 // Une répartition. variante : 0, 1, 2… (« Régénérer » passe à la suivante) ; les créneaux verrouillés ne bougent pas.
@@ -218,7 +288,7 @@ function generer(p, variante = 0) {
   const B = blocs({ ...p, verrous }), dispo = B.reduce((t, b) => t + b.cap, 0);
   const pris = {}; for (const v of verrous) pris[v.discipline] = (pris[v.discipline] ?? 0) + hm(v.fin) - hm(v.debut);
   let mat = p.matieres.filter((m) => m.nom?.trim() && m.minutes > 0)
-    .map((m, ordre) => ({ ...m, nom: m.nom.trim(), ordre, minutes: Math.max(0, m.minutes - (pris[m.nom.trim()] ?? 0)) }))
+    .map((m, ordre) => ({ ...m, ...(m.rythme === "jour" && m.max ? { dureeMax: m.max } : {}), nom: m.nom.trim(), ordre, minutes: Math.max(0, m.minutes - (pris[m.nom.trim()] ?? 0)) }))
     .filter((m) => m.minutes >= PAS);
   const demande = mat.reduce((t, m) => t + m.minutes, 0);
   let reduction = 1;
@@ -242,7 +312,7 @@ function suggerer(p, variante, r) {
   for (const { nom, minutes } of r.manques) {
     const m = trouve(p, nom); if (!m) continue;
     if (m.rythme !== "jour") {
-      for (const d of [30, 45, 60, 90]) if (d !== m.duree && d <= m.minutes) essai(`Séances de ${duree(d)} en ${nom}`, (q) => { trouve(q, nom).duree = d; });
+      for (const d of [30, 45, 60, 90]) if (d !== m.duree && d <= m.minutes && d >= (m.min || 0) && d <= (m.max || 600)) essai(`Séances de ${duree(d)} en ${nom}`, (q) => { trouve(q, nom).duree = d; });
       if (m.moment) essai(`${nom} aussi ${m.moment === "aprem" ? "le matin" : "l'après-midi"}`, (q) => { trouve(q, nom).moment = ""; });
     }
     const garde = Math.max(0, arr(m.minutes - minutes / (r.reduction || 1)));

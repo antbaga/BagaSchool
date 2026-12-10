@@ -80,7 +80,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.241";
+export const VERSION = "0.242";
 
 // ---------- état ----------
 let state = {};
@@ -946,6 +946,17 @@ function parametresAssistant() {
   };
   return { ...base, ...(sauv ?? {}), jours: state.reglages.jours ?? base.jours, niv, verrous: [] };
 }
+// v0.242 : durée d'une séance par matière, choisie par la prof (formulaire « Générer » ou Turing). { [matière]: { min, max } } en minutes.
+const borneSeance = (v) => { const n = Math.round(parseInt(v, 10) / 5) * 5; return n >= 15 && n <= 180 ? n : 0; };
+const dureesSeances = () => state.reglages.dureesSeances ?? {};
+const regleDuree = (nom) => dureesSeances()[String(nom ?? "").trim()] ?? {};
+const ditDuree = (r) => (r.min && r.max ? (r.min === r.max ? `${r.min} min` : `${r.min} à ${r.max} min`) : r.min ? `au moins ${r.min} min` : r.max ? `au plus ${r.max} min` : "");
+function borner(m, r) { // pose min / max sur une matière du générateur (max >= min)
+  const min = borneSeance(r?.min), max = borneSeance(r?.max);
+  delete m.min; delete m.max;
+  if (min) m.min = min; if (max) m.max = Math.max(max, min);
+  return m;
+}
 const libSeance = (d, min) => `Séances ${min ? "d'au moins" : "de"} ${d < 60 ? d + " min" : dureeTxt("00:00", min2hm(d))}`;
 function assistantEdt(p = parametresAssistant()) {
   const niv = p.niv ?? niveauxEdt().find((n) => grilleHoraire(n, anneeScolaire()));
@@ -959,6 +970,7 @@ function assistantEdt(p = parametresAssistant()) {
       <input class="ae-perso" value="${esc(autre ? m.nom : "")}" placeholder="Nom de la matière" aria-label="Nom de la matière" ${autre ? "" : "hidden"}></span>
       <span class="ae-temps"><input type="number" class="ae-h" min="0" max="20" value="${hh(m.minutes)}" aria-label="Heures par semaine"> h <input type="number" class="ae-m" min="0" max="55" step="5" value="${String(mm(m.minutes)).padStart(2, "0")}" aria-label="Minutes"></span>
       <select class="ae-rythme" aria-label="Rythme"><option value="jour" ${m.rythme === "jour" ? "selected" : ""}>Chaque jour</option>${durees.map((d) => `<option value="${d}" ${m.rythme !== "jour" && m.duree === d ? "selected" : ""}>${libSeance(d, p.dureeMin)}</option>`).join("")}</select>
+      <span class="ae-bornes" title="Durée d'une séance, en minutes">${picto("clock")}<input type="number" class="ae-bmin" min="15" max="180" step="5" value="${m.min ?? regleDuree(m.nom).min ?? ""}" placeholder="min" aria-label="Durée minimale d'une séance, en minutes"><span>à</span><input type="number" class="ae-bmax" min="15" max="180" step="5" value="${m.max ?? regleDuree(m.nom).max ?? ""}" placeholder="max" aria-label="Durée maximale d'une séance, en minutes"></span>
       <select class="ae-moment" aria-label="Moment"><option value="">Matin ou après-midi</option><option value="matin" ${m.moment === "matin" ? "selected" : ""}>Plutôt le matin</option><option value="aprem" ${m.moment === "aprem" ? "selected" : ""}>Plutôt l'après-midi</option></select>
       <button type="button" class="ghost small ae-sup" title="Retirer" aria-label="Retirer">${picto("x")}</button>
     </div>`;
@@ -977,7 +989,7 @@ function assistantEdt(p = parametresAssistant()) {
         </div>
         <p class="hint">Laisse une récréation vide s'il n'y en a pas.</p>
       </section>
-      <section class="ae-bloc"><div class="label-row"><h3>Tes matières</h3>${niv ? `<button type="button" class="ghost small" id="aeOff">${picto("rotate-ccw")} Horaires officiels ${esc(niv)}</button>` : ""}</div>
+      <section class="ae-bloc"><div class="label-row"><h3>Tes matières${aide("À côté de l'horloge : la durée d'une séance, minimum et maximum, en minutes. Laisse vide si tu n'as pas de préférence. Turing suit les mêmes durées.")}</h3>${niv ? `<button type="button" class="ghost small" id="aeOff">${picto("rotate-ccw")} Horaires officiels ${esc(niv)}</button>` : ""}</div>
         <div id="aeLignes">${p.matieres.map((m) => ligne(m)).join("")}</div>
         <span class="colle"><button type="button" class="ghost small" id="aeAdd">${picto("plus")} Ajouter une matière</button><button type="button" class="ghost small" id="aeAutre">${picto("pencil")} Matière personnalisée</button></span>
         <label class="check ae-min"><input type="checkbox" name="dureeMin" ${p.dureeMin ? "checked" : ""}> Durées de séance minimales : une séance peut durer plus longtemps pour éviter les trous</label>
@@ -998,7 +1010,7 @@ function assistantEdt(p = parametresAssistant()) {
         recreMatin: paire("rmD", "rmF"), recreAprem: paire("raD", "raF"),
         matieres: $$(".ae-ligne", m).map((l) => {
           const r = $(".ae-rythme", l).value;
-          return { nom: nomDe(l), precision: "", minutes: (+$(".ae-h", l).value || 0) * 60 + (+$(".ae-m", l).value || 0), rythme: r === "jour" ? "jour" : "seance", duree: r === "jour" ? 0 : +r, moment: $(".ae-moment", l).value };
+          return borner({ nom: nomDe(l), precision: "", minutes: (+$(".ae-h", l).value || 0) * 60 + (+$(".ae-m", l).value || 0), rythme: r === "jour" ? "jour" : "seance", duree: r === "jour" ? 0 : +r, moment: $(".ae-moment", l).value }, { min: $(".ae-bmin", l).value, max: $(".ae-bmax", l).value });
         }).filter((x) => x.nom),
       };
     };
@@ -1036,6 +1048,10 @@ function assistantEdt(p = parametresAssistant()) {
 }
 function memoriserAssistant(q) {
   state.reglages.assistantEdt = { demiJours: q.demiJours, matin: q.matin, aprem: q.aprem, recreMatin: q.recreMatin, recreAprem: q.recreAprem, matieres: q.matieres, dureeMin: !!q.dureeMin };
+  // les durées de séance choisies ici valent aussi pour Turing (et l'inverse)
+  const D = { ...dureesSeances() };
+  for (const m of q.matieres) { if (m.min || m.max) D[m.nom] = { ...(m.min ? { min: m.min } : {}), ...(m.max ? { max: m.max } : {}) }; else delete D[m.nom]; }
+  state.reglages.dureesSeances = D;
   save("reglages");
 }
 // Écran de la proposition : une grille, des créneaux verrouillables, des suggestions, Régénérer et Valider.
@@ -1069,9 +1085,10 @@ function propositionsEdt(p, variante = 0, o = {}) {
   };
   const cote = () => {
     const manque = r.manques.reduce((t, x) => t + x.minutes, 0), nbV = (p.verrous ?? []).length;
-    const etat = !manque && !r.libres
+    const hors = (r.horsRegles ?? []).map((x) => `<b>${esc(x.nom)}</b> : ${x.n} séance${x.n > 1 ? "s" : ""} hors de la durée voulue`);
+    const etat = !manque && !r.libres && !hors.length
       ? `<p class="ae-etat ok">${picto("circle-check")} Tout rentre dans la semaine.</p>`
-      : `<div class="ae-etat">${picto("info")}<div>${r.manques.map((x) => `<b>${esc(x.nom)}</b> : ${hTxt(x.minutes)} sans place`).join("<br>")}${r.libres ? `${r.manques.length ? "<br>" : ""}<b>${hTxt(r.libres)}</b> « À choisir »` : ""}</div></div>`;
+      : `<div class="ae-etat">${picto("info")}<div>${[...r.manques.map((x) => `<b>${esc(x.nom)}</b> : ${hTxt(x.minutes)} sans place`), ...hors].join("<br>")}${r.libres ? `${r.manques.length || hors.length ? "<br>" : ""}<b>${hTxt(r.libres)}</b> « À choisir »` : ""}</div></div>`;
     return `${etat}
       ${r.reduction < 0.98 ? `<p class="hint">Tes matières dépassaient le temps de classe hors récréations : chacune a été réduite d'environ ${Math.round((1 - r.reduction) * 100)} %.</p>` : ""}
       ${r.suggestions.length ? `<h3 class="ae-st">Pour que ça passe</h3><div class="ae-suggs">${r.suggestions.map((s, i) => `<button type="button" class="ae-sugg" data-sugg="${i}">${picto("lightbulb")}<span><b>${esc(s.texte)}</b><small>${esc(s.effet)}</small></span>${picto("check")}</button>`).join("")}</div>` : ""}
@@ -1409,23 +1426,33 @@ function genererEdtIA(c = {}) {
     recreMatin: c.recreMatin === "aucune" ? null : paire(c.recreMatinDebut, c.recreMatinFin, p.recreMatin), recreAprem: c.recreAprem === "aucune" ? null : paire(c.recreApremDebut, c.recreApremFin, p.recreAprem),
     matieres: matieresDepuisGrille(grilleHoraire(niv, annee)) };
   // préférences de Turing par matière : moment de la journée, durée d'une séance, chaque jour ou en séances
+  const regles = structuredClone(dureesSeances()); let change = false;
   for (const x of Array.isArray(c.organisation) ? c.organisation : []) {
-    const nx = String(x?.matiere ?? x?.nom ?? "").trim().toLowerCase(), m = q.matieres.find((y) => y.nom.toLowerCase() === nx) ?? q.matieres.find((y) => nx && (y.nom.toLowerCase().includes(nx) || nx.includes(y.nom.toLowerCase()))); if (!m) continue;
+    const nx = String(x?.matiere ?? x?.nom ?? "").trim().toLowerCase(), rg = String(disciplineDe({ discipline: x?.matiere ?? "" }) || "").toLowerCase(), m = q.matieres.find((y) => y.nom.toLowerCase() === nx) ?? q.matieres.find((y) => nx && (y.nom.toLowerCase().includes(nx) || nx.includes(y.nom.toLowerCase()))) ?? q.matieres.find((y) => rg && rg !== "pause" && y.nom.toLowerCase() === rg); if (!m) continue;
     if (["matin", "aprem", ""].includes(x.moment)) m.moment = x.moment;
+    if (x.dureeMin != null || x.dureeMax != null) { // v0.242 : règle de la prof, gardée pour les prochaines fois
+      const a = regles[m.nom] ?? {}, n = { min: x.dureeMin != null ? borneSeance(x.dureeMin) : a.min, max: x.dureeMax != null ? borneSeance(x.dureeMax) : a.max };
+      if (n.min && n.max && n.max < n.min) n.max = n.min;
+      if (n.min || n.max) regles[m.nom] = { ...(n.min ? { min: n.min } : {}), ...(n.max ? { max: n.max } : {}) }; else delete regles[m.nom];
+      change = true;
+    }
     const d = parseInt(x.duree, 10), quotidienne = m.rythme === "jour" || x.rythme === "jour" || x.tousLesJours === true;
     // v0.240 : pour une matière de chaque jour (français, maths), la durée demandée est un maximum d'affilée, pas un nombre de séances
     if (quotidienne) { m.rythme = "jour"; m.duree = 0; if (d >= 20 && d <= 120) m.dureeMax = d; }
     else if (d >= 20 && d <= 120) { m.rythme = "seance"; m.duree = d; }
   }
+  for (const m of q.matieres) { const r = regles[m.nom]; if (!r) continue; borner(m, r); if (m.rythme === "jour" && m.max) m.dureeMax = m.max; }
   // sans consigne : pas plus d'affilée que la durée de séance des préférences (60 min à défaut), et les matières alternent
   const dMax = parseInt(c.dureeMax, 10), dPref = parseInt(prefs().duree, 10);
   for (const m of q.matieres) if (m.rythme === "jour") m.dureeMax ??= dMax >= 20 && dMax <= 120 ? dMax : Math.max(45, Math.min(60, dPref || 60));
   q.alterner = true;
   // la meilleure de quelques variantes : le moins de temps sans place
   let r = null;
-  for (let v = 0; v < 4; v++) { const t = proposerEmploiDuTemps(q, v); if (!r || cout(t) < cout(r)) r = t; if (!cout(r)) break; }
+  const regle = q.matieres.some((m) => m.min || m.max), note = (t) => cout(t) + 30 * (t.horsRegles ?? []).reduce((a, x) => a + x.n, 0);
+  for (let v = 0; v < (regle ? 8 : 4); v++) { const t = proposerEmploiDuTemps(q, v); if (!r || note(t) < note(r)) r = t; if (!note(r)) break; }
   return { niveau: niv, jours: q.jours, slots: r.slots.filter((s) => !s.libre).map((s) => ({ jour: s.jour, debut: s.debut, fin: s.fin, discipline: s.discipline, libelle: s.libelle ?? "", couleur: s.pause ? COULEURS[7] : couleurMatiere(s.discipline) })),
-    manques: r.manques.map((x) => `${x.nom} : ${hTxt(x.minutes)} sans place`), reduction: r.reduction };
+    manques: [...r.manques.map((x) => `${x.nom} : ${hTxt(x.minutes)} sans place`), ...(r.horsRegles ?? []).map((x) => `${x.nom} : ${x.n} séance${x.n > 1 ? "s" : ""} hors de la durée voulue`)], reduction: r.reduction,
+    ...(change ? { durees: regles } : {}), regles: Object.entries(regles).map(([n, x]) => `${n} ${ditDuree(x)}`) };
 }
 const hTxt = (m) => { m = Math.round(m); const h = Math.floor(Math.abs(m) / 60), r = Math.abs(m) % 60; if (!m) return "0 h"; return `${m < 0 ? "−" : ""}${h ? `${h} h${r ? String(r).padStart(2, "0") : ""}` : `${r} min`}`; };
 function volumesHTML(days) {
@@ -8447,7 +8474,7 @@ function contexteIA(ficheId, avecPage = false) {
     // v0.241 : le jour de la semaine de chaque date proche, pour que le modèle ne le calcule pas (il a dit « demain jeudi 11 » un jeudi 10)
     jours: Array.from({ length: 15 }, (_, i) => { const dt = addDays(isoLocal(new Date()), i), j = new Date(dt + "T12:00").toLocaleDateString("fr-FR", { weekday: "long" }); return `${dt} ${j}${i === 0 ? " (aujourd'hui)" : i === 1 ? " (demain)" : ""}`; }),
     classe: { nom: cl.nom, niveaux: state.reglages.niveaux ?? [], eleves: elevesClasse().length }, periode: periodeCourante(),
-    preferences: prefsIA(),
+    preferences: { ...prefsIA(), ...(Object.keys(dureesSeances()).length ? { dureesDesSeances: Object.entries(dureesSeances()).map(([n, x]) => `${n} : ${ditDuree(x)}`) } : {}) },
     ...remplacementsIA(),
     // v0.215 : de quoi raisonner sur un emploi du temps (noms exacts des disciplines, horaires officiels du niveau, ce qui existe)
     disciplines: disciplinesPour().filter((x) => x !== "Autre").join("|"),
