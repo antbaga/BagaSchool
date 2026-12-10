@@ -26,8 +26,9 @@ export function bip(freq = 880, dur = 0.25, when = 0) {
 }
 
 // ---------- Minuteur ----------
-function minuteur(el) {
+function minuteur(el, ctx) {
   let total = 300, left = 300, timer = null, end = 0;
+  { const D = ctx?.depart, s = D ? Math.round((+D.minutes || 0) * 60 + (+D.secondes || 0)) : 0; if (s > 0) total = left = Math.min(7200, s); }
   el.innerHTML = `
     <div class="tool-center">
       <div class="ring-wrap"><svg viewBox="0 0 200 200" class="ring"><circle cx="100" cy="100" r="88" class="ring-bg"/><circle cx="100" cy="100" r="88" class="ring-fg" id="rf"/></svg>
@@ -80,7 +81,7 @@ function tirage(el, ctx) {
       <div class="tool-center">
         <div class="draw-name" id="nm">?</div>
         <div class="pills"><button class="big-btn" id="go">${picto("dices")} Tirer au sort</button></div>
-        <label class="check"><input type="checkbox" id="rem" checked> Ne pas retirer deux fois le même élève</label>
+        <label class="check"><input type="checkbox" id="rem" ${ctx.depart?.sansRemise === false ? "" : "checked"}> Ne pas retirer deux fois le même élève</label>
         <p class="muted" id="info"></p>
         <div class="chips-soft" id="hist"></div>
         <button class="pill" id="rs">Recommencer</button>
@@ -129,6 +130,7 @@ function groupes(el, ctx) {
   const pool = namesFrom(ctx);
   if (!pool) return noPupils(el);
   let mode = "nb", n = Math.min(4, Math.max(2, Math.ceil(pool.length / 4)));
+  { const D = ctx.depart ?? {}; if (D.mode === "nb" || D.mode === "taille") mode = D.mode; if (+D.nombre >= 1) n = Math.min(pool.length, Math.round(+D.nombre)); }
   const render = (groups = []) => {
     el.innerHTML = `
       <div class="tool-top">
@@ -163,8 +165,8 @@ export const VOIX = [
   { n: 3, t: "Je parle à la classe", e: "🗣️", c: "#f7a96b" },
   { n: 4, t: "Je peux parler fort", e: "📣", c: "#f08585" },
 ];
-function voix(el) {
-  let cur = 0;
+function voix(el, ctx) {
+  let cur = Number.isInteger(ctx?.depart?.niveau) ? Math.max(0, Math.min(VOIX.length - 1, ctx.depart.niveau)) : 0;
   const render = () => {
     const v = VOIX[cur];
     el.innerHTML = `
@@ -178,8 +180,8 @@ function voix(el) {
 }
 
 // ---------- Feu tricolore ----------
-function feu(el) {
-  let cur = "vert";
+function feu(el, ctx) {
+  let cur = ["rouge", "orange", "vert"].includes(ctx?.depart?.couleur) ? ctx.depart.couleur : "vert";
   const L = { rouge: "On s'arrête et on écoute", orange: "On termine ce qu'on fait", vert: "On peut travailler" };
   const render = () => {
     el.innerHTML = `
@@ -195,8 +197,9 @@ function feu(el) {
 // ---------- Dés ----------
 const PIPS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
 export const dieHTML = (v) => `<div class="die">${Array.from({ length: 9 }, (_, i) => `<i class="${PIPS[v].includes(i + 1) ? "p" : ""}"></i>`).join("")}</div>`;
-function des(el) {
+function des(el, ctx) {
   let n = 2, vals = [3, 5];
+  if (+ctx?.depart?.nombre >= 1) { n = Math.min(6, Math.round(+ctx.depart.nombre)); vals = Array.from({ length: n }, (_, i) => vals[i] ?? 1 + rnd(6)); }
   const render = (rolling = false) => {
     el.innerHTML = `
       <div class="tool-center">
@@ -253,7 +256,7 @@ const CM_NIV = {
   CM1: ["tables", "tinv", "dblmoEnt", "x1000", "comp1000", "x5", "decAdd"],
   CM2: ["tinv", "dblmoEnt", "moImp", "x1000", "comp1", "decX", "dblmoDec", "decAdd"],
 };
-function calcul(el) {
+function calcul(el, ctx) {
   const OPS = { "+": "Additions", "−": "Soustractions", "×": "Multiplications", "÷": "Divisions" };
   let ops = new Set(["+"]), max = 20, tables = [2, 3, 4, 5], q = null, show = false;
   let mode = localStorage.getItem("bagaschool-cm-mode") || "niveau", niv = localStorage.getItem("bagaschool-rituel-niv") || "CE1", types = new Set(CM_NIV[niv] || CM_NIV.CE1);
@@ -261,6 +264,13 @@ function calcul(el) {
   let aff = localStorage.getItem("bagaschool-cm-aff") || "un", nb = +(localStorage.getItem("bagaschool-cm-nb") || 20), duree = +(localStorage.getItem("bagaschool-cm-duree") || 60);
   let serie = [], pos = -1, debut = 0, pause = 0, tick = null, fini = false, voirRep = false;
   if (!CM_NIV[niv]) niv = "CE1";
+  // réglages de départ (Turing) : un niveau, ou le mode libre avec ses opérations, ses tables et son maximum
+  { const D = ctx?.depart ?? {};
+    if (CM_NIV[D.niveau]) { mode = "niveau"; niv = D.niveau; types = new Set(CM_NIV[niv]); }
+    if (D.operations?.length || D.tables?.length || +D.max > 0) { mode = "libre";
+      if (D.tables?.length) { tables = D.tables; if (!D.operations?.length) ops = new Set(["×"]); }
+      if (D.operations?.length) ops = new Set(D.operations);
+      if (+D.max > 0) max = +D.max; } }
   const gen = () => {
     if (mode === "niveau") { const ks = [...types]; const k = ks[rnd(ks.length)]; const [txt, r] = CM_TYPES[k][1](); return { txt, r, k }; }
     const op = [...ops][rnd(ops.size)];
@@ -441,7 +451,7 @@ function fractions(el) {
 }
 
 // ---------- Pendu ----------
-function pendu(el) {
+function pendu(el, ctx) {
   let word = "", indice = "", voirIndice = false, found = new Set(), wrong = new Set();
   const norm = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
   const MAX = 8;
@@ -489,7 +499,7 @@ function pendu(el) {
     if (t.id === "ind") { voirIndice = true; play(); }
     if (t.id === "hasard") { const l = MOTS[niv]; const m = l[rnd(l.length)]; lancer(m.mot, m.def); }
   };
-  setup();
+  if (ctx?.depart?.mot) lancer(ctx.depart.mot, ctx.depart.indice ?? ""); else setup();
 }
 
 // ---------- Ardoise ----------
@@ -513,18 +523,27 @@ function ardoise(el) {
 }
 
 export const OUTILS = [
-  { id: "minuteur", nom: "Minuteur", icone: picto("hourglass"), couleur: "#ffe3a3", desc: "Compte à rebours visuel", mount: minuteur },
-  { id: "tirage", nom: "Tirage au sort", icone: picto("target"), couleur: "#ffd0dc", desc: "Désigne un élève au hasard", mount: tirage },
-  { id: "groupes", nom: "Groupes", icone: picto("puzzle"), couleur: "#d7ccff", desc: "Forme des groupes au hasard", mount: groupes },
-  { id: "voix", nom: "Niveaux de voix", icone: picto("volume-2"), couleur: "#c9ecd4", desc: "Affiche le niveau sonore attendu", mount: voix },
-  { id: "feu", nom: "Feu tricolore", icone: picto("traffic-cone"), couleur: "#ffd7bf", desc: "Rouge, orange, vert", mount: feu },
+  { id: "minuteur", nom: "Minuteur", icone: picto("hourglass"), couleur: "#ffe3a3", desc: "Compte à rebours visuel", mount: minuteur,
+    reglages: [{ cle: "minutes", nom: "durée en minutes", min: 0, max: 120 }, { cle: "secondes", nom: "secondes en plus", min: 0, max: 59 }] },
+  { id: "tirage", nom: "Tirage au sort", icone: picto("target"), couleur: "#ffd0dc", desc: "Désigne un élève au hasard", mount: tirage,
+    reglages: [{ cle: "sansRemise", nom: "ne pas tirer deux fois le même élève", oui: "sans tirer deux fois le même", non: "le même élève peut sortir deux fois" }] },
+  { id: "groupes", nom: "Groupes", icone: picto("puzzle"), couleur: "#d7ccff", desc: "Forme des groupes au hasard", mount: groupes,
+    reglages: [{ cle: "mode", nom: "ce que compte « nombre »", choix: [["nb", "nombre de groupes"], ["taille", "élèves par groupe"]] }, { cle: "nombre", nom: "nombre de groupes, ou d'élèves par groupe", min: 1, max: 15 }] },
+  { id: "voix", nom: "Niveaux de voix", icone: picto("volume-2"), couleur: "#c9ecd4", desc: "Affiche le niveau sonore attendu", mount: voix,
+    reglages: [{ cle: "niveau", nom: "niveau de voix", choix: VOIX.map((v, i) => [i, v.t]) }] },
+  { id: "feu", nom: "Feu tricolore", icone: picto("traffic-cone"), couleur: "#ffd7bf", desc: "Rouge, orange, vert", mount: feu,
+    reglages: [{ cle: "couleur", nom: "couleur allumée", choix: [["rouge", "rouge"], ["orange", "orange"], ["vert", "vert"]] }] },
   { id: "date", nom: "Date du jour", icone: picto("calendar"), couleur: "#cfe6ff", desc: "En français et en anglais, à construire", mount: dateDuJour },
-  { id: "des", nom: "Dés", icone: picto("dices"), couleur: "#ffe3a3", desc: "De 1 à 6 dés", mount: des },
-  { id: "calcul", nom: "Calcul mental", icone: picto("calculator"), couleur: "#cfe6ff", desc: "Par niveau, du CP au CM2", mount: calcul },
+  { id: "des", nom: "Dés", icone: picto("dices"), couleur: "#ffe3a3", desc: "De 1 à 6 dés", mount: des,
+    reglages: [{ cle: "nombre", nom: "nombre de dés", min: 1, max: 6 }] },
+  { id: "calcul", nom: "Calcul mental", icone: picto("calculator"), couleur: "#cfe6ff", desc: "Par niveau, du CP au CM2", mount: calcul,
+    reglages: [{ cle: "niveau", nom: "calculs du niveau", choix: Object.keys(CM_NIV).map((n) => [n, n]) }, { cle: "operations", nom: "mode libre : opérations", plusieurs: true, choix: [["+", "additions"], ["−", "soustractions"], ["×", "multiplications"], ["÷", "divisions"]] },
+      { cle: "tables", nom: "mode libre : tables de multiplication", liste: true, min: 2, max: 10 }, { cle: "max", nom: "mode libre : additions et soustractions jusqu'à", choix: [10, 20, 50, 100, 1000].map((n) => [n, String(n)]) }] },
   { id: "horloge", nom: "Horloge", icone: picto("clock-3"), couleur: "#c9ecd4", desc: "Lire l'heure, placer les aiguilles, durées", mount: horloge },
   { id: "cadre", nom: "Cadre de dix", icone: picto("list-ordered"), couleur: "#ffd7bf", desc: "Jetons à placer", mount: cadre },
   { id: "droite", nom: "Droite graduée", icone: picto("ruler"), couleur: "#d7ccff", desc: "Graduations, nombres cachés", mount: droite },
   { id: "fractions", nom: "Barres de fractions", icone: picto("square-split-horizontal"), couleur: "#ffd0dc", desc: "Comparer des fractions", mount: fractions },
-  { id: "pendu", nom: "Le pendu", icone: picto("type"), couleur: "#ffe3a3", desc: "Faire deviner un mot", mount: pendu },
+  { id: "pendu", nom: "Le pendu", icone: picto("type"), couleur: "#ffe3a3", desc: "Faire deviner un mot", mount: pendu,
+    reglages: [{ cle: "mot", nom: "mot à faire deviner", texte: 30, secret: true }, { cle: "indice", nom: "indice", texte: 120, secret: true }] },
   { id: "ardoise", nom: "Ardoise", icone: picto("pencil"), couleur: "#c9ecd4", desc: "Dessiner, écrire sur Seyès", mount: ardoise },
 ];
