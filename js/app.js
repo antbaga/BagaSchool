@@ -77,7 +77,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.220";
+export const VERSION = "0.221";
 
 // ---------- état ----------
 let state = {};
@@ -3850,6 +3850,7 @@ function viewAccueil() {
     ${rappelSauvegarde()}
     ${carteDemarrage()}
     <section class="hello"><h2>Bonjour !</h2><p>Nous sommes ${esc(dateTxt)}.${(() => { const st = statutJour(localISO(now)); if (st && st.type !== "weekend") return ` ${esc(st.nom)} ${picto("palmtree")}`; const v = prochainesVacances(localISO(now)); return v ? ` Vacances ${v.nom} dans ${v.jours} jour${v.jours > 1 ? "s" : ""}.` : ""; })()}</p></section>
+    ${carteRemarques()}
     <div class="home-grid">
       <section class="panel">
         <div class="panel-head"><h3>Ma journée</h3></div>
@@ -3878,6 +3879,60 @@ function viewAccueil() {
       </section>
     </div>`;
   brancherDemarrage();
+  $(".ia-remarque", app)?.addEventListener("click", (e) => {
+    if (e.target.closest("[data-rq-x]")) { localStorage.setItem(CLE_REMARQUES, isoLocal(new Date())); e.currentTarget.remove(); return; }
+    const b = e.target.closest("[data-rq]"); if (b) demanderATuring(remarquesIA()[+b.dataset.rq]?.demande);
+  });
+}
+// v0.221 : « Turing a remarqué » sur Aujourd'hui. Tout est calculé sur l'appareil, sans appel à l'IA ni crédit :
+// Turing n'est appelé que quand la prof touche un bouton (la demande part alors dans la fenêtre Turing).
+const CLE_REMARQUES = "bagaschool-remarques-masquees";
+function remarquesIA() {
+  if (!iaVisible() || !slotsEdt().length) return [];
+  const t = isoLocal(new Date()), jours = state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"];
+  const classe = (d) => jours.includes(jourDe(d)) && !statutJour(d);
+  const long = (d) => new Date(d + "T12:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  const proche = (pas) => { for (let i = 1; i <= 9; i++) { const d = addDays(t, i * pas); if (classe(d)) return d; } return null; };
+  const pleins = (d) => creneauxDuJour(d).filter((s) => !contenuVide(state.journal[d]?.creneaux?.[s.id]));
+  const out = [];
+  // 1. le dernier jour de classe : des séances écrites, ni faites ni reportées
+  const hier = proche(-1);
+  if (hier) { const n = pleins(hier).filter((s) => { const c = state.journal[hier].creneaux[s.id]; return !c.statut && !c.fait; }).length;
+    if (n) out.push({ html: `<b>${n} séance${n > 1 ? "s" : ""}</b> du ${esc(long(hier))} ${n > 1 ? "ne sont pas notées" : "n'est pas notée"}.`, bouton: n > 1 ? "Les noter" : "La noter",
+      demande: `Note comme faites les séances du ${long(hier)} qui ont un contenu et pas encore de statut.` }); }
+  // 2. le prochain jour de classe : aucun devoir (seulement si la prof se sert des devoirs)
+  const dem = proche(1);
+  if (dem && Object.values(state.devoirs ?? {}).some((L) => L?.length) && !(state.devoirs[dem] ?? []).length)
+    out.push({ html: `<b>Aucun devoir</b> pour ${esc(long(dem))}.`, bouton: "En proposer", demande: `Propose des devoirs pour ${long(dem)}, d'après ce qui est prévu dans mon cahier journal.` });
+  // 3. la période se termine : des objectifs de la programmation ne sont pas faits
+  const annee = anneeScolaire(), m = qMaintenant(annee), per = m.pi >= 0 && !m.avant ? semainesPeriode(annee, m.pi).per : null;
+  if (per) {
+    let reste = 0, nbJ = 0; for (let d = t; d <= per.fin && nbJ < 60; d = addDays(d, 1)) if (classe(d)) nbJ++;
+    if (nbJ <= 10) { const J = journalFaits();
+      for (const p of state.programmations) if (p.annee === annee) (p.periodes[m.pi] ?? []).forEach((s, si) => (s.seances ?? []).forEach((se, k) => { if (!qEtat(p, m.pi, si, se, k, J).fait) reste++; }));
+      if (reste) out.push({ html: `<b>Période ${m.pi + 1}</b> : ${nbJ} jour${nbJ > 1 ? "s" : ""} de classe, ${reste} objectif${reste > 1 ? "s restent" : " reste"}.`, bouton: "Répartir",
+        demande: `Il reste ${nbJ} jours de classe en période ${m.pi + 1} et ${reste} objectifs pas faits. Répartis-les sur les semaines qui restent et dis-moi ce qui ne tient pas.` }); }
+  }
+  // 4. à partir du jeudi : la semaine suivante est vide
+  const js = new Date(t + "T12:00").getDay(), lundi = addDays(lundiDe(t), 7);
+  if ((js === 0 || js >= 4) && ![0, 1, 2, 3, 4].some((i) => classe(addDays(lundi, i)) && pleins(addDays(lundi, i)).length) && [0, 1, 2, 3, 4].some((i) => classe(addDays(lundi, i))))
+    out.push({ html: `<b>La semaine du ${esc(long(lundi).replace(/^lundi /, ""))}</b> est vide.`, bouton: "La préparer", demande: `Prépare ma semaine du ${long(lundi)} : remplis les créneaux d'après ma progression.` });
+  return out.slice(0, 3);
+}
+function carteRemarques() {
+  if (localStorage.getItem(CLE_REMARQUES) === isoLocal(new Date())) return "";
+  const L = remarquesIA(); if (!L.length) return "";
+  return `<section class="panel ia-remarque no-print"><div class="panel-head"><h3>${picto("sparkles")} Turing a remarqué${aide("Calculé sur ton appareil, sans crédit. Turing n'est appelé que si tu touches un bouton.")}</h3><button type="button" class="ghost ia-rq-x" data-rq-x title="Masquer pour aujourd'hui" aria-label="Masquer pour aujourd'hui">${picto("x")}</button></div>
+    ${L.map((r, i) => `<div class="ia-rq"><span>${r.html}</span><button type="button" class="pill" data-rq="${i}">${r.bouton}</button></div>`).join("")}</section>`;
+}
+// Ouvre la fenêtre Turing sur une nouvelle conversation et envoie la demande.
+function demanderATuring(texte) {
+  if (!texte) return;
+  if (!panneauIA) ouvrirPanneauIA();
+  setTimeout(() => {
+    $('[data-act="nouvelle"]', panneauIA)?.click();
+    setTimeout(() => { const ta = $("textarea", panneauIA); if (!ta) return; ta.value = texte; ta.closest("form")?.requestSubmit(); }, 150);
+  }, 150);
 }
 // ---------- AU TABLEAU (outils) ----------
 let toolCleanup = null;
