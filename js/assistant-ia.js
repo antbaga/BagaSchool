@@ -460,8 +460,8 @@ export function monterAssistant(ctx, opts) {
   }
 
   // v0.229 : pendant l'attente, Turing dit ce qu'il fait, étape par étape, et la prof peut l'arrêter.
-  const suiviHTML = () => `<div class="ia-suivi" role="status">${suivi.map((s, i) => `<div class="${i < suivi.length - 1 ? "ok" : "cours"}">${i < suivi.length - 1 ? picto("check") : `<i class="ia-rond"></i>`}<span>${esc(s)}</span></div>`).join("")}
-    <button type="button" class="ghost ia-stop" data-act="arreter">${picto("square")} Arrêter</button></div>`;
+  const suiviHTML = () => `<div class="ia-suivi" role="status"><div class="ia-suivi-l">${suivi.map((s, i) => `<div class="${i < suivi.length - 1 ? "ok" : "cours"}">${i < suivi.length - 1 ? picto("check") : `<i class="ia-rond"></i>`}<span>${esc(s)}</span></div>`).join("")}</div>
+    <button type="button" class="ghost ronde ia-stop" data-act="arreter" title="Arrêter" aria-label="Arrêter">${picto("square")}</button></div>`;
   // suivre(fait, ensuite) : l'étape en cours devient « fait » (texte au passé), puis « ensuite » commence
   function suivre(fait, ensuite) {
     if (fait) suivi[Math.max(0, suivi.length - 1)] = fait;

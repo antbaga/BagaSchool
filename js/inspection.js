@@ -87,7 +87,7 @@ export function ouvrirInspection(d, visite0) {
           <p class="hint">Le dossier ne contient ni résultat d'élève, ni appel, ni remarque.</p>
         </div><div class="imp-apercu sem-apercu" aria-label="Aperçu"></div></div>
         <div class="actions"><span class="hint imp-etat" aria-live="polite"></span><button data-close class="ghost">Fermer</button>
-          <span class="colle"><button class="ghost" id="inPdf">${picto("download")} PDF</button><button class="primary" id="inGo">${picto("printer")} Imprimer le dossier</button></span></div>`;
+          <span class="colle"><button class="ghost" id="inPdf" title="Télécharger en PDF" aria-label="Télécharger en PDF">${picto("download")}</button><button class="primary" id="inGo">${picto("printer")} Imprimer le dossier</button></span></div>`;
       m._manques = M;
       apercu(E);
     };
