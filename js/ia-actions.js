@@ -198,6 +198,44 @@ export function creerActionsIA(d) {
         return { lib: "Mes préférences", avant: av.join(" · "), apres: ap.join(" · "), hash: "#/preferences", colls: ["reglages"] };
       },
     },
+    // v0.224 : Moi › Mes remplacements. Un jour de remplacement = { e: école, d: j | m | a, classe, note } rangé par date.
+    // L'école est retrouvée par son nom, ou ajoutée à la liste (commune, km aller-retour si la prof les a dits).
+    remplacement: {
+      nom: "remplacement",
+      duree(v) { const s = txt(v).toLowerCase(); return /mat/.test(s) ? "m" : /apr|a-m|^a$/.test(s) ? "a" : "j"; },
+      dit(j) { const r = S().remplacements, e = (r.ecoles ?? []).find((x) => x.id === j?.e); return [e?.nom || "École", { j: "journée", m: "matin", a: "après-midi" }[j?.d] ?? "journée", j?.classe, j?.note].filter(Boolean).join(" · "); },
+      ecole(R, c) {
+        const r = S().remplacements; if (!r.ecoles) R.set(r, "ecoles", []);
+        const nom = txt(c.ecole, 80) || refus("École manquante"), norm = (t) => txt(t).toLowerCase().replace(/^(l'|la |le )?[ée]cole\s+/, "").replace(/\s+/g, " ");
+        let e = r.ecoles.find((x) => norm(x.nom) === norm(nom));
+        if (!e) { e = { id: d.uid(), nom, commune: txt(c.commune, 60), km: Number.isFinite(+c.km) && +c.km > 0 ? +c.km : "", couleur: d.COUL_ECOLES[r.ecoles.length % d.COUL_ECOLES.length] }; R.ins(() => S().remplacements.ecoles, r.ecoles.length, e); }
+        else { if (txt(c.commune) && !e.commune) R.set(e, "commune", txt(c.commune, 60)); if (Number.isFinite(+c.km) && +c.km > 0 && !(+e.km > 0)) R.set(e, "km", +c.km); }
+        return e;
+      },
+      creer(R, { champs: c }) {
+        const date = txt(c.date); DATE.test(date) || refus("Date manquante");
+        const r = S().remplacements; if (!r.jours) R.set(r, "jours", {});
+        r.jours[date]?.e && refus("Un remplacement est déjà noté ce jour-là : change-le avec l'action modifier (id = la date)");
+        const e = this.ecole(R, c), j = { e: e.id, d: this.duree(c.duree), classe: txt(c.classe || c.niveau, 40), note: txt(c.note, 200) };
+        R.set(r.jours, date, j);
+        return { lib: `Remplacement · ${jourCourt(date)}`, apres: this.dit(j), hash: "#/remplacements", colls: ["remplacements"] };
+      },
+      modifier(R, { id, champs: c }) {
+        const date = txt(id), r = S().remplacements, j = r.jours?.[date]; j?.e || refus("Aucun remplacement noté ce jour-là");
+        const avant = this.dit(j);
+        if (a(c, "ecole")) R.set(j, "e", this.ecole(R, c).id);
+        if (a(c, "duree")) R.set(j, "d", this.duree(c.duree));
+        if (a(c, "classe") || a(c, "niveau")) R.set(j, "classe", txt(c.classe || c.niveau, 40));
+        if (a(c, "note")) R.set(j, "note", txt(c.note, 200));
+        this.dit(j) !== avant || refus("Rien à changer");
+        return { lib: `Remplacement · ${jourCourt(date)}`, avant, apres: this.dit(j), hash: "#/remplacements", colls: ["remplacements"] };
+      },
+      supprimer(R, { id }) {
+        const date = txt(id), r = S().remplacements, j = r.jours?.[date]; j?.e || refus("Aucun remplacement noté ce jour-là");
+        const avant = this.dit(j); R.del(r.jours, date);
+        return { lib: `Remplacement · ${jourCourt(date)}`, avant, hash: "#/remplacements", colls: ["remplacements"] };
+      },
+    },
     // v0.215 : le profil de la classe (niveaux, jours de classe)
     classe: {
       nom: "profil de la classe",

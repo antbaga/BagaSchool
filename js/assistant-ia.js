@@ -155,6 +155,7 @@ const ETAPES = {
   tableau: ["Mon tableau", "Mon tableau", "Voici les tableaux que je prépare."],
   classe: ["Ma classe", "Ta classe", "Voici ce que je règle dans le profil de ta classe."],
   preference: ["Mes préférences", "Tes préférences", "Voici ce que je règle dans tes préférences."],
+  remplacement: ["Mes remplacements", "Tes remplacements", "Voici ce que je note dans tes remplacements."],
   eleve: ["Élèves", "Les élèves", "Voici les élèves que j'ajoute à ta classe."],
   fiche: ["Fiche de prép", "La fiche de prép", "Une fiche de préparation, à relire."],
   evaluation: ["Évaluation", "L'évaluation", "Une évaluation, à relire."],
@@ -164,7 +165,7 @@ const ETAPES = {
   document: ["Document", "Le document", "Un document prêt à imprimer. Ajuste-le si besoin ; en validant, il est rangé dans Mes documents."],
   autre: ["Autres changements", "Les autres changements", "Voici ce que je change."],
 };
-const ORDRE_ETAPES = ["classe", "preference", "eleve", "calendrier", "retirer", "journal", "rattrapage", "edt", "programmation", "devoir", "tableau", "fiche", "evaluation", "imprimer", "autre"];
+const ORDRE_ETAPES = ["classe", "preference", "remplacement", "eleve", "calendrier", "retirer", "journal", "rattrapage", "edt", "programmation", "devoir", "tableau", "fiche", "evaluation", "imprimer", "autre"];
 const jourDe = (id) => String(id ?? "").split("|")[0];
 export function planDe(cartes) {
   const vides = new Set(), G = new Map();
