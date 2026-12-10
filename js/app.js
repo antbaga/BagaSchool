@@ -77,7 +77,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.223";
+export const VERSION = "0.224";
 
 // ---------- état ----------
 let state = {};
@@ -3942,6 +3942,13 @@ function rendreVuesIA(A, B) {
     return V.groupes.map((g) => `<div class="ia-vue-cal">${g.jours.map((j) => `<div class="${j.off ? "off" : ""}"><b>${esc(j.titre)}</b>${j.blocs.map((b) => `<span class="${chg(b, autre) ? cl : ""}">${esc(b.nom)}</span>`).join("")}</div>`).join("")}</div>`).join("");
   };
   return { avant: rendre(A, kB, "old"), apres: rendre(B, kA, "new"), n };
+}
+// v0.224 : ce que Turing voit de Mes remplacements : les écoles, et les jours notés des 30 derniers jours et à venir.
+function remplacementsIA() {
+  const r = remplData(), t = addDays(isoLocal(new Date()), -30);
+  const jours = Object.entries(r.jours).filter(([d, j]) => j?.e && d >= t).sort().slice(0, 60).map(([d, j]) => ({ id: d, ecole: r.ecoles.find((e) => e.id === j.e)?.nom ?? "", duree: DUREES_R[j.d]?.[0] ?? "Journée", ...(j.classe ? { classe: j.classe } : {}), ...(j.note ? { note: j.note } : {}) }));
+  if (!r.ecoles.length && !jours.length) return {};
+  return { remplacements: { ecoles: r.ecoles.map((e) => ({ nom: e.nom, ...(e.commune ? { commune: e.commune } : {}), ...(+e.km > 0 ? { kmAllerRetour: +e.km } : {}) })), jours } };
 }
 // v0.221 : « Turing a remarqué » sur Aujourd'hui. Tout est calculé sur l'appareil, sans appel à l'IA ni crédit :
 // Turing n'est appelé que quand la prof touche un bouton (la demande part alors dans la fenêtre Turing).
@@ -8259,6 +8266,7 @@ function contexteIA(ficheId, avecPage = false) {
   const donnees = {
     aujourdhui: isoLocal(new Date()), classe: { nom: cl.nom, niveaux: state.reglages.niveaux ?? [], eleves: elevesClasse().length }, periode: periodeCourante(),
     preferences: prefsIA(),
+    ...remplacementsIA(),
     // v0.215 : de quoi raisonner sur un emploi du temps (noms exacts des disciplines, horaires officiels du niveau, ce qui existe)
     disciplines: disciplinesPour().filter((x) => x !== "Autre").join("|"),
     emploiDuTemps: (() => { const e = edtAffiche(), n = slotsEdt(e.id).length, b = n ? bilanHeuresIA() : null, niv = niveauxClasse().find((x) => grilleHoraire(x, anneeScolaire()));
@@ -8698,7 +8706,7 @@ actionsIA = creerActionsIA({
   // v0.215 : emploi du temps entier, profil de la classe, élèves
   disciplinesProg: () => disciplinesPour().filter((x) => x !== "Autre"),
   // v0.220 : séance faite / reportée, préférences
-  prochainsCours, contenuVide, PREFS_CHOIX, PREFS_DEF,
+  prochainsCours, contenuVide, PREFS_CHOIX, PREFS_DEF, COUL_ECOLES,
   genererEdt: (c) => genererEdtIA(c), slotsEdt: () => slotsEdt(edtAffiche().id), rangerDiscipline: (v) => { const x = disciplineDe({ discipline: v }); return x && x !== "pause" ? x : ""; },
   couleurMatiere: (n) => couleurMatiere(n), NIVEAUX, classeActiveId: () => (state.reglages.classes?.length ? classeActive().id : null), nouveauTableau, arbreZones, rondsTableau, resumeTableau,
   montrer: ({ periodes, tableau }) => {
