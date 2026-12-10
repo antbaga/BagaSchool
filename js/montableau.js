@@ -149,6 +149,7 @@ export function viewMonTableau(app, ctx) {
           <button type="button" class="mt-d" data-a="perso" title="Personnaliser les ronds et les zones" aria-label="Personnaliser">${picto("settings")}</button>
           <button type="button" class="mt-d" data-a="diviser" title="Diviser en deux : l'outil passe à droite, une place libre à gauche" aria-label="Diviser en deux">${picto("columns-2")}</button>
           ${ctx.turing ? `<button type="button" class="mt-d mt-turing" data-a="turing" title="Hey Turing ! L'assistant IA crée et règle tes tableaux" aria-label="Hey Turing, l'assistant IA">${picto("sparkles")}</button>` : ""}
+          ${ctx.boutonVoix?.("mt-d") ?? ""}
           <button type="button" class="mt-d" data-a="aide" title="Visite guidée de Mon tableau" aria-label="Visite guidée">${picto("circle-help")}</button>
           <button type="button" class="mt-d" id="fs" data-a="plein" title="Plein écran" aria-label="Plein écran">${picto("maximize")}</button>
         </div>
