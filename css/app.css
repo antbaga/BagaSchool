@@ -2932,3 +2932,16 @@ html[data-entete="aucun"] .ws-head{display:none}
 .insp-ok{font-weight:800;color:var(--ok,#2a7a50);margin:12px 0 4px}.insp-ok svg{vertical-align:-3px}
 .insp-g{display:flex;flex-direction:column;align-items:center;text-align:center;padding-top:52mm}.insp-g h1{font-size:34pt;margin:4mm 0}.insp-g-a{font-size:14pt;color:#666;margin:0}.insp-g-c{font-size:17pt;font-weight:800;margin:0}.insp-g-d{font-size:13pt;margin:10mm 0 18mm}
 .insp-g-s{text-align:left;font-size:13pt;line-height:1.9;margin:0;padding-left:8mm}
+
+/* v0.238 : commande vocale en classe (js/voix-classe.js). Pastille en bas de l'écran, visible aussi en plein écran. */
+.vx{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483000;display:flex;align-items:center;gap:12px;max-width:min(92vw,760px);padding:10px 12px 10px 18px;border-radius:999px;background:#2a2542;color:#fff;font-weight:800;font-size:clamp(15px,1.5vw,22px);box-shadow:0 10px 30px rgba(20,16,50,.35)}
+.vx-dit{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vx-suite{flex:none}.vx-veille{font-size:.8em;opacity:.8}.vx-suite.ok{color:#8fe0b0}.vx-suite.non{color:#ffc27a}
+.vx-x{flex:none;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;cursor:pointer}.vx-x svg{width:18px;height:18px}
+.vx-onde{flex:none;display:flex;align-items:center;gap:3px;height:26px}.vx-onde i{width:3px;border-radius:2px;background:#a99bff;height:40%;animation:vx-onde 1.1s ease-in-out infinite}.vx-onde i:nth-child(2){animation-delay:.15s}.vx-onde i:nth-child(3){animation-delay:.3s}.vx-onde i:nth-child(4){animation-delay:.45s}.vx-onde i:nth-child(5){animation-delay:.6s}
+@keyframes vx-onde{0%,100%{height:30%}50%{height:100%}}
+@media (prefers-reduced-motion:reduce){.vx-onde i{animation:none;height:60%}}
+.vx.vx-info{flex-direction:column;align-items:flex-start;border-radius:20px;padding:14px 16px;font-weight:600;font-size:15px;line-height:1.4;max-width:min(92vw,520px)}.vx-info p{margin:0}.vx-info p svg{vertical-align:-3px;width:18px;height:18px}.vx-info .ghost{color:#fff;background:transparent;border:1px solid rgba(255,255,255,.4)}
+body:has(#mt) .vx{bottom:70px}
+@media (max-width:759px){.vx{left:12px;transform:none;max-width:calc(100vw - 92px)}.vx.vx-info{max-width:calc(100vw - 24px)}}
+.vx-btn.on{background:#6c5ce7;color:#fff}
+@media print{.vx{display:none}}

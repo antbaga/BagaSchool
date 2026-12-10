@@ -65,6 +65,7 @@ import { NIVEAUX_MAT, DISCIPLINES_MAT, domaineMat, sousPartiesMat, MOMENTS_MAT, 
 import { initInstallation, estInstallee, contenuInstallation, lancerInstallation, plateforme } from "./installer.js";
 import { picto } from "./pictos.js";
 import { prefs, pref, lierPrefs, appliquerPrefs, PREFS_DEF, PREFS_CHOIX, POLICES, POLICES_ELEVES, nomPolice, policeEleves, seyesMM, defautPref, prefsIA } from "./preferences.js";
+import { installerVoix, boutonVoix } from "./voix-classe.js";
 import { viewMonTableau, nouveauTableau, arbreZones, rondsTableau, resumeTableau, feuillesTableau } from "./montableau.js";
 import { panneauLiaison, scanner, viewLier, autreAppareil } from "./liaison.js";
 import { lancerVisite } from "./visite.js";
@@ -79,7 +80,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.237";
+export const VERSION = "0.238";
 
 // ---------- état ----------
 let state = {};
@@ -4237,6 +4238,45 @@ function reglerOutilIA(adresse, reglages) {
   }
   return Object.keys(v).length ? { valeurs: v, resume: dit.join(" · ") } : null;
 }
+// v0.238 : commande vocale en classe (js/voix-classe.js). Un ordre compris ouvre l'outil réglé, et le lance une fois
+// (voixALancer : le bouton principal de l'outil est pressé après le montage). Plusieurs outils, ou un ordre donné depuis
+// Mon tableau, vont dans un tableau « À la voix » (t.voix) refait à chaque ordre.
+const voixALancer = new Set();
+const lancerApresVoix = (el, id) => { if (voixALancer.delete(id)) setTimeout(() => el.isConnected && el.querySelector("#go")?.click(), 350); };
+function lancerVoix(ordres) {
+  const L = ordres.filter((o) => OUTILS.some((x) => x.id === o.outil)).map((o) => ({ ...o, r: o.reglages.length ? reglerOutilIA(`#/outils/${o.outil}`, o.reglages) : null }));
+  if (!L.length) return false;
+  for (const o of L) if (o.lance) voixALancer.add(o.outil);
+  const surMT = location.hash.split("/")[1] === "montableau";
+  if (L.length === 1 && !surMT) {
+    const o = L[0], adr = `#/outils/${o.outil}`;
+    departOutil = o.r ? { id: o.outil, v: o.r.valeurs } : null;
+    if (location.hash === adr) route(); else location.hash = adr;
+    return true;
+  }
+  const conf = (state.reglages.monTableau ??= { tableaux: [], actif: null });
+  const t = conf.tableaux.find((x) => x.voix);
+  const deja = t && surMT && conf.actif === t.id ? feuillesTableau(t).filter((f) => f.o).map((f) => ({ outil: f.o, dep: f.dep?.o === f.o ? f.dep : null })) : [];
+  const zones = [...deja.filter((z) => !L.some((o) => o.outil === z.outil)), ...L].slice(-4);
+  const neuf = { ...nouveauTableau("À la voix", zones.map((z) => z.outil), zones.map((z) => z.outil)), voix: true };
+  if (t) { neuf.id = t.id; conf.tableaux[conf.tableaux.indexOf(t)] = neuf; } else conf.tableaux.push(neuf);
+  for (const f of feuillesTableau(neuf)) { const z = zones.find((x) => x.outil === f.o); if (z?.r) f.dep = { o: f.o, v: z.r.valeurs, dit: z.r.resume }; else if (z?.dep) f.dep = structuredClone(z.dep); }
+  conf.actif = neuf.id; save("reglages");
+  if (surMT) dispatchEvent(new CustomEvent("mt-rafraichir", { detail: neuf.id })); else location.hash = "#/montableau";
+  return true;
+}
+// « Turing, pause » : agit sur les minuteurs affichés (outil seul ou zones de Mon tableau).
+function commandeVoix(cmd) {
+  let n = 0;
+  for (const rt of document.querySelectorAll("#tool .ring-time, .mt-corps .ring-time")) {
+    const el = rt.closest(".tool-center"), go = el?.querySelector("#go"); if (!go) continue;
+    const tourne = /Pause/.test(go.textContent);
+    if (cmd === "pause" && tourne) { go.click(); n++; }
+    if (cmd === "reprendre" && !tourne) { go.click(); n++; }
+    if (cmd === "zero") { el.querySelector("#rs")?.click(); n++; }
+  }
+  return n;
+}
 function viewOutil(id) {
   const o = OUTILS.find((x) => x.id === id);
   if (!o) return notFound();
@@ -4247,6 +4287,7 @@ function viewOutil(id) {
       <header class="board-head">
         ${(() => { const r = retourDepuis(`#/outils/${id}`, "#/outils"); return `<a href="${r}" class="round-btn" aria-label="${r === "#/outils" ? "Retour aux outils" : "Retour à la fiche"}">←</a>`; })()}
         <h2><span>${o.icone}</span> <span class="bh-nom">${esc(o.nom)}</span></h2>
+        ${boutonVoix("round-btn")}
         <button class="round-btn" id="ech" aria-label="Taille de l'outil" title="Taille de l'outil" aria-expanded="false">${picto("scaling")}</button>
         <button class="round-btn" id="fs" aria-label="Plein écran" title="Plein écran">${picto("maximize")}</button>
         <div class="echelle-pop" id="echPop" hidden>${echelleHTML(state.reglages.echelles?.[id] ?? 1)}</div>
@@ -4263,6 +4304,7 @@ function viewOutil(id) {
   // v0.227 : réglages de départ posés par Turing (« un minuteur de 10 minutes »), pour cette ouverture seulement
   const depart = departOutil?.id === id ? departOutil.v : null; departOutil = null;
   const finOutil = o.mount($("#tool"), { ...ctxMontage(imprimer), ...(depart ? { depart } : {}) }) || null;
+  lancerApresVoix($("#tool"), id);
   // Un outil qui a sa propre encre (Projeter un document : encre posée sur la page) n'a pas le crayon d'annotation.
   const finAnnot = o.encre ? null : installerAnnotation($("#board")), finTap = tapFiable($("#board")), finBarre = installerBarre($("#board"), ctxBarre);
   toolCleanup = () => { finBarre(); finAnnot?.(); finTap(); finOutil?.(); };
@@ -9025,7 +9067,8 @@ function route(doux = false) {
       const finMT = viewMonTableau(app, {
         turing: iaVisible() ? () => (panneauIA ? fermerPanneauIA() : ouvrirPanneauIA()) : null,
         outils: OUTILS, reglages: () => state.reglages, save: () => save("reglages"), esc, openModal, closeModal, catOutil, cats: CATS_OUTILS,
-        monter: (el, o, depart) => o.mount(el, { ...ctxMontage((gen, reglages) => { state.reglages.imprimer ??= {}; state.reglages.imprimer[gen] = { ...state.reglages.imprimer[gen], ...reglages }; save("reglages"); location.hash = `#/imprimer/${gen}`; }), ...(depart ? { depart } : {}) }),
+        monter: (el, o, depart) => { const fin = o.mount(el, { ...ctxMontage((gen, reglages) => { state.reglages.imprimer ??= {}; state.reglages.imprimer[gen] = { ...state.reglages.imprimer[gen], ...reglages }; save("reglages"); location.hash = `#/imprimer/${gen}`; }), ...(depart ? { depart } : {}) }); lancerApresVoix(el, o.id); return fin; },
+        boutonVoix,
         installerBarre, installerAnnotation, tapFiable, ctxBarre, quitter: () => { location.hash = "#/outils"; }, matieres: matieresEdt, aide,
       });
       // les changements de Turing (aperçu, validation, refus) redessinent le tableau sans remonter la page
@@ -9115,6 +9158,7 @@ new MutationObserver(() => $("#menuBtn").setAttribute("aria-expanded", String(do
     if (!s) location.replace("#/bienvenue");
   }
   window.addEventListener("hashchange", route);
+  installerVoix({ toast, lancer: lancerVoix, commande: commandeVoix, get turing() { return iaVisible() ? demanderATuring : null; } });
   route();
   // v0.151 : tableau lié à la séance en cours (vérifié à chaque page et toutes les 20 s)
   window.addEventListener("hashchange", () => setTimeout(verifierTableauSeance, 400));
