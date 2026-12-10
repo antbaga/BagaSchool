@@ -77,7 +77,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.221";
+export const VERSION = "0.222";
 
 // ---------- état ----------
 let state = {};
@@ -3883,6 +3883,65 @@ function viewAccueil() {
     if (e.target.closest("[data-rq-x]")) { localStorage.setItem(CLE_REMARQUES, isoLocal(new Date())); e.currentTarget.remove(); return; }
     const b = e.target.closest("[data-rq]"); if (b) demanderATuring(remarquesIA()[+b.dataset.rq]?.demande);
   });
+}
+// v0.222 (Kiara 2026-12-10) : dans le pas à pas, une version très simplifiée de ce que l'étape change (emploi du temps,
+// journées, programmation, calendrier). lireVueIA lit les données telles qu'elles sont ; elle est appelée deux fois
+// (sans, puis avec les changements) et rendreVuesIA met en couleur ce qui diffère.
+function lireVueIA(ops) {
+  const a = (t) => ops.some((o) => t.includes(o.type)), min = (h) => +h.slice(0, 2) * 60 + +h.slice(3);
+  if (a(["edt", "emploi"])) {
+    const S = slotsEdt(edtAffiche().id), jours = JOURS.filter((j) => (state.reglages.jours ?? []).includes(j) || S.some((s) => s.jour === j));
+    return { sorte: "edt", groupes: jours.map((j) => ({ titre: j, blocs: S.filter((s) => s.jour === j && /^\d\d:\d\d$/.test(s.debut ?? "") && /^\d\d:\d\d$/.test(s.fin ?? "")).sort((x, y) => x.debut.localeCompare(y.debut))
+      .map((s) => ({ k: [j, s.debut, s.fin, s.discipline, s.libelle ?? ""].join("|"), de: min(s.debut), a: min(s.fin), nom: s.libelle || s.discipline, c: s.couleur || couleurMatiere(s.discipline), pause: PAS_COURS.test(s.discipline || "") })) })) };
+  }
+  if (a(["journal"])) {
+    const D = ops.filter((o) => o.type === "journal").map((o) => (o.action === "creer" ? o.champs?.date : String(o.id ?? "").split("|")[0])).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d ?? "")).sort();
+    if (!D.length) return null;
+    const groupes = [];
+    for (let i = 0; i <= 35; i++) { const d = addDays(D[0], i); if (!D.includes(d) && !state.journal[d]) continue;
+      groupes.push({ id: d, titre: capit(new Date(d + "T12:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })), blocs: creneauxDuJour(d).filter((s) => !PAS_COURS.test(s.discipline || "")).map((s) => {
+        const c = state.journal[d]?.creneaux?.[s.id], f = c?.ficheId && state.fiches.find((x) => x.id === c.ficheId), contenu = (f?.titre || c?.notes || "").trim(), st = c?.statut ?? (c?.fait ? "fait" : "");
+        return { k: [d, s.debut, s.fin, s.discipline, s.libelle ?? "", contenu, st, c?.ficheId ?? "", c?.seance ?? ""].join("|"), heure: s.debut, nom: contenu || s.libelle || s.discipline, mat: s.discipline, st, vide: !contenu }; }) }); }
+    return { sorte: "journal", groupes };
+  }
+  if (a(["programmation", "notion", "seance"])) {
+    const annee = anneeScolaire();
+    return { sorte: "prog", groupes: state.programmations.filter((p) => p.annee === annee).map((p) => ({ id: p.id, titre: `${p.discipline} · ${p.niveau}`, c: qCouleur(p),
+      periodes: (p.periodes ?? []).map((seqs, pi) => seqs.map((s) => { const sem = (s.seances ?? []).map((x) => x.semaine).filter(Number.isInteger);
+        return { k: [p.discipline, p.niveau, pi, s.titre, (s.seances ?? []).map((x) => x.titre).join("§"), sem.join(",")].join("|"), nom: s.titre || "Notion" }; })) })) };
+  }
+  if (a(["evenement"])) {
+    const D = ops.filter((o) => o.type === "evenement").map((o) => o.champs?.date ?? (state.reglages.evenements ?? []).find((e) => e.id === o.id)?.date).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d ?? ""));
+    const lundis = [...new Set(D.map(lundiDe))].sort().slice(0, 3); if (!lundis.length) return null;
+    return { sorte: "cal", groupes: lundis.map((l) => ({ id: l, jours: [0, 1, 2, 3, 4].map((i) => { const d = addDays(l, i); return { d, titre: new Date(d + "T12:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" }), off: !!statutJour(d),
+      blocs: evenementsDu(d).map((e) => ({ k: [d, evtTitre(e), e.heure ?? ""].join("|"), nom: evtTitre(e) })) }; }) })) };
+  }
+  return null;
+}
+function rendreVuesIA(A, B) {
+  if (A.sorte !== B.sorte) return null;
+  const cles = (V) => new Set(V.sorte === "prog" ? V.groupes.flatMap((g) => g.periodes.flat().map((b) => b.k)) : V.sorte === "cal" ? V.groupes.flatMap((g) => g.jours.flatMap((j) => j.blocs.map((b) => b.k))) : V.groupes.flatMap((g) => g.blocs.map((b) => b.k)));
+  const kA = cles(A), kB = cles(B), chg = (b, autre) => !autre.has(b.k);
+  let n = 0; for (const k of kB) if (!kA.has(k)) n++; for (const k of kA) if (!kB.has(k)) n++;
+  if (!n) return null;
+  const rendre = (V, autre, cl) => {
+    if (V.sorte === "edt") {
+      const T = [A, B].flatMap((X) => X.groupes.flatMap((g) => g.blocs)), h0 = Math.min(...T.map((b) => b.de)), h1 = Math.max(...T.map((b) => b.a)), d = Math.max(60, h1 - h0);
+      return `<div class="ia-vue-edt" style="--n:${V.groupes.length}">${V.groupes.map((g) => `<div class="ia-vue-j"><b>${esc(matchMedia("(max-width:900px)").matches ? g.titre[0] : g.titre)}</b><div class="ia-vue-col">${g.blocs.map((b) => { const x = chg(b, autre);
+        return `<i class="${x ? cl : ""}${b.pause ? " pause" : ""}" style="top:${(((b.de - h0) / d) * 100).toFixed(2)}%;height:${(((b.a - b.de) / d) * 100).toFixed(2)}%;--c:${esc(b.c || "#7a6cf0")}" title="${esc(`${g.titre} ${b.nom}`)}">${x ? esc(b.nom) : ""}</i>`; }).join("")}</div></div>`).join("")}</div>`;
+    }
+    if (V.sorte === "journal") {
+      const G = V.groupes.filter((g) => { const o = (V === A ? B : A).groupes.find((x) => x.id === g.id); return g.blocs.some((b) => chg(b, autre)) || (o?.blocs ?? []).some((b) => !cles(V).has(b.k)); }).slice(0, 6);
+      return `<div class="ia-vue-jr">${G.map((g) => `<div><b>${esc(g.titre)}</b>${g.blocs.map((b) => `<span class="${chg(b, autre) ? cl : ""}${b.vide ? " vide" : ""}"><u>${esc(b.heure.replace(":", " h ").replace(" h 00", " h"))}</u><em>${esc(b.vide ? b.mat : b.nom)}${b.st === "fait" ? " · fait" : b.st === "reporter" ? " · à reporter" : ""}</em></span>`).join("")}</div>`).join("")}</div>`;
+    }
+    if (V.sorte === "prog") {
+      const autreV = V === A ? B : A, touche = (g) => g.periodes.flat().some((b) => chg(b, autre)) || (autreV.groupes.find((x) => x.titre === g.titre)?.periodes.flat() ?? []).some((b) => !cles(V).has(b.k));
+      const G = V.groupes.filter(touche).slice(0, 3);
+      return G.length ? G.map((g) => `<div class="ia-vue-prog"><b>${esc(g.titre)}</b><div>${g.periodes.map((P, pi) => `<div><small>P${pi + 1}</small>${P.map((b) => `<i class="${chg(b, autre) ? cl : ""}" style="--c:${esc(g.c || "#7a6cf0")}" title="${esc(b.nom)}">${chg(b, autre) ? esc(b.nom) : ""}</i>`).join("")}</div>`).join("")}</div></div>`).join("") : `<p class="ia-vue-rien">Pas encore de programmation.</p>`;
+    }
+    return V.groupes.map((g) => `<div class="ia-vue-cal">${g.jours.map((j) => `<div class="${j.off ? "off" : ""}"><b>${esc(j.titre)}</b>${j.blocs.map((b) => `<span class="${chg(b, autre) ? cl : ""}">${esc(b.nom)}</span>`).join("")}</div>`).join("")}</div>`).join("");
+  };
+  return { avant: rendre(A, kB, "old"), apres: rendre(B, kA, "new"), n };
 }
 // v0.221 : « Turing a remarqué » sur Aujourd'hui. Tout est calculé sur l'appareil, sans appel à l'IA ni crédit :
 // Turing n'est appelé que quand la prof touche un bouton (la demande part alors dans la fenêtre Turing).
@@ -8347,6 +8406,7 @@ function ctxAssistant(extra = {}) {
     // v0.176 : changements en aperçu sur la page (js/ia-actions.js)
     apercevoir: (cle, ops) => actionsIA.apercevoir(cle, ops),
     etatApercu: (cle) => actionsIA.etat(cle),
+    vuesEtape: (ops, prefixe, hors, etape) => { const r = actionsIA.vues(prefixe, hors, () => lireVueIA(ops), etape); return r?.A && r.B ? rendreVuesIA(r.A, r.B) : null; },
     essayerApercu: (ops) => actionsIA.apercevoir("", ops, true),
     // v0.215 : l'emploi du temps tel qu'il serait après ces changements, comparé aux horaires officiels (rien n'est gardé)
     // v0.219 : créneaux qui se chevauchent après la proposition (emploi du temps de base et jours du cahier journal touchés), hors ceux d'avant

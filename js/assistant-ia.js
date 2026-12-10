@@ -781,6 +781,7 @@ export function monterAssistant(ctx, opts) {
     </div>`;
   }
 
+  const VUES = new Map(); // « conversation:message:étape » -> { avant, apres } (gardé après validation, le temps de la session)
   function ouvrirPas(mi, e = null) {
     const m = conv.messages[mi]; if (!m?.plan) return;
     pas?.box.remove();
@@ -827,7 +828,16 @@ export function monterAssistant(ctx, opts) {
       return `<div class="ia-chg-x ${cl}"><span class="g g-${esc(l.action)}" title="${esc(VERBES[l.action] ?? "")}">${picto(l.action === "creer" ? "plus" : l.action === "modifier" ? "pencil" : "trash-2")}</span>
         <span class="t"><b>${esc(l.lib || "")}</b>${l.avant && l.action !== "creer" ? `<del>${esc(l.avant)}</del>` : ""}${l.apres ? `<span>${esc(l.apres)}</span>` : ""}</span>${fin}</div>`;
     }).join("");
-    return `${tete}${et.g === "calendrier" ? ligneCalendrier(m, et) : ""}<div class="ia-pas-carte ia-chg-l">${lignes}</div>`;
+    // v0.222 : à côté des lignes, une version très simplifiée de ce que l'étape change (avant / après)
+    const kv = `${conv.id}:${mi}:${m.plan.etapes.indexOf(et)}`;
+    if (etat === "attente") { const v = ctx.vuesEtape?.(et.lignes.map(([ci, i]) => m.cartes[ci].ops[i]), `${conv.id}:${mi}:`, [...pas.non].map((l) => `${conv.id}:${mi}:${l}`), et.lignes.map(([ci, i]) => cleL(mi, ci, i))); if (v) VUES.set(kv, v); else VUES.delete(kv); }
+    const vue = VUES.get(kv);
+    if (!vue) return `${tete}${et.g === "calendrier" ? ligneCalendrier(m, et) : ""}<div class="ia-pas-carte ia-chg-l">${lignes}</div>`;
+    const sens = pas.vue === "avant" ? "avant" : "apres";
+    return `${tete}<div class="ia-pas-duo"><div class="ia-pas-carte ia-chg-l">${lignes}</div>
+      <aside class="ia-pas-vue no-ia" data-v="${sens}" aria-label="Aperçu de ce qui change"><div class="ia-vue-h"><b>Ce qui change, en un coup d'œil</b><span class="seg mini"><button type="button" data-pas="vue" data-v="avant" class="${sens === "avant" ? "on" : ""}" aria-pressed="${sens === "avant"}">Avant</button><button type="button" data-pas="vue" data-v="apres" class="${sens === "apres" ? "on" : ""}" aria-pressed="${sens === "apres"}">Après</button></span></div>
+        <div class="ia-vue-c">${sens === "avant" ? vue.avant : vue.apres}</div>
+        <p class="ia-vue-leg"><span><i class="${sens === "avant" ? "old" : "new"}"></i>${sens === "avant" ? "Ce qui va changer" : "Ce qui change"}</span><span><i></i>Ce qui ne bouge pas</span></p></aside></div>`;
   }
   function dessinerPas() {
     const { mi, box } = pas, m = conv.messages[mi]; if (!m?.plan) return fermerPas();
@@ -867,6 +877,7 @@ export function monterAssistant(ctx, opts) {
     if (a === "aller") pas.e = +t.dataset.e;
     else if (a === "precedent") pas.e = Math.max(0, pas.e - 1);
     else if (a === "suivant") pas.e = Math.min(n, pas.e + 1);
+    else if (a === "vue") pas.vue = t.dataset.v;
     else if (a === "garder") pas.non.delete(t.dataset.l);
     else if (a === "retirer") pas.non.add(t.dataset.l);
     else if (a === "valider" || a === "passer") { agirEtape(mi, pas.e, a === "valider" ? "ok" : "non", pas.non); pas.e = Math.min(n, pas.e + 1); garder(conv); return dessiner(); }
