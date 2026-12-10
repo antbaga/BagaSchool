@@ -151,6 +151,7 @@ const ETAPES = {
   calendrier: ["Calendrier", "Le calendrier", "J'ajoute ces dates au calendrier de la classe. Elles apparaîtront sur l'accueil et dans le cahier journal."],
   retirer: ["Cahier journal", "Le cahier journal", "Ces séances n'auront pas lieu : je les retire du cahier journal."],
   journal: ["Cahier journal", "Le cahier journal", "Voici ce que je change dans le cahier journal."],
+  decaler: ["Séances décalées", "Les séances décalées", "Ces séances n'ont pas lieu ce jour-là : chacune passe au prochain cours de la même matière, et les suivantes glissent d'un cours. Rien n'est perdu."],
   rattrapage: ["Rattrapage", "Le rattrapage", "Ce qui était prévu ces jours-là est replacé dans des créneaux de la même matière, les jours de classe suivants."],
   edt: ["Emploi du temps", "L'emploi du temps", "Voici ce que je change dans l'emploi du temps."],
   programmation: ["Programmation", "La programmation", "Voici ce que je change dans la programmation."],
@@ -170,14 +171,14 @@ const ETAPES = {
   document: ["Document", "Le document", "Un document prêt à imprimer. Ajuste-le si besoin ; en validant, il est rangé dans Mes documents."],
   autre: ["Autres changements", "Les autres changements", "Voici ce que je change."],
 };
-const ORDRE_ETAPES = ["classe", "preference", "remplacement", "eleve", "appel", "comportement", "calendrier", "retirer", "journal", "rattrapage", "edt", "programmation", "devoir", "tableau", "fiche", "evaluation", "imprimer", "autre"];
+const ORDRE_ETAPES = ["classe", "preference", "remplacement", "eleve", "appel", "comportement", "calendrier", "decaler", "retirer", "journal", "rattrapage", "edt", "programmation", "devoir", "tableau", "fiche", "evaluation", "imprimer", "autre"];
 const jourDe = (id) => String(id ?? "").split("|")[0];
 // v0.244 : depuis = première carte prise en compte (étape refaite à la demande de la prof), toujours = même avec une seule étape.
 export function planDe(cartes, depuis = 0, toujours = false) {
   const vides = new Set(), G = new Map();
   const bon = (c, i) => c.lignes?.[i] && c.lignes[i].etat !== "erreur";
   cartes.forEach((c, ci) => { if (ci >= depuis && c.type === "changements") c.ops.forEach((o, i) => { if (bon(c, i) && o.type === "journal" && (o.action === "vider" || o.action === "supprimer")) vides.add(jourDe(o.id)); }); });
-  const genre = (o) => (o.type === "evenement" ? "calendrier" : o.type === "journal" ? (!vides.size ? "journal" : vides.has(jourDe(o.id)) ? "retirer" : "rattrapage")
+  const genre = (o) => (o.type === "evenement" ? "calendrier" : o.type === "journal" && /report/i.test(String(o.champs?.statut ?? "")) ? "decaler" : o.type === "journal" ? (!vides.size ? "journal" : vides.has(jourDe(o.id)) ? "retirer" : "rattrapage")
     : o.type === "notion" || o.type === "seance" ? "programmation" : o.type === "emploi" ? "edt" : o.type === "programmation" ? "programmation" : ORDRE_ETAPES.includes(o.type) ? o.type : "autre");
   // v0.195 : plusieurs tâches demandées. Turing nomme la tâche de chaque changement (« etape ») : une étape par tâche.
   // Sans nom, les changements sont rangés par sorte ; plusieurs objets créés (tableaux, fiches, évaluations) font une étape chacun.
@@ -746,6 +747,9 @@ export function monterAssistant(ctx, opts) {
       const tous = (rep.appels ?? []).flatMap((a) => versChangements({ nom: a.nom, args: demasquer(a.args ?? {}) }, pg) ?? []);
       if (tous.some((o) => o.type === "edt") && ctx.bilanEdtApres) { const b = ctx.bilanEdtApres(tous);
         if (b && (b.ecarts.length || b.nonClasse.length)) { E.bilan = b; E.push(...b.ecarts.map((x) => `- horaires officiels ${b.niveau} non respectés : ${x}`), ...b.nonClasse.map((x) => `- discipline inconnue de l'app, comptée nulle part : ${x}`)); } }
+      // v0.246 : séances prévues pendant un événement ajouté ou déplacé, ni décalées ni vidées : Turing les reprend avant de montrer
+      if (ctx.seancesTouchees) { const T = ctx.seancesTouchees(tous);
+        if (T.length) { E.souple = true; E.calendrier = true; E.push(...T.slice(0, 16).map((x) => `- l'événement « ${x.evt} » (${x.quand}) tombe sur la séance ${x.id} : ${x.discipline} à ${x.debut}${x.contenu ? `, « ${x.contenu} »` : ""}. Si elle n'a pas lieu : journal modifier, id ${x.id}, statut reporter (elle passe au prochain cours de ${x.discipline} et les suivantes glissent d'un cours). Si elle a lieu quand même, ne la change pas et dis-le.`)); } }
       // v0.219 : créneaux qui se chevauchent après la proposition
       if (tous.some((o) => o.type === "edt" || o.type === "journal") && ctx.chevauchementsApres) { const C = ctx.chevauchementsApres(tous);
         if (C.length) { E.souple = true; E.push(...C.slice(0, 12).map((x) => `- deux créneaux se chevauchent : ${x}. Change les heures pour qu'ils se suivent.`)); } }
@@ -760,6 +764,12 @@ export function monterAssistant(ctx, opts) {
       const v = { lu: [page ? `la page ${page}` : "", ...Object.keys(LUS).filter((k) => k in consulte).map((k) => LUS[k])].filter(Boolean), corrige: repris, ok: [`${n} changement${n > 1 ? "s" : ""} testé${n > 1 ? "s" : ""}`], reste: [] };
       if (tous.some((o) => o.type === "edt" || o.type === "journal" || o.type === "emploi") && ctx.chevauchementsApres) { const C = ctx.chevauchementsApres(tous);
         if (C.length) v.reste.push(...C.slice(0, 3).map((x) => ({ t: "Deux créneaux se chevauchent", d: x }))); else v.ok.push("aucun chevauchement"); }
+      // v0.246 : une journée entière prise par un événement : ses séances doivent être décalées (ou Turing dit qu'elles ont lieu)
+      if (ctx.seancesTouchees && tous.some((o) => o.type === "evenement")) { const T = ctx.seancesTouchees(tous), F = T.filter((x) => x.fort);
+        const parEvt = new Map(); for (const x of F) parEvt.set(`${x.evt} · ${x.quand}`, [...(parEvt.get(`${x.evt} · ${x.quand}`) ?? []), x]);
+        for (const [k, L] of parEvt) v.reste.push({ t: `${L.length} séance${L.length > 1 ? "s" : ""} pendant « ${k.split(" · ")[0]} »`, d: `${k.split(" · ")[1]} : ${L.map((x) => `${x.discipline} ${x.debut.replace(":", "h")}`).join(", ")}, ni décalée${L.length > 1 ? "s" : ""} ni rattrapée${L.length > 1 ? "s" : ""}` });
+        const rep = tous.filter((o) => o.type === "journal" && /report/i.test(String(o.champs?.statut ?? ""))).length;
+        if (!F.length) v.ok.push(rep ? `${rep} séance${rep > 1 ? "s" : ""} décalée${rep > 1 ? "s" : ""} au prochain cours` : "aucune séance prévue pendant ces événements"); }
       // v0.245 : demande « alterner, pas 2 h de la même matière » : vérifiée sur les jours que la prof va voir, pas seulement sur la base
       if (tous.some((o) => o.type === "edt" || o.type === "emploi" || o.type === "journal") && ctx.enchainementsApres) {
         const org = tous.flatMap((o) => (Array.isArray(o.champs?.organisation) ? o.champs.organisation : [])).map((x) => parseInt(x?.dureeMax ?? x?.duree, 10)).filter((n) => n >= 20 && n <= 120);
@@ -777,7 +787,7 @@ export function monterAssistant(ctx, opts) {
       let E = rates(r);
       for (let passe = 0; passe < 2 && E.length && !r.erreur; passe++) {
         const suite = [...messages, { role: "model", texte: masquer(`${r.texte || ""}\n[Changements proposés : ${JSON.stringify((r.appels ?? []).filter((a) => a.nom === "proposer_changements").map((a) => a.args)).slice(0, 3000)}]`) },
-          { role: "user", texte: masquer(`Message automatique de l'app : ${E.length} changement(s) de ta proposition sont impossibles et la prof ne les verra pas.\n${E.slice(0, 20).join("\n")}\n${E.bilan ? `Pour l'emploi du temps : respecte les horaires officiels du ${E.bilan.niveau} à 15 minutes près (${E.bilan.heures.join(" ; ")}), avec les noms exacts des disciplines (${E.bilan.matieres.join(" ; ")}), et garde les récréations. ` : ""}Refais ta proposition complète avec proposer_changements : garde ce qui marchait, corrige ou retire ce qui est impossible, et donne bien les champs à changer pour chaque changement. Ton message doit décrire seulement ce que tu fais vraiment.`) }];
+          { role: "user", texte: masquer(`Message automatique de l'app : ${E.calendrier ? `ta proposition a ${E.length} point(s) à reprendre : changements impossibles (la prof ne les verra pas) ou séances prévues pendant un événement, qui ne peuvent pas rester telles quelles sans que tu le dises.` : `${E.length} changement(s) de ta proposition sont impossibles et la prof ne les verra pas.`}\n${E.slice(0, 20).join("\n")}\n${E.bilan ? `Pour l'emploi du temps : respecte les horaires officiels du ${E.bilan.niveau} à 15 minutes près (${E.bilan.heures.join(" ; ")}), avec les noms exacts des disciplines (${E.bilan.matieres.join(" ; ")}), et garde les récréations. ` : ""}Refais ta proposition complète avec proposer_changements : garde ce qui marchait, corrige ou retire ce qui est impossible, et donne bien les champs à changer pour chaque changement. Ton message doit décrire seulement ce que tu fais vraiment.`) }];
         const nb = (r.appels ?? []).flatMap((a) => versChangements({ nom: a.nom, args: a.args ?? {} }, pg) ?? []).length;
         suivre(passe ? `Corrigé ${repris} point${repris > 1 ? "s" : ""}` : `Proposition reçue : ${nb} changement${nb > 1 ? "s" : ""}`, passe ? `Je reprends ${E.length > 1 ? `les ${E.length} points qui restent` : "le point qui reste"}…` : `Je corrige ${E.length} point${E.length > 1 ? "s" : ""} avant de te la montrer…`);
         let r2; try { r2 = await appeler({ messages: suite, contexte: avecConsulte(), ...(lourd ? { effort: "haut" } : {}) }); } catch (e) { if (e?.code === "arrete") r = { erreur: "arrete" }; r2 = { erreur: "reseau" }; }
@@ -886,7 +896,7 @@ export function monterAssistant(ctx, opts) {
     if (etat === "non") return L.some((l) => l.etat === "annule") ? "Annulé" : "Passé";
     if (L.length === 1 && L[0].apres && et.nom) return L[0].apres.length > 64 ? `${L[0].apres.slice(0, 62)}…` : L[0].apres; // une tâche = un objet : ce qu'il contient
     return et.g === "calendrier" ? pluriel(n, "date notée", "dates notées") : et.g === "retirer" ? pluriel(n, "séance retirée", "séances retirées")
-      : et.g === "rattrapage" ? pluriel(n, "séance replacée", "séances replacées") : pluriel(n, "changement", "changements");
+      : et.g === "rattrapage" ? pluriel(n, "séance replacée", "séances replacées") : et.g === "decaler" ? pluriel(n, "séance décalée", "séances décalées") : pluriel(n, "changement", "changements");
   }
   // act : ok (valide ce qui est en attente, sauf les lignes décochées qui sont refusées) | non | annuler
   function agirEtape(mi, e, act, sauf = new Set()) {
