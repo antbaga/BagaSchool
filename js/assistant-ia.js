@@ -101,6 +101,7 @@ const resumeCarte = (c) => {
   if (c.type === "mot") return `[Proposition : mot aux familles « ${c.args.titre || ""} »${e}]\n${String(c.args.texte || "").slice(0, 600)}`;
   if (c.type === "evaluation") return `[Proposition : évaluation « ${c.args.titre || ""} » (${(c.args.items ?? []).length} compétences)${e}]`;
   if (c.type === "ouvrir") return `[Proposition : ouvrir ${c.nom}${c.resume ? `, réglé : ${c.resume}` : ""}]`;
+  if (c.type === "periode") return `[Point de la période ${c.p.periode} affiché : ${c.p.L.map((x) => `${x.d} ${x.f}/${x.n}`).join(", ")}]`;
   if (c.type === "rangement") return `[Proposition : ranger ${c.plan?.n ?? 0} documents dans ${(c.plan?.dossiers ?? []).map((x) => `« ${x.nom} »`).join(", ")}${c.etat === "ajoute" ? " (fait)" : ""}]`;
   if (c.type === "document") return `[Document proposé : « ${c.doc?.titre || c.args?.titre || ""} »${c.etat === "ajoute" ? ", rangé dans Mes documents" : ""}]\n${String(c.args?.contenu || "").slice(0, 1500)}`;
   if (c.type === "impression") return `[Fiche à imprimer proposée : modèle ${c.args.modele} (${c.nom})${c.args.titre ? `, ${c.args.titre}` : ""}, réglages ${JSON.stringify(c.args.reglages).slice(0, 500)}]`;
@@ -280,6 +281,13 @@ export function monterAssistant(ctx, opts) {
     const actions = (oui, modif) => fait
       ? `<div class="ia-c-a"><span class="ia-ok">${picto("circle-check")} ${esc(c.fait || "Ajouté")}</span><span class="sp"></span>${c.voir ? `<button class="ghost small" data-k="${k}" data-act="voir">${esc(c.voir)}</button>` : ""}${annulations.has(c) ? `<button class="link" data-k="${k}" data-act="annuler">Annuler</button>` : ""}</div>`
       : `<div class="ia-c-a"><span class="colle"><button class="primary small" data-k="${k}" data-act="ajouter">${picto("plus")} ${oui}</button><button class="ghost small" data-k="${k}" data-act="modifier">${modif}</button></span><span class="sp"></span><button class="link" data-k="${k}" data-act="ignorer">Ignorer</button></div>`;
+    // v0.234 : point de fin de période (calculé par l'app) : une barre par discipline, sans bouton.
+    if (c.type === "periode") {
+      const tot = c.p.L.reduce((n, x) => n + x.n - x.f, 0);
+      return `<div class="ia-carte ia-per"><div class="ia-c-h"><span class="ia-chg-ic">${picto("flag")}</span> <span>Période ${c.p.periode} · ce qui n'a pas été vu</span><span class="sp"></span><small>${c.p.jours} jour${c.p.jours > 1 ? "s" : ""} de classe</small></div>
+        <div class="ia-per-l">${c.p.L.map((x) => { const r = x.n - x.f, pc = x.n ? Math.round((100 * x.f) / x.n) : 100; return `<div class="ia-per-r"><span class="ia-per-d">${esc(x.d)}</span><span class="ia-per-b"><i class="${r ? (pc < 80 ? "o" : "") : "v"}" style="width:${pc}%"></i></span><small>${r ? `${r} reste${r > 1 ? "nt" : ""}${x.prevus ? `, ${x.prevus} prévu${x.prevus > 1 ? "s" : ""}` : ""}` : "tout est vu"}</small></div>`; }).join("")}</div>
+        ${tot ? "" : `<p class="ia-note">${picto("circle-check")} Tous les objectifs de la période sont faits.</p>`}</div>`;
+    }
     // v0.232 : rangement de Mes documents proposé par Turing (dossiers créés au besoin, documents déplacés à la validation)
     if (c.type === "rangement") {
       const P = c.plan?.dossiers ?? [];
@@ -667,8 +675,8 @@ export function monterAssistant(ctx, opts) {
     // v0.179 : l'assistant peut d'abord consulter les réglages de modèles « À imprimer » (outil consulter) : l'app les
     // ajoute au contexte et redemande, deux fois au plus.
     // v0.199 : et demander à l'app des données qui lui manquent (fiches, évaluations, une autre semaine…), même boucle.
-    const consulte = { modeles: [] };
-    const LUS = { journal: "ton cahier journal", fiches: "tes fiches", programmations: "tes programmations", evaluations: "tes évaluations", tableaux: "tes tableaux", competences: "les compétences des programmes" };
+    const consulte = { modeles: [] }; let pointPeriode = null;
+    const LUS = { journal: "ton cahier journal", fiches: "tes fiches", programmations: "tes programmations", evaluations: "tes évaluations", tableaux: "tes tableaux", competences: "les compétences des programmes", finDePeriode: "le point de la période" };
     // v0.215 : préparer, organiser, répartir, emploi du temps… : le serveur demande au modèle de réfléchir davantage
     const lourd = /pr[ée]par|organis|emploi du temps|r[ée]parti|[ée]quilibr|programmation|progression|ma semaine|p[ée]riode|rattrap|planifi/i.test(conv.messages.filter((m) => m.role === "user").slice(-3).map((m) => m.texte).join(" "))
       || ["edt", "programmations", "progression"].includes((location.hash.split("/")[1] || ""));
@@ -685,12 +693,13 @@ export function monterAssistant(ctx, opts) {
       const semaine = dem.map((a) => a.args?.semaine).find(Boolean);
       // v0.202 : compétences des programmes, pour une discipline, un niveau et des mots (redemandées si la question change)
       const q = dem.map((a) => ({ discipline: a.args?.discipline, niveau: a.args?.niveau, recherche: a.args?.recherche })).find((x) => x.discipline || x.recherche) ?? {}, cleQ = JSON.stringify(q);
-      const recues = ctx.detailsDonnees?.(voulues.filter((n) => !(n in consulte) || (n === "journal" && semaine && consulte.journal?.demande !== semaine) || (n === "competences" && consulte.competences?.demande !== cleQ)), semaine, q) ?? {};
+      const recues = ctx.detailsDonnees?.(voulues.map((n) => (/^fin/i.test(n) ? "finDePeriode" : n)).filter((n) => !(n in consulte) || (n === "journal" && semaine && consulte.journal?.demande !== semaine) || (n === "competences" && consulte.competences?.demande !== cleQ)), semaine, q) ?? {};
       if (recues.journal && semaine) recues.journal.demande = semaine;
       if (recues.competences) recues.competences.demande = cleQ;
       r.appels = (r.appels ?? []).filter((a) => a.nom !== "consulter");
       if ((!neufs.length && !Object.keys(recues).length) || r.appels.length || tour === 2) break;
       consulte.modeles.push(...neufs); Object.assign(consulte, recues);
+      if (recues.finDePeriode?.disciplines) pointPeriode = recues.finDePeriode;
       const vus = [...Object.keys(recues).map((k) => LUS[k]).filter(Boolean), neufs.length ? "les réglages du modèle à imprimer" : ""].filter(Boolean);
       suivre(`Consulté : ${vus.join(", ") || "tes données"}`, "Je reprends avec ces informations…");
     }
@@ -786,6 +795,8 @@ export function monterAssistant(ctx, opts) {
         return { type: "changements", titre: String(args.resume ?? args.titre ?? "").slice(0, 80), ops, lignes: [], ...(recus.length ? { recus } : {}) }; }
       return { type: TYPE_OUTIL[a.nom], args, etat: "" };
     }).filter((c) => !(c.type === "ouvrir" && !c.reglages && c.args.adresse === location.hash)).filter((c) => (c.type === "ouvrir" || c.type === "impression" ? c.nom : c.type === "document" ? c.args.contenu.trim() : c.type === "changements" ? c.ops.length : c.type === "evaluation" ? c.args.items?.length : c.type === "mot" ? c.args.texte : c.type === "rangement" ? c.plan?.n : true));
+    // v0.234 : le point de fin de période consulté pendant ce tour s'affiche en tête, tel que l'app l'a calculé.
+    if (pointPeriode) cartes.unshift({ type: "periode", p: { periode: pointPeriode.periode, jours: pointPeriode.joursDeClasseRestants, L: pointPeriode.disciplines.map((x) => ({ d: x.discipline, n: x.objectifs, f: x.faits, prevus: x.restants.filter((o) => o.prevuLe).length })) } });
     // v0.178 : jamais de réponse vide. Des changements que la page ne sait pas lire sont dits, pas avalés.
     const perdus = (r.appels ?? []).some((a) => a.nom === "proposer_changements") && !cartes.some((c) => c.type === "changements");
     let reponse = demasquer(r.texte || "");
