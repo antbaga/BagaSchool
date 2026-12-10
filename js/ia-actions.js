@@ -13,6 +13,7 @@
 // (v0.223) des retours à la ligne écrits en toutes lettres par le modèle (« \\n ») redeviennent de vrais retours
 const txt = (v, max = 4000) => String(v ?? "").replace(/\\r\\n|\\n/g, "\n").trim().slice(0, max);
 const HEURE = /^([01]\d|2[0-3]):[0-5]\d$/, DATE = /^\d{4}-\d{2}-\d{2}$/;
+const hmMin = (t) => { const [h, m] = String(t).split(":").map(Number); return h * 60 + (m || 0); };
 const refus = (m) => { throw new Error(m); };
 const court = (s, n = 140) => { s = txt(s).replace(/\s+/g, " "); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
 const a = (o, k) => Object.prototype.hasOwnProperty.call(o ?? {}, k) && o[k] != null && o[k] !== "";
@@ -121,25 +122,73 @@ export function creerActionsIA(d) {
   };
   const ditComp = (ids) => `${ids.length > 1 ? "Compétences" : "Compétence"} : ${ids.map((id) => court(d.competence(id).texte, 90)).join(" ; ")}`;
 
+  // Deux contenus de séance réunis dans un créneau (textes mis bout à bout). Deux fiches ou deux séances différentes : impossible.
+  function fusionner(a, b) {
+    if (!b) return a; if (!a) return b;
+    if ((a.ficheId && b.ficheId && a.ficheId !== b.ficheId) || (a.seance && b.seance && JSON.stringify(a.seance) !== JSON.stringify(b.seance))) return null;
+    const m = { ...b, ...a };
+    for (const k of ["notes", "objectif", "differenciation"]) { const x = String(a[k] ?? "").trim(), y = String(b[k] ?? "").trim(); if (x || y) m[k] = x && y && x !== y ? `${x}\n${y}` : x || y; }
+    for (const k of ["competences", "supports"]) if (Array.isArray(a[k]) || Array.isArray(b[k])) m[k] = [...new Set([...(a[k] ?? []), ...(b[k] ?? [])].map((v) => JSON.stringify(v)))].map((v) => JSON.parse(v));
+    return m;
+  }
+  // v0.245 : le contenu d'un jour (créneaux du cahier journal) passe sur les créneaux d'un nouvel emploi du temps : même matière,
+  // la plus longue séance sur le plus long créneau, et à durée égale dans l'ordre de la journée (la leçon reste avant l'entraînement).
+  // null si le contenu ne peut pas suivre (plus aucun créneau de la matière, deux fiches à réunir) : le jour est alors gardé tel quel.
+  function replacer(creneaux, avant, neufs) {
+    const C = {}, libres = [...neufs], dur = (x) => hmMin(x.fin) - hmMin(x.debut), ordre = (a, b) => dur(b) - dur(a) || a.debut.localeCompare(b.debut);
+    for (const [k, v] of Object.entries(creneaux)) if (!avant.some((x) => x.id === k)) C[k] = v; // contenu hors créneau : gardé
+    const reste = avant.filter((x) => creneaux[x.id]);
+    const poser = (x, y) => { C[y.id] = creneaux[x.id]; libres.splice(libres.indexOf(y), 1); };
+    for (const disc of new Set(reste.map((x) => x.discipline))) {
+      const A = reste.filter((x) => x.discipline === disc).sort(ordre), B = libres.filter((y) => y.discipline === disc).sort(ordre);
+      if (!B.length) return null;
+      const n = Math.min(A.length, B.length), cibles = new Map();
+      A.slice(0, n).forEach((x, i) => { cibles.set(x, B[i]); poser(x, B[i]); }); // triés de la même façon : à durée égale, l'ordre de la journée est gardé
+      // moins de créneaux qu'avant : le contenu des plus courtes séances rejoint la séance la plus proche dans la journée
+      for (const x of A.slice(n)) { const proche = [...cibles.keys()].sort((u, v) => Math.abs(hmMin(u.debut) - hmMin(x.debut)) - Math.abs(hmMin(v.debut) - hmMin(x.debut)))[0];
+        const m = fusionner(C[cibles.get(proche).id], creneaux[x.id]); if (!m) return null; C[cibles.get(proche).id] = m; }
+    }
+    return C;
+  }
   const TYPES = {
     // v0.215 : un emploi du temps entier, calculé par l'assistant local aux horaires officiels du niveau
     emploi: {
       nom: "emploi du temps",
       // v0.219 : refaire tout l'emploi du temps de base (heures déséquilibrées, chevauchements). Les jours déjà écrits dans le
       // cahier journal gardent leurs créneaux : ils sont figés avant le remplacement.
+      // v0.245 (Kiara, « t'as rien résolu ») : figer aussi les jours à venir laissait la semaine affichée telle quelle. Désormais
+      // seuls les jours passés sont figés ; à partir d'aujourd'hui, un jour qui suit l'emploi du temps de base passe sur le nouveau
+      // et son contenu suit (même matière, puis durée la plus proche). Un jour aux horaires adaptés à la main ne bouge pas.
+      // Quand la demande ne porte que sur le français et les maths (alterner,
+      // durée d'affilée), l'emploi du temps est réorganisé dans chaque demi-journée au lieu d'être refait (d.relayerEdt).
       modifier(R, { champs: c }) {
         const cible = d.edtAffiche().id, vieux = d.slotsEdt(); vieux.length || refus("Emploi du temps vide : crée-le (type emploi, action creer)");
-        const g = d.genererEdt(c); g.erreur && refus(g.erreur);
-        let figes = 0;
+        const g = d.relayerEdt?.(c) || d.genererEdt(c); g.erreur && refus(g.erreur);
+        g.identique && refus("Le français et les maths alternent déjà avec ces durées : rien à changer dans l'emploi du temps de base");
+        const neufs = g.slots.map((s) => ({ id: d.uid(), edt: cible, jour: s.jour, debut: s.debut, fin: s.fin, discipline: s.discipline, libelle: s.libelle, couleur: s.couleur }));
+        const auj = d.auj(), pareils = (A, B) => A.length === B.length && A.every((x) => B.some((y) => y.debut === x.debut && y.fin === x.fin && y.discipline === x.discipline));
+        let figes = 0, suivis = 0, gardes = 0;
         for (const [date, J] of Object.entries(S().journal ?? {})) {
-          if (!J || J.slots || !Object.keys(J.creneaux ?? {}).some((k) => vieux.some((s) => s.id === k))) continue;
-          R.set(J, "slots", structuredClone(d.creneauxDuJour(date))); figes++;
+          if (!J || (d.edtIdDuJour && d.edtIdDuJour(date) !== cible)) continue; // jour sous un emploi du temps modifié (variante)
+          const base = vieux.filter((x) => x.jour === d.jourDe(date));
+          const suit = J.slots ? pareils(J.slots, base) : Object.keys(J.creneaux ?? {}).some((k) => base.some((x) => x.id === k));
+          if (!suit) continue;
+          if (date >= auj) {
+            const C = replacer(J.creneaux ?? {}, J.slots ?? base, neufs.filter((x) => x.jour === d.jourDe(date)));
+            if (C) { if (J.slots) R.del(J, "slots"); R.set(J, "creneaux", C); suivis++; continue; }
+            gardes++;
+          } else if (!J.slots) figes++;
+          if (!J.slots) R.set(J, "slots", structuredClone(d.creneauxDuJour(date)));
         }
         if (g.durees) R.set(S().reglages, "dureesSeances", g.durees);
         for (const s of vieux) R.rem(() => S().edt, s);
-        for (const s of g.slots) R.ins(() => S().edt, S().edt.length, { id: d.uid(), edt: cible, jour: s.jour, debut: s.debut, fin: s.fin, discipline: s.discipline, libelle: s.libelle, couleur: s.couleur });
-        const cours = g.slots.filter((s) => !/r[ée]cr[ée]ation|pause/i.test(s.discipline));
-        return { lib: `Emploi du temps ${g.niveau} refait`, avant: `${vieux.length} créneaux`, apres: `${cours.length} créneaux sur ${g.jours.length} jours, aux horaires officiels du ${g.niveau}${g.regles?.length ? ` · séances : ${g.regles.join(", ")}` : ""}${g.manques.length ? ` · ${g.manques.join(", ")}` : ""}${figes ? ` · ${figes} jour${figes > 1 ? "s" : ""} déjà écrit${figes > 1 ? "s" : ""} gardé${figes > 1 ? "s" : ""} tel${figes > 1 ? "s" : ""} quel${figes > 1 ? "s" : ""}` : ""}`, hash: "#/edt", colls: ["edt", ...(figes ? ["journal"] : []), ...(g.durees ? ["reglages"] : [])] };
+        for (const s of neufs) R.ins(() => S().edt, S().edt.length, s);
+        const cours = g.slots.filter((s) => !/r[ée]cr[ée]ation|pause/i.test(s.discipline)), nb = (n, un, des) => `${n} ${n > 1 ? des : un}`;
+        const jours = [suivis && `${nb(suivis, "jour à venir passe", "jours à venir passent")} sur le nouvel emploi du temps avec leur contenu`,
+          gardes && `${nb(gardes, "jour à venir gardé tel quel", "jours à venir gardés tels quels")} (son contenu ne tient pas dans les nouveaux créneaux)`,
+          figes && `${nb(figes, "jour passé gardé tel quel", "jours passés gardés tels quels")}`].filter(Boolean);
+        const quoi = g.relaye ? g.relaye : `${cours.length} créneaux sur ${g.jours.length} jours, aux horaires officiels du ${g.niveau}${g.regles?.length ? ` · séances : ${g.regles.join(", ")}` : ""}${g.manques.length ? ` · ${g.manques.join(", ")}` : ""}`;
+        return { lib: `Emploi du temps ${g.niveau} ${g.relaye ? "réorganisé" : "refait"}`, avant: `${vieux.length} créneaux`, apres: `${quoi}${jours.length ? ` · ${jours.join(" · ")}` : ""}`, hash: "#/edt", colls: ["edt", ...(figes || suivis || gardes ? ["journal"] : []), ...(g.durees ? ["reglages"] : [])] };
       },
       creer(R, { champs: c }) {
         d.slotsEdt().length && refus("Cet emploi du temps a déjà des créneaux : change-les avec le type edt (creer, modifier, supprimer)");
