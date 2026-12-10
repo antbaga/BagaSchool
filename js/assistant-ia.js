@@ -1181,11 +1181,18 @@ export function monterAssistant(ctx, opts) {
   };
   const echap = (e) => { if (e.key !== "Escape") return; if (pas && !document.querySelector(".ia-ajuste")) return fermerPas(); if (pop) { pop = null; dessiner(); } };
   document.addEventListener("keydown", echap);
+  // v0.240 : valider, refuser ou annuler une proposition entraîne celles qui sont empilées avec elle (js/ia-actions.js)
+  const etatsLies = (e) => {
+    let n = 0;
+    for (const [k, etat] of e.detail ?? []) { const [id, mi, ci, i] = k.split(":"); const l = id === conv.id ? conv.messages[+mi]?.cartes?.[+ci]?.lignes?.[+i] : null; if (l && l.etat !== etat) { l.etat = etat; n++; } }
+    if (n && el.isConnected) { garder(conv); if (!enCours) dessiner(); }
+  };
+  addEventListener("ia-etats-lies", etatsLies);
 
   dessiner();
   // Solde à jour en arrivant (ne consomme rien).
   ctx.invoquer({ action: "solde" }).then((r) => { if (r?.credits) { solde = r.credits; ecrireJSON(CLE_SOLDE, solde); dessiner(); } else if (r?.erreur && ["session", "acces", "base_non_prete"].includes(r.erreur)) { erreur = ERREURS[r.erreur]; if (!conv.messages.length) dessiner(); } }).catch(() => {});
-  const fin = () => { arreterDictee(); document.removeEventListener("keydown", echap); pas?.box.remove(); pas = null; };
+  const fin = () => { arreterDictee(); document.removeEventListener("keydown", echap); removeEventListener("ia-etats-lies", etatsLies); pas?.box.remove(); pas = null; };
   // La page a changé (panneau de la bulle) : l'accueil vide se redessine, une conversation en cours ne bouge pas.
   fin.conv = () => (conv.messages.length ? conv.id : null);
   fin.majPage = () => { if (!conv.messages.length && !enCours && !pieces.length && !el.querySelector("textarea")?.value) dessiner(); };

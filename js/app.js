@@ -80,7 +80,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.239";
+export const VERSION = "0.240";
 
 // ---------- état ----------
 let state = {};
@@ -1412,9 +1412,15 @@ function genererEdtIA(c = {}) {
   for (const x of Array.isArray(c.organisation) ? c.organisation : []) {
     const nx = String(x?.matiere ?? x?.nom ?? "").trim().toLowerCase(), m = q.matieres.find((y) => y.nom.toLowerCase() === nx) ?? q.matieres.find((y) => nx && (y.nom.toLowerCase().includes(nx) || nx.includes(y.nom.toLowerCase()))); if (!m) continue;
     if (["matin", "aprem", ""].includes(x.moment)) m.moment = x.moment;
-    const d = parseInt(x.duree, 10); if (d >= 20 && d <= 120) { m.rythme = "seance"; m.duree = d; }
-    if (x.rythme === "jour" || x.tousLesJours === true) { m.rythme = "jour"; m.duree = 0; }
+    const d = parseInt(x.duree, 10), quotidienne = m.rythme === "jour" || x.rythme === "jour" || x.tousLesJours === true;
+    // v0.240 : pour une matière de chaque jour (français, maths), la durée demandée est un maximum d'affilée, pas un nombre de séances
+    if (quotidienne) { m.rythme = "jour"; m.duree = 0; if (d >= 20 && d <= 120) m.dureeMax = d; }
+    else if (d >= 20 && d <= 120) { m.rythme = "seance"; m.duree = d; }
   }
+  // sans consigne : pas plus d'affilée que la durée de séance des préférences (60 min à défaut), et les matières alternent
+  const dMax = parseInt(c.dureeMax, 10), dPref = parseInt(prefs().duree, 10);
+  for (const m of q.matieres) if (m.rythme === "jour") m.dureeMax ??= dMax >= 20 && dMax <= 120 ? dMax : Math.max(45, Math.min(60, dPref || 60));
+  q.alterner = true;
   // la meilleure de quelques variantes : le moins de temps sans place
   let r = null;
   for (let v = 0; v < 4; v++) { const t = proposerEmploiDuTemps(q, v); if (!r || cout(t) < cout(r)) r = t; if (!cout(r)) break; }
@@ -4033,6 +4039,7 @@ function carteRemarques() {
     ${L.map((r, i) => `<div class="ia-rq"><span>${r.html}</span><button type="button" class="pill" data-rq="${i}">${r.bouton}</button></div>`).join("")}</section>`;
 }
 // Ouvre la fenêtre Turing sur une nouvelle conversation et envoie la demande.
+const etatsLiesIA = (L) => { if (L?.length) setTimeout(() => dispatchEvent(new CustomEvent("ia-etats-lies", { detail: L })), 0); };
 function demanderATuring(texte) {
   if (!texte) return;
   if (!panneauIA) ouvrirPanneauIA();
@@ -8640,9 +8647,10 @@ function ctxAssistant(extra = {}) {
       const noms = Object.keys(b.diffs);
       return { ...b, tous: b.ecarts, ecarts: b.ecarts.filter((_, i) => { const n = noms.filter((k) => Math.abs(b.diffs[k]) > 15)[i]; return Math.abs(b.diffs[n]) > Math.abs(av?.diffs?.[n] ?? 0); }),
         nonClasse: b.nonClasse.filter((_, i) => !(av?.cles ?? []).includes(b.cles[i])) }; },
-    validerApercu: (cles) => actionsIA.valider(cles),
-    refuserApercu: (cles) => actionsIA.refuser(cles),
-    annulerApercu: (cles) => actionsIA.annuler(cles),
+    // v0.240 : une action sur une proposition peut en entraîner d'autres (changements empilés) : le chat est prévenu
+    validerApercu: (cles) => etatsLiesIA(actionsIA.valider(cles)),
+    refuserApercu: (cles) => etatsLiesIA(actionsIA.refuser(cles)),
+    annulerApercu: (cles) => etatsLiesIA(actionsIA.annuler(cles)),
     refuserTout: () => actionsIA.refuserTout(),
     // v0.202 : un changement daté se montre dans l'emploi du temps détaillé quand la prof y est, ou quand elle y écrit ses journées (préférence).
     allerA: (hash) => {
