@@ -156,6 +156,8 @@ const ETAPES = {
   classe: ["Ma classe", "Ta classe", "Voici ce que je règle dans le profil de ta classe."],
   preference: ["Mes préférences", "Tes préférences", "Voici ce que je règle dans tes préférences."],
   remplacement: ["Mes remplacements", "Tes remplacements", "Voici ce que je note dans tes remplacements."],
+  appel: ["Appel", "L'appel", "Voici ce que je note dans l'appel."],
+  comportement: ["Comportement", "Le comportement", "Voici ce que je note dans le comportement."],
   eleve: ["Élèves", "Les élèves", "Voici les élèves que j'ajoute à ta classe."],
   fiche: ["Fiche de prép", "La fiche de prép", "Une fiche de préparation, à relire."],
   evaluation: ["Évaluation", "L'évaluation", "Une évaluation, à relire."],
@@ -165,7 +167,7 @@ const ETAPES = {
   document: ["Document", "Le document", "Un document prêt à imprimer. Ajuste-le si besoin ; en validant, il est rangé dans Mes documents."],
   autre: ["Autres changements", "Les autres changements", "Voici ce que je change."],
 };
-const ORDRE_ETAPES = ["classe", "preference", "remplacement", "eleve", "calendrier", "retirer", "journal", "rattrapage", "edt", "programmation", "devoir", "tableau", "fiche", "evaluation", "imprimer", "autre"];
+const ORDRE_ETAPES = ["classe", "preference", "remplacement", "eleve", "appel", "comportement", "calendrier", "retirer", "journal", "rattrapage", "edt", "programmation", "devoir", "tableau", "fiche", "evaluation", "imprimer", "autre"];
 const jourDe = (id) => String(id ?? "").split("|")[0];
 export function planDe(cartes) {
   const vides = new Set(), G = new Map();
@@ -319,6 +321,7 @@ export function monterAssistant(ctx, opts) {
         <div class="ia-chg-l">${vu.map(ligne).join("")}</div>
         ${V ? `<div class="ia-verif">${V.lu.length ? `<div>${picto("check")}<span><b>Lu</b> ${esc(V.lu.join(", "))}</span></div>` : ""}${V.corrige ? `<div>${picto("check")}<span><b>Corrigé</b> ${V.corrige} point${V.corrige > 1 ? "s" : ""} avant de te montrer</span></div>` : ""}<div>${picto("check")}<span><b>Vérifié</b> ${esc(V.ok.join(", "))}</span></div>${V.reste.map((x) => `<div class="att">${picto("triangle-alert")}<span><b>${esc(x.t)}</b> ${esc(x.d)}</span></div>`).join("")}</div>` : ""}
         ${attente.length ? `<p class="ia-note">${picto("info")} Rien n'est enregistré tant que tu n'as pas validé.</p>` : ""}
+        ${c.recus?.length ? `<p class="ia-note">${picto("lock")} Turing a reçu « ${esc(c.recus.join(", "))} ». Les prénoms sont remis ici, sur ton appareil.</p>` : ""}
         <div class="ia-c-a">${attente.length ? `<span class="colle"><button class="primary small" data-k="${k}" data-act="chg-ok">${picto("check")} Valider${attente.length > 1 ? " tout" : ""}</button>${aCorriger ? `<button class="ghost small" data-k="${k}" data-act="chg-corriger" title="Demander à Turing de régler aussi ce qui reste">Corriger</button>` : ""}<button class="ghost small" data-k="${k}" data-act="chg-non">Refuser</button></span>`
           : perdus.length ? `<button class="ghost small" data-k="${k}" data-act="chg-revoir">${picto("sparkles")} Revoir l'aperçu</button>`
           : valides.length ? `<span class="ia-ok">${picto("circle-check")} ${valides.length > 1 ? `${valides.length} changements validés` : "Changement validé"}</span>` : `<span class="ia-chg-rien">Aucun changement appliqué</span>`}
@@ -668,7 +671,7 @@ export function monterAssistant(ctx, opts) {
     const controle = (rep) => { const tous = (rep.appels ?? []).flatMap((a) => versChangements({ nom: a.nom, args: demasquer(a.args ?? {}) }, pg) ?? []);
       if (!tous.length || !ctx.essayerApercu) return null;
       const ko = ctx.essayerApercu(tous).filter((l) => l.etat === "erreur").length, n = tous.length - ko; if (!n) return null;
-      const page = ctx.nomAdresse?.(location.hash) ?? "";
+      const page = ctx.nomAdresse?.(location.hash) || ctx.nomAdresse?.(`#/${location.hash.split("/")[1] || ""}`) || "";
       const v = { lu: [page ? `la page ${page}` : "", ...Object.keys(LUS).filter((k) => k in consulte).map((k) => LUS[k])].filter(Boolean), corrige: repris, ok: [`${n} changement${n > 1 ? "s" : ""} testé${n > 1 ? "s" : ""}`], reste: [] };
       if (tous.some((o) => o.type === "edt" || o.type === "journal" || o.type === "emploi") && ctx.chevauchementsApres) { const C = ctx.chevauchementsApres(tous);
         if (C.length) v.reste.push(...C.slice(0, 3).map((x) => ({ t: "Deux créneaux se chevauchent", d: x }))); else v.ok.push("aucun chevauchement"); }
@@ -707,7 +710,8 @@ export function monterAssistant(ctx, opts) {
       if (a.nom === "proposer_document") { const contenu = String(args.contenu ?? "").slice(0, 40000);
         return { type: "document", args: { titre: String(args.titre ?? "").slice(0, 120), contenu }, doc: ctx.documentIA({ ...args, contenu }), etat: "" }; }
       if (a.nom === "proposer_ouverture") return { type: "ouvrir", args: { adresse: String(args.adresse ?? ""), raison: String(args.raison ?? "").slice(0, 120) }, nom: ctx.nomAdresse?.(args.adresse) ?? "", etat: "" };
-      if (ops) return { type: "changements", titre: String(args.resume ?? args.titre ?? "").slice(0, 80), ops, lignes: [] };
+      if (ops) { const recus = ops.some((o) => o.type === "appel" || o.type === "comportement") ? [...new Set(JSON.stringify(a.args ?? {}).match(/[ÉE]l[èe]ve \d+/g) ?? [])].slice(0, 12) : [];
+        return { type: "changements", titre: String(args.resume ?? args.titre ?? "").slice(0, 80), ops, lignes: [], ...(recus.length ? { recus } : {}) }; }
       return { type: TYPE_OUTIL[a.nom], args, etat: "" };
     }).filter((c) => !(c.type === "ouvrir" && c.args.adresse === location.hash)).filter((c) => (c.type === "ouvrir" || c.type === "impression" ? c.nom : c.type === "document" ? c.args.contenu.trim() : c.type === "changements" ? c.ops.length : c.type === "evaluation" ? c.args.items?.length : c.type === "mot" ? c.args.texte : true));
     // v0.178 : jamais de réponse vide. Des changements que la page ne sait pas lire sont dits, pas avalés.

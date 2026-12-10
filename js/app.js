@@ -77,7 +77,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.225";
+export const VERSION = "0.226";
 
 // ---------- état ----------
 let state = {};
@@ -8706,7 +8706,7 @@ actionsIA = creerActionsIA({
   // v0.215 : emploi du temps entier, profil de la classe, élèves
   disciplinesProg: () => disciplinesPour().filter((x) => x !== "Autre"),
   // v0.220 : séance faite / reportée, préférences
-  prochainsCours, contenuVide, PREFS_CHOIX, PREFS_DEF, COUL_ECOLES,
+  prochainsCours, contenuVide, PREFS_CHOIX, PREFS_DEF, COUL_ECOLES, elevesClasse, CATS_COMPORTEMENT,
   genererEdt: (c) => genererEdtIA(c), slotsEdt: () => slotsEdt(edtAffiche().id), rangerDiscipline: (v) => { const x = disciplineDe({ discipline: v }); return x && x !== "pause" ? x : ""; },
   couleurMatiere: (n) => couleurMatiere(n), NIVEAUX, classeActiveId: () => (state.reglages.classes?.length ? classeActive().id : null), nouveauTableau, arbreZones, rondsTableau, resumeTableau,
   montrer: ({ periodes, tableau }) => {
