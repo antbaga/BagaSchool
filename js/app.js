@@ -77,7 +77,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.231";
+export const VERSION = "0.232";
 
 // ---------- état ----------
 let state = {};
@@ -7717,13 +7717,46 @@ async function ajusterDocumentIA(d, ref, change, fin) {
   document.addEventListener("keydown", touche);
   voile.addEventListener("click", (e) => { if (e.target === voile || e.target.closest("[data-fermer]")) fermer(); });
 }
+// v0.232 : ce que Turing voit de Mes documents (noms, genre, dossier ; jamais le contenu des fichiers), et le rangement qu'il propose.
+let docsIA = null;
+function rangementIA(a) {
+  if (!docsIA) return null;
+  const norm = (t) => String(t ?? "").trim().toLowerCase(), pris = new Set(), L = [];
+  for (const x of Array.isArray(a?.dossiers) ? a.dossiers.slice(0, 30) : []) {
+    const nom = String(x?.nom ?? "").trim().slice(0, 60); if (!nom) continue;
+    const existe = docsIA.dossiers.find((d) => !d.parent && norm(d.nom) === norm(nom));
+    const docs = [...new Set(Array.isArray(x.documents) ? x.documents.map(String) : [])].map((id) => docsIA.fichiers.find((f) => f.id === id)).filter((f) => f && !pris.has(f.id) && (!existe || f.dossierId !== existe.id));
+    docs.forEach((f) => pris.add(f.id));
+    if (docs.length) L.push({ nom: existe?.nom ?? nom, neuf: !existe, docs: docs.map((f) => ({ id: f.id, nom: f.nom, ...(f.dossier ? { avant: f.dossier } : {}) })) });
+  }
+  return L.length ? { dossiers: L, n: pris.size } : null;
+}
+async function rangerDocumentsIA(a) {
+  const plan = rangementIA(a); if (!plan) return null;
+  const crees = [], avant = [];
+  for (const x of plan.dossiers) {
+    let d = (await res.listerDossiers()).find((y) => !y.parent && y.nom.trim().toLowerCase() === x.nom.trim().toLowerCase());
+    if (!d) { d = await res.creerDossier(x.nom); crees.push(d.id); }
+    for (const { id } of x.docs) { const f = await res.lire(id); if (!f) continue; avant.push({ id, dossierId: f.dossierId || "", dossier: f.dossier || "" }); await res.deplacer(f, d); }
+  }
+  const maj = () => { if (document.body.dataset.view === "ressources") viewRessources(); };
+  maj();
+  return { fait: `${avant.length} document${avant.length > 1 ? "s" : ""} rangé${avant.length > 1 ? "s" : ""} dans ${plan.dossiers.length} dossier${plan.dossiers.length > 1 ? "s" : ""}`, voir: "Voir Mes documents",
+    annuler: async () => {
+      for (const v of avant) { const f = await res.lire(v.id); if (f) await res.deplacer(f, v.dossierId ? { id: v.dossierId, nom: v.dossier } : null); }
+      const reste = await res.lister();
+      for (const id of crees) if (!reste.some((f) => f.dossierId === id)) await res.supprimerDossier(id);
+      maj();
+    } };
+}
 async function viewRessources() {
   let liste = [], dossiers = [];
   try {
     liste = await res.lister();
     if (await res.migrer(liste)) liste = await res.lister();
+    docsIA = { fichiers: liste, dossiers: [] };
     liste = [...liste, ...(await listerNums())].sort((a, b) => (b.ajoute || "").localeCompare(a.ajoute || ""));
-    dossiers = await res.listerDossiers();
+    dossiers = await res.listerDossiers(); if (docsIA) docsIA.dossiers = dossiers;
   } catch (e) { app.innerHTML = `<div class="sheet"><p class="err">Impossible d'ouvrir le stockage des fichiers sur ce navigateur (${esc(e?.message || e)}).</p></div>`; return; }
   if (document.body.dataset.view !== "ressources") return;
   if (dossierCourant && !dossiers.some((d) => d.id === dossierCourant)) dossierCourant = "";
@@ -8376,6 +8409,7 @@ function ctxAssistant(extra = {}) {
       try { const j = await error.context?.json?.(); if (j?.erreur) return j; } catch { /* réponse illisible */ }
       return { erreur: navigator.onLine ? "ia_erreur" : "reseau" };
     },
+    rangementIA, rangerDocuments: (a) => rangerDocumentsIA(a),
     infoFiche: (a, ref) => infoFicheIA(a ?? {}, (id) => ctx.creneau(id), ref),
     creerFiche(a) {
       const init = ficheDepuisIA(a), comps = [...new Set(Array.isArray(a.competences) ? a.competences : [])].filter((id) => compById[id]).slice(0, 8);
@@ -8659,6 +8693,9 @@ function pageIA() {
     const c = state.reglages.monTableau ?? { tableaux: [] };
     out.monTableau = { tableauAffiche: c.actif, matieres: matieresEdt().map(([k]) => k),
       tableaux: c.tableaux.map((t) => ({ id: t.id, nom: t.nom, ...resumeTableau(t), ...(t.matieres?.length ? { matieres: t.matieres } : {}) })) };
+  }
+  if (name === "ressources" && docsIA?.fichiers.length) {
+    out.documents = { liste: docsIA.fichiers.slice(0, 200).map((f) => ({ id: f.id, nom: f.nom, genre: res.genre(f), ...(f.dossier ? { dossier: f.dossier } : {}) })), dossiers: docsIA.dossiers.filter((d) => !d.parent).map((d) => d.nom) };
   }
   if (name === "edt") {
     const e = edtAffiche();
