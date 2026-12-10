@@ -39,6 +39,27 @@ export const PREFS_DEF = {
   journees: "journal", rythmePrep: "semaine", jourPrep: "samedi", duree: "45", modeleFiche: "", repartition: "etaler",
 };
 
+// v0.220 : ce que Turing peut régler (type « preference ») : clé -> [nom affiché, choix [valeur, nom] ou null = texte libre, longueur max].
+export const PREFS_CHOIX = {
+  police: ["Police", POLICES.map((p) => [p[0], p[1]])],
+  maj: ["Majuscules en cursive", [["cursives", "Liées"], ["baton", "Bâton"]]],
+  seyes: ["Lignes Seyès", [["auto", "Selon la classe"], ["4", "4 mm"], ["3", "3 mm"], ["2.5", "2,5 mm"], ["2", "2 mm"]]],
+  entete: ["En-tête", [["prenom-date", "Prénom et date"], ["prenom", "Prénom"], ["aucun", "Aucun"]]],
+  encre: ["Impression", [["couleur", "Couleurs"], ["nb", "Noir et blanc"]]],
+  o: ["Sens de la page", [["portrait", "Portrait"], ["paysage", "Paysage"]]],
+  marges: ["Marges", [["etroites", "Étroites"], ["normales", "Normales"], ["larges", "Larges"]]],
+  taille: ["Taille du texte", [12, 14, 16, 18, 20, 24].map((t) => [t, `${t} pt`])],
+  interligne: ["Interligne", [["1", "Simple"], ["1.15", "1,15"], ["1.5", "1,5"], ["2", "Double"]]],
+  signature: ["Je signe", null, 80],
+  adresse: ["Consignes aux élèves", [["tu", "Tu"], ["vous", "Vous"]]],
+  habitudes: ["Ce que Turing doit savoir", null, 600],
+  journees: ["J'écris mes journées", [["journal", "Cahier journal"], ["edt", "Emploi du temps détaillé"]]],
+  rythmePrep: ["Je prépare", [["semaine", "À la semaine"], ["periode", "À la période"]]],
+  jourPrep: ["Semaine suivante dès le", [["mercredi", "Mercredi"], ["vendredi", "Vendredi"], ["samedi", "Samedi"]]],
+  duree: ["Durée d'une séance", [["30", "30 min"], ["45", "45 min"], ["60", "1 h"]]],
+  repartition: ["Répartir les objectifs", [["etaler", "Étaler"], ["suite", "Au fil des cours"]]],
+};
+
 let lire = () => ({});
 export function lierPrefs(fn) { lire = fn; }
 export const prefs = () => ({ ...PREFS_DEF, ...(lire() ?? {}) });
