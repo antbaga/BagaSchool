@@ -47,7 +47,9 @@ export function masqueur(prenoms) {
   const masquer = (texte) => { let out = String(texte ?? "").normalize("NFC"); for (const [re, alias] of res) out = out.replace(re, alias); return out; };
   const noms = new Map(prenoms.map((p, i) => [String(i + 1), String(p ?? "").trim()]));
   const demasquer = (texte) => texte.replace(/[ÉE]l[èe]ve (\d+)/g, (m, n) => noms.get(n) || m);
-  const profond = (v) => (typeof v === "string" ? demasquer(v) : Array.isArray(v) ? v.map(profond) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, profond(x)])) : v);
+  // v0.223 : le modèle écrit parfois ses retours à la ligne en toutes lettres (« \\n ») dans un champ de texte : on les remet en vrais retours.
+  const lignes = (t) => (t.includes("\\") ? t.replace(/\\r\\n|\\n|\\r/g, "\n").replace(/\\t/g, " ").replace(/\\"/g, '"') : t);
+  const profond = (v) => (typeof v === "string" ? lignes(demasquer(v)) : Array.isArray(v) ? v.map(profond) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, profond(x)])) : v);
   return { masquer, demasquer: profond };
 }
 

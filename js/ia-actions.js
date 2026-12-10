@@ -10,7 +10,8 @@
 //    changements (aucune page n'a besoin d'être adaptée).
 // La prof valide ou refuse dans le chat. Valider enregistre ; refuser défait ; après validation, Annuler reste possible.
 
-const txt = (v, max = 4000) => String(v ?? "").trim().slice(0, max);
+// (v0.223) des retours à la ligne écrits en toutes lettres par le modèle (« \\n ») redeviennent de vrais retours
+const txt = (v, max = 4000) => String(v ?? "").replace(/\\r\\n|\\n/g, "\n").trim().slice(0, max);
 const HEURE = /^([01]\d|2[0-3]):[0-5]\d$/, DATE = /^\d{4}-\d{2}-\d{2}$/;
 const refus = (m) => { throw new Error(m); };
 const court = (s, n = 140) => { s = txt(s).replace(/\s+/g, " "); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
