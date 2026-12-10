@@ -25,6 +25,9 @@ function enregistreur() {
     del(o, k) { if (!o || !(k in o)) return; j.push({ t: "del", o, k, av: o[k] }); delete o[k]; },
     ins(liste, i, x) { j.push({ t: "ins", liste, i, x }); liste().splice(i, 0, x); },
     rem(liste, x) { const i = liste().indexOf(x); if (i < 0) return; j.push({ t: "rem", liste, i, x }); liste().splice(i, 1); },
+    // v0.240 : ce changement s'appuie-t-il sur les mêmes objets qu'un autre (créneau ajouté par l'un et retiré par l'autre, même champ réécrit) ?
+    journal: () => j,
+    lie(autre) { const J = autre.journal(); return j.some((a) => J.some((b) => (a.x && (a.x === b.x || a.x === b.o)) || (a.o && (a.o === b.x || (a.o === b.o && a.k === b.k))))); },
     annuler() {
       for (const e of [...j].reverse()) {
         if (e.t === "set") { if (e.avait) e.o[e.k] = e.av; else delete e.o[e.k]; }
@@ -868,22 +871,45 @@ export function creerActionsIA(d) {
     return out;
   }
   const prendre = (cles, etat) => cles.map((k) => [k, lignes.get(k)]).filter(([, h]) => h?.etat === etat);
+  // v0.240 : les changements s'empilent. Une proposition faite pendant qu'une autre attend est calculée par-dessus elle :
+  // valider la seconde valide aussi la première, refuser ou annuler la première défait aussi la seconde. Sans ça, défaire
+  // dans le désordre laissait les deux versions ensemble (emploi du temps en double, créneaux superposés).
+  // sens -1 : lignes posées avant ; +1 : posées après. Seulement celles qui touchent les mêmes objets (enregistreur.lie).
+  function avecLiees(L, sens, etats) {
+    const E = [...lignes.entries()], rang = new Map(E.map(([k], i) => [k, i])), pris = new Map(L);
+    for (let encore = true; encore;) {
+      encore = false;
+      for (const [k, h] of E) {
+        if (pris.has(k) || !etats.includes(h.etat)) continue;
+        if ([...pris].some(([k2, h2]) => (rang.get(k) - rang.get(k2)) * sens > 0 && h.R.lie(h2.R))) { pris.set(k, h); encore = true; }
+      }
+    }
+    return [...pris].sort((x, y) => rang.get(x[0]) - rang.get(y[0]));
+  }
+  const autres = (L, T, etat) => T.filter(([k]) => !L.some(([k2]) => k2 === k)).map(([k]) => [k, etat]);
   function valider(cles) {
-    const L = prendre(cles, "attente"); if (!L.length) return;
-    for (const [, h] of L) h.etat = "valide";
-    for (const c of new Set(L.flatMap(([, h]) => h.colls))) d.sauver(c);
+    const L = prendre(cles, "attente"); if (!L.length) return [];
+    const T = avecLiees(L, -1, ["attente"]);
+    for (const [, h] of T) h.etat = "valide";
+    for (const c of new Set(T.flatMap(([, h]) => h.colls))) d.sauver(c);
     rafraichir();
+    return autres(L, T, "valide");
   }
   function refuser(cles) {
-    const L = prendre(cles, "attente"); if (!L.length) return;
-    for (const [k, h] of [...L].reverse()) { h.R.annuler(); lignes.delete(k); }
+    const L = prendre(cles, "attente"); if (!L.length) return [];
+    const T = avecLiees(L, 1, ["attente"]);
+    for (const [k, h] of [...T].reverse()) { h.R.annuler(); lignes.delete(k); }
     rafraichir();
+    return autres(L, T, "refuse");
   }
   function annuler(cles) { // après validation
-    const L = prendre(cles, "valide"); if (!L.length) return;
-    for (const [k, h] of [...L].reverse()) { h.R.annuler(); lignes.delete(k); }
-    for (const c of new Set(L.flatMap(([, h]) => h.colls))) d.sauver(c);
+    const L = prendre(cles, "valide"); if (!L.length) return [];
+    const T = avecLiees(L, 1, ["valide", "attente"]);
+    const ext = T.filter(([k]) => !L.some(([k2]) => k2 === k)).map(([k, h]) => [k, h.etat === "valide" ? "annule" : "refuse"]);
+    for (const [k, h] of [...T].reverse()) { h.R.annuler(); lignes.delete(k); }
+    for (const c of new Set(T.flatMap(([, h]) => h.colls))) d.sauver(c);
     rafraichir();
+    return ext;
   }
   // v0.222 : aperçu du pas à pas. fn lit les données sans les changements du message (A), puis avec, moins les lignes « hors » (B).
   // Tout est défait dans l'ordre inverse puis refait dans l'ordre : l'état en mémoire est le même après qu'avant.

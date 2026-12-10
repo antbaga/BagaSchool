@@ -8,6 +8,8 @@
 //       matieres: [{ nom, precision, minutes, rythme: "jour" | "seance", duree, moment: "matin" | "aprem" | "" }],
 //       dureeMin: bool (la durée d'une séance est un minimum : séances plus longues pour éviter les trous),
 //       verrous: [{ jour, debut, fin, discipline, libelle }] }
+//       alterner: bool (v0.240 : les matières quotidiennes alternent dans un bloc, et la journée ne commence pas par la même
+//       que la veille) ; matieres[].dureeMax : une matière quotidienne n'est jamais donnée plus de dureeMax minutes d'affilée
 // Règles :
 // - « chaque jour » (français, maths…) : la matière est répartie sur tous les jours, dans le temps laissé libre par les séances ;
 // - « en séances » : n séances de la durée choisie, au plus une par jour si possible, jours équilibrés ;
@@ -117,7 +119,9 @@ function placer(p, strat, mat, B, verrous) {
   const ordreQ = [...quotidiennes].sort((a, b) => (strat.ordre > 0 ? a.ordre - b.ordre : b.ordre - a.ordre));
   const resteQ = new Map(quotidiennes.map((m) => [m, m.minutes]));
   let libreRestant = Object.values(libreJour).reduce((t, l) => t + l, 0);
+  let premierVeille = null;
   jours.forEach((j) => {
+    let premierJour = null;
     const lj = libreJour[j];
     const parts = new Map(ordreQ.map((m) => [m, libreRestant ? Math.floor((resteQ.get(m) * lj) / libreRestant / PAS) * PAS : 0]));
     let somme = [...parts.values()].reduce((t, v) => t + v, 0);
@@ -135,16 +139,28 @@ function placer(p, strat, mat, B, verrous) {
     const dernier = j === jours[jours.length - 1];
     B.forEach((b, k) => {
       if (b.jour !== j) return;
-      let libre = b.cap - used[k];
+      let libre = b.cap - used[k], prec = null;
       while (libre > 0) {
         let cands = ordreQ.filter((m) => parts.get(m) > 0);
         if (!dernier && cands.some((m) => parts.get(m) >= MINI)) cands = cands.filter((m) => parts.get(m) >= MINI);
+        // alterner : si seule la matière d'avant a encore du temps aujourd'hui, une autre prend sur ses jours suivants
+        if (p.alterner && prec && !dernier && cands.length && cands.every((m) => m === prec)) { const a = ordreQ.filter((m) => m !== prec && resteQ.get(m) + parts.get(m) >= MINI); if (a.length) cands = a; }
         if (!cands.length) cands = dernier ? [] : ordreQ.filter((m) => resteQ.get(m) + parts.get(m) > 0);
         if (!cands.length) break;
         const prefere = cands.filter((m) => !m.moment || m.moment === b.moment);
-        const m = (prefere.length ? prefere : cands).reduce((x, y) => (parts.get(y) > parts.get(x) ? y : x));
+        let choix = prefere.length ? prefere : cands;
+        if (p.alterner) {
+          const a = choix.filter((m) => m !== prec && (premierJour || m !== premierVeille)), a2 = choix.filter((m) => m !== prec);
+          if (a.length) choix = a; else if (a2.length) choix = a2;
+        }
+        const m = choix.reduce((x, y) => (parts.get(y) > parts.get(x) ? y : x));
         let l = Math.min(libre, Math.max(parts.get(m), dernier ? 0 : MINI));
+        if (m.dureeMax && libre > m.dureeMax) { // tranches égales dans le bloc, d'au plus dureeMax
+          const t = Math.max(MINI, Math.floor(libre / Math.ceil(libre / m.dureeMax) / PAS) * PAS);
+          l = Math.min(Math.max(l, p.alterner ? t : 0), t);
+        } else if (m.dureeMax) l = Math.min(Math.max(l, p.alterner ? libre : 0), libre);
         if (l <= 0) break;
+        premierJour ??= m; prec = m;
         if (libre - l > 0 && libre - l < MINI) l = libre; // le bout de bloc restant irait seul : la matière le prend
         else if (!dernier && parts.get(m) - l > 0 && parts.get(m) - l < MINI) { // garde un reste utilisable, sans laisser de miette dans le bloc
           const l2 = l - (MINI - (parts.get(m) - l));
@@ -154,6 +170,7 @@ function placer(p, strat, mat, B, verrous) {
       }
     });
     for (const [m, v] of parts) resteQ.set(m, resteQ.get(m) + v); // report (positif ou négatif) sur les jours suivants
+    premierVeille = premierJour ?? premierVeille;
   });
   for (const [m, r] of resteQ) if (r >= 15) manque(m.nom, r);
   // Créneaux : dans un bloc du matin, les matières quotidiennes d'abord ; l'après-midi, les séances d'abord.
