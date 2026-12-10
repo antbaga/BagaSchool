@@ -80,7 +80,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.242";
+export const VERSION = "0.243";
 
 // ---------- état ----------
 let state = {};
@@ -957,7 +957,8 @@ function borner(m, r) { // pose min / max sur une matière du générateur (max 
   if (min) m.min = min; if (max) m.max = Math.max(max, min);
   return m;
 }
-const libSeance = (d, min) => `Séances ${min ? "d'au moins" : "de"} ${d < 60 ? d + " min" : dureeTxt("00:00", min2hm(d))}`;
+// Téléphone (≤ 600 px) : libellé court (« 45 min », « Au moins 1 h ») pour tenir sur la rangée compacte.
+const libSeance = (d, min, court = matchMedia("(max-width:600px)").matches) => { const t = d < 60 ? d + " min" : dureeTxt("00:00", min2hm(d)); return court ? (min ? `Au moins ${t}` : t) : `Séances ${min ? "d'au moins" : "de"} ${t}`; };
 function assistantEdt(p = parametresAssistant()) {
   const niv = p.niv ?? niveauxEdt().find((n) => grilleHoraire(n, anneeScolaire()));
   const hh = (m) => Math.floor((m || 0) / 60), mm = (m) => (m || 0) % 60;
@@ -971,7 +972,7 @@ function assistantEdt(p = parametresAssistant()) {
       <span class="ae-temps"><input type="number" class="ae-h" min="0" max="20" value="${hh(m.minutes)}" aria-label="Heures par semaine"> h <input type="number" class="ae-m" min="0" max="55" step="5" value="${String(mm(m.minutes)).padStart(2, "0")}" aria-label="Minutes"></span>
       <select class="ae-rythme" aria-label="Rythme"><option value="jour" ${m.rythme === "jour" ? "selected" : ""}>Chaque jour</option>${durees.map((d) => `<option value="${d}" ${m.rythme !== "jour" && m.duree === d ? "selected" : ""}>${libSeance(d, p.dureeMin)}</option>`).join("")}</select>
       <span class="ae-bornes" title="Durée d'une séance, en minutes">${picto("clock")}<input type="number" class="ae-bmin" min="15" max="180" step="5" value="${m.min ?? regleDuree(m.nom).min ?? ""}" placeholder="min" aria-label="Durée minimale d'une séance, en minutes"><span>à</span><input type="number" class="ae-bmax" min="15" max="180" step="5" value="${m.max ?? regleDuree(m.nom).max ?? ""}" placeholder="max" aria-label="Durée maximale d'une séance, en minutes"></span>
-      <select class="ae-moment" aria-label="Moment"><option value="">Matin ou après-midi</option><option value="matin" ${m.moment === "matin" ? "selected" : ""}>Plutôt le matin</option><option value="aprem" ${m.moment === "aprem" ? "selected" : ""}>Plutôt l'après-midi</option></select>
+      <span class="ae-momz" data-v="${m.moment || ""}">${picto("sun-moon")}${picto("sun")}${picto("sunset")}<select class="ae-moment" aria-label="Moment" title="Moment de la journée"><option value="">Matin ou après-midi</option><option value="matin" ${m.moment === "matin" ? "selected" : ""}>Plutôt le matin</option><option value="aprem" ${m.moment === "aprem" ? "selected" : ""}>Plutôt l'après-midi</option></select></span>
       <button type="button" class="ghost small ae-sup" title="Retirer" aria-label="Retirer">${picto("x")}</button>
     </div>`;
   };
@@ -1027,6 +1028,7 @@ function assistantEdt(p = parametresAssistant()) {
     $("#aeOff", m)?.addEventListener("click", () => { $("#aeLignes", m).innerHTML = matieresDepuisGrille(grilleHoraire(niv, anneeScolaire())).map((x) => ligne(x)).join(""); total(); });
     $("#aeLignes", m).onclick = (e) => { const b = e.target.closest(".ae-sup"); if (b) { b.closest(".ae-ligne").remove(); total(); } };
     $("#aeLignes", m).addEventListener("change", (e) => {
+      const mo = e.target.closest(".ae-moment"); if (mo) mo.parentElement.dataset.v = mo.value;
       const s = e.target.closest(".ae-nom"); if (!s) return;
       const i = $(".ae-perso", s.closest(".ae-ligne")); i.hidden = s.value !== AUTRE_MATIERE; if (!i.hidden) i.focus();
     });
