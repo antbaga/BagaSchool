@@ -135,10 +135,11 @@ export function creerActionsIA(d) {
           if (!J || J.slots || !Object.keys(J.creneaux ?? {}).some((k) => vieux.some((s) => s.id === k))) continue;
           R.set(J, "slots", structuredClone(d.creneauxDuJour(date))); figes++;
         }
+        if (g.durees) R.set(S().reglages, "dureesSeances", g.durees);
         for (const s of vieux) R.rem(() => S().edt, s);
         for (const s of g.slots) R.ins(() => S().edt, S().edt.length, { id: d.uid(), edt: cible, jour: s.jour, debut: s.debut, fin: s.fin, discipline: s.discipline, libelle: s.libelle, couleur: s.couleur });
         const cours = g.slots.filter((s) => !/r[ée]cr[ée]ation|pause/i.test(s.discipline));
-        return { lib: `Emploi du temps ${g.niveau} refait`, avant: `${vieux.length} créneaux`, apres: `${cours.length} créneaux sur ${g.jours.length} jours, aux horaires officiels du ${g.niveau}${g.manques.length ? ` · ${g.manques.join(", ")}` : ""}${figes ? ` · ${figes} jour${figes > 1 ? "s" : ""} déjà écrit${figes > 1 ? "s" : ""} gardé${figes > 1 ? "s" : ""} tel${figes > 1 ? "s" : ""} quel${figes > 1 ? "s" : ""}` : ""}`, hash: "#/edt", colls: ["edt", ...(figes ? ["journal"] : [])] };
+        return { lib: `Emploi du temps ${g.niveau} refait`, avant: `${vieux.length} créneaux`, apres: `${cours.length} créneaux sur ${g.jours.length} jours, aux horaires officiels du ${g.niveau}${g.regles?.length ? ` · séances : ${g.regles.join(", ")}` : ""}${g.manques.length ? ` · ${g.manques.join(", ")}` : ""}${figes ? ` · ${figes} jour${figes > 1 ? "s" : ""} déjà écrit${figes > 1 ? "s" : ""} gardé${figes > 1 ? "s" : ""} tel${figes > 1 ? "s" : ""} quel${figes > 1 ? "s" : ""}` : ""}`, hash: "#/edt", colls: ["edt", ...(figes ? ["journal"] : []), ...(g.durees ? ["reglages"] : [])] };
       },
       creer(R, { champs: c }) {
         d.slotsEdt().length && refus("Cet emploi du temps a déjà des créneaux : change-les avec le type edt (creer, modifier, supprimer)");
@@ -147,8 +148,9 @@ export function creerActionsIA(d) {
         for (const s of g.slots) R.ins(() => S().edt, S().edt.length, { id: d.uid(), edt: cible, jour: s.jour, debut: s.debut, fin: s.fin, discipline: s.discipline, libelle: s.libelle, couleur: s.couleur });
         const colls = ["edt"];
         if (!(S().reglages.niveaux ?? []).length) { R.set(S().reglages, "niveaux", [g.niveau]); colls.push("reglages"); }
+        if (g.durees) { R.set(S().reglages, "dureesSeances", g.durees); colls.includes("reglages") || colls.push("reglages"); }
         const cours = g.slots.filter((s) => !/r[ée]cr[ée]ation|pause/i.test(s.discipline));
-        return { lib: `Emploi du temps ${g.niveau}`, apres: `${cours.length} créneaux sur ${g.jours.length} jours, aux horaires officiels du ${g.niveau}${g.manques.length ? ` · ${g.manques.join(", ")}` : ""}`, hash: "#/edt", colls };
+        return { lib: `Emploi du temps ${g.niveau}`, apres: `${cours.length} créneaux sur ${g.jours.length} jours, aux horaires officiels du ${g.niveau}${g.regles?.length ? ` · séances : ${g.regles.join(", ")}` : ""}${g.manques.length ? ` · ${g.manques.join(", ")}` : ""}`, hash: "#/edt", colls };
       },
     },
     // v0.231 : les ateliers de la semaine (maternelle). Une fiche par semaine : deux moments (matin, après-midi), chacun avec ses
