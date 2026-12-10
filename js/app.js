@@ -8182,6 +8182,8 @@ function ctxAssistant(extra = {}) {
   let derniers = new Map();
   const ctx = {
     prenoms: () => (state.eleves ?? []).map((e) => e.prenom),
+    // v0.218 : une testeuse (non admin) envoie sa conversation à l'équipe par la messagerie
+    signaler: (texte) => compte.messagerie.envoyer({ texte, page: location.hash, version: VERSION }),
     admin: () => adminConnu, version: VERSION, // v0.194 : l'administratrice peut copier une conversation pour signaler un bug
     contexte: (ficheId) => { const c = contexteIA(ficheId, !!extra.page); derniers = new Map(creneauxIA().map((x) => [x.id, x])); return c; },
     creneau: (id) => derniers.get(id) ?? creneauxIA().find((x) => x.id === id),

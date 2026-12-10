@@ -257,7 +257,7 @@ export function monterAssistant(ctx, opts) {
   let solde = lireJSON(CLE_SOLDE, null);
   const annulations = new Map(); // carte -> fonction d'annulation (en mémoire seulement)
   // v0.194 (admin) : pour copier une conversation et signaler un bug. Par réponse : page, durée, contexte envoyé, appels reçus.
-  const traces = new Map(); let echec = null, copie = "";
+  const traces = new Map(); let echec = null, copie = "", signale = "", noteSignal = ""; // signale : "" | confirmer | envoi | ok | ko
 
   const rapides = () => page().rapides ?? (page().fiche
     ? ["Rédiger le déroulement", "Proposer une trace écrite", "Adapter pour un groupe de besoin", "Ajouter des critères de réussite"]
@@ -499,14 +499,17 @@ export function monterAssistant(ctx, opts) {
       <hr><div class="lg">${picto("lock")}<span>Prénoms des élèves<small>Jamais envoyés, remplacés avant l'envoi</small></span></div>
       <div class="lg">${picto("coins")}<span>${solde?.illimite || (solde && solde.restant == null) ? `Sans limite de crédits<small>${solde.utilises} utilisés ce mois-ci</small>` : `${solde ? `${solde.restant} crédits sur ${solde.quota}` : "Crédits du mois"}<small>Ils reviennent le 1er du mois</small>`}</span></div>
       ${ctx.admin?.() && (conv.messages.length || echec) ? `<hr><button class="ia-copier" data-act="copier-rapport" title="Toute la conversation, les changements proposés, les erreurs et le contexte, sans les prénoms">${picto(copie === "ok" ? "check" : "copy")} ${copie === "ok" ? "Copié" : copie === "ko" ? "Copie impossible ici" : "Copier pour signaler un bug"}</button>` : ""}
+      ${!ctx.admin?.() && ctx.signaler && (conv.messages.length || echec) ? `<hr>${signale === "confirmer" || signale === "envoi" ? `<div class="ia-signal"><p class="s">La conversation part à l'équipe BagaSchool, dans Moi › Messages : tes demandes, les réponses de Turing et ses propositions. Les prénoms des élèves sont remplacés.</p><textarea rows="2" maxlength="400" placeholder="Ce qui n'allait pas (facultatif)" aria-label="Ce qui n'allait pas" ${signale === "envoi" ? "disabled" : ""}>${esc(noteSignal)}</textarea><span class="colle"><button class="primary small" data-act="signal-ok" ${signale === "envoi" ? "disabled" : ""}>${picto("send")} ${signale === "envoi" ? "Envoi…" : "Envoyer"}</button><button class="ghost small" data-act="signal-non" ${signale === "envoi" ? "disabled" : ""}>Annuler</button></span></div>`
+        : `<button class="ia-copier" data-act="signaler" ${signale === "ok" ? "disabled" : ""}>${picto(signale === "ok" ? "check" : "flag")} ${signale === "ok" ? "Envoyé, merci" : signale === "ko" ? "Envoi impossible, réessaie" : "Signaler un problème dans cette conversation"}</button>`}` : ""}
       ${conv.messages.length && !conv.fantome ? `<hr><button class="danger-l" data-act="suppr">${picto("x")} Supprimer cette conversation</button>` : ""}</div>`;
   }
 
   // Rapport texte de la conversation, à coller pour signaler un bug : messages, cartes (changements, états, erreurs), plan,
   // page et contexte envoyé. Les prénoms des élèves sont remplacés partout (« Élève N »), comme dans ce qui part à l'IA.
-  function rapport() {
+  // bref : version courte pour un envoi par la messagerie (5000 caractères) : sans les appels bruts ni le contexte entier.
+  function rapport(bref = false) {
     const { masquer } = masqueur(ctx.prenoms());
-    const court = (v, n) => { const t = typeof v === "string" ? v : JSON.stringify(v ?? null); return t.length > n ? `${t.slice(0, n)}… (${t.length} caractères)` : t; };
+    const court = (v, n) => { if (bref) n = Math.min(n, 300); const t = typeof v === "string" ? v : JSON.stringify(v ?? null); return t.length > n ? `${t.slice(0, n)}… (${t.length} caractères)` : t; };
     // la page vue par Turing d'abord (souvent la cause), puis le reste du contexte, coupé
     const contexteLu = (json) => { let o = null; try { o = JSON.parse(json); } catch { /* illisible */ } if (!o) return [`Contexte envoyé : ${court(json, 5000)}`];
       const { page, outils, modeles, ...reste } = o; return [`Page vue par Turing : ${court(page ?? null, 4000)}`, `Contexte envoyé (${json.length} caractères, sans les listes d'outils et de modèles) : ${court(reste, 4000)}`]; };
@@ -528,13 +531,17 @@ export function monterAssistant(ctx, opts) {
       });
       if (m.plan) L.push(`[plan « ${m.plan.titre} »] ${m.plan.etapes.map((et, i) => `${i + 1}. ${nomEtape(et)} (${et.carte != null ? `carte ${et.carte}` : `${et.lignes.length} ligne(s)`}) : ${etatEtape(m, mi, et)}`).join(" ; ")}`);
       if (t?.consulte?.length) L.push(`Données demandées à l'app (consulter) : ${t.consulte.join(", ")}`);
-      if (t) L.push(`Appels reçus : ${court(t.brut, 5000)}`, ...contexteLu(t.contexte));
+      if (t && bref) L.push(contexteLu(t.contexte)[0]);
+      else if (t) L.push(`Appels reçus : ${court(t.brut, 5000)}`, ...contexteLu(t.contexte));
       else L.push("(réponse d'une session précédente : appels et contexte non gardés)");
       L.push("");
     });
     if (erreur) L.push(`## Erreur affichée`, erreur, "");
-    if (echec) L.push(`## Dernière demande en échec`, `code ${echec.code} · ${echec.ms} ms · depuis ${echec.adresse}`, `Demande : ${echec.demande}`, ...contexteLu(echec.contexte), "");
-    return masquer(L.join("\n"));
+    if (echec) L.push(`## Dernière demande en échec`, `code ${echec.code} · ${echec.ms} ms · depuis ${echec.adresse}`, `Demande : ${echec.demande}`, ...(bref ? contexteLu(echec.contexte).slice(0, 1) : contexteLu(echec.contexte)), "");
+    const tout = masquer(L.join("\n"));
+    if (!bref || tout.length <= 4400) return tout;
+    // trop long pour un message : l'en-tête et la fin de la conversation (le problème est presque toujours à la fin)
+    return `${tout.slice(0, 500)}\n… (début coupé) …\n${tout.slice(-3800)}`;
   }
 
   // v0.216 : la photo jointe est lue sur l'appareil pendant que la prof écrit. Lecture nette (assez de mots, confiance correcte) :
@@ -949,7 +956,7 @@ export function monterAssistant(ctx, opts) {
     if (act === "nouvelle") { ctx.refuserTout?.(); conv = nouvelleConv(); pop = null; erreur = ""; annulations.clear(); return dessiner(); }
     if (act === "fantome") { ctx.refuserTout?.(); conv = nouvelleConv(!conv.fantome || !!conv.messages.length); pop = null; erreur = ""; return dessiner(); }
     if (act === "menu") return document.body.classList.add("nav-open"); // v0.193 : page Turing sur téléphone, le menu est dans la barre de Turing
-    if (act === "hist" || act === "gear") { pop = pop === act ? null : act; return dessiner(); }
+    if (act === "hist" || act === "gear") { pop = pop === act ? null : act; if (signale !== "envoi") signale = ""; return dessiner(); }
     if (act === "credits") {
       pop = pop === "credits" ? null : "credits"; dessiner();
       if (pop === "credits") ctx.invoquer({ action: "stats" }).then((r) => {
@@ -957,6 +964,16 @@ export function monterAssistant(ctx, opts) {
         if (r?.credits) { solde = r.credits; ecrireJSON(CLE_SOLDE, solde); }
         if (pop === "credits") dessiner();
       }).catch(() => { stats = { erreur: "reseau" }; if (pop === "credits") dessiner(); });
+      return;
+    }
+    if (act === "signaler") { signale = "confirmer"; noteSignal = ""; dessiner(); el.querySelector(".ia-signal textarea")?.focus(); return; }
+    if (act === "signal-non") { signale = ""; dessiner(); return; }
+    if (act === "signal-ok") {
+      noteSignal = (el.querySelector(".ia-signal textarea")?.value ?? "").trim().slice(0, 400);
+      const texte = `Signalement Turing${noteSignal ? ` : ${noteSignal}` : ""}\n\n${rapport(true)}`.slice(0, 4950);
+      signale = "envoi"; dessiner();
+      const fini = (ok) => { signale = ok ? "ok" : "ko"; if (pop === "gear") dessiner(); };
+      Promise.resolve().then(() => ctx.signaler(texte)).then(() => fini(true), () => fini(false));
       return;
     }
     if (act === "copier-rapport") {
