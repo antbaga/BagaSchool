@@ -77,7 +77,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.227";
+export const VERSION = "0.228";
 
 // ---------- état ----------
 let state = {};
@@ -8227,14 +8227,16 @@ const ficheIA = (f) => ({ titre: f.titre, discipline: f.discipline, domaine: f.d
   traceEcrite: f.traceEcrite });
 // v0.178 : les programmations de l'année pour l'assistant. Identifiants « programmation:période:notion » (et « :objectif »),
 // les mêmes que dans le cahier journal. Hors de la page Programmation : seulement les titres, pour rester léger.
-function programmationsIA(detail) {
+// v0.228 : hors des pages Programmation et Progression, seules la période en cours et la suivante sont détaillées (les autres :
+// leur nombre de notions) ; Turing demande le reste avec consulter. C'était le tiers du contexte, envoyé à chaque demande.
+function programmationsIA(detail, toutes = detail) {
   const annee = anneeScolaire(), J = journalFaits(), now = qMaintenant(annee);
   return state.programmations.filter((p) => p.annee === annee).map((p) => ({
     id: p.id, discipline: p.discipline, niveau: p.niveau,
     periodes: p.periodes.map((seqs, pi) => ({
       periode: pi + 1, semaines: semainesPeriode(annee, pi).liste.length,
       etat: now.pi < 0 ? "" : pi < now.pi ? "terminée" : pi > now.pi ? "à venir" : `en cours${now.wi >= 0 ? `, semaine ${now.wi + 1}` : ""}`,
-      notions: seqs.map((sq, si) => {
+      notions: !toutes && now.pi >= 0 && (pi < now.pi || pi > now.pi + 1) ? seqs.length : seqs.map((sq, si) => {
         const et = sq.seances.map((se, k) => ({ se, k, fait: qEtat(p, pi, si, se, k, J).fait })), n = et.filter((x) => x.fait).length;
         const sems = et.map((x) => x.se.semaine).filter(Number.isInteger);
         const fini = et.length > 0 && n === et.length;
@@ -8260,7 +8262,7 @@ function donneesIA(noms, semaine, q = {}) {
     } else if (n === "evaluations") {
       out.evaluations = state.evaluations.slice(0, 100).map((e) => ({ id: e.id, titre: e.titre, discipline: e.discipline, niveau: e.niveau, date: e.date, competences: (e.items ?? []).length,
         resultatsSaisis: Object.values(e.resultats ?? {}).some((r) => r && Object.keys(r).length) }));
-    } else if (n === "programmations") out.programmations = programmationsIA(true);
+    } else if (n === "programmations") out.programmations = programmationsIA(true, true);
     else if (n === "tableaux") out.tableaux = (state.reglages.monTableau?.tableaux ?? []).map((t) => ({ id: t.id, nom: t.nom, ...resumeTableau(t), ...(t.matieres?.length ? { matieres: t.matieres } : {}) }));
     else if (n === "journal") {
       const l = lundiDe(/^\d{4}-\d{2}-\d{2}$/.test(String(semaine ?? "")) ? semaine : isoLocal(new Date()));
@@ -8312,6 +8314,26 @@ function contexteIA(ficheId, avecPage = false) {
   return { donnees, base };
 }
 const PHASES_NOMS = PHASE_TYPES.map((x) => x.nom);
+// v0.228 : une fiche proposée par Turing est rattachée à ce qui est prévu : l'objectif de la programmation (a.seance), le créneau
+// du cahier journal où elle sera faite (a.creneau), les compétences des programmes (a.competences). L'app vérifie ces liens elle-même.
+function seanceProgIA(id) {
+  const [pid, pi, si, k] = String(id ?? "").split(":"), p = state.programmations.find((x) => x.id === pid), sq = p?.periodes?.[+pi]?.[+si], se = sq?.seances?.[+k];
+  return se ? { p, sq, se, pi: +pi } : null;
+}
+function infoFicheIA(a, creneauDe, ref) {
+  const out = { att: [], phases: (Array.isArray(a.phases) ? a.phases : []).map((p) => { const T = phaseType(p?.type); return { min: minutesDe(p?.duree), fond: T?.fond ?? "#ece8f8", trait: T?.trait ?? "#b9b2d6" }; }) };
+  const s = seanceProgIA(a.seance), cr = creneauDe(a.creneau);
+  if (s) out.prevu = `${s.p.discipline} · ${s.sq.titre}${s.se.titre && s.se.titre !== s.sq.titre ? ` · ${s.se.titre}` : ""} (période ${s.pi + 1}${Number.isInteger(s.se.semaine) ? `, semaine ${s.se.semaine + 1}` : ""})`;
+  else if (state.programmations.some((p) => p.annee === anneeScolaire())) out.att.push("Pas reliée à un objectif de ta programmation");
+  if (cr) { out.creneau = `${new Date(cr.date + "T12:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}, ${cr.debut.replace(":", " h ")}`; out.minutes = minutesDe(cr.fin.replace(":", "h")) - minutesDe(cr.debut.replace(":", "h"));
+    const deja = state.journal[cr.date]?.creneaux?.[cr.id.split("|")[1]]?.ficheId;
+    if (ref ? deja !== ref : deja) { out.pris = true; out.att.push("Ce créneau a déjà une fiche : celle-ci sera créée sans y être placée"); } }
+  out.competences = [...new Set(Array.isArray(a.competences) ? a.competences : [])].map((id) => compById[id]?.texte).filter(Boolean).slice(0, 4);
+  out.total = out.phases.reduce((n, p) => n + p.min, 0);
+  const cible = out.minutes || minutesDe(a.duree);
+  if (out.total && cible && Math.abs(out.total - cible) > 5) out.att.push(`Les phases font ${out.total} min pour ${out.minutes ? "un créneau" : "une séance"} de ${cible} min`);
+  return out;
+}
 const txtIA = (v, max = 4000) => String(v ?? "").trim().slice(0, max);
 function ficheDepuisIA(a, partiel = false) {
   const o = {};
@@ -8353,9 +8375,19 @@ function ctxAssistant(extra = {}) {
       try { const j = await error.context?.json?.(); if (j?.erreur) return j; } catch { /* réponse illisible */ }
       return { erreur: navigator.onLine ? "ia_erreur" : "reseau" };
     },
+    infoFiche: (a, ref) => infoFicheIA(a ?? {}, (id) => ctx.creneau(id), ref),
     creerFiche(a) {
-      const f = newFiche(ficheDepuisIA(a));
-      return { ref: f.id, fait: "Fiche créée", voir: "Ouvrir la fiche", annuler: () => { state.fiches = state.fiches.filter((x) => x !== f); save("fiches"); } };
+      const init = ficheDepuisIA(a), comps = [...new Set(Array.isArray(a.competences) ? a.competences : [])].filter((id) => compById[id]).slice(0, 8);
+      if (comps.length) init.competences = comps;
+      const f = newFiche(init), cr = ctx.creneau(a.creneau);
+      // v0.228 : la fiche est placée dans le créneau du cahier journal prévu pour elle, s'il n'a pas déjà de fiche
+      let place = "", d = "", sid = "", mis = false;
+      if (cr && !state.journal[cr.date]?.creneaux?.[cr.id.split("|")[1]]?.ficheId) { sid = cr.id.split("|")[1]; d = cr.date;
+        const J = (state.journal[d] ??= { creneaux: {}, notes: "" }); J.creneaux ??= {}; const c = (J.creneaux[sid] ??= {});
+        c.ficheId = f.id; if (!c.seance && seanceProgIA(a.seance)) { c.seance = a.seance; mis = true; } save("journal"); place = ` et placée ${ctx.jourCourt(d)} à ${cr.debut}`; }
+      return { ref: f.id, fait: `Fiche créée${place}`, voir: "Ouvrir la fiche", annuler: () => { state.fiches = state.fiches.filter((x) => x !== f); save("fiches");
+        const c = d && state.journal[d]?.creneaux?.[sid];
+        if (c?.ficheId === f.id) { delete c.ficheId; if (mis && c.seance === a.seance) delete c.seance; save("journal"); } } };
     },
     completerFiche(id, a) {
       const f = state.fiches.find((x) => x.id === id); if (!f) return null;
