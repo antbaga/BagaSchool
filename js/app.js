@@ -52,6 +52,7 @@ import { viewPartager, viewVoir } from "./partage.js";
 import { grilleHoraire, fusionQLM, SOURCE_HORAIRES, LIEN_HORAIRES, TOTAL_HEBDO } from "./data/horaires.js";
 import { proposerEmploiDuTemps, matieresDepuisGrille, tempsDisponible, blocs, cout } from "./edt-auto.js";
 import { remplirSemaine, DISPOSITIONS } from "./journal-auto.js";
+import { ouvrirBilanSoir } from "./bilan-soir.js";
 import { proposerOutils, modeleProbable } from "./suggestions-outils.js";
 import { critere, aide as aidePhase, phaseDuGroupe, planTrace } from "./assistant-fiche.js";
 import { grilleHTML, brancherGrille, appliquer as appliquerGrille, enMinutes, NOUVEAU as COPIE_GRILLE, PAS as PAS_GRILLE, estAncre } from "./edt-grille.js";
@@ -77,7 +78,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.232";
+export const VERSION = "0.233";
 
 // ---------- état ----------
 let state = {};
@@ -3853,7 +3854,7 @@ function viewAccueil() {
     ${carteRemarques()}
     <div class="home-grid">
       <section class="panel">
-        <div class="panel-head"><h3>Ma journée</h3></div>
+        <div class="panel-head"><h3>Ma journée</h3>${slots.length && slots.at(-1).fin <= hm ? `<button type="button" class="pill" id="bsOuvrir">${picto("list-checks")} Faire le point</button>` : ""}</div>
         ${slots.length ? `<ol class="today">${slots.map((s) => {
           const cls = s.fin <= hm ? "past" : s.debut <= hm ? "now" : "";
           return `<li class="${cls}" style="--c:${s.couleur}"><span class="today-time">${esc(s.debut)}</span><span class="today-what"><b>${esc(s.discipline)}</b>${s.libelle ? ` · ${esc(s.libelle)}` : ""}</span>${cls === "now" ? `<span class="badge">en cours</span>` : ""}</li>`;
@@ -3879,9 +3880,10 @@ function viewAccueil() {
       </section>
     </div>`;
   brancherDemarrage();
+  $("#bsOuvrir")?.addEventListener("click", () => bilanSoir(localISO(now)));
   $(".ia-remarque", app)?.addEventListener("click", (e) => {
     if (e.target.closest("[data-rq-x]")) { localStorage.setItem(CLE_REMARQUES, isoLocal(new Date())); e.currentTarget.remove(); return; }
-    const b = e.target.closest("[data-rq]"); if (b) demanderATuring(remarquesIA()[+b.dataset.rq]?.demande);
+    const b = e.target.closest("[data-rq]"); if (b) { const r = remarquesIA()[+b.dataset.rq]; if (r?.local) r.local(); else demanderATuring(r?.demande); }
   });
 }
 // v0.222 (Kiara 2026-12-10) : dans le pas à pas, une version très simplifiée de ce que l'étape change (emploi du temps,
@@ -3964,7 +3966,7 @@ function remarquesIA() {
   // 1. le dernier jour de classe : des séances écrites, ni faites ni reportées
   const hier = proche(-1);
   if (hier) { const n = pleins(hier).filter((s) => { const c = state.journal[hier].creneaux[s.id]; return !c.statut && !c.fait; }).length;
-    if (n) out.push({ html: `<b>${n} séance${n > 1 ? "s" : ""}</b> du ${esc(long(hier))} ${n > 1 ? "ne sont pas notées" : "n'est pas notée"}.`, bouton: n > 1 ? "Les noter" : "La noter",
+    if (n) out.push({ html: `<b>${n} séance${n > 1 ? "s" : ""}</b> du ${esc(long(hier))} ${n > 1 ? "ne sont pas notées" : "n'est pas notée"}.`, bouton: n > 1 ? "Les noter" : "La noter", local: () => bilanSoir(hier),
       demande: `Note comme faites les séances du ${long(hier)} qui ont un contenu et pas encore de statut.` }); }
   // 2. le prochain jour de classe : aucun devoir (seulement si la prof se sert des devoirs)
   const dem = proche(1);
@@ -3984,6 +3986,11 @@ function remarquesIA() {
   if ((js === 0 || js >= 4) && ![0, 1, 2, 3, 4].some((i) => classe(addDays(lundi, i)) && pleins(addDays(lundi, i)).length) && [0, 1, 2, 3, 4].some((i) => classe(addDays(lundi, i))))
     out.push({ html: `<b>La semaine du ${esc(long(lundi).replace(/^lundi /, ""))}</b> est vide.`, bouton: "La préparer", demande: `Prépare ma semaine du ${long(lundi)} : remplis les créneaux d'après ma progression.` });
   return out.slice(0, 3);
+}
+// Bilan du soir (js/bilan-soir.js) : séances du jour, devoirs, demain. Sur l'appareil, sans IA.
+function bilanSoir(date = isoLocal(new Date())) {
+  ouvrirBilanSoir(date, { state, save, esc, picto, uid, openModal, closeModal, toastAnnuler, creneauxDuJour, prochainsCours, contenuVide, decalerSeance, prochainJourClasse,
+    PAS_COURS, iaVisible, demanderATuring, redessiner: () => route(true) });
 }
 function carteRemarques() {
   if (localStorage.getItem(CLE_REMARQUES) === isoLocal(new Date())) return "";
@@ -4710,7 +4717,7 @@ function prochainsCours(date, slot, max = 60) {
 }
 // Décale le contenu d'une séance au prochain cours de la matière ; les séances suivantes glissent d'un cran
 // jusqu'au premier cours encore vide. Renvoie la date du cours qui reçoit la séance, ou null.
-function decalerSeance(date, slot) {
+function decalerSeance(date, slot, suite = false) {
   const src = state.journal[date]?.creneaux?.[slot.id];
   if (contenuVide(src)) return null;
   const occ = prochainsCours(date, slot);
@@ -4719,7 +4726,9 @@ function decalerSeance(date, slot) {
   if (e < 0) return null;
   for (let i = e; i > 0; i--) { const c = cr(occ[i]); for (const k of CONTENU) delete c[k]; Object.assign(c, contenuDe(cr(occ[i - 1]))); }
   const c0 = cr(occ[0]); for (const k of CONTENU) delete c0[k]; Object.assign(c0, contenuDe(src)); c0.reporteDe = date;
-  src.statut = "reporter"; src.fait = false; src.reporteVers = occ[0].date;
+  // suite (bilan du soir, « Pas fini ») : la séance a eu lieu, c'est sa suite qui part au prochain cours.
+  if (suite) { delete c0.reporteDe; c0.suiteDe = date; src.statut = "modifie"; src.fait = false; src.suiteVers = occ[0].date; delete src.reporteVers; }
+  else { src.statut = "reporter"; src.fait = false; src.reporteVers = occ[0].date; delete src.suiteVers; }
   return occ[0].date;
 }
 // ---------- mode imprévu : absence, sortie, école fermée ----------
@@ -4850,6 +4859,8 @@ function viewJournal(dateISO) {
               ${supportsHTML(c)}
               ${peda(c, s)}
               ${statut === "reporter" ? `<div class="jt-report no-print">${c.reporteVers ? `${picto("redo-2")} Reportée au <a href="#/journal/${c.reporteVers}">${fmtLong(c.reporteVers)}</a>` : contenuVide(c) ? "" + picto("redo-2") + " À reporter" : `${picto("redo-2")} À reporter <button class="pill" data-decaler="${s.id}">Décaler au prochain cours de ${esc(s.discipline)}</button>`}</div>` : ""}
+              ${statut === "modifie" && c.suiteVers ? `<div class="jt-report no-print">${picto("redo-2")} Pas finie, la suite est au <a href="#/journal/${c.suiteVers}">${fmtLong(c.suiteVers)}</a></div>` : ""}
+              ${c.suiteDe ? `<div class="hint jt-report">${picto("undo-2")} Suite du <a href="#/journal/${c.suiteDe}">${fmtLong(c.suiteDe)}</a></div>` : ""}
               ${c.reporteDe ? `<div class="hint jt-report">${picto("undo-2")} Reportée du <a href="#/journal/${c.reporteDe}">${fmtLong(c.reporteDe)}</a></div>` : ""}</td>
             <td class="no-print jt-done"><div class="jt-statut">${STATUTS.map(([k, ico, t]) => `<button type="button" data-st="${k}" class="${statut === k ? "on" : ""}" title="${t}" aria-label="${t}" aria-pressed="${statut === k}">${ico}</button>`).join("")}</div>
               ${contenuVide(c) ? "" : `<button type="button" class="ghost small jt-dup" data-dupc="${s.id}" title="Dupliquer ce créneau sur d'autres jours">${picto("copy")}<span class="pc-seul"> Dupliquer</span></button>`}</td></tr>`; }).join("")}
@@ -8929,6 +8940,8 @@ function route(doux = false) {
     if (f) { location.replace(`#/fiches/${f.id}`); return; }
     if (!sub) { location.replace(state.fiches.some((x) => x.genre === "ateliers") ? `#/fiches/ateliers/${l}` : `#/fiches/${nouvelleFicheAteliers(l).id}`); return; }
   }
+  // #/bilan ou #/bilan/<date> : l'accueil, avec la fenêtre du bilan du soir (adresse donnée par Turing).
+  if (name === "bilan") { const jour = /^\d{4}-\d{2}-\d{2}$/.test(id ?? "") ? id : isoLocal(new Date()); location.replace("#/accueil"); setTimeout(() => bilanSoir(jour), 60); return; }
   if (id === "new" && name === "apc") { location.replace(`#/apc/${newApc().id}`); return; }
   if (id === "new" && name === "evaluations") { location.replace(`#/evaluations/${newEval().id}`); return; }
   setTitle(name === "messages" ? nomMessages() : TITLES[name] ?? "");
