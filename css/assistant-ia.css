@@ -534,3 +534,9 @@ html.sombre .ia-suivi .ok .pi{color:#6fd3a0}
 .ia-per-d{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ia-per-b{height:8px;border-radius:8px;background:var(--doux);overflow:hidden}.ia-per-b i{display:block;height:100%;border-radius:8px;background:var(--primary)}.ia-per-b i.o{background:#e8a33a}.ia-per-b i.v{background:var(--ok,#2e9a6a)}
 .ia-per-r small{color:var(--muted);white-space:nowrap}
+
+/* v0.235 : évaluation complète (sujet, corrigé, grille) */
+.ia-evs-o{margin-top:8px;display:flex}.ia-evs-o button{flex:1}
+.ia-evs .ia-ev{margin-bottom:6px}
+.ia-evs .ia-c-a{flex-wrap:wrap;row-gap:6px}.ia-evs .ia-c-a .colle{min-width:0}
+@media (max-width:520px){.ia-evs .ia-c-a .colle button{padding-left:10px;padding-right:10px}}

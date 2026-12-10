@@ -78,7 +78,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.234";
+export const VERSION = "0.235";
 
 // ---------- état ----------
 let state = {};
@@ -3215,6 +3215,7 @@ function viewEval(id, tab = "prep") {
     app.innerHTML = `
       <div class="toolbar no-print"><a href="#/evaluations" class="ghost btn ico-tel">${picto("arrow-left")} Évaluations</a>
         <div class="tabs grow"><button class="${tab === "prep" ? "on" : ""}" data-tab="prep">1. Compétences</button><button class="${tab === "res" ? "on" : ""}" data-tab="res">2. Saisir les résultats</button></div>
+        ${ev.docs?.sujet || ev.docs?.corrige ? `<span class="colle">${ev.docs.sujet ? `<a class="btn ghost ico-tel" href="#/rediger/${esc(ev.docs.sujet)}" title="Ouvrir le sujet à imprimer">${picto("file-text")} Sujet</a>` : ""}${ev.docs.corrige ? `<a class="btn ghost ico-tel" href="#/rediger/${esc(ev.docs.corrige)}" title="Ouvrir le corrigé">${picto("key-round")} Corrigé</a>` : ""}</span>` : ""}
         ${boutonImprimer("eval", `${ev.id}:${tab}`)}<button class="danger" id="del" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}<span class="pc-seul"> Supprimer</span></button></div>
       ${tab === "prep" ? `
       <form class="sheet" id="f">
@@ -8506,6 +8507,8 @@ function ctxAssistant(extra = {}) {
     },
     // v0.175 : évaluation ouverte. Les résultats sont rangés par numéro de ligne : si des résultats sont saisis,
     // les lignes existantes restent en place et les nouvelles s'ajoutent à la fin.
+    // v0.235 : le sujet et le corrigé écrits par Turing sont des documents de Mes documents, liés à l'évaluation.
+    lierDocsEvaluation(id, refs) { const ev = state.evaluations.find((x) => x.id === id); if (ev && refs && (refs.sujet || refs.corrige)) { ev.docs = { ...refs }; save("evaluations"); } },
     completerEvaluation(id, a) {
       const ev = state.evaluations.find((x) => x.id === id); if (!ev) return null;
       const avant = structuredClone(ev);

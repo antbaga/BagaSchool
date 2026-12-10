@@ -99,7 +99,7 @@ const resumeCarte = (c) => {
   const e = c.etat === "ajoute" ? ETATS[c.type]?.[0] ?? "" : c.etat === "ignore" ? ETATS[c.type]?.[1] ?? "" : "";
   if (c.type === "fiche") return `[Proposition : fiche « ${c.args.titre || "sans titre"} »${e}]`;
   if (c.type === "mot") return `[Proposition : mot aux familles « ${c.args.titre || ""} »${e}]\n${String(c.args.texte || "").slice(0, 600)}`;
-  if (c.type === "evaluation") return `[Proposition : évaluation « ${c.args.titre || ""} » (${(c.args.items ?? []).length} compétences)${e}]`;
+  if (c.type === "evaluation") return `[Proposition : évaluation « ${c.args.titre || ""} » (${(c.args.items ?? []).length} compétences${c.docs ? `, avec sujet${c.docs.corrige ? " et corrigé" : ""}` : ""})${e}]${c.args.sujet ? "\n" + String(c.args.sujet).slice(0, 1500) : ""}`;
   if (c.type === "ouvrir") return `[Proposition : ouvrir ${c.nom}${c.resume ? `, réglé : ${c.resume}` : ""}]`;
   if (c.type === "periode") return `[Point de la période ${c.p.periode} affiché : ${c.p.L.map((x) => `${x.d} ${x.f}/${x.n}`).join(", ")}]`;
   if (c.type === "rangement") return `[Proposition : ranger ${c.plan?.n ?? 0} documents dans ${(c.plan?.dossiers ?? []).map((x) => `« ${x.nom} »`).join(", ")}${c.etat === "ajoute" ? " (fait)" : ""}]`;
@@ -382,6 +382,21 @@ export function monterAssistant(ctx, opts) {
         ${actions(`Mettre dans À imprimer`, "Modifier")}
       </div>`;
     }
+    // v0.235 : évaluation complète. Quand Turing a écrit le sujet, la carte a trois onglets : sujet, corrigé, grille.
+    if (c.type === "evaluation" && c.docs) {
+      const a = c.args, items = (a.items ?? []).filter(Boolean), o = c.onglet === "corrige" && c.docs.corrige ? "corrige" : c.onglet === "grille" ? "grille" : "sujet";
+      const ong = [["sujet", "Sujet"], ...(c.docs.corrige ? [["corrige", "Corrigé"]] : []), ["grille", "Grille"]];
+      const infos = [a.discipline, a.niveau, a.duree, a.bareme ? `sur ${a.bareme}` : ""].filter(Boolean).join(" · ");
+      return `<div class="ia-carte ia-imp ia-doc ia-evs ${fait ? "fait" : ""}">
+        <div class="ia-c-h">${ico("evaluations")} <span>Évaluation${a.titre ? ` · ${esc(a.titre)}` : ""}<small class="ia-imp-t">${esc(infos)}</small></span></div>
+        <div class="seg mini ia-evs-o">${ong.map(([id, t]) => `<button type="button" class="${o === id ? "on" : ""}" data-k="${k}" data-act="ev-o-${id}">${t}</button>`).join("")}</div>
+        ${o === "grille" ? `<ol class="ia-ev">${items.map((t) => `<li>${esc(t)}</li>`).join("")}</ol><p class="ia-note">${picto("info")} Une ligne par compétence dans Évaluations : tu y saisis les résultats de chaque élève.</p>`
+          : `<div class="ia-imp-ap no-ia" data-docap="${k}"><span class="ia-imp-att">Aperçu…</span></div>`}
+        <div class="ia-c-a">${fait
+          ? `<span class="ia-ok">${picto("circle-check")} ${esc(c.fait || "Créée")}</span><span class="sp"></span><span class="colle"><button class="ghost small ico-tel" data-k="${k}" data-act="ev-print" title="Imprimer ${o === "corrige" ? "le corrigé" : "le sujet"}" aria-label="Imprimer">${picto("printer")}</button><button class="ghost small" data-k="${k}" data-act="voir">Ouvrir</button></span>${annulations.has(c) ? `<button class="link" data-k="${k}" data-act="annuler">Annuler</button>` : ""}`
+          : `<span class="colle"><button class="primary small" data-k="${k}" data-act="ajouter" title="Crée l'évaluation et range le sujet${c.docs.corrige ? " et le corrigé" : ""} dans Mes documents">${picto("plus")} Créer</button><button class="ghost small ico-tel" data-k="${k}" data-act="ev-print" title="Imprimer ${o === "corrige" ? "le corrigé" : "le sujet"}" aria-label="Imprimer">${picto("printer")}</button><button class="ghost small ico-tel" data-k="${k}" data-act="ev-ajuster" title="Modifier ${o === "corrige" ? "le corrigé" : "le sujet"} dans l'éditeur" aria-label="Ajuster">${picto("sliders-horizontal")}</button><button class="ghost small" data-k="${k}" data-act="ev-facile">Plus facile</button></span><span class="sp"></span><button class="link" data-k="${k}" data-act="ignorer">Ignorer</button>`}</div>
+      </div>`;
+    }
     if (c.type === "evaluation") {
       const a = c.args, items = (a.items ?? []).filter(Boolean);
       return `<div class="ia-carte ${fait ? "fait" : ""}">
@@ -490,7 +505,11 @@ export function monterAssistant(ctx, opts) {
   }
   const pagesDe = (...a) => Promise.resolve().then(() => ctx.pagesModele(...a)).then((r) => r, (e) => ({ erreur: e?.message || "erreur" }));
   // Document d'une carte : celui de Mes documents s'il y est rangé (il a pu être modifié), sinon celui de la carte.
-  const docDe = async (c) => (c.ref ? (await Promise.resolve(ctx.lireDocumentIA?.(c.ref)).catch(() => null)) : null) ?? c.doc;
+  const docDe = async (c) => {
+    if (c.type === "evaluation") { const o = c.onglet === "corrige" && c.docs?.corrige ? "corrige" : "sujet", ref = c.refs?.[o];
+      return (ref ? (await Promise.resolve(ctx.lireDocumentIA?.(ref)).catch(() => null)) : null) ?? c.docs?.[o]; }
+    return (c.ref ? (await Promise.resolve(ctx.lireDocumentIA?.(c.ref)).catch(() => null)) : null) ?? c.doc;
+  };
   function remplirApercus(racine = el) {
     for (const box of racine.querySelectorAll("[data-imp]")) {
       const [mi, ci] = box.dataset.imp.split(":").map(Number), c = conv.messages[mi]?.cartes?.[ci]; if (!c) continue;
@@ -793,6 +812,8 @@ export function monterAssistant(ctx, opts) {
         return { type: "ouvrir", args: { adresse: String(args.adresse ?? ""), raison: String(args.raison ?? "").slice(0, 120) }, nom: ctx.nomAdresse?.(args.adresse) ?? "", etat: "", ...(regle ? { reglages: regle.valeurs, resume: regle.resume } : {}) }; }
       if (ops) { const recus = ops.some((o) => o.type === "appel" || o.type === "comportement") ? [...new Set(JSON.stringify(a.args ?? {}).match(/[ÉE]l[èe]ve \d+/g) ?? [])].slice(0, 12) : [];
         return { type: "changements", titre: String(args.resume ?? args.titre ?? "").slice(0, 80), ops, lignes: [], ...(recus.length ? { recus } : {}) }; }
+      if (a.nom === "proposer_evaluation" && String(args.sujet ?? "").trim() && ctx.documentIA) { const t = String(args.titre ?? "Évaluation").slice(0, 100), cor = String(args.corrige ?? "").trim();
+        return { type: "evaluation", args, etat: "", onglet: "sujet", docs: { sujet: ctx.documentIA({ titre: `${t} · sujet`, contenu: String(args.sujet).slice(0, 30000) }), ...(cor ? { corrige: ctx.documentIA({ titre: `${t} · corrigé`, contenu: cor.slice(0, 30000) }) } : {}) } }; }
       return { type: TYPE_OUTIL[a.nom], args, etat: "" };
     }).filter((c) => !(c.type === "ouvrir" && !c.reglages && c.args.adresse === location.hash)).filter((c) => (c.type === "ouvrir" || c.type === "impression" ? c.nom : c.type === "document" ? c.args.contenu.trim() : c.type === "changements" ? c.ops.length : c.type === "evaluation" ? c.args.items?.length : c.type === "mot" ? c.args.texte : c.type === "rangement" ? c.plan?.n : true));
     // v0.234 : le point de fin de période consulté pendant ce tour s'affiche en tête, tel que l'app l'a calculé.
@@ -1026,6 +1047,23 @@ export function monterAssistant(ctx, opts) {
         garder(conv); return dessiner();
       }
       return;
+    }
+    if (c.type === "evaluation" && c.docs && /^ev-/.test(act)) {
+      const o = c.onglet === "corrige" && c.docs.corrige ? "corrige" : "sujet";
+      if (act.startsWith("ev-o-")) { c.onglet = act.slice(5); garder(conv); return dessiner(); }
+      if (act === "ev-print") { const d = await docDe(c); return d && ctx.imprimerDocumentIA(d); }
+      if (act === "ev-ajuster") return ctx.ajusterDocument(c.docs[o], null, (x) => { c.docs[o] = { titre: x.titre, mise: x.mise, html: /data:image/.test(x.html) ? c.docs[o].html : x.html }; garder(conv); }, () => dessiner());
+      if (act === "ev-facile") return envoyer(`Refais l'évaluation « ${c.args.titre || ""} » en plus facile : mêmes compétences, nombres et textes plus simples, consignes plus courtes, un exemple ou une aide par exercice. Redonne le sujet et le corrigé en entier.`);
+      return;
+    }
+    if (c.type === "evaluation" && c.docs && act === "ajouter") {
+      const r = ctx.creerEvaluation(c.args); if (!r) return;
+      const refs = {}, defaire = [r.annuler];
+      for (const o of ["sujet", "corrige"]) if (c.docs[o]) { const x = await ctx.enregistrerDocumentIA(c.docs[o]).catch(() => null); if (x) { refs[o] = x.ref; defaire.push(x.annuler); } }
+      ctx.lierDocsEvaluation?.(r.ref, refs);
+      c.etat = "ajoute"; c.ref = r.ref; c.refs = refs; c.fait = refs.sujet ? "Créée, sujet dans Mes documents" : r.fait; c.voir = r.voir;
+      annulations.set(c, async () => { for (const f of defaire.reverse()) await f?.(); delete c.refs; });
+      garder(conv); ctx.apres?.(c); return dessiner();
     }
     if (c.type === "rangement" && act === "ajouter") {
       if (c.etat === "ajoute") return;
