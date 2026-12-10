@@ -80,7 +80,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.245";
+export const VERSION = "0.246";
 
 // ---------- état ----------
 let state = {};
@@ -8743,6 +8743,34 @@ function ctxAssistant(extra = {}) {
     // v0.219 : créneaux qui se chevauchent après la proposition (emploi du temps de base et jours du cahier journal touchés), hors ceux d'avant
     // v0.245 : une même matière trop longtemps d'affilée (créneaux qui se suivent), sur les jours de classe des deux semaines à venir.
     // Sert à vérifier qu'une demande « alterner, pas 2 h de la même matière » est vraiment tenue sur ce que la prof voit.
+    // v0.246 (Kiara : « quand on modifie le calendrier, Turing doit prendre en compte tous les décalages que ça crée et les trucs à
+    // rattraper ») : séances prévues (avec un contenu) pendant un événement que la proposition ajoute ou déplace, et que la
+    // proposition ne décale ni ne vide. Sans heure, une sortie, un spectacle, une grève, un jour férié… prennent la journée ;
+    // avec une heure, le créneau de cette heure (une sortie : jusqu'à la fin de la demi-journée). Photos, conseil, rencontre
+    // parents : pas de séance touchée. fort = journée entière (vérifié sur la carte ; le reste est seulement signalé à Turing).
+    seancesTouchees: (ops) => {
+      if (!ops.some((o) => o.type === "evenement" && o.action !== "supprimer")) return [];
+      const cle = (e) => `${e.id}|${e.date}|${e.heure ?? ""}`, avant = new Set((state.reglages.evenements ?? []).map(cle)), out = [];
+      const JOUR = /gr[eè]ve|f[ée]ri[ée]|\bpont\b|ferm|absen|voyage|classe (verte|d[ée]couverte|de neige)|journ[ée]e|toute la journ/i;
+      actionsIA.apercevoir("", ops, true, () => {
+        for (const e of state.reglages.evenements ?? []) {
+          if (avant.has(cle(e))) continue;
+          const tout = !e.heure && (["sortie", "spectacle"].includes(e.type) || JOUR.test(`${e.titre ?? ""} ${e.note ?? ""}`));
+          if (!tout && (!e.heure || ["photos", "conseil", "parents"].includes(e.type))) continue;
+          const midi = e.heure && e.heure < "12:00";
+          for (const sl of creneauxDuJour(e.date)) {
+            if (PAS_COURS.test(sl.discipline || "") || /r[ée]cr[ée]ation|pause/i.test(sl.discipline || "")) continue;
+            const pris = tout || (e.type === "sortie" ? (midi ? sl.fin > e.heure && sl.debut < "12:00" : sl.fin > e.heure) : sl.debut <= e.heure && e.heure < sl.fin);
+            const c = state.journal[e.date]?.creneaux?.[sl.id];
+            if (!pris || contenuVide(c) || c.statut === "reporter" || c.statut === "fait" || c.fait) continue;
+            const f = c.ficheId && state.fiches.find((x) => x.id === c.ficheId);
+            out.push({ id: `${e.date}|${sl.id}`, evt: evtTitre(e), quand: `${capit(new Date(e.date + "T12:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }))}${e.heure ? ` à ${e.heure.replace(":", "h")}` : ", toute la journée"}`,
+              discipline: sl.discipline, debut: sl.debut, contenu: String(f?.titre || c.notes || c.objectif || "").trim().slice(0, 80), fort: tout });
+          }
+        }
+      });
+      return out;
+    },
     enchainementsApres: (ops, max = 60) => {
       const auj = isoLocal(new Date()), dates = Array.from({ length: 14 }, (_, i) => addDays(auj, i)); const jourCourt = (d) => capit(new Date(d + "T12:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric" }));
       const lire = () => dates.flatMap((dt) => { const L = creneauxDuJour(dt).filter((x) => !PAS_COURS.test(x.discipline || "") && !/r[ée]cr[ée]ation|pause/i.test(x.discipline || "")), out = []; let run = null;
