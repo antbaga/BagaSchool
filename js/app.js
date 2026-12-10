@@ -62,7 +62,7 @@ import { lireHTML, lireDuTexte, lireFichier, isoDe } from "./progression-import.
 import { NIVEAUX_MAT, DISCIPLINES_MAT, domaineMat, sousPartiesMat, MOMENTS_MAT, ORGANISATIONS, MODELES_EDT_MAT, FREQUENCES_MAT, AUTRES_REPERES_MAT, SOURCE_MATERNELLE } from "./data/maternelle.js";
 import { initInstallation, estInstallee, contenuInstallation, lancerInstallation, plateforme } from "./installer.js";
 import { picto } from "./pictos.js";
-import { prefs, pref, lierPrefs, appliquerPrefs, PREFS_DEF, POLICES, POLICES_ELEVES, nomPolice, policeEleves, seyesMM, defautPref, prefsIA } from "./preferences.js";
+import { prefs, pref, lierPrefs, appliquerPrefs, PREFS_DEF, PREFS_CHOIX, POLICES, POLICES_ELEVES, nomPolice, policeEleves, seyesMM, defautPref, prefsIA } from "./preferences.js";
 import { viewMonTableau, nouveauTableau, arbreZones, rondsTableau, resumeTableau } from "./montableau.js";
 import { panneauLiaison, scanner, viewLier, autreAppareil } from "./liaison.js";
 import { lancerVisite } from "./visite.js";
@@ -77,7 +77,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.219";
+export const VERSION = "0.220";
 
 // ---------- état ----------
 let state = {};
@@ -8073,7 +8073,8 @@ function creneauxIA(lundis = semainesIA()) {
       const c = state.journal[d]?.creneaux?.[s.id];
       const fiche = c?.ficheId && state.fiches.find((f) => f.id === c.ficheId);
       const contenu = (fiche?.titre || c?.notes || "").trim();
-      out.push({ id: `${d}|${s.id}`, date: d, debut: s.debut, fin: s.fin, discipline: s.discipline, ...(s.libelle ? { libelle: s.libelle } : {}), ...(s.niveau ? { niveau: s.niveau } : {}), ...(contenu ? { contenu: contenu.slice(0, 120) } : {}) });
+      out.push({ id: `${d}|${s.id}`, date: d, debut: s.debut, fin: s.fin, discipline: s.discipline, ...(s.libelle ? { libelle: s.libelle } : {}), ...(s.niveau ? { niveau: s.niveau } : {}), ...(contenu ? { contenu: contenu.slice(0, 120) } : {}),
+        ...(fiche ? { fiche: fiche.id } : {}), ...(c?.seance ? { seance: c.seance } : {}), ...(c?.statut || c?.fait ? { statut: c.statut ?? "fait" } : {}), ...(c?.reporteVers ? { reporteeAu: c.reporteVers } : {}) });
     }
   }
   return out;
@@ -8150,7 +8151,7 @@ function contexteIA(ficheId, avecPage = false) {
       return { nom: e.nom, creneaux: n, joursDeClasse: state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"],
         ...(b ? { heuresParMatiere: b.heures, ...(b.ecarts.length ? { ecartsAuxHorairesOfficiels: b.ecarts } : {}), ...(b.nonClasse.length ? { nonClasse: b.nonClasse } : {}) }
           : niv ? { horairesOfficiels: grilleHoraire(niv, anneeScolaire()).map((r) => `${r.nom} : ${hTxt(r.min)}${r.note ? ` (${r.note})` : ""}`) } : {}) }; })(),
-    semaines: [l1, l2], creneaux: creneaux.map(({ id, debut, fin, discipline, libelle, niveau, contenu }) => ({ id, debut, fin, discipline, libelle, niveau, contenu })), progression,
+    semaines: [l1, l2], creneaux: creneaux.map(({ id, debut, fin, discipline, libelle, niveau, contenu, fiche, seance, statut, reporteeAu }) => ({ id, debut, fin, discipline, libelle, niveau, contenu, fiche, seance, statut, reporteeAu })), progression,
     ...(f ? { ficheOuverte: { id: f.id, ...ficheIA(f) } } : {}),
     // v0.176 : ce que l'assistant peut modifier, avec les identifiants à reprendre dans ses changements
     devoirs: Object.entries(state.devoirs).filter(([d]) => d >= isoLocal(new Date())).sort().flatMap(([d, L]) => L.filter((x) => x.texte?.trim()).map((x) => ({ id: x.id, date: d, discipline: x.discipline, texte: x.texte }))).slice(0, 30),
@@ -8581,6 +8582,8 @@ actionsIA = creerActionsIA({
   nomOutil: (id) => OUTILS.find((o) => o.id === id)?.nom ?? "", competence: (id) => compById[id], matieres: matieresEdt,
   // v0.215 : emploi du temps entier, profil de la classe, élèves
   disciplinesProg: () => disciplinesPour().filter((x) => x !== "Autre"),
+  // v0.220 : séance faite / reportée, préférences
+  prochainsCours, contenuVide, PREFS_CHOIX, PREFS_DEF,
   genererEdt: (c) => genererEdtIA(c), slotsEdt: () => slotsEdt(edtAffiche().id), rangerDiscipline: (v) => { const x = disciplineDe({ discipline: v }); return x && x !== "pause" ? x : ""; },
   couleurMatiere: (n) => couleurMatiere(n), NIVEAUX, classeActiveId: () => (state.reglages.classes?.length ? classeActive().id : null), nouveauTableau, arbreZones, rondsTableau, resumeTableau,
   montrer: ({ periodes, tableau }) => {
@@ -8589,7 +8592,7 @@ actionsIA = creerActionsIA({
     if (!["programmations", "progression"].includes(location.hash.split("/")[1] || "") || qVue !== "periode" || !periodes.length) return;
     const ici = qViewPer ?? Math.max(0, qMaintenant(anneeScolaire()).pi); if (!periodes.includes(ici)) qViewPer = Math.min(...periodes); },
   // La page affichée se redessine sans bouger (jamais la page Assistant IA, qui porte la conversation).
-  redessiner: () => { if ((location.hash.split("/")[1] || "accueil") === "assistant") return; if (rafraichirPageIA) rafraichirPageIA(); else if (modal.hidden) route(true); },
+  redessiner: () => { appliquerPrefs(); if ((location.hash.split("/")[1] || "accueil") === "assistant") return; if (rafraichirPageIA) rafraichirPageIA(); else if (modal.hidden) route(true); },
 });
 document.addEventListener("fullscreenchange", majBulleIA); document.addEventListener("webkitfullscreenchange", majBulleIA);
 new MutationObserver(majBulleIA).observe(document.body, { attributes: true, attributeFilter: ["class"] });

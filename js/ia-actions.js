@@ -67,6 +67,19 @@ export function creerActionsIA(d) {
   const libCreneau = (date, s) => `${jourCourt(date)} ${s.debut} · ${s.discipline || s.libelle || "Créneau"}`;
   const viderCreneau = (R, c) => { for (const k of ["notes", "objectif", "differenciation", "ficheId", "seance", "competences", "supports"]) R.del(c, k); };
 
+  // v0.220 : décale le contenu d'une séance au prochain cours de la matière ; les suivantes glissent jusqu'au premier cours vide
+  // (comme « Décaler au prochain cours » du cahier journal, mais par l'enregistreur). Renvoie la date d'arrivée, ou null.
+  const CONTENU = ["ficheId", "notes", "objectif", "competences", "differenciation", "supports", "seance"];
+  function decaler(R, date, slot, src) {
+    const occ = d.prochainsCours(date, slot), e = occ.findIndex((o) => d.contenuVide(S().journal[o.date]?.creneaux?.[o.sid]));
+    if (e < 0) return null;
+    const cr = (o) => { const J = jourJ(R, o.date); if (!J.creneaux[o.sid]) R.set(J.creneaux, o.sid, {}); return J.creneaux[o.sid]; };
+    const copier = (vers, de) => { const v = Object.fromEntries(CONTENU.filter((k) => de[k] != null).map((k) => [k, structuredClone(de[k])])); for (const k of CONTENU) R.del(vers, k); for (const [k, x] of Object.entries(v)) R.set(vers, k, x); };
+    for (let i = e; i > 0; i--) copier(cr(occ[i]), cr(occ[i - 1]));
+    const c0 = cr(occ[0]); copier(c0, src); R.set(c0, "reporteDe", date);
+    return occ[0].date;
+  }
+
   // ----- programmations -----
   // Les identifiants du contexte sont des positions (« programmation:période:notion:objectif »). Une série de changements
   // peut déplacer des notions : les positions sont donc lues une fois, au début de la série (reperes), puis on suit les objets.
@@ -163,6 +176,27 @@ export function creerActionsIA(d) {
         return { lib: `Programmation ${p.discipline} · ${p.niveau}`, avant: `${p.periodes.flat().length} notions`, hash: "#/programmations", colls: ["programmations"] };
       },
     },
+    // v0.220 : Moi › Mes préférences (reglages.prefs). reglages = [{ cle, valeur }] ; clés et choix dans d.PREFS_CHOIX.
+    preference: {
+      nom: "préférence",
+      modifier(R, { champs: c }) {
+        const L = (Array.isArray(c.reglages) ? c.reglages : []).filter((r) => r && txt(r.cle)); L.length || refus("Aucun réglage : reglages = liste de { cle, valeur }");
+        const C = d.PREFS_CHOIX, DEF = d.PREFS_DEF, norm = (t) => txt(t).toLowerCase(), av = [], ap = [];
+        if (!S().reglages.prefs) R.set(S().reglages, "prefs", {});
+        const P = S().reglages.prefs;
+        for (const r of L) {
+          const k = Object.keys(C).find((x) => norm(x) === norm(r.cle) || norm(C[x][0]) === norm(r.cle)) ?? refus(`Préférence inconnue « ${txt(r.cle, 40)} » : ${Object.keys(C).join(", ")}`);
+          const [nom, choix, max] = C[k], s = txt(r.valeur, max ?? 80);
+          const v0 = choix ? (choix.find(([v, l]) => norm(v) === norm(s) || norm(l) === norm(s))?.[0] ?? refus(`« ${court(s, 40)} » n'est pas un choix de « ${nom} » : ${choix.map(([v]) => v).join(", ")}`)) : s;
+          const v = typeof DEF[k] === "number" ? +v0 : String(v0), actuel = P[k] ?? DEF[k], dit = (x) => (choix ? String(choix.find(([y]) => String(y) === String(x))?.[1] ?? x) : court(x, 80) || "vide");
+          if (String(v) === String(actuel)) continue;
+          av.push(`${nom} : ${dit(actuel)}`); ap.push(`${nom} : ${dit(v)}`);
+          if (String(v) === String(DEF[k])) R.del(P, k); else R.set(P, k, v);
+        }
+        ap.length || refus("Ces préférences sont déjà en place");
+        return { lib: "Mes préférences", avant: av.join(" · "), apres: ap.join(" · "), hash: "#/preferences", colls: ["reglages"] };
+      },
+    },
     // v0.215 : le profil de la classe (niveaux, jours de classe)
     classe: {
       nom: "profil de la classe",
@@ -217,6 +251,31 @@ export function creerActionsIA(d) {
           if (a(c, "objectif")) R.set(cr, "objectif", txt(c.objectif, 500));
           if (a(c, "differenciation")) R.set(cr, "differenciation", txt(c.differenciation, 500));
           if (a(c, "competences")) { const ids = competences(c); R.set(cr, "competences", ids); bouts.push(ditComp(ids)); }
+        }
+        // v0.220 : lier une fiche ou un objectif de la programmation, noter la séance faite / à reporter / modifiée
+        if (a(c, "fiche") || a(c, "seance") || a(c, "statut")) {
+          if (!J.creneaux[sid]) R.set(J.creneaux, sid, {});
+          const cr = J.creneaux[sid];
+          if (a(c, "fiche")) { const f = S().fiches.find((x) => x.id === txt(c.fiche)) ?? refus("Fiche inconnue : copie son identifiant de consulte.fiches");
+            R.set(cr, "ficheId", f.id); bouts.push(`Fiche liée : ${f.titre || "sans titre"}`); }
+          if (a(c, "seance")) { const x = objectifDe(c.seance), { pi, si } = ouNotion(x.p, x.s);
+            R.set(cr, "seance", `${x.p.id}:${pi}:${si}:${x.s.seances.indexOf(x.se)}`);
+            if (!txt(cr.notes) && !cr.ficheId) R.set(cr, "notes", txt(x.se.titre, 500));
+            if (!txt(cr.objectif) && txt(x.se.objectif)) R.set(cr, "objectif", txt(x.se.objectif, 500));
+            bouts.push(`Objectif de la programmation lié : ${x.se.titre || x.s.titre}`); }
+          if (a(c, "statut")) {
+            const st = txt(c.statut).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""), actuel = cr.statut ?? (cr.fait ? "fait" : "");
+            if (st === "fait") { actuel === "fait" && refus("Cette séance est déjà notée faite"); R.set(cr, "statut", "fait"); R.set(cr, "fait", true); R.del(cr, "reporteVers"); bouts.push("Séance faite"); }
+            else if (st === "modifie") { R.set(cr, "statut", "modifie"); R.set(cr, "fait", false); R.del(cr, "reporteVers"); bouts.push("Séance modifiée"); }
+            else if (st === "aucun") { actuel || refus("Cette séance n'a pas de statut"); R.del(cr, "statut"); R.set(cr, "fait", false); R.del(cr, "reporteVers"); bouts.push("Statut enlevé"); }
+            else if (st === "reporter") {
+              d.contenuVide(cr) && refus("Ce créneau est vide : rien à reporter");
+              const vers = decaler(R, date, s, cr);
+              R.set(cr, "statut", "reporter"); R.set(cr, "fait", false);
+              if (vers) { R.set(cr, "reporteVers", vers); bouts.push(`Reportée au ${jourCourt(vers)}, prochain cours de ${s.discipline} (les séances suivantes glissent d'un cours)`); }
+              else bouts.push(`À reporter (aucun cours libre de ${s.discipline} dans les semaines qui viennent)`);
+            } else refus("Statut inconnu : fait, reporter, modifie ou aucun");
+          }
         }
         bouts.length || a(c, "objectif") || a(c, "differenciation") || refus("Rien à changer");
         return { lib: libCreneau(date, s), avant, apres: bouts.join(" · ") || txt(c.objectif), hash: `#/journal/${date}`, colls: ["journal"] };
