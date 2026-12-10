@@ -98,7 +98,7 @@ const ETATS = { fiche: [", ajoutée", ", ignorée"], semaine: [", ajoutés", ", 
 const resumeCarte = (c) => {
   const e = c.etat === "ajoute" ? ETATS[c.type]?.[0] ?? "" : c.etat === "ignore" ? ETATS[c.type]?.[1] ?? "" : "";
   if (c.type === "fiche") return `[Proposition : fiche « ${c.args.titre || "sans titre"} »${e}]`;
-  if (c.type === "mot") return `[Proposition : mot aux familles « ${c.args.titre || ""} »${e}]\n${String(c.args.texte || "").slice(0, 600)}`;
+  if (c.type === "mot") return `[Proposition : mot aux familles « ${c.args.titre || ""} »${c.args.ton ? `, ton ${c.args.ton}` : ""}${c.args.ent ? ", avec message ENT" : ""}${e}]\n${String(c.args.texte || "").slice(0, 600)}`;
   if (c.type === "evaluation") return `[Proposition : évaluation « ${c.args.titre || ""} » (${(c.args.items ?? []).length} compétences${c.docs ? `, avec sujet${c.docs.corrige ? " et corrigé" : ""}` : ""})${e}]${c.args.sujet ? "\n" + String(c.args.sujet).slice(0, 1500) : ""}`;
   if (c.type === "ouvrir") return `[Proposition : ouvrir ${c.nom}${c.resume ? `, réglé : ${c.resume}` : ""}]`;
   if (c.type === "periode") return `[Point de la période ${c.p.periode} affiché : ${c.p.L.map((x) => `${x.d} ${x.f}/${x.n}`).join(", ")}]`;
@@ -130,6 +130,7 @@ function versChangements(a, pg) {
   }
   return null;
 }
+const TONS = [["simple", "Simple"], ["chaleureux", "Chaleureux"], ["formel", "Formel"]];
 const TYPE_OUTIL = { proposer_fiche: "fiche", proposer_semaine: "semaine", proposer_mot: "mot", proposer_evaluation: "evaluation", proposer_devoirs: "devoirs" };
 const IGNORE = { document: "Document ignoré", fiche: "Fiche ignorée", semaine: "Créneaux ignorés", mot: "Mot ignoré", evaluation: "Évaluation ignorée", devoirs: "Devoirs ignorés" };
 // (les cartes « devoirs » et « semaine » d'avant la v0.176 restent lisibles dans l'historique)
@@ -375,10 +376,16 @@ export function monterAssistant(ctx, opts) {
     }
     if (c.type === "mot") {
       const a = c.args, paras = String(a.texte || "").trim().split(/\n\s*\n/).map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("");
-      return `<div class="ia-carte ${fait ? "fait" : ""}">
-        <div class="ia-c-h">${ico("gen-mot-parents")} <span>Mot aux familles${a.titre ? ` · ${esc(a.titre)}` : ""}</span><span class="sp"></span><small>À imprimer</small></div>
-        <div class="ia-mot">${paras}${a.signe ? `<p class="ia-mot-s">${esc(a.signe)}</p>` : ""}</div>
-        ${COUPON[a.coupon] ? `<p class="ia-mat">${picto("scissors")} Coupon : ${esc(COUPON[a.coupon])}${a.objet ? ` · ${esc(a.objet)}` : ""}${a.avant ? ` · à rendre avant le ${esc(a.avant)}` : ""}</p>` : ""}
+      // v0.236 : le même message pour l'ENT (onglet), le ton changé d'un geste, la copie dans le presse-papiers.
+      const ent = String(a.ent || "").trim(), surEnt = !!ent && c.onglet === "ent", ton = TONS.find(([id]) => id === a.ton)?.[0] ?? "";
+      const parasEnt = ent.split(/\n\s*\n/).map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("");
+      const dernier = k === `${conv.messages.length - 1}:${k.split(":")[1]}`;
+      return `<div class="ia-carte ia-motc ${fait ? "fait" : ""}">
+        <div class="ia-c-h">${ico("gen-mot-parents")} <span>Mot aux familles${a.titre ? ` · ${esc(a.titre)}` : ""}</span><span class="sp"></span><small>${surEnt ? "À copier" : "À imprimer"}</small></div>
+        ${ent ? `<div class="seg mini ia-evs-o"><button type="button" class="${surEnt ? "" : "on"}" data-k="${k}" data-act="mot-o-cahier">Mot du cahier</button><button type="button" class="${surEnt ? "on" : ""}" data-k="${k}" data-act="mot-o-ent">Message ENT</button></div>` : ""}
+        ${surEnt ? `<div class="ia-mot ia-mot-ent">${a.objetEnt ? `<p class="ia-mot-obj"><b>Objet :</b> ${esc(a.objetEnt)}</p>` : ""}${parasEnt}</div>` : `<div class="ia-mot">${paras}${a.signe ? `<p class="ia-mot-s">${esc(a.signe)}</p>` : ""}</div>`}
+        <div class="ia-mot-r"><span class="seg mini" role="group" aria-label="Ton">${TONS.map(([id, t]) => `<button type="button" class="${ton === id ? "on" : ""}" data-k="${k}" data-act="mot-ton-${id}" ${dernier && ton !== id ? "" : "disabled"} title="Réécrire sur un ton ${t.toLowerCase()}">${t}</button>`).join("")}</span><span class="sp"></span><span class="colle"><button type="button" class="ghost small" data-k="${k}" data-act="mot-court" ${dernier ? "" : "disabled"} title="Réécrire en plus court">Plus court</button><button type="button" class="ghost small" data-k="${k}" data-act="mot-copier" title="Copier ${surEnt ? "le message" : "le mot"}" aria-label="Copier">${picto(c.copie ? "check" : "copy")}</button></span></div>
+        ${!surEnt && COUPON[a.coupon] ? `<p class="ia-mat">${picto("scissors")} Coupon : ${esc(COUPON[a.coupon])}${a.objet ? ` · ${esc(a.objet)}` : ""}${a.avant ? ` · à rendre avant le ${esc(a.avant)}` : ""}</p>` : ""}
         ${actions(`Mettre dans À imprimer`, "Modifier")}
       </div>`;
     }
@@ -1064,6 +1071,19 @@ export function monterAssistant(ctx, opts) {
       c.etat = "ajoute"; c.ref = r.ref; c.refs = refs; c.fait = refs.sujet ? "Créée, sujet dans Mes documents" : r.fait; c.voir = r.voir;
       annulations.set(c, async () => { for (const f of defaire.reverse()) await f?.(); delete c.refs; });
       garder(conv); ctx.apres?.(c); return dessiner();
+    }
+    if (c.type === "mot" && /^mot-/.test(act)) {
+      const a = c.args, ent = String(a.ent || "").trim(), suite = ent ? " Redonne aussi le message pour l'ENT." : "";
+      if (act.startsWith("mot-o-")) { c.onglet = act.slice(6); garder(conv); return dessiner(); }
+      if (act.startsWith("mot-ton-")) return envoyer(`Réécris le mot « ${a.titre || ""} » sur un ton ${act.slice(8)} : mêmes informations, même coupon.${suite}`);
+      if (act === "mot-court") return envoyer(`Réécris le mot « ${a.titre || ""} » en plus court : l'essentiel en trois ou quatre phrases, même coupon.${suite}`);
+      if (act === "mot-copier") {
+        const texte = ent && c.onglet === "ent" ? [a.objetEnt ? `Objet : ${a.objetEnt}` : "", ent].filter(Boolean).join("\n\n") : [a.titre, a.texte, a.signe].filter(Boolean).join("\n\n");
+        const fini = () => { c.copie = true; dessiner(); setTimeout(() => { delete c.copie; dessiner(); }, 2000); };
+        const secours = () => { const ta = document.createElement("textarea"); ta.value = texte; ta.style.cssText = "position:fixed;opacity:0"; document.body.append(ta); ta.select(); try { document.execCommand("copy"); } catch { /* refusé */ } ta.remove(); fini(); };
+        if (navigator.clipboard?.writeText) navigator.clipboard.writeText(texte).then(fini, secours); else secours();
+      }
+      return;
     }
     if (c.type === "rangement" && act === "ajouter") {
       if (c.etat === "ajoute") return;

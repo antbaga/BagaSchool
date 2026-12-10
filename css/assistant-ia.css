@@ -540,3 +540,8 @@ html.sombre .ia-suivi .ok .pi{color:#6fd3a0}
 .ia-evs .ia-ev{margin-bottom:6px}
 .ia-evs .ia-c-a{flex-wrap:wrap;row-gap:6px}.ia-evs .ia-c-a .colle{min-width:0}
 @media (max-width:520px){.ia-evs .ia-c-a .colle button{padding-left:10px;padding-right:10px}}
+
+/* v0.236 : mot aux familles, onglet ENT, ton, copie */
+.ia-mot-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}.ia-mot-r .sp{flex:1}
+.ia-mot-r .seg button:disabled{opacity:1;cursor:default}.ia-mot-r .seg button:disabled:not(.on){opacity:.45}
+.ia-mot-obj{margin:0 0 6px}.ia-mot-ent{font-size:14px}
