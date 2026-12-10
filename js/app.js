@@ -77,7 +77,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.226";
+export const VERSION = "0.227";
 
 // ---------- état ----------
 let state = {};
@@ -4177,6 +4177,26 @@ function ctxBarre() {
 }
 // Ce que reçoit un outil quand on le monte (page d'outil ou zone de Mon tableau).
 const ctxMontage = (imprimer) => ({ imprimer, eleves: elevesClasse(), esc, decks: state.decks, saveDecks: () => save("decks"), cahier: state.cahier, saveCahier: () => save("cahier"), fluence: state.fluence, saveFluence: () => save("fluence"), imprimerDocument });
+// v0.227 : outils du tableau réglés par Turing. Chaque outil déclare ses réglages (o.reglages) ; decrireReglage en fait la
+// ligne envoyée au modèle (contexte.outilsReglables), reglerOutilIA valide ce qu'il renvoie et en tire le résumé de la carte.
+let departOutil = null;
+const decrireReglage = (r) => `${r.cle} = ${r.nom} (${r.choix ? `${r.plusieurs ? "un ou plusieurs parmi " : ""}${r.choix.map(([v, l]) => (String(v) === l ? l : `${v} : ${l}`)).join(", ")}` : r.texte ? "texte" : r.oui ? "oui ou non" : `${r.liste ? "liste de nombres " : ""}de ${r.min} à ${r.max}`})`;
+function reglerOutilIA(adresse, reglages) {
+  const o = OUTILS.find((x) => `#/outils/${x.id}` === adresse); if (!o?.reglages || !Array.isArray(reglages)) return null;
+  const v = {}, dit = [], norm = (t) => String(t ?? "").trim().toLowerCase();
+  const trouver = (r, x) => r.choix.find(([val, lib]) => norm(val) === norm(x) || norm(lib) === norm(x) || (norm(x).length > 2 && norm(lib).startsWith(norm(x))));
+  for (const { cle, valeur } of reglages) {
+    const r = o.reglages.find((x) => norm(x.cle) === norm(cle)); if (!r || valeur == null || valeur === "") continue;
+    const brut = String(valeur).trim(), nb = (x) => { const n = parseFloat(String(x).replace(",", ".")); return Number.isFinite(n) ? Math.max(r.min, Math.min(r.max, Math.round(n))) : null; };
+    if (r.choix && r.plusieurs) { const L = [...new Set(brut.split(/[,;]|\bet\b/).map((x) => trouver(r, x.trim().replace(/^-$/, "−").replace(/^[x*]$/i, "×").replace(/^[/:]$/, "÷"))).filter(Boolean))]; if (L.length) { v[r.cle] = L.map((c) => c[0]); dit.push(L.map((c) => c[1]).join(", ")); } }
+    else if (r.choix) { const c = trouver(r, brut); if (c) { v[r.cle] = c[0]; dit.push(c[1]); } }
+    else if (r.texte) { v[r.cle] = brut.slice(0, r.texte); if (!r.secret) dit.push(v[r.cle]); else if (r.cle === "mot") dit.push("mot secret choisi"); }
+    else if (r.oui) { const oui = !/^(non|false|0|pas)/i.test(brut); v[r.cle] = oui; dit.push(oui ? r.oui : r.non); }
+    else if (r.liste) { const L = [...new Set((brut.match(/\d+/g) ?? []).map(nb).filter((n) => n != null))].slice(0, 12); if (L.length) { v[r.cle] = L; dit.push(`${r.cle} ${L.join(", ")}`); } }
+    else { const n = nb(brut); if (n != null) { v[r.cle] = n; dit.push(r.cle === "minutes" ? `${n} min` : r.cle === "secondes" ? `${n} s` : `${r.nom} : ${n}`); } }
+  }
+  return Object.keys(v).length ? { valeurs: v, resume: dit.join(" · ") } : null;
+}
 function viewOutil(id) {
   const o = OUTILS.find((x) => x.id === id);
   if (!o) return notFound();
@@ -4200,7 +4220,9 @@ function viewOutil(id) {
     retourOutil = { cible: `#/imprimer/${gen}`, hash: location.hash };
     location.hash = `#/imprimer/${gen}`;
   };
-  const finOutil = o.mount($("#tool"), ctxMontage(imprimer)) || null;
+  // v0.227 : réglages de départ posés par Turing (« un minuteur de 10 minutes »), pour cette ouverture seulement
+  const depart = departOutil?.id === id ? departOutil.v : null; departOutil = null;
+  const finOutil = o.mount($("#tool"), { ...ctxMontage(imprimer), ...(depart ? { depart } : {}) }) || null;
   // Un outil qui a sa propre encre (Projeter un document : encre posée sur la page) n'a pas le crayon d'annotation.
   const finAnnot = o.encre ? null : installerAnnotation($("#board")), finTap = tapFiable($("#board")), finBarre = installerBarre($("#board"), ctxBarre);
   toolCleanup = () => { finBarre(); finAnnot?.(); finTap(); finOutil?.(); };
@@ -8279,7 +8301,8 @@ function contexteIA(ficheId, avecPage = false) {
     devoirs: Object.entries(state.devoirs).filter(([d]) => d >= isoLocal(new Date())).sort().flatMap(([d, L]) => L.filter((x) => x.texte?.trim()).map((x) => ({ id: x.id, date: d, discipline: x.discipline, texte: x.texte }))).slice(0, 30),
     evenements: evenements().filter((e) => e.date >= isoLocal(new Date())).slice(0, 20).map((e) => ({ id: e.id, date: e.date, ...(e.heure ? { heure: e.heure } : {}), type: e.type, titre: evtTitre(e) })),
     // v0.177 : ce que l'assistant peut ouvrir (identifiant:nom)
-    outils: OUTILS.map((o) => `${o.id}:${o.nom}`).join("|"), modeles: GENERATEURS.map((g) => `${g.id}:${g.nom}`).join("|"),
+    outils: OUTILS.map((o) => `${o.id}:${o.nom}`).join("|"),
+    outilsReglables: Object.fromEntries(OUTILS.filter((o) => o.reglages).map((o) => [o.id, o.reglages.map(decrireReglage).join(" ; ")])), modeles: GENERATEURS.map((g) => `${g.id}:${g.nom}`).join("|"),
     // v0.178 : les programmations (notions par période), détaillées sur la page Programmation
     ...(avecPage ? { programmations: programmationsIA(["programmations", "progression"].includes(location.hash.split("/")[1] || "")) } : {}),
     ...(avecPage ? { page: pageIA() } : {}),
@@ -8501,6 +8524,8 @@ function ctxAssistant(extra = {}) {
     lireDocumentIA: (ref) => numLire(ref),
     ouvrirDocumentIA: (ref) => { if (ref && location.hash !== `#/rediger/${ref}`) location.hash = `#/rediger/${ref}`; },
     // v0.177 : adresse que l'assistant propose d'ouvrir (page, outil du tableau, modèle à imprimer) ; renvoie son nom ou "".
+    outilRegle: (adresse, reglages) => reglerOutilIA(adresse, reglages),
+    ouvrirOutil(adresse, valeurs) { departOutil = { id: adresse.split("/")[2], v: valeurs }; if (location.hash === adresse) route(); else location.hash = adresse; },
     nomAdresse(h) {
       const m = /^#\/([a-z]+)(?:\/([\w-]+))?$/.exec(String(h ?? "")); if (!m || !(m[1] in TITLES) || ["assistant", "admin", "connexion", "inscription", "voir", "lier", "bienvenue"].includes(m[1])) return "";
       if (!m[2]) return TITLES[m[1]];
