@@ -702,7 +702,7 @@ export function monterAssistant(ctx, opts) {
     // ajoute au contexte et redemande, deux fois au plus.
     // v0.199 : et demander à l'app des données qui lui manquent (fiches, évaluations, une autre semaine…), même boucle.
     const consulte = { modeles: [] }; let pointPeriode = null;
-    const LUS = { journal: "ton cahier journal", fiches: "tes fiches", programmations: "tes programmations", evaluations: "tes évaluations", tableaux: "tes tableaux", competences: "les compétences des programmes", finDePeriode: "le point de la période" };
+    const LUS = { journal: "ton cahier journal", fiches: "tes fiches", programmations: "tes programmations", evaluations: "tes évaluations", tableaux: "tes tableaux", competences: "les compétences des programmes", finDePeriode: "le point de la période", inspection: "ton dossier d'inspection" };
     // v0.215 : préparer, organiser, répartir, emploi du temps… : le serveur demande au modèle de réfléchir davantage
     const lourd = /pr[ée]par|organis|emploi du temps|r[ée]parti|[ée]quilibr|programmation|progression|ma semaine|p[ée]riode|rattrap|planifi/i.test(conv.messages.filter((m) => m.role === "user").slice(-3).map((m) => m.texte).join(" "))
       || ["edt", "programmations", "progression"].includes((location.hash.split("/")[1] || ""));

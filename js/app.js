@@ -53,6 +53,7 @@ import { grilleHoraire, fusionQLM, SOURCE_HORAIRES, LIEN_HORAIRES, TOTAL_HEBDO }
 import { proposerEmploiDuTemps, matieresDepuisGrille, tempsDisponible, blocs, cout } from "./edt-auto.js";
 import { remplirSemaine, DISPOSITIONS } from "./journal-auto.js";
 import { ouvrirBilanSoir } from "./bilan-soir.js";
+import { ouvrirInspection, etatInspection, inspectionPourIA } from "./inspection.js";
 import { proposerOutils, modeleProbable } from "./suggestions-outils.js";
 import { critere, aide as aidePhase, phaseDuGroupe, planTrace } from "./assistant-fiche.js";
 import { grilleHTML, brancherGrille, appliquer as appliquerGrille, enMinutes, NOUVEAU as COPIE_GRILLE, PAS as PAS_GRILLE, estAncre } from "./edt-grille.js";
@@ -78,7 +79,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.236";
+export const VERSION = "0.237";
 
 // ---------- état ----------
 let state = {};
@@ -2977,9 +2978,20 @@ function ficheBlocs(f, { o, comp: avecComp = true, boites: avecBoites = true, ou
 // Champs : { t: "seg"|"texte"|"cases"|"bascules", k, label, options: [[v, libellé]] | items: [[k, libellé]], si?(c) }
 const IMP_DEF = { fiche: { o: "portrait", s: "couleur" }, journal: { o: "portrait", s: "couleur" }, prog: { o: "paysage", s: "couleur" }, progVueAnnee: { o: "paysage", s: "couleur" }, progVuePeriode: { o: "paysage", s: "couleur" }, progVueSemaine: { o: "portrait", s: "couleur" }, edt: { o: "paysage", s: "couleur" }, edtMat: { o: "paysage", s: "couleur" }, ateliers: { o: "paysage", s: "couleur" } };
 const MM = 96 / 25.4;
+// v0.237 : feuilleDe(() => imprimerEdt()) rend la feuille qu'une impression construirait, avec les réglages enregistrés
+// de la prof, sans ouvrir la fenêtre (dossier d'inspection : plusieurs documents dans un seul).
+let captureImp = null;
+function feuilleDe(lancer, force = {}) {
+  let x = null; captureImp = (v) => { x = v; };
+  try { lancer(); } catch { /* document impossible à construire : il est laissé de côté */ } finally { captureImp = null; }
+  if (!x?.cfg.feuille) return null;
+  Object.assign(x.c, force);
+  try { return { feuille: x.cfg.feuille(x.c), c: x.c }; } catch { return null; }
+}
 function ouvrirImpression(cfg) {
   const r = (state.reglages.impression ??= {});
   const c = { ...IMP_DEF[cfg.kind], ...(pref("encre") === "nb" ? { s: "sobre" } : {}), ...cfg.defauts, ...r[cfg.kind], ...cfg.force };
+  if (captureImp) { captureImp({ cfg, c }); return; }
   const feuilles = !!cfg.feuille;
   const seg = (k, liste) => `<div class="seg wrap imp-seg" data-g="${k}">${liste.map(([v, l]) => `<button type="button" data-v="${esc(v)}" class="${String(c[k]) === String(v) ? "on" : ""}">${l}</button>`).join("")}</div>`;
   const champ = (f) => {
@@ -3875,6 +3887,7 @@ function viewAccueil() {
           <a class="quick-btn" href="#/fiches/modele"><span>${ico("fiches")}</span>Nouvelle fiche</a>
           <a class="quick-btn" href="#/evaluations/new"><span>${ico("evaluations")}</span>Nouvelle évaluation</a>
           <a class="quick-btn" href="#/imprimer"><span>${ico("imprimer")}</span>À imprimer</a>
+          <a class="quick-btn" href="#/inspection"><span>${ico("documents")}</span>Dossier d'inspection</a>
           ${syncActif() && matchMedia("(pointer:coarse)").matches ? `<a class="quick-btn" href="#/telecommande"><span>${ico("telecommande")}</span>Télécommande</a>` : ""}
         </div>
         ${recent.length ? `<h4>Dernières fiches</h4>${recent.map((f) => `<a class="item" href="#/fiches/${f.id}">${esc(f.titre)}<span class="hint">${esc(f.discipline)}</span></a>`).join("")}` : ""}
@@ -3993,6 +4006,25 @@ function bilanSoir(date = isoLocal(new Date())) {
   ouvrirBilanSoir(date, { state, save, esc, picto, uid, openModal, closeModal, toastAnnuler, creneauxDuJour, prochainsCours, contenuVide, decalerSeance, prochainJourClasse,
     PAS_COURS, iaVisible, demanderATuring, redessiner: () => route(true) });
 }
+// Dossier pour l'inspection (js/inspection.js) : pièces existantes, manques, un seul document. Sur l'appareil.
+const depsInspection = () => ({ state, save, esc, picto, openModal, closeModal, creneauxDuJour, contenuVide, statutJour, jourDe, addDays, lundiDe, slotsEdt, prochainJourClasse, PAS_COURS,
+  iaVisible, demanderATuring, composerFeuilles, imprimerFeuilles, aujourdhui: () => isoLocal(new Date()), annee: () => anneeScolaire(), bilanHeures: () => bilanHeuresIA(),
+  periode: () => { const n = qMaintenant(anneeScolaire()); return n.pi >= 0 && !n.avant ? n.pi : null; },
+  feuilles: {
+    garde: (E, sommaire) => { const c = { o: "portrait", s: pref("encre") === "nb" ? "sobre" : "couleur" }, qui = pref("signature")?.trim();
+      return { c, feuille: { classe: "ep-doc insp-garde", tete: "", blocs: [`<div class="insp-g"><p class="insp-g-a">${esc(E.annee)}</p><h1>Dossier de classe</h1><p class="insp-g-c">${esc([nomClasseImp() || classeActive().nom, qui].filter(Boolean).join(" · "))}</p>
+        <p class="insp-g-d">Visite du ${esc(new Date(E.visite + "T12:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }))}</p>
+        <ol class="insp-g-s">${sommaire.map((t) => `<li>${esc(t)}</li>`).join("")}</ol></div>`] } }; },
+    edt: () => feuilleDe(() => imprimerEdt()),
+    prog: (p, quoi, force = {}) => feuilleDe(() => imprimerProg(p, quoi), { titre: "", sous: "", ...force }),
+    journal: (lundi) => { const c = { ...IMP_DEF.journal, ...DEF_JOURNAL, ...state.reglages.impression?.journal, p: "semaine", appel: false, remarques: false }; return { c, feuille: feuilleJournal(lundi, c, `Semaine du ${fmtCourt(lundi)}`) }; },
+    fiche: (f) => { const c = { ...IMP_DEF.fiche, ...DEF_FICHE, ...state.reglages.impression?.fiche }; return { c, feuille: { classe: `fp fp-${c.o}`, style: `--dc:${discCoul(f.discipline)}`, blocs: ficheBlocs(f, c) } }; },
+    evals: () => { const c = { o: "portrait", s: pref("encre") === "nb" ? "sobre" : "couleur" }, L = state.evaluations.filter((e) => e.items?.length).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+      return { c, feuille: { classe: "ep-doc", tete: `<h1>Évaluations</h1><p>${esc([nomClasseImp(), anneeScolaire()].filter(Boolean).join(" · "))}</p>`,
+        blocs: [`<table class="ep-tab"><thead><tr><th>Date</th><th>Discipline</th><th>Évaluation</th><th>Compétences évaluées</th></tr></thead><tbody>${L.map((e) => `<tr><td>${e.date ? esc(fmtDate(e.date)) : ""}</td><td>${esc(e.discipline || "")}</td><th>${esc(e.titre)}</th><td>${e.items.map((it) => esc(itemText(it))).join("<br>")}</td></tr>`).join("")}</tbody></table>`] } }; },
+  },
+});
+function dossierInspection(date) { ouvrirInspection(depsInspection(), date); }
 function carteRemarques() {
   if (localStorage.getItem(CLE_REMARQUES) === isoLocal(new Date())) return "";
   const L = remarquesIA(); if (!L.length) return "";
@@ -8294,7 +8326,7 @@ function programmationsIA(detail, toutes = detail) {
 }
 // v0.199 : ce que Turing peut demander à l'app quand une information lui manque (outil consulter, « donnees »).
 // Jamais les résultats ni le suivi des élèves. Les identifiants sont ceux de ses changements.
-const DONNEES_IA = ["fiches", "evaluations", "programmations", "tableaux", "journal", "competences", "findeperiode"];
+const DONNEES_IA = ["fiches", "evaluations", "programmations", "tableaux", "journal", "competences", "findeperiode", "inspection"];
 // v0.234 : le point de fin de période, calculé sur l'appareil. Par programmation : les objectifs pas faits (et s'ils sont
 // déjà prévus au cahier journal), les cours encore libres avant les vacances, la charge de la période suivante.
 function finDePeriodeIA() {
@@ -8335,6 +8367,8 @@ function donneesIA(noms, semaine, q = {}) {
         resultatsSaisis: Object.values(e.resultats ?? {}).some((r) => r && Object.keys(r).length) }));
     } else if (n === "programmations") out.programmations = programmationsIA(true, true);
     else if (n === "findeperiode") out.finDePeriode = finDePeriodeIA();
+    else if (n === "inspection") { const j = /^\d{4}-\d{2}-\d{2}$/.test(String(semaine ?? "")) ? semaine : state.reglages.inspection?.date >= isoLocal(new Date()) ? state.reglages.inspection.date : prochainJourClasse(isoLocal(new Date()));
+      out.inspection = inspectionPourIA(etatInspection(j, depsInspection())); }
     else if (n === "tableaux") out.tableaux = (state.reglages.monTableau?.tableaux ?? []).map((t) => ({ id: t.id, nom: t.nom, ...resumeTableau(t), ...(t.matieres?.length ? { matieres: t.matieres } : {}) }));
     else if (n === "journal") {
       const l = lundiDe(/^\d{4}-\d{2}-\d{2}$/.test(String(semaine ?? "")) ? semaine : isoLocal(new Date()));
@@ -8635,8 +8669,9 @@ function ctxAssistant(extra = {}) {
     outilRegle: (adresse, reglages) => reglerOutilIA(adresse, reglages),
     ouvrirOutil(adresse, valeurs) { departOutil = { id: adresse.split("/")[2], v: valeurs }; if (location.hash === adresse) { rangerPanneauIA(); route(); } else location.hash = adresse; },
     nomAdresse(h) {
-      const m = /^#\/([a-z]+)(?:\/([\w-]+))?$/.exec(String(h ?? "")); if (!m || !(m[1] in TITLES || m[1] === "bilan") || ["assistant", "admin", "connexion", "inscription", "voir", "lier", "bienvenue"].includes(m[1])) return "";
+      const m = /^#\/([a-z]+)(?:\/([\w-]+))?$/.exec(String(h ?? "")); if (!m || !(m[1] in TITLES || m[1] === "bilan" || m[1] === "inspection") || ["assistant", "admin", "connexion", "inscription", "voir", "lier", "bienvenue"].includes(m[1])) return "";
       if (m[1] === "bilan") return "Bilan du soir";
+      if (m[1] === "inspection") return "Dossier pour l'inspection";
       if (!m[2]) return TITLES[m[1]];
       if (m[1] === "outils") return OUTILS.find((o) => o.id === m[2])?.nom ?? "";
       if (m[1] === "imprimer") return GENERATEURS.find((g) => g.id === m[2])?.nom ?? "";
@@ -8972,6 +9007,7 @@ function route(doux = false) {
     if (!sub) { location.replace(state.fiches.some((x) => x.genre === "ateliers") ? `#/fiches/ateliers/${l}` : `#/fiches/${nouvelleFicheAteliers(l).id}`); return; }
   }
   // #/bilan ou #/bilan/<date> : l'accueil, avec la fenêtre du bilan du soir (adresse donnée par Turing).
+  if (name === "inspection") { location.replace("#/accueil"); setTimeout(() => dossierInspection(id), 60); return; }
   if (name === "bilan") { const jour = /^\d{4}-\d{2}-\d{2}$/.test(id ?? "") ? id : isoLocal(new Date()); location.replace("#/accueil"); setTimeout(() => bilanSoir(jour), 60); return; }
   if (id === "new" && name === "apc") { location.replace(`#/apc/${newApc().id}`); return; }
   if (id === "new" && name === "evaluations") { location.replace(`#/evaluations/${newEval().id}`); return; }

@@ -2921,3 +2921,14 @@ html[data-entete="aucun"] .ws-head{display:none}
 .bs-dv{margin:10px 0 2px;max-width:none}.bs-dv select{flex:none;max-width:38%}.bs-dv input{flex:1;min-width:0}
 .bs-actions{margin-top:12px;display:flex;gap:8px;align-items:center}.bs-actions .colle{flex:1;display:flex}.bs-actions .colle>.primary{flex:1}
 @media (max-width:520px){.modal.bs{padding:14px}.bs-seg button{padding:4px 8px;font-size:13.5px}}
+
+/* Dossier pour l'inspection (js/inspection.js) */
+.insp-date{align-items:center;gap:10px;margin:0 0 10px;max-width:none}.insp-l{display:flex;align-items:center;gap:8px;flex:1;margin:0;font-weight:800}.insp-l input{flex:1;min-width:0;width:auto}.insp-date .seg{flex:none;flex-wrap:nowrap}
+.insp-l input{min-width:138px}@media (max-width:759px){.insp-date{flex-wrap:wrap}.insp-date .seg{flex:1 1 100%}.insp-date .seg button{flex:1}}.insp-mq a.pill{display:inline-flex;align-items:center;padding-inline:11px}
+.insp-pieces{display:flex;flex-direction:column}.insp-p{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--line);cursor:pointer}.insp-p:first-child{border-top:0}
+.insp-p{margin:0;color:var(--ink);font-weight:600}.insp-p input{margin-top:2px;flex:none;width:20px;height:20px;padding:0}.insp-n{display:flex;flex-direction:column;line-height:1.25;min-width:0}.insp-n small{color:var(--muted);font-size:13.5px}.insp-n small.warn{color:#b9770e}.insp-p.off{opacity:.55;cursor:default}
+.insp-h{margin:14px 0 4px}.insp-m{display:flex;flex-direction:column}.insp-mq{display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:14.5px;line-height:1.3}.insp-mq:first-child{border-top:0}
+.insp-mq>span:first-child{flex:1;min-width:0}.insp-mq small{display:block;color:var(--muted);font-size:13px}.insp-mq .colle{flex:none}.insp-mq .pill{white-space:nowrap}
+.insp-ok{font-weight:800;color:var(--ok,#2a7a50);margin:12px 0 4px}.insp-ok svg{vertical-align:-3px}
+.insp-g{display:flex;flex-direction:column;align-items:center;text-align:center;padding-top:52mm}.insp-g h1{font-size:34pt;margin:4mm 0}.insp-g-a{font-size:14pt;color:#666;margin:0}.insp-g-c{font-size:17pt;font-weight:800;margin:0}.insp-g-d{font-size:13pt;margin:10mm 0 18mm}
+.insp-g-s{text-align:left;font-size:13pt;line-height:1.9;margin:0;padding-left:8mm}
