@@ -80,7 +80,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.243";
+export const VERSION = "0.244";
 
 // ---------- état ----------
 let state = {};
@@ -8527,7 +8527,7 @@ function ficheDepuisIA(a, partiel = false) {
   const o = {};
   for (const k of ["titre", "discipline", "domaine", "niveau", "sequence", "numSeance", "duree", "objectif", "materiel", "traceEcrite"]) if (txtIA(a[k])) o[k] = txtIA(a[k]);
   if (Array.isArray(a.phases) && a.phases.length) o.phases = a.phases.slice(0, 15).map((p) => ({
-    type: PHASES_NOMS.includes(p?.type) ? p.type : "Découverte", titre: txtIA(p?.titre, 200), duree: txtIA(p?.duree, 20) || "10 min",
+    type: PHASES_NOMS.includes(p?.type) ? p.type : "Découverte", titre: txtIA(p?.titre, 200).toLowerCase() === String(p?.type ?? "").trim().toLowerCase() ? "" : txtIA(p?.titre, 200), // v0.244 : pas « Recherche Recherche » duree: txtIA(p?.duree, 20) || "10 min",
     modalite: MODALITES.includes(p?.modalite) ? p.modalite : "Collectif", forme: "", deroulement: txtIA(p?.deroulement),
     ...(txtIA(p?.criteresReussite) ? { criteresReussite: txtIA(p.criteresReussite) } : {}), ...(txtIA(p?.differenciation) ? { differenciation: txtIA(p.differenciation) } : {}),
   }));

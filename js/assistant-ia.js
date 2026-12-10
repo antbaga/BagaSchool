@@ -105,7 +105,7 @@ const resumeCarte = (c) => {
   if (c.type === "rangement") return `[Proposition : ranger ${c.plan?.n ?? 0} documents dans ${(c.plan?.dossiers ?? []).map((x) => `« ${x.nom} »`).join(", ")}${c.etat === "ajoute" ? " (fait)" : ""}]`;
   if (c.type === "document") return `[Document proposé : « ${c.doc?.titre || c.args?.titre || ""} »${c.etat === "ajoute" ? ", rangé dans Mes documents" : ""}]\n${String(c.args?.contenu || "").slice(0, 1500)}`;
   if (c.type === "impression") return `[Fiche à imprimer proposée : modèle ${c.args.modele} (${c.nom})${c.args.titre ? `, ${c.args.titre}` : ""}, réglages ${JSON.stringify(c.args.reglages).slice(0, 500)}]`;
-  if (c.type === "changements") return `[Changements proposés sur la page${c.titre ? ` : ${c.titre}` : ""}]\n${(c.lignes ?? []).map((l) => `- ${VERBES[l.action] ?? l.action} ${l.lib}${l.apres ? ` : ${l.apres}` : ""} (${l.etat === "valide" ? "validé" : l.etat === "refuse" ? "refusé par la prof" : l.etat === "annule" ? "annulé" : l.etat === "erreur" ? `impossible : ${l.erreur}` : "en attente de validation"})`).join("\n").slice(0, 1500)}`;
+  if (c.type === "changements") return `[Changements proposés sur la page${c.titre ? ` : ${c.titre}` : ""}]\n${(c.lignes ?? []).filter((l) => l.etat !== "remplace").map((l) => `- ${VERBES[l.action] ?? l.action} ${l.lib}${l.apres ? ` : ${l.apres}` : ""} (${l.etat === "valide" ? "validé" : l.etat === "refuse" ? "refusé par la prof" : l.etat === "annule" ? "annulé" : l.etat === "erreur" ? `impossible : ${l.erreur}` : "en attente de validation"})`).join("\n").slice(0, 1500)}`;
   if (c.type === "devoirs") return `[Proposition : ${(c.args.devoirs ?? []).length} devoir(s)${e}]\n${(c.args.devoirs ?? []).map((d) => `${d.date} ${d.discipline || ""} : ${d.texte}`).join("\n").slice(0, 600)}`;
   return `[Proposition : ${c.args.seances?.length ?? 0} créneau(x) du cahier journal${e}]`;
 };
@@ -172,17 +172,18 @@ const ETAPES = {
 };
 const ORDRE_ETAPES = ["classe", "preference", "remplacement", "eleve", "appel", "comportement", "calendrier", "retirer", "journal", "rattrapage", "edt", "programmation", "devoir", "tableau", "fiche", "evaluation", "imprimer", "autre"];
 const jourDe = (id) => String(id ?? "").split("|")[0];
-export function planDe(cartes) {
+// v0.244 : depuis = première carte prise en compte (étape refaite à la demande de la prof), toujours = même avec une seule étape.
+export function planDe(cartes, depuis = 0, toujours = false) {
   const vides = new Set(), G = new Map();
   const bon = (c, i) => c.lignes?.[i] && c.lignes[i].etat !== "erreur";
-  cartes.forEach((c) => { if (c.type === "changements") c.ops.forEach((o, i) => { if (bon(c, i) && o.type === "journal" && (o.action === "vider" || o.action === "supprimer")) vides.add(jourDe(o.id)); }); });
+  cartes.forEach((c, ci) => { if (ci >= depuis && c.type === "changements") c.ops.forEach((o, i) => { if (bon(c, i) && o.type === "journal" && (o.action === "vider" || o.action === "supprimer")) vides.add(jourDe(o.id)); }); });
   const genre = (o) => (o.type === "evenement" ? "calendrier" : o.type === "journal" ? (!vides.size ? "journal" : vides.has(jourDe(o.id)) ? "retirer" : "rattrapage")
     : o.type === "notion" || o.type === "seance" ? "programmation" : o.type === "emploi" ? "edt" : o.type === "programmation" ? "programmation" : ORDRE_ETAPES.includes(o.type) ? o.type : "autre");
   // v0.195 : plusieurs tâches demandées. Turing nomme la tâche de chaque changement (« etape ») : une étape par tâche.
   // Sans nom, les changements sont rangés par sorte ; plusieurs objets créés (tableaux, fiches, évaluations) font une étape chacun.
-  const noms = new Set(cartes.flatMap((c) => (c.type === "changements" ? c.ops.filter((o, i) => bon(c, i) && o.etape).map((o) => o.etape.toLowerCase()) : [])));
+  const noms = new Set(cartes.flatMap((c, ci) => (ci >= depuis && c.type === "changements" ? c.ops.filter((o, i) => bon(c, i) && o.etape).map((o) => o.etape.toLowerCase()) : [])));
   const T = new Map(); // tâche nommée -> étape
-  cartes.forEach((c, ci) => { if (c.type === "changements") c.ops.forEach((o, i) => { if (!bon(c, i)) return; const g = genre(o);
+  cartes.forEach((c, ci) => { if (ci >= depuis && c.type === "changements") c.ops.forEach((o, i) => { if (!bon(c, i)) return; const g = genre(o);
     if (noms.size > 1 && o.etape) { const k = o.etape.toLowerCase(); if (!T.has(k)) T.set(k, { g, nom: o.etape, lignes: [] }); T.get(k).lignes.push([ci, i]); return; }
     if (!G.has(g)) G.set(g, []); G.get(g).push([ci, i]); }); });
   const OBJETS = ["tableau", "fiche", "evaluation"];
@@ -192,7 +193,8 @@ export function planDe(cartes) {
     return L.map(([ci, i]) => ({ g, nom: String(cartes[ci].lignes[i].lib || ETAPES[g][0]).slice(0, 40), lignes: [[ci, i]] }));
   });
   const etapes = [...T.values(), ...parSorte];
-  cartes.forEach((c, ci) => { if (["mot", "impression", "document", "fiche", "evaluation"].includes(c.type)) etapes.push({ g: c.type, carte: ci }); });
+  cartes.forEach((c, ci) => { if (ci >= depuis && ["mot", "impression", "document", "fiche", "evaluation"].includes(c.type)) etapes.push({ g: c.type, carte: ci }); });
+  if (toujours) return etapes.length ? { etapes } : null;
   // Le pas à pas commence dès deux étapes (Kiara, 2026-12-09 : « pas hésiter »).
   if (etapes.length < 2) return null;
   const titre = cartes.find((c) => c.type === "changements" && c.titre)?.titre || cartes.find((c) => c.type === "mot" && c.args?.titre)?.args.titre || "Plusieurs choses à relire";
@@ -207,6 +209,7 @@ const ETAPES_EDT = {
 };
 const defEtape = (g) => (journeesEdt && ETAPES_EDT[g]) || ETAPES[g];
 const nomEtape = (et) => et.nom || defEtape(et.g)?.[0] || et.g;
+const normTitre = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const pluriel = (n, un, des) => `${n} ${n > 1 ? des : un}`;
 const isoPlus = (d, n) => { const x = new Date(d + "T12:00"); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
 const lundiDe = (d) => isoPlus(d, -((new Date(d + "T12:00").getDay() + 6) % 7));
@@ -215,7 +218,7 @@ const lundiDe = (d) => isoPlus(d, -((new Date(d + "T12:00").getDay() + 6) % 7));
 const texteSeul = (p) => !!p.texte && !p.image;
 const texteTour = (m) => (m.role === "user"
   ? [m.texte, ...(m.pieces ?? []).filter(texteSeul).map((p) => `[Texte lu par l'app sur la photo « ${p.nom} » (lecture automatique, des erreurs sont possibles) :\n${p.texte}]`), ...(m.pieces ?? []).filter((p) => !p.data && !texteSeul(p)).map((p) => `[Pièce jointe « ${p.nom} », plus disponible]`)].filter(Boolean).join("\n")
-  : [m.texte, ...(m.cartes ?? []).map(resumeCarte)].filter(Boolean).join("\n"));
+  : [m.texte, ...(m.cartes ?? []).filter((c) => !c.remplace).map(resumeCarte), ...(m.revisions ?? []).map((r) => `[La prof a fait refaire l'étape ${r.etape} : « ${r.demande} ». Réponse : ${r.texte || "étape refaite"}]`)].filter(Boolean).join("\n"));
 
 // ---------- pièces jointes : photos (réduites à 1600 px, JPEG) et PDF (5 Mo au plus) ----------
 const MAX_PIECES = 4, MAX_PDF = 5 * 1024 * 1024, MAX_ENVOI = 8_500_000; // caractères base64 envoyés au total
@@ -367,7 +370,7 @@ export function monterAssistant(ctx, opts) {
         ${a.objectif ? `<p class="ia-obj">${picto("target")}${esc(a.objectif)}</p>` : ""}
         ${liens.length ? `<div class="ia-verif ia-fp-liens">${liens.map(([p, b, t]) => `<div class="${p === "check" ? "" : "att"}">${picto(p)}<span>${b ? `<b>${b}</b> ` : ""}${esc(t)}</span></div>`).join("")}</div>` : ""}
         ${tot ? `<div class="ia-fp-barre" role="img" aria-label="Répartition du temps : ${tot} minutes">${F.phases.map((p) => (p.min ? `<i style="flex:${p.min};background:${p.fond};border-color:${p.trait}"></i>` : "")).join("")}</div>` : ""}
-        ${ph.length ? `<div class="ia-fp-ph">${ph.map((p, i) => `<details ${large ? "open" : ""}><summary><i style="background:${F?.phases[i]?.trait ?? "#b9b2d6"}"></i><span><b>${esc(p.type || `Phase ${i + 1}`)}</b>${p.titre ? ` ${esc(p.titre)}` : ""}</span><small>${esc(p.duree || "")}</small></summary>
+        ${ph.length ? `<div class="ia-fp-ph">${ph.map((p, i) => `<details ${large ? "open" : ""}><summary><i style="background:${F?.phases[i]?.trait ?? "#b9b2d6"}"></i><span><b>${esc(p.type || `Phase ${i + 1}`)}</b>${p.titre && normTitre(p.titre) !== normTitre(p.type) ? ` ${esc(p.titre)}` : ""}</span><small>${esc(p.duree || "")}</small></summary>
           <div>${p.modalite ? `<small class="ia-fp-mod">${esc(p.modalite)}</small>` : ""}${p.deroulement ? `<p>${esc(p.deroulement)}</p>` : ""}${p.criteresReussite ? `<p><b>Réussite</b> ${esc(p.criteresReussite)}</p>` : ""}${p.differenciation ? `<p><b>Différenciation</b> ${esc(p.differenciation)}</p>` : ""}</div></details>`).join("")}</div>` : ""}
         ${a.traceEcrite ? `<details class="ia-fp-plus" ${large ? "open" : ""}><summary>${picto("pen-line")} Trace écrite</summary><div class="ia-trace">${esc(a.traceEcrite)}</div></details>` : ""}
         ${a.materiel ? `<p class="ia-mat">${picto("package")} ${esc(a.materiel)}</p>` : ""}
@@ -436,7 +439,7 @@ export function monterAssistant(ctx, opts) {
   }
 
   function messageHTML(m, mi) {
-    if (m.role === "user") return `${m.pieces?.length ? `<div class="ia-pj ia-pj-moi">${piecesHTML(m.pieces, false)}</div>${m.pieces.filter(texteSeul).map((p) => `<details class="ia-pj-lu"><summary>${picto("scan-text")} Texte lu sur la photo, envoyé à Turing</summary><pre>${esc(p.texte)}</pre></details>`).join("")}` : ""}<div class="ia-moi">${esc(m.texte)}</div>`;
+    if (m.role === "user") return `${m.pieces?.length ? `<div class="ia-pj ia-pj-moi">${piecesHTML(m.pieces, false)}</div>${m.pieces.filter(texteSeul).map((p) => `<details class="ia-pj-lu"><summary>${picto("scan-text")} Texte lu sur la photo, envoyé à Turing</summary><pre>${esc(p.texte)}</pre></details>`).join("")}` : ""}<div class="ia-moi">${esc(m.affiche ?? m.texte)}</div>`;
     // v0.229 : sur téléphone, « Basé sur » tient en une ligne qui s'ouvre au toucher
     const cred = m.cout ? ` · ${m.cout} crédit${m.cout > 1 ? "s" : ""}` : "", puces = (m.base ?? []).map((b) => `<span>${esc(b)}</span>`).join("");
     const base = m.base?.length ? `<div class="ia-src pc-seul">${picto("eye")} Basé sur ${puces}${cred}</div><details class="ia-src-d tel-seul"><summary>${picto("eye")} Basé sur ${m.base.length} élément${m.base.length > 1 ? "s" : ""}${cred}</summary><div class="ia-src">${puces}</div></details>` : "";
@@ -468,6 +471,7 @@ export function monterAssistant(ctx, opts) {
     if (ensuite) suivi.push(ensuite);
     const s = el.querySelector(".ia-suivi"), fil = el.querySelector(".ia-fil");
     if (s) { s.outerHTML = suiviHTML(); if (fil) fil.scrollTop = fil.scrollHeight; }
+    const sp = pas?.box.querySelector(".ia-suivi"); if (sp) sp.outerHTML = suiviHTML();
   }
   function dessiner() {
     const tete = `<div class="ia-tete">${opts.panneau ? `<span class="ia-poignee" role="separator" aria-orientation="horizontal" tabindex="0" title="Glisser pour agrandir ou réduire" aria-label="Agrandir ou réduire la fenêtre"></span>` : ""}
@@ -650,7 +654,9 @@ export function monterAssistant(ctx, opts) {
     try { r.start(); } catch { dictee = null; erreurMic = "La dictée ne marche pas sur ce navigateur."; }
     redessinerSaisie(); el.querySelector("textarea")?.focus();
   }
-  async function envoyer(texte) {
+  // rev (v0.244) : { mi, e, demande } quand la prof demande, depuis la fenêtre pas à pas, de refaire une étape.
+  // Le même chemin sert (consulter, corrections, enchaînement) ; la réponse remplace l'étape au lieu de s'ajouter à la conversation.
+  async function envoyer(texte, rev = null) {
     arreterDictee(); infoMic = false; erreurMic = "";
     texte = String(texte ?? "").trim();
     if ((!texte && !pieces.length) || enCours) return;
@@ -658,13 +664,13 @@ export function monterAssistant(ctx, opts) {
     const enAttente = conv.messages.flatMap((m, mi) => (mi === conv.messages.length - 1 ? m.cartes ?? [] : []).map((c, ci) => [c, `${mi}:${ci}`])).filter(([c, k]) => c.type === "changements" && c.lignes.some((l, i) => l.etat === "attente" && ctx.etatApercu(`${conv.id}:${k}:${i}`) === "attente"));
     const oui = /^((oui|ouais|yes|ok|okay|d'accord|dac|valide|valid[ée]|je valide|parfait|c'est bon|c bon|go|vas-y|vasy|fais[- ]le|confirme|je confirme|nickel|top|super|merci)[\s,.!]*){1,4}$/i.test(texte), non = /^((non|nan|refuse|je refuse|annule|laisse tomber|pas [çc]a|merci)[\s,.!]*){1,3}$/i.test(texte) && !/^merci/i.test(texte);
     const dm = conv.messages.length - 1, planVif = conv.messages[dm]?.plan && conv.messages[dm].plan.etapes.some((et) => etatEtape(conv.messages[dm], dm, et) === "attente");
-    if (planVif && !pieces.length && (oui || non)) {
+    if (!rev && planVif && !pieces.length && (oui || non)) {
       conv.messages.push({ role: "user", texte });
       agirPlan(dm, oui ? "plan-ok" : "plan-non", null, true);
       conv.messages.push({ role: "model", texte: oui ? "C'est validé et enregistré." : "D'accord, j'ai tout retiré.", cartes: [] });
       garder(conv); return dessiner();
     }
-    if (enAttente.length && !pieces.length && (oui || non)) {
+    if (!rev && enAttente.length && !pieces.length && (oui || non)) {
       conv.messages.push({ role: "user", texte });
       for (const [, k] of enAttente) await agirCarte(k, oui ? "chg-ok" : "chg-non");
       conv.messages.push({ role: "model", texte: oui ? "C'est validé et enregistré." : "D'accord, j'ai retiré ces changements.", cartes: [] });
@@ -672,9 +678,10 @@ export function monterAssistant(ctx, opts) {
     }
     if (!(await ctx.accord())) return;
     erreur = ""; erreurPJ = ""; pop = null;
-    const jointes = pieces; pieces = [];
+    const jointes = rev ? [] : pieces; if (!rev) pieces = [];
     if (!texte) texte = jointes.length > 1 ? "Voici des documents." : "Voici un document.";
-    conv.messages.push(jointes.length ? { role: "user", texte, pieces: jointes } : { role: "user", texte });
+    if (rev) { rev.retour = preparerRevision(rev); conv.messages.push({ role: "user", texte, rev: true, affiche: `Étape ${rev.e + 1} : ${rev.demande}` }); }
+    else conv.messages.push(jointes.length ? { role: "user", texte, pieces: jointes } : { role: "user", texte });
     if (!conv.titre) conv.titre = texte.length > 48 ? texte.slice(0, 46).trim() + "…" : texte;
     const nomPage = page().nom, photos = jointes.filter((p) => p.lu).length;
     suivi = [photos ? `Je lis ${photos > 1 ? "tes photos" : "ta photo"}…` : "Je lis ce que tu as devant toi…"]; let stop = false; const coupe = new AbortController();
@@ -794,10 +801,15 @@ export function monterAssistant(ctx, opts) {
       }
       r = { ...r, texte: texte0 || r.texte, appels: [...acc, ...(r.appels ?? []).filter((x) => x.nom !== "continuer")], cout: cout2, credits };
     }
+    // v0.244 : la même fiche proposée plusieurs fois (même titre, même numéro de séance), souvent d'un tour d'enchaînement
+    // à l'autre, n'est gardée qu'une fois.
+    if (!r.erreur && r.appels) { const vus = new Set(); r.appels = r.appels.filter((x) => { if (x.nom !== "proposer_fiche" || !normTitre(x.args?.titre)) return true;
+      const k = `${normTitre(x.args.titre)}|${String(x.args.numSeance ?? "").trim()}`; if (vus.has(k)) return false; vus.add(k); return true; }); }
     let verif = null; if (!r.erreur) { try { verif = controle(r); } catch { verif = null; } }
     if (stop && !garde) r = { erreur: "arrete" };
     enCours = false; arret = null; suivi = [];
     if (r.credits) { solde = r.credits; ecrireJSON(CLE_SOLDE, solde); }
+    if (r.erreur && rev) { conv.messages.pop(); rev.retour(); if (pas) { pas.attente = false; pas.erreur = r.erreur === "arrete" ? "" : ERREURS[r.erreur] ?? ERREURS.ia_erreur; } return dessiner(); }
     if (r.erreur) {
       // Arrêtée par la prof : rien n'est gardé, sa demande revient dans le champ, sans message d'erreur
       if (r.erreur !== "arrete") { echec = { code: r.erreur, demande: masquer(texte), ...trace() }; erreur = ERREURS[r.erreur] ?? ERREURS.ia_erreur; }
@@ -829,7 +841,9 @@ export function monterAssistant(ctx, opts) {
     const perdus = (r.appels ?? []).some((a) => a.nom === "proposer_changements") && !cartes.some((c) => c.type === "changements");
     let reponse = demasquer(r.texte || "");
     if (perdus && !cartes.length) reponse = "Je n'ai pas réussi à préparer ces changements. Redis-moi ce que tu veux changer, en nommant l'élément.";
+    if (rev && !cartes.length) { conv.messages.pop(); rev.retour(); if (pas) { pas.attente = false; pas.erreur = reponse ? `Turing n'a rien changé : ${reponse}` : "Turing n'a rien proposé de nouveau. Redis ce que tu veux changer, plus précisément."; } return dessiner(); }
     if (!reponse && !cartes.length) { r = { erreur: "ia_vide" }; erreur = ERREURS.ia_vide; conv.messages.pop(); pieces = jointes; if (!conv.messages.length) conv.titre = ""; dessiner(); el.querySelector("textarea").value = texte; return; }
+    if (rev) { conv.messages.pop(); return fusionnerRevision(rev, cartes, reponse, r.cout); }
     const choix = (Array.isArray(r.choix) ? r.choix : []).map((x) => demasquer(String(x)).slice(0, 80)).filter(Boolean).slice(0, 4);
     const tr = trace();
     conv.messages.push({ role: "model", texte: reponse, cartes, base: cx.base, cout: r.cout, ...(choix.length ? { choix } : {}) });
@@ -911,6 +925,7 @@ export function monterAssistant(ctx, opts) {
     return `<div class="ia-carte ia-plan ${attente ? "ia-vivant" : faits ? "fait" : ""}">
       <div class="ia-c-h"><span class="ia-chg-ic">${picto("sparkles")}</span> <span>${esc(m.plan.titre)}</span><span class="sp"></span><small>${E.length} étapes</small></div>
       <ol class="ia-plan-l">${E.map((et, i) => `<li class="${etats[i]}"><span class="n">${etats[i] === "ok" ? picto("check") : etats[i] === "non" ? picto("x") : i + 1}</span><b>${esc(nomEtape(et))}</b><em>${esc(resumeEtape(m, et, etats[i]))}</em>${etats[i] === "ok" && annulable(m, mi, et) ? `<button class="link" data-plan="${mi}" data-e="${i}" data-act="plan-annuler" title="Annuler cette étape">Annuler</button>` : ""}</li>`).join("")}</ol>
+      ${(m.revisions ?? []).map((r) => `<p class="ia-note">${picto("pencil")} Étape ${r.etape} refaite à ta demande : « ${esc(r.demande.length > 90 ? `${r.demande.slice(0, 88)}…` : r.demande)} »</p>`).join("")}
       ${m.plan.impossibles ? `<p class="ia-note">${picto("info")} ${pluriel(m.plan.impossibles, "changement impossible laissé de côté", "changements impossibles laissés de côté")}.</p>` : ""}
       ${attente ? `<p class="ia-note">${picto("info")} Rien n'est enregistré tant que tu n'as pas validé.</p>` : ""}
       <div class="ia-c-a">${attente ? `<span class="colle"><button class="primary small" data-plan="${mi}" data-act="pas">${picto("list-ordered")} Voir pas à pas</button><button class="ghost small" data-plan="${mi}" data-act="plan-ok">${picto("check")} Tout valider</button><button class="ghost small" data-plan="${mi}" data-act="plan-non">Refuser</button></span>`
@@ -928,9 +943,95 @@ export function monterAssistant(ctx, opts) {
     const premier = m.plan.etapes.findIndex((et) => etatEtape(m, mi, et) === "attente");
     pas = { mi, e: e ?? (premier < 0 ? m.plan.etapes.length : premier), non: new Set(), box };
     box.onclick = clicPas; box.oninput = saisiePas;
+    box.onsubmit = (ev) => { ev.preventDefault(); lancerRevision(); };
+    box.onkeydown = (ev) => { if (ev.key === "Enter" && !ev.shiftKey && ev.target.matches?.("[data-revision]")) { ev.preventDefault(); lancerRevision(); } };
     dessinerPas();
   }
   function fermerPas() { if (!pas) return; pas.box.remove(); pas = null; dessiner(); }
+  // ---------- v0.244 : refaire une étape sans quitter le pas à pas ----------
+  // Kiara (2026-12-10) : « à l'étape 6, si ce qu'il a prévu ne nous convient pas, un moyen, sans quitter cet espace,
+  // de lui faire modifier cette étape (les suivantes, si elles sont impactées, doivent être prises en compte) ».
+  // L'étape en attente est retirée de l'aperçu, Turing la refait avec la demande de la prof et refait aussi les étapes
+  // suivantes qu'elle touche ; les étapes validées ou passées ne bougent pas.
+  const vivantes = (m, mi) => m.cartes.flatMap((c, ci) => (c.type === "changements" ? c.lignes.map((l, i) => [l, cleL(mi, ci, i)]) : []))
+    .filter(([l, k]) => l.etat === "attente" && ctx.etatApercu(k) === "attente");
+  function lignesVivantes(m, mi, et) { return et.carte != null ? [] : et.lignes.map(([ci, i]) => [m.cartes[ci].lignes[i], cleL(mi, ci, i)]).filter(([l, k]) => l.etat === "attente" && ctx.etatApercu(k) === "attente"); }
+  function preparerRevision(rev) {
+    const m = conv.messages[rev.mi], et = m.plan.etapes[rev.e];
+    const avant = vivantes(m, rev.mi), L = lignesVivantes(m, rev.mi, et);
+    if (L.length) { ctx.refuserApercu(L.map(([, k]) => k)); L.forEach(([l]) => (l.etat = "refuse")); }
+    // Refuser l'étape peut défaire des lignes posées par-dessus elle (mêmes objets, v0.240) : on les retient pour les remettre.
+    rev.touchees = avant.filter(([l, k]) => !L.some(([x]) => x === l) && ctx.etatApercu(k) !== "attente").map(([l]) => l);
+    rev.etape = L.map(([l]) => l);
+    return () => { [...rev.etape, ...rev.touchees].forEach((l) => { if (l.etat !== "valide") l.etat = "attente"; }); agirPlan(rev.mi, "plan-revoir", null, true); garder(conv); };
+  }
+  // Ce qui permet de dire qu'une nouvelle étape remplace une ancienne : même fiche (créneau, titre, séance), même tâche, même sorte.
+  function cleEtape(et, C) {
+    if (et.carte != null) { const c = C[et.carte]; return { t: c.type, titre: normTitre(c.args?.titre), creneau: String(c.args?.creneau ?? ""), seance: String(c.args?.seance ?? "") }; }
+    return { t: "l", g: et.g, nom: normTitre(et.nom), ids: new Set(et.lignes.map(([ci, i]) => C[ci].ops[i]).filter((o) => o.id).map((o) => `${o.type}:${o.id}`)) };
+  }
+  const memeEtape = (a, b) => a.t === b.t && (a.t === "fiche" ? !!((a.creneau && a.creneau === b.creneau) || (a.titre && a.titre === b.titre) || (a.seance && a.seance === b.seance))
+    : a.t !== "l" ? true : a.nom && b.nom ? a.nom === b.nom : a.g === b.g || [...a.ids].some((x) => b.ids.has(x)));
+  function texteRevision(m, mi, e, demande) {
+    const E = m.plan.etapes, etats = E.map((et) => etatEtape(m, mi, et));
+    const lignesDe = (et, n) => et.lignes.map(([ci, i]) => { const o = m.cartes[ci].ops[i], l = m.cartes[ci].lignes[i];
+      return n ? `- ${JSON.stringify({ type: o.type, action: o.action, ...(o.id ? { id: o.id } : {}), ...(o.etape ? { etape: o.etape } : {}), ...o.champs })}` : `- ${l.lib}${l.apres ? ` : ${l.apres}` : ""}`; }).join("\n");
+    const ficheCourte = (a) => [a.titre && `« ${a.titre} »`, a.discipline, a.creneau && `créneau ${a.creneau}`, a.seance && `séance ${a.seance}`].filter(Boolean).join(", ");
+    const decrire = (et, i, plein) => { const t = `Étape ${i + 1} « ${nomEtape(et)} »`;
+      if (et.carte == null) return `${t} :\n${lignesDe(et, plein)}`.slice(0, plein ? 3500 : 700);
+      const c = m.cartes[et.carte];
+      return c.type === "fiche" ? `${t} : fiche ${plein ? JSON.stringify(c.args).slice(0, 3500) : ficheCourte(c.args)}` : `${t} : ${resumeCarte(c).slice(0, plein ? 3500 : 400)}`; };
+    const suite = E.map((et, i) => (i > e && etats[i] === "attente" ? decrire(et, i, false) : "")).filter(Boolean);
+    const faites = E.map((et, i) => (i !== e && (etats[i] === "ok" || etats[i] === "non") ? `${i + 1}. ${nomEtape(et)} (${etats[i] === "ok" ? "validée" : "passée"})` : "")).filter(Boolean);
+    return [`Message de l'app : la prof relit ta proposition « ${m.plan.titre} » étape par étape et veut modifier l'étape ${e + 1}.`,
+      `Sa demande : « ${demande} »`, "",
+      `L'étape ${e + 1} telle que tu l'avais proposée (elle est retirée, tu la refais) :`, decrire(E[e], e, true), "",
+      suite.length ? `Étapes suivantes, encore en attente de sa validation (elles restent telles quelles si tu ne les refais pas) :\n${suite.join("\n")}\n` : "",
+      faites.length ? `Étapes déjà validées ou passées, à ne pas refaire ni toucher : ${faites.join(" ; ")}\n` : "",
+      `Refais l'étape ${e + 1} en entier selon sa demande, avec les mêmes outils (proposer_fiche, proposer_changements…). Si sa demande oblige à changer une étape suivante (même créneau, même séance, suite logique, horaires), refais aussi cette étape en entier, en gardant le même nom d'étape (champ etape) ou, pour une fiche, le même créneau. Ne propose pas les étapes qui ne changent pas. Dans ton message, dis en une ou deux phrases ce que tu as changé.`].filter((x) => x !== "").join("\n");
+  }
+  function lancerRevision() {
+    if (!pas || enCours) return;
+    const ta = pas.box.querySelector("[data-revision]"), demande = String(ta?.value ?? pas.saisie ?? "").trim().slice(0, 800); if (!demande) return ta?.focus();
+    const { mi, e } = pas, m = conv.messages[mi]; if (etatEtape(m, mi, m.plan.etapes[e]) !== "attente") return;
+    pas.saisie = demande; pas.erreur = ""; pas.attente = true;
+    envoyer(texteRevision(m, mi, e, demande), { mi, e, demande }).finally(() => { if (pas?.attente) { pas.attente = false; dessinerPas(); } });
+  }
+  function fusionnerRevision(rev, cartes, reponse, cout) {
+    const { mi, e } = rev, m = conv.messages[mi]; if (!m?.plan) return dessiner();
+    const E = m.plan.etapes, base = m.cartes.length, tout = [...m.cartes, ...cartes];
+    // Brouillon des nouvelles étapes (avant l'aperçu) pour savoir quelles étapes en attente elles remplacent.
+    cartes.forEach((c) => { if (c.type === "changements") c.lignes = c.ops.map((o) => ({ etat: "attente", lib: String(o.champs?.titre ?? "") })); });
+    const brouillon = planDe(tout, base, true)?.etapes ?? [];
+    const candidates = E.map((et, i) => (i === e || (i > e && etatEtape(m, mi, et) === "attente") ? i : -1)).filter((i) => i >= 0);
+    const cibleDe = (et) => { const k = cleEtape(et, tout), ok = candidates.filter((i) => memeEtape(cleEtape(E[i], m.cartes), k)); return ok.includes(e) ? e : ok[0] ?? e; };
+    const cible = new Map(); // « l:carte:ligne » ou « c:carte » -> étape remplacée
+    brouillon.forEach((et) => { const i = cibleDe(et); if (et.carte != null) cible.set(`c:${et.carte}`, i); else et.lignes.forEach(([ci, li]) => cible.set(`l:${ci}:${li}`, i)); });
+    const remplacees = new Set([e, ...cible.values()]);
+    // Les anciennes étapes remplacées sortent de l'aperçu et de la conversation envoyée à Turing.
+    const refus = [];
+    for (const i of remplacees) { const et = E[i];
+      if (et.carte != null) { const c = m.cartes[et.carte]; if (c.etat !== "ajoute" && c.pas !== "ok") { c.remplace = true; c.etat = "ignore"; } continue; }
+      for (const [l, k] of lignesVivantes(m, mi, et)) { refus.push(k); l.etat = "remplace"; }
+      for (const [ci, li] of et.lignes) { const l = m.cartes[ci].lignes[li]; if (l.etat === "refuse" && rev.etape.includes(l)) l.etat = "remplace"; } }
+    if (refus.length) ctx.refuserApercu(refus);
+    m.cartes.push(...cartes);
+    cartes.forEach((c, j) => { if (c.type === "changements") c.lignes = ctx.apercevoir(`${conv.id}:${mi}:${base + j}`, c.ops); });
+    // Lignes d'autres étapes défaites par ricochet : remises en aperçu.
+    rev.touchees.forEach((l) => { if (l.etat !== "remplace" && l.etat !== "valide") l.etat = "attente"; });
+    agirPlan(mi, "plan-revoir", null, true);
+    const reelles = planDe(m.cartes, base, true)?.etapes ?? [];
+    const cibleReelle = (et) => (et.carte != null ? cible.get(`c:${et.carte}`) : cible.get(`l:${et.lignes[0][0]}:${et.lignes[0][1]}`)) ?? e;
+    const nouv = [];
+    E.forEach((et, i) => { if (!remplacees.has(i)) return nouv.push(et);
+      reelles.filter((x) => cibleReelle(x) === i).forEach((x) => nouv.push({ ...x, ...(i === e ? { revu: rev.demande } : { adapte: true }) })); });
+    m.plan.etapes = nouv;
+    m.revisions = [...(m.revisions ?? []), { etape: e + 1, demande: rev.demande, texte: reponse || "" }].slice(-12);
+    m.cout = (m.cout ?? 0) + (cout ?? 0);
+    for (const k of [...VUES.keys()]) if (k.startsWith(`${conv.id}:${mi}:`)) VUES.delete(k);
+    if (pas && pas.mi === mi) { const p = nouv.findIndex((x) => x.revu != null || x.adapte); Object.assign(pas, { e: p < 0 ? Math.min(e, nouv.length) : p, non: new Set(), attente: false, erreur: "", saisie: "", modif: false, reponse: reponse || "", sansRien: !reelles.length }); }
+    garder(conv); dessiner();
+  }
   function ligneCalendrier(m, et) {
     const J = new Map(); // date -> titres
     for (const [ci, i] of et.lignes) { const o = m.cartes[ci].ops[i], d = o.champs?.date; if (o.action === "creer" && /^\d{4}-\d{2}-\d{2}$/.test(d ?? "")) J.set(d, [...(J.get(d) ?? []), String(o.champs.titre || o.champs.type || "Événement")]); }
@@ -984,39 +1085,51 @@ export function monterAssistant(ctx, opts) {
     const E = m.plan.etapes, n = E.length, etats = E.map((et) => etatEtape(m, mi, et)), fini = pas.e >= n, et = E[pas.e], etat = etats[pas.e];
     const haut = box.querySelector(".ia-pas-corps")?.scrollTop ?? 0, meme = box.dataset.e === String(pas.e);
     const faits = etats.filter((x) => x === "ok").length, mot = E.find((x, i) => x.g === "mot" && etats[i] === "ok");
-    const rail = E.map((x, i) => `<button type="button" class="ia-pas-et ${i === pas.e ? "on" : ""} ${etats[i] === "ok" ? "ok" : etats[i] === "non" ? "non" : ""}" data-pas="aller" data-e="${i}" ${i === pas.e ? `aria-current="step"` : ""}><span class="n">${etats[i] === "ok" ? picto("check") : etats[i] === "non" ? picto("x") : i + 1}</span><span class="t">${esc(nomEtape(x))}<small>${etats[i] === "ok" ? "Validé" : esc(resumeEtape(m, x, etats[i]))}</small></span></button>`).join("");
+    const rail = E.map((x, i) => `<button type="button" class="ia-pas-et ${i === pas.e ? "on" : ""} ${etats[i] === "ok" ? "ok" : etats[i] === "non" ? "non" : ""}" data-pas="aller" data-e="${i}" ${i === pas.e ? `aria-current="step"` : ""}><span class="n">${etats[i] === "ok" ? picto("check") : etats[i] === "non" ? picto("x") : i + 1}</span><span class="t">${esc(nomEtape(x))}<small>${etats[i] === "ok" ? "Validé" : `${etats[i] === "attente" && x.revu != null ? "Refaite · " : etats[i] === "attente" && x.adapte ? "Adaptée · " : ""}${esc(resumeEtape(m, x, etats[i]))}`}</small></span></button>`).join("");
     const corps = fini
       ? `<div class="ia-pas-fin"><div><span class="rond ${faits ? "" : "vide"}">${picto(faits ? "check" : "x")}</span><h2>${faits ? "C'est fait" : "Rien n'a été changé"}</h2>
           <p class="exp">${faits ? "Voilà ce qui a changé. Chaque étape peut encore être annulée depuis la conversation." : "Tu as passé toutes les étapes."}</p>
           <div class="ia-pas-recap">${E.map((x, i) => `<div class="${etats[i]}">${picto(etats[i] === "ok" ? "check" : etats[i] === "non" ? "x" : "clock")}<b>${esc(nomEtape(x))}</b><em>${etats[i] === "attente" || etats[i] === "perdu" ? "À relire" : esc(resumeEtape(m, x, etats[i]))}</em></div>`).join("")}</div></div></div>`
-      : corpsEtape(m, mi, et, etat);
+      : `${et.revu != null ? `<div class="ia-pas-revu">${picto("pencil")}<div><b>Refaite à ta demande</b> « ${esc(et.revu)} »${pas.reponse ? `<p>${esc(pas.reponse)}</p>` : ""}</div></div>` : et.adapte ? `<div class="ia-pas-revu">${picto("refresh-cw")}<div><b>Adaptée</b> à la modification que tu as demandée.</div></div>` : ""}${corpsEtape(m, mi, et, etat)}`;
     const nb = !fini && et.carte == null ? et.lignes.filter(([ci, i]) => !pas.non.has(`${ci}:${i}`) && m.cartes[ci].lignes[i].etat === "attente").length : 0;
     const dernier = pas.e === n - 1;
     const pied = fini
       ? `<span class="info">${picto("lock")} ${faits ? "Tout est enregistré sur ton appareil" : "Rien n'a été enregistré"}</span><span class="sp"></span><span class="colle">${etats.some((x) => x === "attente") ? `<button class="ghost" data-pas="aller" data-e="${etats.indexOf("attente")}">Relire ce qui reste</button>` : ""}${mot ? `<button class="ghost" data-pas="imprimer-mot">${picto("printer")} Imprimer le mot</button>` : ""}<button class="primary" data-pas="fermer">Revenir à la conversation</button></span>`
-      : `<button class="ghost" data-pas="precedent" ${pas.e ? "" : "disabled"}>${picto("arrow-left")} Précédent</button>
+      : `<button class="ghost ico-tel" data-pas="precedent" ${pas.e ? "" : "disabled"} title="Étape précédente">${picto("arrow-left")} Précédent</button>
         <span class="info">${etat === "ok" ? `${picto("circle-check")} Étape validée` : etat === "non" ? "Étape passée" : etat === "perdu" ? "Aperçu à revoir depuis la conversation" : et.carte != null ? "1 document" : pluriel(nb, "changement gardé", "changements gardés")}</span><span class="sp"></span>
-        <span class="colle">${etat === "attente" ? `<button class="ghost" data-pas="passer">Passer cette étape</button><button class="primary" data-pas="valider" ${et.carte == null && !nb ? "disabled" : ""}>${dernier ? "Valider et terminer" : "Valider et continuer"} ${picto("arrow-right")}</button>`
+        <span class="colle">${etat === "attente" ? `<button class="ghost ico-tel ${pas.modif ? "on" : ""}" data-pas="modifier" aria-expanded="${!!pas.modif}" title="Demander à Turing de modifier cette étape">${picto("pencil")} Modifier</button><button class="ghost" data-pas="passer">Passer cette étape</button><button class="primary" data-pas="valider" ${et.carte == null && !nb ? "disabled" : ""}>${dernier ? "Valider et terminer" : "Valider et continuer"} ${picto("arrow-right")}</button>`
           : `${etat === "ok" && annulable(m, mi, et) ? `<button class="ghost" data-pas="annuler">${picto("undo-2")} Annuler cette étape</button>` : ""}<button class="primary" data-pas="suivant">${dernier ? "Terminer" : "Continuer"} ${picto("arrow-right")}</button>`}</span>`;
+    // v0.244 : la demande de modification, au-dessus des boutons (et le suivi pendant que Turing refait l'étape)
+    const attend = enCours && pas.attente, ouvert = !fini && (attend || ((pas.modif || pas.erreur) && etat === "attente"));
+    const modif = !ouvert ? "" : attend ? `<div class="ia-pas-modif">${suiviHTML()}</div>`
+      : `<form class="ia-pas-modif"><span class="ia-chg-ic">${picto("sparkles")}</span><div class="ch"><textarea data-revision rows="2" maxlength="800" placeholder="Ce qui ne te convient pas dans cette étape, et ce que tu veux à la place" aria-label="Modification demandée à Turing">${esc(pas.saisie || "")}</textarea>
+          <small>${pas.erreur ? `<span class="err">${esc(pas.erreur)}</span>` : "Turing refait cette étape et adapte les suivantes si besoin. Ce que tu as déjà validé ne bouge pas."}</small></div>
+          <span class="colle"><button class="primary" type="submit" title="Envoyer à Turing" aria-label="Envoyer à Turing">${picto("send")}</button><button class="ghost" type="button" data-pas="modif-fermer" title="Fermer" aria-label="Fermer">${picto("x")}</button></span></form>`;
     box.dataset.e = String(pas.e);
-    box.innerHTML = `<div class="ia-pas-in">
+    box.innerHTML = `<div class="ia-pas-in${attend ? " attend" : ""}">
       <div class="ia-pas-tete"><span class="ia-chg-ic">${picto("sparkles")}</span><div><b>${esc(m.plan.titre)}</b><small>${fini ? (faits ? "Terminé" : "Rien n'a été changé") : `Étape ${pas.e + 1} sur ${n} · rien n'est enregistré tant que tu n'as pas validé`}</small></div><button class="ghost fa-x" data-pas="fermer" title="Fermer" aria-label="Fermer">${picto("x")}</button></div>
       <div class="ia-pas-rail">${rail}</div>
       <div class="ia-pas-corps">${corps}</div>
-      <div class="ia-pas-pied">${pied}</div></div>`;
+      <div class="ia-pas-pied">${modif}${pied}</div></div>`;
     if (meme) box.querySelector(".ia-pas-corps").scrollTop = haut;
+    if (pas.focus) { pas.focus = false; const ta = box.querySelector("[data-revision]"); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }
     remplirApercus(box);
   }
   function clicPas(e) {
     const t = e.target.closest("button");
     if (!t) { if (e.target === pas.box) fermerPas(); return; }
     const { mi } = pas, m = conv.messages[mi], n = m.plan.etapes.length;
+    if (t.dataset.act === "arreter") return arret?.();
+    if (pas.attente && enCours) return;
     if (t.dataset.k) return agirCarte(t.dataset.k, t.dataset.act, t.dataset.l ?? null); // carte d'impression : Imprimer, Ajuster, Corrigé, Nouvelle série
     const a = t.dataset.pas; if (!a) return;
     if (a === "fermer") return fermerPas();
+    if (["aller", "precedent", "suivant", "valider", "passer", "annuler"].includes(a)) Object.assign(pas, { modif: false, erreur: "", reponse: "" });
     if (a === "aller") pas.e = +t.dataset.e;
     else if (a === "precedent") pas.e = Math.max(0, pas.e - 1);
     else if (a === "suivant") pas.e = Math.min(n, pas.e + 1);
+    else if (a === "modifier") { pas.modif = !pas.modif; pas.erreur = ""; pas.focus = pas.modif; }
+    else if (a === "modif-fermer") { pas.modif = false; pas.erreur = ""; }
     else if (a === "vue") pas.vue = t.dataset.v;
     else if (a === "garder") pas.non.delete(t.dataset.l);
     else if (a === "retirer") pas.non.add(t.dataset.l);
@@ -1028,6 +1141,7 @@ export function monterAssistant(ctx, opts) {
   // Le mot se modifie dans la fenêtre : l'aperçu suit la frappe.
   let minuterieMot = 0;
   function saisiePas(e) {
+    if (pas && e.target.matches?.("[data-revision]")) { pas.saisie = e.target.value; return; }
     const ch = e.target.closest("[data-mot]"); if (!ch || !pas) return;
     const m = conv.messages[pas.mi], et = m.plan.etapes[pas.e]; if (et?.carte == null) return;
     const c = m.cartes[et.carte]; if (c.type !== "mot" || c.etat === "ajoute") return;
