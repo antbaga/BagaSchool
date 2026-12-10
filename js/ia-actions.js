@@ -148,6 +148,82 @@ export function creerActionsIA(d) {
         return { lib: `Emploi du temps ${g.niveau}`, apres: `${cours.length} créneaux sur ${g.jours.length} jours, aux horaires officiels du ${g.niveau}${g.manques.length ? ` · ${g.manques.join(", ")}` : ""}`, hash: "#/edt", colls };
       },
     },
+    // v0.231 : les ateliers de la semaine (maternelle). Une fiche par semaine : deux moments (matin, après-midi), chacun avec ses
+    // ateliers { type : dirige, atsem, semi, autonome ; titre ; domaine ; descriptif }. La rotation des groupes est calculée par l'app.
+    ateliers: {
+      nom: "ateliers de la semaine",
+      TYPES: { dirige: "Dirigé", atsem: "ATSEM", semi: "Semi-dirigé", autonome: "Autonomie" },
+      type(v) { const s = txt(v).toLowerCase(); return /atsem/.test(s) ? "atsem" : /semi/.test(s) ? "semi" : /dirig|enseign|ma[iî]tre/.test(s) ? "dirige" : "autonome"; },
+      moment(v) { return /apr|a-m|aprem/i.test(txt(v)) ? "aprem" : "matin"; },
+      liste(v) { return (Array.isArray(v) ? v : []).filter((x) => x && txt(x.titre)).slice(0, 12).map((x) => ({ moment: this.moment(x.moment), type: this.type(x.type ?? x.genre), titre: txt(x.titre, 80), domaine: txt(x.domaine, 120), descriptif: txt(x.descriptif ?? x.deroulement ?? x.materiel, 600) })); },
+      dit(f, seuls) { return (f.temps ?? []).filter((t) => !seuls || seuls.has(t)).map((t) => { const L = t.ateliers.filter((x) => x.titre); return L.length ? `${t.moment === "aprem" ? "Après-midi" : "Matin"} : ${L.map((x) => `${this.TYPES[x.type] ?? "Atelier"} « ${x.titre} »`).join(", ")}` : ""; }).filter(Boolean).join(" · ") || "aucun atelier rempli"; },
+      semaine(v) { const s = txt(v); DATE.test(s) || refus("Semaine manquante : date = le lundi de la semaine (AAAA-MM-JJ)"); return d.lundiDe(s); },
+      creer(R, { champs: c }) {
+        d.maternelle() || refus("Les ateliers de la semaine sont pour une classe de maternelle (PS, MS, GS)");
+        const lundi = this.semaine(DATE.test(txt(c.date)) ? c.date : c.semaine), L = this.liste(c.ateliers); L.length || refus("Il faut au moins un atelier avec un titre dans « ateliers »");
+        d.ateliersDe(lundi) && refus("Cette semaine a déjà ses ateliers : change-les avec l'action modifier (id copié de « ateliers » dans le contexte)");
+        const f = d.ficheAteliers(lundi);
+        for (const t of f.temps) { const siens = L.filter((x) => x.moment === t.moment).slice(0, 6); if (siens.length) t.ateliers = siens.map((x) => ({ id: d.uid(), type: x.type, titre: x.titre, domaine: x.domaine, prerequis: "", competences: [], comp: "", descriptif: x.descriptif })); }
+        if (a(c, "notes")) f.notes = txt(c.notes, 1000);
+        d.tournerAteliers(f);
+        R.ins(() => S().fiches, 0, f);
+        return { lib: `Ateliers · semaine du ${jourCourt(lundi)}`, apres: this.dit(f), hash: `#/fiches/${f.id}`, colls: ["fiches"] };
+      },
+      modifier(R, { id, champs: c }) {
+        const f = S().fiches.find((x) => x.id === id && x.genre === "ateliers") ?? (DATE.test(id) ? d.ateliersDe(d.lundiDe(id)) : null) ?? refus("Ateliers inconnus (id copié de « ateliers » dans le contexte)");
+        const L = this.liste(c.ateliers), touches = new Set((f.temps ?? []).filter((t) => L.some((x) => x.moment === t.moment))), avant = this.dit(f, touches.size ? touches : null); let n = 0;
+        for (const t of f.temps ?? []) { const siens = L.filter((x) => x.moment === t.moment).slice(0, 6); if (!siens.length) continue;
+          // même position = même atelier (les groupes gardent leur rotation) ; en plus = ajouté ; la rotation est recalculée si le nombre change
+          const neufs = siens.map((x, i) => ({ ...(t.ateliers[i] ?? { id: d.uid(), prerequis: "", competences: [], comp: "" }), type: x.type, titre: x.titre, domaine: x.domaine || t.ateliers[i]?.domaine || "", descriptif: x.descriptif || t.ateliers[i]?.descriptif || "" }));
+          const change = neufs.length !== t.ateliers.length; R.set(t, "ateliers", neufs); n++;
+          if (change) { const copie = { ...f, temps: [{ ...t, rotation: {} }] }; d.tournerAteliers(copie); R.set(t, "rotation", copie.temps[0].rotation); } }
+        if (a(c, "notes")) { R.set(f, "notes", txt(c.notes, 1000)); n++; }
+        n || refus("Rien à changer : donne « ateliers » (moment, type, titre, domaine, descriptif) ou notes");
+        return { lib: `Ateliers · semaine du ${jourCourt(f.semaine)}`, avant, apres: this.dit(f, touches.size ? touches : null), hash: `#/fiches/${f.id}`, colls: ["fiches"] };
+      },
+      supprimer(R, { id }) {
+        const f = S().fiches.find((x) => x.id === id && x.genre === "ateliers") ?? refus("Ateliers inconnus");
+        R.rem(() => S().fiches, f);
+        return { lib: `Ateliers · semaine du ${jourCourt(f.semaine)}`, avant: this.dit(f), hash: "#/fiches", colls: ["fiches"] };
+      },
+    },
+    // v0.231 : un emploi du temps modifié pour quelques semaines (stage, piscine, fin d'année…). Copie datée de l'emploi du temps
+    // de base, comme le bouton de la page : ses créneaux remplacent la base du « du » au « au », le contenu déjà écrit dans le cahier
+    // journal suit. Une fois validée, la page l'affiche : ses créneaux se changent ensuite avec le type edt.
+    variante: {
+      nom: "emploi du temps modifié",
+      dates(v) { const f = (x) => new Date(x + "T12:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long" }); return v.du === v.au ? `le ${f(v.du)}` : `du ${f(v.du)} au ${f(v.au)}`; },
+      jours(du, au) { const L = []; for (let x = new Date(du + "T12:00"); L.length < 400; x.setDate(x.getDate() + 1)) { const s = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; if (s > au) break; L.push(s); } return L; },
+      creer(R, { champs: c }) {
+        const du = txt(c.du || c.date), au = txt(c.au || c.du || c.date); (DATE.test(du) && DATE.test(au) && du <= au) || refus("Dates manquantes : du et au (AAAA-MM-JJ), du avant au");
+        const base = d.edtBase(), source = d.slotsDe(base.id); source.length || refus("L'emploi du temps de base est vide : crée-le d'abord (type emploi)");
+        const gene = d.variantesDe(base.id).find((v) => !(au < v.du || du > v.au)); gene && refus(`« ${gene.nom} » couvre déjà ${this.dates(gene)} : change ses créneaux (type edt) ou choisis d'autres dates`);
+        const v = { id: d.uid(), nom: txt(c.nom ?? c.titre, 40) || `Modifié ${this.dates({ du, au })}`, base: base.id, du, au, ...(base.niveaux ? { niveaux: [...base.niveaux] } : {}), ...(base.horaires ? { horaires: { ...base.horaires } } : {}) };
+        if (!S().reglages.edts?.length) R.set(S().reglages, "edts", d.edts().map((e) => ({ ...e })));
+        R.ins(() => S().reglages.edts, S().reglages.edts.length, v);
+        const copies = source.map((x) => ({ ...structuredClone(x), id: d.uid(), edt: v.id, src: x.id }));
+        for (const s of copies) R.ins(() => S().edt, S().edt.length, s);
+        let suivis = 0;
+        for (const date of this.jours(du, au)) { const J = S().journal?.[date]; if (!J || J.slots || !J.creneaux) continue;
+          for (const s of copies) if (J.creneaux[s.src] && !J.creneaux[s.id]) { R.set(J.creneaux, s.id, J.creneaux[s.src]); R.del(J.creneaux, s.src); suivis++; } }
+        return { lib: `Emploi du temps modifié « ${v.nom} »`, apres: `copie de « ${base.nom} » utilisée ${this.dates(v)}, ${copies.length} créneaux à ajuster${suivis ? ` · ${suivis} contenu${suivis > 1 ? "s" : ""} du cahier journal suivent` : ""}`, hash: "#/edt", edt: v.id, colls: ["reglages", "edt", "journal"] };
+      },
+      modifier(R, { id, champs: c }) {
+        const v = d.edts().find((e) => e.id === id && e.base) ?? refus("Emploi du temps modifié inconnu (id copié de emploiDuTemps.modifies)"), avant = `« ${v.nom} » ${this.dates(v)}`;
+        (a(c, "nom") || a(c, "titre")) || refus("Seul le nom se change ici ; pour d'autres dates, supprime-le et crée-en un autre ; ses créneaux se changent avec le type edt");
+        R.set(v, "nom", txt(c.nom ?? c.titre, 40) || v.nom);
+        return { lib: "Emploi du temps modifié", avant, apres: `« ${v.nom} » ${this.dates(v)}`, hash: "#/edt", edt: v.id, colls: ["reglages"] };
+      },
+      supprimer(R, { id }) {
+        const v = d.edts().find((e) => e.id === id && e.base) ?? refus("Emploi du temps modifié inconnu (id copié de emploiDuTemps.modifies)");
+        const siens = d.slotsDe(v.id);
+        for (const date of this.jours(v.du, v.au)) { const J = S().journal?.[date]; if (!J || J.slots || !J.creneaux) continue;
+          for (const s of siens) if (s.src && J.creneaux[s.id] && !J.creneaux[s.src]) { R.set(J.creneaux, s.src, J.creneaux[s.id]); R.del(J.creneaux, s.id); } }
+        for (const s of siens) R.rem(() => S().edt, s);
+        R.rem(() => S().reglages.edts, v);
+        return { lib: "Emploi du temps modifié", avant: `« ${v.nom} » ${this.dates(v)}`, apres: "retour à l'emploi du temps de base à ces dates", hash: "#/edt", edt: v.base, colls: ["reglages", "edt", "journal"] };
+      },
+    },
     // v0.219 : une programmation entière (une discipline, les 5 périodes), écrite par Turing d'après le programme du niveau.
     // notions = [{ periode, titre, items = objectifs }] ; les objectifs de chaque période sont répartis sur ses semaines, dans l'ordre.
     programmation: {
@@ -607,7 +683,15 @@ export function creerActionsIA(d) {
       matieres(v) { const L = d.matieres(); return [...new Set((Array.isArray(v) ? v : txt(v).split(/[,;|]/)).map((x) => L.find(([k, lib]) => [k, lib].some((y) => y.toLowerCase() === txt(x).toLowerCase()))?.[0]).filter(Boolean))]; },
       dit(t) { const r = d.resumeTableau(t), noms = (L) => L.map((x) => d.nomOutil(x)).join(", ");
         const plus = r.raccourcis.filter((x) => !r.zones.includes(x)); // les raccourcis déjà affichés en zone ne sont pas répétés
-        return [noms(r.zones) || "vide", plus.length ? `raccourcis : ${noms(plus)}` : "", t.matieres?.length ? `proposé en ${t.matieres.join(", ")}` : ""].filter(Boolean).join(" · "); },
+        return [noms(r.zones) || "vide", ...Object.entries(r.reglages ?? {}).map(([o, x]) => `${d.nomOutil(o)} réglé : ${x}`), plus.length ? `raccourcis : ${noms(plus)}` : "", t.matieres?.length ? `proposé en ${t.matieres.join(", ")}` : ""].filter(Boolean).join(" · "); },
+      // v0.231 : réglages de départ des outils affichés. reglages = [{ cle: "minuteur.minutes", valeur: "10" }] ; l'app les valide comme à l'ouverture d'un outil.
+      regler(R, t, v) {
+        const par = new Map(); let n = 0;
+        for (const x of Array.isArray(v) ? v : []) { const [o, ...k] = txt(x?.cle).split("."); if (!o || !k.length) continue; if (!par.has(o)) par.set(o, []); par.get(o).push({ cle: k.join("."), valeur: x.valeur }); }
+        for (const f of d.feuillesTableau(t)) { const L = par.get(f.o); if (!L) continue; const r = d.reglerOutil(f.o, L); if (!r) continue;
+          R.set(f, "dep", { o: f.o, v: { ...(f.dep?.o === f.o ? f.dep.v : {}), ...r.valeurs }, dit: r.resume }); n++; par.delete(f.o); }
+        return n;
+      },
       lier(R, t, M) { // une matière n'ouvre qu'un tableau : elle quitte les autres
         for (const x of S().reglages.monTableau.tableaux) if (x !== t && x.matieres?.some((m) => M.includes(m))) R.set(x, "matieres", x.matieres.filter((m) => !M.includes(m)));
         R.set(t, "matieres", M);
@@ -619,6 +703,7 @@ export function creerActionsIA(d) {
         const t = d.nouveauTableau(nom, zones, racc.length ? racc : zones);
         R.ins(() => S().reglages.monTableau.tableaux, conf.tableaux.length, t);
         const M = this.matieres(c.matieres); if (M.length) this.lier(R, t, M);
+        if (a(c, "reglages")) this.regler(R, t, c.reglages);
         return { lib: `Nouveau tableau « ${nom} »`, apres: this.dit(t), hash: "#/montableau", tableau: t.id, colls: ["reglages"] };
       },
       modifier(R, { id, champs: c }) {
@@ -629,7 +714,8 @@ export function creerActionsIA(d) {
         if (a(c, "raccourcis")) { const r = this.outils(c.raccourcis, 10), sys = (t.groupes ?? []).filter((g) => g.type); // les blocs de navigation et d'actions restent où ils sont
           R.set(t, "groupes", [...d.rondsTableau(r).filter((g) => !g.type || !sys.some((x) => x.type === g.type)), ...sys]); n++; }
         if (a(c, "matieres")) { this.lier(R, t, this.matieres(c.matieres)); n++; }
-        n || refus("Aucun champ donné : il faut nom, zones, raccourcis ou matieres");
+        if (a(c, "reglages")) { this.regler(R, t, c.reglages) || n || refus("Aucun de ces réglages ne va à un outil affiché dans ce tableau (cle = outil.réglage, copiés de outilsReglables)"); n++; }
+        n || refus("Aucun champ donné : il faut nom, zones, raccourcis, matieres ou reglages");
         return { lib: `Tableau « ${nom0} »`, avant, apres: [t.nom !== nom0 ? `« ${t.nom} »` : "", this.dit(t)].filter(Boolean).join(" · "), hash: "#/montableau", tableau: t.id, colls: ["reglages"] };
       },
       supprimer(R, { id }) {
@@ -757,6 +843,7 @@ export function creerActionsIA(d) {
         if (blanc) faits.push(R); else lignes.set(`${cle}:${i}`, { R, colls: r.colls, etat: "attente", hash: r.hash, tableau: r.tableau });
         if (Number.isInteger(r.pi)) periodes.add(r.pi);
         if (r.tableau && !blanc) tableau ??= r.tableau;
+        if (r.edt && !blanc) d.voirEdt?.(r.edt);
         return { type: o.type, action, lib: r.lib, avant: court(r.avant), apres: court(r.apres), hash: r.hash, etat: "attente" };
       } catch (e) {
         R.annuler();

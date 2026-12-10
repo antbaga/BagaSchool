@@ -63,11 +63,11 @@ import { NIVEAUX_MAT, DISCIPLINES_MAT, domaineMat, sousPartiesMat, MOMENTS_MAT, 
 import { initInstallation, estInstallee, contenuInstallation, lancerInstallation, plateforme } from "./installer.js";
 import { picto } from "./pictos.js";
 import { prefs, pref, lierPrefs, appliquerPrefs, PREFS_DEF, PREFS_CHOIX, POLICES, POLICES_ELEVES, nomPolice, policeEleves, seyesMM, defautPref, prefsIA } from "./preferences.js";
-import { viewMonTableau, nouveauTableau, arbreZones, rondsTableau, resumeTableau } from "./montableau.js";
+import { viewMonTableau, nouveauTableau, arbreZones, rondsTableau, resumeTableau, feuillesTableau } from "./montableau.js";
 import { panneauLiaison, scanner, viewLier, autreAppareil } from "./liaison.js";
 import { lancerVisite } from "./visite.js";
 import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.js";
-import { viewAteliers, viewAteliersVide, nouveauxAteliers, rotationDuJour, texteLigne } from "./ateliers.js";
+import { viewAteliers, viewAteliersVide, nouveauxAteliers, rotationDuJour, texteLigne, fairTourner, colonnes as colonnesAteliers } from "./ateliers.js";
 import { viewEditer } from "./editer.js";
 import { viewRediger, nouveauDoc, estRedaction, blocsImpression, styleFeuille, miseDe, documentDepuisIA, apercuFeuille, monterEditeur, texteDe } from "./redaction.js";
 import { viewMessages, viewInviter, boiteReception } from "./messagerie.js";
@@ -77,7 +77,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.230";
+export const VERSION = "0.231";
 
 // ---------- état ----------
 let state = {};
@@ -8304,6 +8304,7 @@ function contexteIA(ficheId, avecPage = false) {
     evenements: evenements().filter((e) => e.date >= isoLocal(new Date())).slice(0, 20).map((e) => ({ id: e.id, date: e.date, ...(e.heure ? { heure: e.heure } : {}), type: e.type, titre: evtTitre(e) })),
     // v0.177 : ce que l'assistant peut ouvrir (identifiant:nom)
     outils: OUTILS.map((o) => `${o.id}:${o.nom}`).join("|"),
+    ...(niveauxMat().length ? { ateliers: [...new Set([...semainesIA(), lundiAPreparer()])].sort().map((l) => { const f = ateliersDe(l); return f ? { id: f.id, semaine: l, moments: f.temps.map((t) => ({ moment: t.moment, ateliers: t.ateliers.map((x) => ({ type: x.type, titre: x.titre, ...(x.domaine ? { domaine: x.domaine } : {}) })) })) } : { semaine: l, vide: true }; }) } : {}),
     outilsReglables: Object.fromEntries(OUTILS.filter((o) => o.reglages).map((o) => [o.id, o.reglages.map(decrireReglage).join(" ; ")])), modeles: GENERATEURS.map((g) => `${g.id}:${g.nom}`).join("|"),
     // v0.178 : les programmations (notions par période), détaillées sur la page Programmation
     ...(avecPage ? { programmations: programmationsIA(["programmations", "progression"].includes(location.hash.split("/")[1] || "")) } : {}),
@@ -8661,7 +8662,8 @@ function pageIA() {
   }
   if (name === "edt") {
     const e = edtAffiche();
-    out.emploiDuTemps = { nom: e.nom, vue: edtDetail ? "Détaillé : semaine datée (ses créneaux sont dans « creneaux », type journal)" : "Simplifié : semaine type (un changement pour certains jours seulement se fait avec le type journal : la page passe alors en Détaillé sur la semaine changée)",
+    const eBase = (e.base && edts().find((x) => x.id === e.base)) || e, mods = variantesDe(eBase.id);
+    out.emploiDuTemps = { nom: e.nom, ...(e.base ? { estModifie: `copie de « ${eBase.nom} » utilisée du ${e.du} au ${e.au}` } : {}), ...(mods.length ? { modifies: mods.map((v) => ({ id: v.id, nom: v.nom, du: v.du, au: v.au })) } : {}), vue: edtDetail ? "Détaillé : semaine datée (ses créneaux sont dans « creneaux », type journal)" : "Simplifié : semaine type (un changement pour certains jours seulement se fait avec le type journal : la page passe alors en Détaillé sur la semaine changée)",
       creneaux: slotsEdt(e.id).slice().sort((x, y) => JOURS.indexOf(x.jour) - JOURS.indexOf(y.jour) || parDebut(x, y)).map((x) => ({ id: x.id, jour: x.jour, debut: x.debut, fin: x.fin, discipline: x.discipline, ...(x.libelle ? { libelle: x.libelle } : {}), ...(x.niveau ? { niveau: x.niveau } : {}) })) };
   }
   if (name === "imprimer" && id) {
@@ -8772,8 +8774,14 @@ actionsIA = creerActionsIA({
   disciplinesProg: () => disciplinesPour().filter((x) => x !== "Autre"),
   // v0.220 : séance faite / reportée, préférences
   prochainsCours, contenuVide, PREFS_CHOIX, PREFS_DEF, COUL_ECOLES, elevesClasse, CATS_COMPORTEMENT,
-  genererEdt: (c) => genererEdtIA(c), slotsEdt: () => slotsEdt(edtAffiche().id), rangerDiscipline: (v) => { const x = disciplineDe({ discipline: v }); return x && x !== "pause" ? x : ""; },
-  couleurMatiere: (n) => couleurMatiere(n), NIVEAUX, classeActiveId: () => (state.reglages.classes?.length ? classeActive().id : null), nouveauTableau, arbreZones, rondsTableau, resumeTableau,
+  genererEdt: (c) => genererEdtIA(c), slotsEdt: () => slotsEdt(edtAffiche().id),
+  // v0.231 : ateliers de la semaine (maternelle)
+  maternelle: () => niveauxMat().length > 0, ateliersDe, lundiDe,
+  ficheAteliers: (lundi) => { const nm = niveauxMat(); return nouveauxAteliers(uid, lundi, { annee: anneeDeDate(lundi), periode: semaineDans(lundi)?.periode ?? "", niveau: nm.length === 1 ? nm[0] : nm.join("-") }); },
+  tournerAteliers: (f) => { const js = state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"]; for (const t of f.temps ?? []) fairTourner(t, f.groupes ?? [], colonnesAteliers(t, js).map((c) => c.cle)); },
+  // v0.231 : emplois du temps modifiés (variantes datées)
+  edts, variantesDe, slotsDe: (id) => slotsEdt(id), edtBase: () => { const e = edtAffiche(); return (e.base && edts().find((x) => x.id === e.base)) || e; }, voirEdt: (id) => { edtVu = id; }, rangerDiscipline: (v) => { const x = disciplineDe({ discipline: v }); return x && x !== "pause" ? x : ""; },
+  couleurMatiere: (n) => couleurMatiere(n), NIVEAUX, classeActiveId: () => (state.reglages.classes?.length ? classeActive().id : null), nouveauTableau, arbreZones, rondsTableau, resumeTableau, feuillesTableau, reglerOutil: (id, L) => reglerOutilIA(`#/outils/${id}`, L),
   montrer: ({ periodes, tableau }) => {
     // v0.183 : sur Mon tableau, on affiche le tableau que Turing vient de créer ou de changer
     if (tableau && (location.hash.split("/")[1] || "") === "montableau") tableauAMontrer = tableau;
@@ -8900,7 +8908,7 @@ function route(doux = false) {
       const finMT = viewMonTableau(app, {
         turing: iaVisible() ? () => (panneauIA ? fermerPanneauIA() : ouvrirPanneauIA()) : null,
         outils: OUTILS, reglages: () => state.reglages, save: () => save("reglages"), esc, openModal, closeModal, catOutil, cats: CATS_OUTILS,
-        monter: (el, o) => o.mount(el, ctxMontage((gen, reglages) => { state.reglages.imprimer ??= {}; state.reglages.imprimer[gen] = { ...state.reglages.imprimer[gen], ...reglages }; save("reglages"); location.hash = `#/imprimer/${gen}`; })),
+        monter: (el, o, depart) => o.mount(el, { ...ctxMontage((gen, reglages) => { state.reglages.imprimer ??= {}; state.reglages.imprimer[gen] = { ...state.reglages.imprimer[gen], ...reglages }; save("reglages"); location.hash = `#/imprimer/${gen}`; }), ...(depart ? { depart } : {}) }),
         installerBarre, installerAnnotation, tapFiable, ctxBarre, quitter: () => { location.hash = "#/outils"; }, matieres: matieresEdt, aide,
       });
       // les changements de Turing (aperçu, validation, refus) redessinent le tableau sans remonter la page

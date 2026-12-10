@@ -712,19 +712,43 @@ export function monterAssistant(ctx, opts) {
           else v.ok.push(`horaires officiels du ${b.niveau} respectés`); } }
       return v; };
     if (!r.erreur) {
-      const E = rates(r);
-      if (E.length) {
+      // v0.231 : deux passes de correction au plus ; la seconde seulement si la première a amélioré la proposition et qu'il reste des points
+      let E = rates(r);
+      for (let passe = 0; passe < 2 && E.length && !r.erreur; passe++) {
         const suite = [...messages, { role: "model", texte: masquer(`${r.texte || ""}\n[Changements proposés : ${JSON.stringify((r.appels ?? []).filter((a) => a.nom === "proposer_changements").map((a) => a.args)).slice(0, 3000)}]`) },
           { role: "user", texte: masquer(`Message automatique de l'app : ${E.length} changement(s) de ta proposition sont impossibles et la prof ne les verra pas.\n${E.slice(0, 20).join("\n")}\n${E.bilan ? `Pour l'emploi du temps : respecte les horaires officiels du ${E.bilan.niveau} à 15 minutes près (${E.bilan.heures.join(" ; ")}), avec les noms exacts des disciplines (${E.bilan.matieres.join(" ; ")}), et garde les récréations. ` : ""}Refais ta proposition complète avec proposer_changements : garde ce qui marchait, corrige ou retire ce qui est impossible, et donne bien les champs à changer pour chaque changement. Ton message doit décrire seulement ce que tu fais vraiment.`) }];
         const nb = (r.appels ?? []).flatMap((a) => versChangements({ nom: a.nom, args: a.args ?? {} }, pg) ?? []).length;
-        suivre(`Proposition reçue : ${nb} changement${nb > 1 ? "s" : ""}`, `Je corrige ${E.length} point${E.length > 1 ? "s" : ""} avant de te la montrer…`);
+        suivre(passe ? `Corrigé ${repris} point${repris > 1 ? "s" : ""}` : `Proposition reçue : ${nb} changement${nb > 1 ? "s" : ""}`, passe ? `Je reprends ${E.length > 1 ? `les ${E.length} points qui restent` : "le point qui reste"}…` : `Je corrige ${E.length} point${E.length > 1 ? "s" : ""} avant de te la montrer…`);
         let r2; try { r2 = await appeler({ messages: suite, contexte: avecConsulte(), ...(lourd ? { effort: "haut" } : {}) }); } catch (e) { if (e?.code === "arrete") r = { erreur: "arrete" }; r2 = { erreur: "reseau" }; }
-        if (!r2.erreur) { r2.appels = (r2.appels ?? []).filter((a) => a.nom !== "consulter"); r2.cout = (r.cout ?? 0) + (r2.cout ?? 0); if (r2.credits) r.credits = r2.credits;
-          const E2 = rates(r2); if (E2.length < E.length && (E2.bons >= E.bons || ((E.bilan || E.souple) && E2.bons > 0)) && (r2.appels.length || r2.texte)) { r = { ...r2, credits: r.credits }; repris = E.length - E2.length; } else r.cout = r2.cout; }
+        if (r2.erreur) break;
+        r2.appels = (r2.appels ?? []).filter((a) => a.nom !== "consulter"); r2.cout = (r.cout ?? 0) + (r2.cout ?? 0); if (r2.credits) r.credits = r2.credits;
+        const E2 = rates(r2);
+        if (E2.length < E.length && (E2.bons >= E.bons || ((E.bilan || E.souple) && E2.bons > 0)) && (r2.appels.length || r2.texte)) { r = { ...r2, credits: r.credits }; repris += E.length - E2.length; E = E2; }
+        else { r.cout = r2.cout; break; }
       }
     }
+    // v0.231 : enchaînement. Une demande trop grande pour une réponse (des fiches pour chaque cours de la semaine…) : Turing fait
+    // une première partie et appelle « continuer » ; l'app le relance aussitôt, huit fois au plus, et réunit tout dans une seule
+    // réponse, relue pas à pas. Arrêter pendant l'enchaînement garde ce qui est déjà prêt.
+    let garde = false;
+    if (!r.erreur && (r.appels ?? []).some((x) => x.nom === "continuer")) {
+      const texte0 = r.texte, acc = []; let cout2 = r.cout ?? 0, credits = r.credits;
+      const resume = (x) => (x.nom === "proposer_fiche" ? `fiche « ${x.args?.titre ?? ""} »${x.args?.creneau ? ` pour le créneau ${x.args.creneau}` : ""}` : x.nom === "proposer_changements" ? (x.args?.changements ?? []).map((c) => `${c.type} ${c.action} ${c.id ?? ""}${c.fiche ? ` (fiche ${c.fiche})` : ""}`).join(", ") : x.nom);
+      for (let suite = 0; suite < 8 && (r.appels ?? []).some((x) => x.nom === "continuer"); suite++) {
+        acc.push(...r.appels.filter((x) => x.nom !== "continuer"));
+        const nf = acc.filter((x) => x.nom === "proposer_fiche").length, reste = String(r.appels.find((x) => x.nom === "continuer")?.args?.reste ?? "").slice(0, 80);
+        suivre(nf ? `${nf} fiche${nf > 1 ? "s" : ""} prête${nf > 1 ? "s" : ""}` : `Première partie prête (${acc.length})`, `Je continue${reste ? ` : ${reste}` : ""}…`);
+        const suiteM = [...messages, { role: "model", texte: masquer(`${texte0 || ""}\n[Déjà proposé par toi, à ne pas refaire : ${acc.map(resume).join(" ; ").slice(0, 5000)}]`) },
+          { role: "user", texte: "Message automatique de l'app : continue là où tu t'es arrêté, dans l'ordre, sans refaire ce qui est déjà proposé. S'il en reste encore après cette réponse, appelle de nouveau continuer ; quand tout est couvert, ne l'appelle plus." }];
+        let r2; try { r2 = await appeler({ messages: suiteM, contexte: avecConsulte(), ...(lourd ? { effort: "haut" } : {}) }); } catch (e) { r2 = { erreur: e?.code || "reseau" }; }
+        if (r2.erreur) { garde = true; r = { ...r, appels: [] }; break; }
+        cout2 += r2.cout ?? 0; if (r2.credits) credits = r2.credits;
+        r = { ...r2, appels: (r2.appels ?? []).filter((x) => x.nom !== "consulter") };
+      }
+      r = { ...r, texte: texte0 || r.texte, appels: [...acc, ...(r.appels ?? []).filter((x) => x.nom !== "continuer")], cout: cout2, credits };
+    }
     let verif = null; if (!r.erreur) { try { verif = controle(r); } catch { verif = null; } }
-    if (stop) r = { erreur: "arrete" };
+    if (stop && !garde) r = { erreur: "arrete" };
     enCours = false; arret = null; suivi = [];
     if (r.credits) { solde = r.credits; ecrireJSON(CLE_SOLDE, solde); }
     if (r.erreur) {
