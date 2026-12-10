@@ -546,3 +546,16 @@ html.sombre .ia-suivi .ok .pi{color:#6fd3a0}
 .ia-mot-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}.ia-mot-r .sp{flex:1}
 .ia-mot-r .seg button:disabled{opacity:1;cursor:default}.ia-mot-r .seg button:disabled:not(.on){opacity:.45}
 .ia-mot-obj{margin:0 0 6px}.ia-mot-ent{font-size:14px}
+/* v0.244 : refaire une étape sans quitter le pas à pas (demande à Turing au-dessus des boutons) */
+.ia-pas-modif{flex:1 1 100%;display:flex;align-items:flex-start;gap:10px;padding:2px 0 8px;margin:0;border-bottom:1.5px solid var(--line)}
+.ia-pas-modif .ia-chg-ic{width:34px;height:34px;border-radius:11px;flex:none;margin-top:2px}
+.ia-pas-modif .ch{flex:1;min-width:0;display:grid;gap:4px}
+.ia-pas-modif textarea{width:100%;resize:none;font-size:15px;line-height:1.4;min-height:52px}
+.ia-pas-modif small{color:var(--muted);font-weight:700;font-size:12.5px}.ia-pas-modif small .err{color:#b3404a}
+.ia-pas-modif>.colle{align-self:flex-start;margin-top:2px}.ia-pas-modif>.colle button{min-height:44px;padding-inline:13px}
+.ia-pas-modif .ia-suivi{max-width:none;flex:1;border:0;padding:4px 0;background:none}
+.ia-pas-in.attend .ia-pas-rail,.ia-pas-in.attend .ia-pas-corps,.ia-pas-in.attend .ia-pas-pied>:not(.ia-pas-modif){opacity:.5;pointer-events:none}
+.ia-pas-revu{display:flex;gap:10px;align-items:flex-start;max-width:900px;margin:0 0 14px;padding:10px 14px;border-radius:14px;background:color-mix(in srgb,var(--primary) 9%,var(--panel));font-size:14px;font-weight:600}
+.ia-pas-revu>.pi{width:17px;height:17px;flex:none;margin-top:2px;color:var(--primary)}
+.ia-pas-revu p{margin:4px 0 0;color:var(--muted)}
+.ia-pas-pied button.on[data-pas="modifier"]{background:color-mix(in srgb,var(--primary) 12%,var(--panel));color:var(--primary)}
