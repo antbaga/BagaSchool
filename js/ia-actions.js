@@ -48,6 +48,10 @@ function enregistreur() {
 export function creerActionsIA(d) {
   const S = () => d.state();
   const disc = (v) => d.DISCIPLINES.find((x) => x.toLowerCase() === txt(v).toLowerCase()) || txt(v, 60);
+  // v0.226 : l'élève désigné par son prénom (déjà remis par l'app), dans la classe affichée
+  const eleveDe = (v) => { const n = (t) => txt(t).toLowerCase().normalize("NFC"), q = n(v); q || refus("Élève manquant");
+    const L = d.elevesClasse(), e = L.find((x) => n(x.prenom) === q) ?? (() => { const P = L.filter((x) => n(x.prenom).split(/\s+/)[0] === q.split(/\s+/)[0]); return P.length === 1 ? P[0] : null; })();
+    return e ?? refus(/^[ée]l[èe]ve \d+$/.test(q) ? "Élève inconnu : garde exactement la désignation « Élève N » reçue" : "Élève inconnu dans cette classe"); };
   const jourCourt = (date) => new Date(date + "T12:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" });
   const horaire = (c) => { (HEURE.test(c.debut ?? "") && HEURE.test(c.fin ?? "") && c.debut < c.fin) || refus("Horaire incorrect"); };
 
@@ -234,6 +238,37 @@ export function creerActionsIA(d) {
         const date = txt(id), r = S().remplacements, j = r.jours?.[date]; j?.e || refus("Aucun remplacement noté ce jour-là");
         const avant = this.dit(j); R.del(r.jours, date);
         return { lib: `Remplacement · ${jourCourt(date)}`, avant, hash: "#/remplacements", colls: ["remplacements"] };
+      },
+    },
+    // v0.226 : appel et comportement. Turing ne reçoit que « Élève N » : le prénom est remis sur l'appareil avant d'arriver ici,
+    // et rien de ce qui est déjà noté (absences, remarques) ne lui est envoyé.
+    appel: {
+      nom: "appel",
+      modifier(R, { champs: c }) {
+        const e = eleveDe(c.eleve), date = DATE.test(txt(c.date)) ? txt(c.date) : d.auj();
+        const m = txt(c.moment).toLowerCase(), M = /mat/.test(m) ? ["matin"] : /apr|a-m/.test(m) ? ["aprem"] : ["matin", "aprem"];
+        const v = txt(c.etat).toLowerCase(), etat = !a(c, "etat") ? null : /abs/.test(v) ? "A" : /retard/.test(v) ? "R" : /pr[ée]sent/.test(v) ? "P" : refus("État inconnu : absent, retard ou present");
+        const cant = !a(c, "cantine") ? null : !(c.cantine === false || /^(non|false|0|pas)/i.test(txt(c.cantine)));
+        etat || cant != null || refus("Rien à noter : donne etat ou cantine");
+        if (!S().appel[date]) R.set(S().appel, date, { matin: {}, aprem: {}, cantine: {} });
+        const A = S().appel[date]; for (const k of ["matin", "aprem", "cantine"]) if (!A[k]) R.set(A, k, {});
+        const NOM = { A: "absence", R: "retard", P: "présence" }, LIB = { matin: "matin", aprem: "après-midi" }, av = [], ap = [];
+        if (etat) for (const k of M) { const cur = A[k][e.id] ?? "P"; if (cur === etat) continue;
+          av.push(`${LIB[k]} : ${NOM[cur]}`); ap.push(`${LIB[k]} : ${NOM[etat]}`);
+          if (etat === "P") R.del(A[k], e.id); else R.set(A[k], e.id, etat); }
+        if (cant != null && !!A.cantine[e.id] !== cant) { av.push(A.cantine[e.id] ? "cantine" : "pas de cantine"); ap.push(cant ? "cantine" : "pas de cantine"); R.set(A.cantine, e.id, cant); }
+        ap.length || refus("C'est déjà noté ainsi");
+        return { lib: `Appel · ${jourCourt(date)} · ${e.prenom}`, avant: av.join(" · "), apres: ap.join(" · "), hash: `#/appel/${date}`, colls: ["appel"] };
+      },
+    },
+    comportement: {
+      nom: "remarque de comportement",
+      creer(R, { champs: c }) {
+        const e = eleveDe(c.eleve), s = txt(c.signe).toLowerCase(), signe = /^(\+|pos|plus|bien)/.test(s) ? "+" : /^(-|−|n[ée]g|moins)/.test(s) ? "-" : refus("Signe manquant : + ou -");
+        const date = DATE.test(txt(c.date)) && txt(c.date) <= d.auj() ? txt(c.date) : d.auj();
+        const cat = d.CATS_COMPORTEMENT[signe].find((x) => x.toLowerCase() === txt(c.categorie).toLowerCase()) ?? "", note = txt(c.note, 200);
+        R.ins(() => S().comportement, S().comportement.length, { id: d.uid(), date, el: e.id, signe, cat, note });
+        return { lib: `Comportement · ${jourCourt(date)} · ${e.prenom}`, apres: [signe === "+" ? "Point positif" : "Point à reprendre", cat || "Autre", note].filter(Boolean).join(" · "), hash: `#/comportement/${date}`, colls: ["comportement"] };
       },
     },
     // v0.215 : le profil de la classe (niveaux, jours de classe)
