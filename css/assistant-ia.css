@@ -112,6 +112,8 @@ button.ia-credits:hover,button.ia-credits.on{background:var(--primary-soft);colo
 .ia-mic-info{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:8px 10px;margin:0 0 6px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .ia-mic-info p{margin:0;flex:1 1 260px;font-size:13px;font-weight:600;color:var(--ink)}
 .ia-mic-info p .pi{width:15px;height:15px;vertical-align:-2px;color:var(--primary)}
+.ia-signal{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.ia-signal textarea{width:100%;margin:0;font-size:14px;resize:vertical}
 .ia-trombone{flex:none;align-self:flex-end;display:inline-flex;align-items:center;justify-content:center;width:34px;height:38px;margin:0 0 0 -6px;border-radius:10px;color:var(--muted);cursor:pointer}
 .ia-trombone:hover{color:var(--primary);background:var(--primary-soft)}
 .ia-trombone.off{opacity:.4;pointer-events:none}

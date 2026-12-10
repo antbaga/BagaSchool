@@ -77,7 +77,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.217";
+export const VERSION = "0.218";
 
 // ---------- état ----------
 let state = {};
@@ -8182,6 +8182,8 @@ function ctxAssistant(extra = {}) {
   let derniers = new Map();
   const ctx = {
     prenoms: () => (state.eleves ?? []).map((e) => e.prenom),
+    // v0.218 : une testeuse (non admin) envoie sa conversation à l'équipe par la messagerie
+    signaler: (texte) => compte.messagerie.envoyer({ texte, page: location.hash, version: VERSION }),
     admin: () => adminConnu, version: VERSION, // v0.194 : l'administratrice peut copier une conversation pour signaler un bug
     contexte: (ficheId) => { const c = contexteIA(ficheId, !!extra.page); derniers = new Map(creneauxIA().map((x) => [x.id, x])); return c; },
     creneau: (id) => derniers.get(id) ?? creneauxIA().find((x) => x.id === id),
