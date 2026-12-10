@@ -78,7 +78,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.233";
+export const VERSION = "0.234";
 
 // ---------- état ----------
 let state = {};
@@ -3979,7 +3979,7 @@ function remarquesIA() {
     if (nbJ <= 10) { const J = journalFaits();
       for (const p of state.programmations) if (p.annee === annee) (p.periodes[m.pi] ?? []).forEach((s, si) => (s.seances ?? []).forEach((se, k) => { if (!qEtat(p, m.pi, si, se, k, J).fait) reste++; }));
       if (reste) out.push({ html: `<b>Période ${m.pi + 1}</b> : ${nbJ} jour${nbJ > 1 ? "s" : ""} de classe, ${reste} objectif${reste > 1 ? "s restent" : " reste"}.`, bouton: "Répartir",
-        demande: `Il reste ${nbJ} jours de classe en période ${m.pi + 1} et ${reste} objectifs pas faits. Répartis-les sur les semaines qui restent et dis-moi ce qui ne tient pas.` }); }
+        demande: `Fais le point sur la période ${m.pi + 1} : ce qui n'a pas été vu, ce qui tient avant les vacances et ce qu'il faut reporter.` }); }
   }
   // 4. à partir du jeudi : la semaine suivante est vide
   const js = new Date(t + "T12:00").getDay(), lundi = addDays(lundiDe(t), 7);
@@ -8293,7 +8293,33 @@ function programmationsIA(detail, toutes = detail) {
 }
 // v0.199 : ce que Turing peut demander à l'app quand une information lui manque (outil consulter, « donnees »).
 // Jamais les résultats ni le suivi des élèves. Les identifiants sont ceux de ses changements.
-const DONNEES_IA = ["fiches", "evaluations", "programmations", "tableaux", "journal", "competences"];
+const DONNEES_IA = ["fiches", "evaluations", "programmations", "tableaux", "journal", "competences", "findeperiode"];
+// v0.234 : le point de fin de période, calculé sur l'appareil. Par programmation : les objectifs pas faits (et s'ils sont
+// déjà prévus au cahier journal), les cours encore libres avant les vacances, la charge de la période suivante.
+function finDePeriodeIA() {
+  const annee = anneeScolaire(), now = qMaintenant(annee), t = isoLocal(new Date());
+  const pi = now.pi < 0 ? -1 : now.avant ? now.pi - 1 : now.pi;
+  if (pi < 0) return { erreur: "Pas de période en cours : le calendrier scolaire n'est pas connu ou l'année n'a pas commencé." };
+  const per = semainesPeriode(annee, pi).per, J = journalFaits(), bas = (x) => String(x ?? "").trim().toLowerCase();
+  const jours = state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"], dates = [];
+  if (per) for (let d = t; d <= per.fin && dates.length < 60; d = addDays(d, 1)) if (jours.includes(jourDe(d)) && !statutJour(d)) dates.push(d);
+  const suiv = pi + 1 < 5 ? pi + 1 : null;
+  const disciplines = state.programmations.filter((p) => p.annee === annee && (p.periodes[pi] ?? []).some((s) => s.seances?.length)).map((p) => {
+    const restants = []; let total = 0;
+    (p.periodes[pi] ?? []).forEach((s, si) => (s.seances ?? []).forEach((se, k) => { total++; const e = qEtat(p, pi, si, se, k, J);
+      if (!e.fait) restants.push({ id: e.cle, notion: (s.titre || "").slice(0, 70), titre: (se.titre || s.titre || "").slice(0, 90), ...(e.prevu && e.prevu >= t ? { prevuLe: e.prevu } : {}) }); }));
+    const cours = [], libres = [];
+    for (const d of dates) for (const s of creneauxDuJour(d)) {
+      if (bas(s.discipline) !== bas(p.discipline) || (s.niveau && p.niveau && s.niveau !== p.niveau)) continue;
+      cours.push(d); if (contenuVide(state.journal[d]?.creneaux?.[s.id])) libres.push({ id: `${d}|${s.id}`, date: d, debut: s.debut });
+    }
+    return { programmation: p.id, discipline: p.discipline, niveau: p.niveau, objectifs: total, faits: total - restants.length, restants, coursRestants: cours.length, creneauxLibres: libres.slice(0, 12),
+      ...(suiv != null ? { periodeSuivante: { objectifs: (p.periodes[suiv] ?? []).reduce((n, s) => n + (s.seances?.length ?? 0), 0) } } : {}) };
+  });
+  return { periode: pi + 1, ...(per ? { fin: per.fin } : {}), joursDeClasseRestants: dates.length, terminee: !!now.avant,
+    ...(suiv != null ? { periodeSuivante: { periode: suiv + 1, semaines: semainesPeriode(annee, suiv).liste.length } } : {}),
+    disciplines, restantsEnTout: disciplines.reduce((n, x) => n + x.restants.length, 0), objectifsEnTout: disciplines.reduce((n, x) => n + x.objectifs, 0) };
+}
 function donneesIA(noms, semaine, q = {}) {
   const out = {};
   for (const n of [...new Set((Array.isArray(noms) ? noms : []).map((x) => String(x).trim().toLowerCase()))]) {
@@ -8307,6 +8333,7 @@ function donneesIA(noms, semaine, q = {}) {
       out.evaluations = state.evaluations.slice(0, 100).map((e) => ({ id: e.id, titre: e.titre, discipline: e.discipline, niveau: e.niveau, date: e.date, competences: (e.items ?? []).length,
         resultatsSaisis: Object.values(e.resultats ?? {}).some((r) => r && Object.keys(r).length) }));
     } else if (n === "programmations") out.programmations = programmationsIA(true, true);
+    else if (n === "findeperiode") out.finDePeriode = finDePeriodeIA();
     else if (n === "tableaux") out.tableaux = (state.reglages.monTableau?.tableaux ?? []).map((t) => ({ id: t.id, nom: t.nom, ...resumeTableau(t), ...(t.matieres?.length ? { matieres: t.matieres } : {}) }));
     else if (n === "journal") {
       const l = lundiDe(/^\d{4}-\d{2}-\d{2}$/.test(String(semaine ?? "")) ? semaine : isoLocal(new Date()));
@@ -8605,7 +8632,8 @@ function ctxAssistant(extra = {}) {
     outilRegle: (adresse, reglages) => reglerOutilIA(adresse, reglages),
     ouvrirOutil(adresse, valeurs) { departOutil = { id: adresse.split("/")[2], v: valeurs }; if (location.hash === adresse) { rangerPanneauIA(); route(); } else location.hash = adresse; },
     nomAdresse(h) {
-      const m = /^#\/([a-z]+)(?:\/([\w-]+))?$/.exec(String(h ?? "")); if (!m || !(m[1] in TITLES) || ["assistant", "admin", "connexion", "inscription", "voir", "lier", "bienvenue"].includes(m[1])) return "";
+      const m = /^#\/([a-z]+)(?:\/([\w-]+))?$/.exec(String(h ?? "")); if (!m || !(m[1] in TITLES || m[1] === "bilan") || ["assistant", "admin", "connexion", "inscription", "voir", "lier", "bienvenue"].includes(m[1])) return "";
+      if (m[1] === "bilan") return "Bilan du soir";
       if (!m[2]) return TITLES[m[1]];
       if (m[1] === "outils") return OUTILS.find((o) => o.id === m[2])?.nom ?? "";
       if (m[1] === "imprimer") return GENERATEURS.find((g) => g.id === m[2])?.nom ?? "";

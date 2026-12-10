@@ -602,6 +602,7 @@ export function creerActionsIA(d) {
         const { p, s } = notionDe(id), o = ouNotion(p, s), av = placeNotion(p, s);
         const faits = s.seances.map((se, k) => d.objectifFait(p, o.pi, o.si, se, k));
         const bouge = a(c, "periode") && periodeDe(p, c.periode) !== o.pi;
+        let suite = null;
         (a(c, "titre") || a(c, "periode") || a(c, "semaineDebut") || a(c, "semaineFin") || Array.isArray(c.items)) || refus("Aucun champ donné : il faut periode, semaineDebut, semaineFin, titre ou items");
         relier(R, p, () => {
           if (a(c, "titre")) R.set(s, "titre", txt(c.titre, 200));
@@ -612,8 +613,17 @@ export function creerActionsIA(d) {
           }
           if (bouge) {
             (faits.length && faits.every(Boolean)) && refus("Cette notion est déjà faite");
-            faits.some(Boolean) && refus("Cette notion est commencée : elle reste dans sa période");
             const np = periodeDe(p, c.periode), de = p.periodes[o.pi], vers = p.periodes[np];
+            if (faits.some(Boolean)) {
+              // v0.234 : notion commencée. Ce qui est fait reste dans sa période, le reste part dans « … (suite) ».
+              const reste = s.seances.filter((se, k) => !faits[k]), maxN = Math.max(1, d.nbSemaines(p.annee, np));
+              suite = { id: d.uid(), titre: `${txt(s.titre, 190)} (suite)`, competences: [...(s.competences ?? [])], seances: reste };
+              R.set(s, "seances", s.seances.filter((se, k) => faits[k]));
+              R.ins(() => vers, vers.length, suite);
+              const deb = borne(c.semaineDebut, maxN) ?? 0, fin = Math.max(deb, borne(c.semaineFin, maxN) ?? Math.min(maxN - 1, deb + Math.ceil(reste.length / 2) - 1));
+              reste.forEach((se, k) => R.set(se, "semaine", Math.min(maxN - 1, deb + Math.floor((k * (fin - deb + 1)) / reste.length))));
+              return;
+            }
             R.rem(() => de, s); R.ins(() => vers, vers.length, s);
           }
           const pi = ouNotion(p, s).pi, max = Math.max(1, d.nbSemaines(p.annee, pi));
@@ -623,6 +633,7 @@ export function creerActionsIA(d) {
             if (deb != null) { const L = s.seances.filter((se, k) => !faits[k] || Array.isArray(c.items)); L.forEach((se, k) => R.set(se, "semaine", Math.min(max - 1, deb + Math.floor((k * (fin - deb + 1)) / L.length)))); }
           } else if (bouge) for (const se of s.seances) if (Number.isInteger(se.semaine) && se.semaine > max - 1) R.set(se, "semaine", max - 1);
         });
+        if (suite) return { lib: `${p.discipline} · ${court(s.titre, 50)}`, avant: av, apres: `${suite.seances.length} objectif${suite.seances.length > 1 ? "s" : ""} pas fait${suite.seances.length > 1 ? "s" : ""} : ${placeNotion(p, suite)}`, hash: "#/programmations", pi: ouNotionSur(p, suite), colls: ["programmations", "journal"] };
         return { lib: `${p.discipline} · ${court(s.titre, 50)}`, avant: av, apres: placeNotion(p, s), hash: "#/programmations", pi: ouNotionSur(p, s), colls: ["programmations", "journal"] };
       },
       creer(R, { id, champs: c }) {

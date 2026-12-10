@@ -527,3 +527,10 @@ html.sombre .ia-suivi .ok .pi{color:#6fd3a0}
 .ia-rang-l summary small{color:var(--muted);font-weight:800;font-size:12px}
 .ia-rang-l ul{margin:0 0 8px;padding:0 0 0 26px;list-style:none;font-size:13px;font-weight:600;line-height:1.5}
 .ia-rang-l li{overflow-wrap:anywhere}.ia-rang-l li small{color:var(--muted)}
+
+/* v0.234 : point de fin de période */
+.ia-per-l{margin-top:8px;display:flex;flex-direction:column;gap:7px}
+.ia-per-r{display:grid;grid-template-columns:minmax(84px,34%) 1fr auto;gap:10px;align-items:center;font-size:13.5px}
+.ia-per-d{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ia-per-b{height:8px;border-radius:8px;background:var(--doux);overflow:hidden}.ia-per-b i{display:block;height:100%;border-radius:8px;background:var(--primary)}.ia-per-b i.o{background:#e8a33a}.ia-per-b i.v{background:var(--ok,#2e9a6a)}
+.ia-per-r small{color:var(--muted);white-space:nowrap}
