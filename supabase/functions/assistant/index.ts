@@ -24,10 +24,14 @@ const MODELE = () => env("IA_MODELE", "gemini-3.5-flash-lite");
 const QUOTA = () => Math.round(nombre("IA_QUOTA", 300));
 const moisCourant = () => new Date().toISOString().slice(0, 7);
 // Prix par défaut : gemini-3.5-flash-lite, offre payante (vérifiés le 2026-12-08 sur ai.google.dev/gemini-api/docs/pricing).
-export const dollarsPour = (entree: number, sortie: number) =>
-  (entree * nombre("IA_PRIX_ENTREE", 0.30) + sortie * nombre("IA_PRIX_SORTIE", 2.50)) / 1e6;
-export function creditsPour(entree: number, sortie: number) {
-  return Math.max(1, Math.ceil(dollarsPour(entree, sortie) / nombre("IA_DOLLARS_CREDIT", 0.002)));
+// v0.228 : les tokens d'entrée relus du cache de Gemini (cache implicite : consignes et outils, identiques à chaque demande) sont
+// comptés au prix du cache, IA_PRIX_CACHE (défaut : un dixième du prix d'entrée, à vérifier sur la page des prix du modèle).
+export const dollarsPour = (entree: number, sortie: number, cache = 0) => {
+  const pe = nombre("IA_PRIX_ENTREE", 0.30), c = Math.max(0, Math.min(entree, cache));
+  return ((entree - c) * pe + c * nombre("IA_PRIX_CACHE", pe / 10) + sortie * nombre("IA_PRIX_SORTIE", 2.50)) / 1e6;
+};
+export function creditsPour(entree: number, sortie: number, cache = 0) {
+  return Math.max(1, Math.ceil(dollarsPour(entree, sortie, cache) / nombre("IA_DOLLARS_CREDIT", 0.002)));
 }
 
 const PHASES = ["Rituel", "Rappel / réactivation", "Mise en situation", "Découverte", "Recherche", "Expérimentation", "Mise en commun",
@@ -70,6 +74,9 @@ const OUTILS = [{
             },
           },
           traceEcrite: S("Trace écrite, facultatif"),
+          seance: S("Identifiant de l'objectif de la programmation que cette fiche traite, copié de « progression » ou de « programmations » (forme programmation:période:notion:objectif)"),
+          creneau: S("Identifiant du créneau du cahier journal où la séance aura lieu, copié de « creneaux » : la fiche y sera placée"),
+          competences: { type: "array", description: "Identifiants de compétences des programmes, copiés de consulte.competences", items: { type: "string" } },
         },
       },
     },
@@ -294,7 +301,7 @@ Tu peux appeler plusieurs outils dans la même réponse.
 
 Le contexte :
 - « page » dit sur quelle page de l'app se trouve la prof et ce qu'elle y voit. « ici », « cette page », « ça » désignent cette page. Une demande vague porte sur cette page.
-- « creneaux » : le cahier journal des deux semaines affichées. « progression » : ce que la programmation prévoit ces semaines-là. « programmations » : toute l'année, par discipline et par période, avec l'état de chaque notion (fait, commencée, à faire) et ses semaines.
+- « creneaux » : le cahier journal des deux semaines affichées. « progression » : ce que la programmation prévoit ces semaines-là. « programmations » : l'année par discipline et par période, avec l'état de chaque notion (fait, commencée, à faire) et ses semaines ; hors de la page Programmation, seules la période en cours et la suivante sont détaillées (pour les autres, « notions » est leur nombre) : s'il te faut le reste, appelle consulter (donnees programmations).
 - N'invente pas d'identifiant : un changement sur un identifiant absent du contexte échoue.
 - Une information te manque (la liste des fiches, une autre semaine du cahier journal, les évaluations, le détail des programmations, les tableaux) : ne réponds jamais « je ne vois pas » ni « fais-le toi-même sur la page ». Appelle consulter (donnees) : l'app te la donne tout de suite, puis fais ce qui est demandé. Tu ne le dis à la prof que pour ce que consulter ne propose pas (résultats et suivi des élèves, documents importés).
 - « preferences.journees » dit où la prof écrit ses journées. « dans l'emploi du temps détaillé » : elle n'utilise pas le cahier journal. Ne lui en parle pas et ne l'y envoie pas : dis « ton emploi du temps ». Tes changements de type journal s'affichent dans son emploi du temps détaillé, sur la semaine concernée ; les deux pages lisent les mêmes créneaux.
@@ -350,6 +357,8 @@ Règles :
 - Les élèves sont désignés par « Élève 1 », « Élève 2 »… Garde exactement ces désignations.
 - Tu peux ajouter des élèves à la classe (type eleve), et noter l'appel ou une remarque de comportement (types appel et comportement), mais tu ne vois pas les résultats, évaluations ni le suivi des élèves : ces données restent sur l'appareil de la prof. Si on te demande quel élève est en difficulté ou un bilan d'élève, dis-le en une phrase et indique Mes élèves › Résultats et Mes élèves › Bilan de la classe ; tu peux proposer des pistes générales de différenciation.
 - Respecte les programmes officiels de l'Éducation nationale. Si tu n'es pas sûr d'un intitulé officiel, ne le cite pas.
+- Fiches de préparation : avant d'écrire, regarde ce qui est vraiment prévu. 1) L'objectif dans « progression » (ou « programmations ») : la fiche traite cet objectif, pas un autre ; donne son identifiant dans seance et reprends son intitulé. 2) Le créneau dans « creneaux » où la séance aura lieu (même discipline, bon jour) : donne son identifiant dans creneau, et fais tenir la fiche dans sa durée : la somme des durées des phases est égale à la durée du créneau. 3) Ce qui a déjà été fait avant dans la notion (séances « fait » dans « creneaux », notions faites) : la fiche s'appuie dessus et ne le refait pas. 4) Les compétences des programmes : appelle d'abord consulter (donnees competences, avec discipline, niveau, recherche) et donne leurs identifiants dans competences ; si ses fiches existantes peuvent servir, consulter (donnees fiches) dans le même appel. Écris un déroulement qu'une remplaçante peut suivre : ce que dit et fait la prof, ce que font les élèves, la consigne exacte, le matériel, un critère de réussite, une différenciation. Si rien n'est prévu dans la programmation pour ce qu'elle demande, dis-le en une phrase et propose quand même.
+- Plusieurs fiches demandées (« des fiches », « mes fiches de la semaine », « les fiches de la séquence », une liste de séances) : un appel proposer_fiche par fiche, dans l'ordre des séances, chacune avec son objectif (seance) et son créneau ; la prof les relit une par une, pas à pas. Quatre fiches au plus par réponse : annonce les suivantes avec demander. Ta phrase (repondre) dit d'où viennent ces fiches : quels objectifs de la programmation, quels jours.
 - La prof peut joindre des photos ou des PDF (page de manuel, fiche, agenda, emploi du temps…). Lis-les attentivement. Pour un agenda ou un planning de la semaine, recopie ce qu'il prévoit dans les créneaux correspondants avec proposer_semaine ; s'il ne correspond pas aux créneaux, dis-le. Pour une page de cours ou de manuel, propose la fiche avec proposer_fiche. Si un passage est illisible, dis-le plutôt que de deviner.
 - Paroles de chansons et textes protégés : ne reproduis pas les paroles d'une chanson ou d'un texte encore protégé par le droit d'auteur (auteur vivant ou mort depuis moins de 70 ans), ni leur traduction, ni une adaptation qui suit leur texte, même pour la classe : tu peux citer le titre et une ou deux lignes. Propose à la place une chanson du domaine public ou traditionnelle (comptines, chants de Noël anciens…), ou écris une chanson originale sur le même thème et dis clairement qu'elle est de toi ; pour la chanson demandée, dis où trouver ses paroles officielles (livret de l'album, site de l'éditeur, recueils de chant pour l'école).
 - Si la demande n'a rien à voir avec l'enseignement, dis-le gentiment en une phrase.`;
@@ -430,7 +439,7 @@ Deno.serve(async (req) => {
   contents[contents.length - 1].parts.unshift({ text: `Contexte BagaSchool (données de la prof, au format JSON) :\n${contexte}\n\nDemande :` });
   const modele = MODELE();
   type Appel = { nom: string; args: Record<string, unknown> };
-  type Retour = { erreur: string; statut: number } | { texte: string; appels: Appel[]; entree: number; sortie: number; fin: string };
+  type Retour = { erreur: string; statut: number } | { texte: string; appels: Appel[]; entree: number; sortie: number; cache: number; fin: string };
   // forcer : le modèle doit répondre par un outil (repondre et demander compris) ; reflexion : niveau de réflexion du modèle.
   const appeler = async (forcer: boolean, reflexion: string, outils: unknown = OUTILS): Promise<Retour> => {
     let r: Response;
@@ -455,6 +464,7 @@ Deno.serve(async (req) => {
       appels: parts.filter((p: { functionCall?: unknown }) => p.functionCall)
         .map((p: { functionCall: { name: string; args?: Record<string, unknown> } }) => ({ nom: p.functionCall.name, args: p.functionCall.args ?? {} })) as Appel[],
       entree: (um.promptTokenCount ?? 0) as number,
+      cache: (um.cachedContentTokenCount ?? 0) as number,
       sortie: ((um.candidatesTokenCount ?? 0) + (um.thoughtsTokenCount ?? 0)) as number,
       fin: String(g?.candidates?.[0]?.finishReason ?? g?.promptFeedback?.blockReason ?? ""),
     };
@@ -471,8 +481,8 @@ Deno.serve(async (req) => {
   };
   // v0.215 : une demande d'organisation (emploi du temps, semaine, programmation) réfléchit plus longtemps
   const reflexion = corps.effort === "haut" ? "high" : env("IA_REFLEXION", "medium");
-  let entree = 0, sortie = 0;
-  const compter = (r: Retour) => { if (!("erreur" in r)) { entree += r.entree; sortie += r.sortie; } return r; };
+  let entree = 0, sortie = 0, cache = 0;
+  const compter = (r: Retour) => { if (!("erreur" in r)) { entree += r.entree; sortie += r.sortie; cache += r.cache; } return r; };
   let r1 = compter(await appeler(true, reflexion));
   // Filets : si Gemini refuse la requête (400), on réessaie sans le niveau de réflexion, puis sans obligation d'outil ni nouveaux outils.
   if ("erreur" in r1 && r1.statut === 400) { console.error("requête refusée : nouvel essai sans thinkingConfig"); r1 = compter(await appeler(true, "")); }
@@ -493,11 +503,12 @@ Deno.serve(async (req) => {
   const texte = vu.texte || (vu.cartes.some((a) => a.nom === "proposer_changements") ? "C'est en aperçu sur ta page : valide ou refuse." : vu.cartes.some((a) => a.nom !== "consulter") ? "Voilà ma proposition." : "");
   const appels = vu.cartes.map((a) => ({ nom: a.nom, args: a.args }));
 
-  const cout = creditsPour(entree, sortie);
+  const cout = creditsPour(entree, sortie, cache);
+  console.log(`tokens : entrée ${entree}, dont cache ${cache}, sortie ${sortie}, crédits ${cout}`);
   utilises += cout;
   await admin.from("ia_credits").update({ utilises, maj_le: new Date().toISOString() }).eq("user_id", uid);
   const ligne = { user_id: uid, modele, tokens_entree: entree, tokens_sortie: sortie, credits: cout, outils: appels.map((x: { nom: string }) => x.nom) };
-  const { error: ej } = await admin.from("ia_journal").insert({ ...ligne, cout_usd: Math.round(dollarsPour(entree, sortie) * 1e6) / 1e6 });
+  const { error: ej } = await admin.from("ia_journal").insert({ ...ligne, cout_usd: Math.round(dollarsPour(entree, sortie, cache) * 1e6) / 1e6 });
   if (ej) await admin.from("ia_journal").insert(ligne); // colonne cout_usd pas encore ajoutée (ia-suivi.sql)
   if (!texte && !appels.length) return rep({ erreur: "ia_vide", cout, credits: solde() }, 502);
   return rep({ texte, appels, ...(vu.choix.length ? { choix: vu.choix } : {}), cout, credits: solde() });

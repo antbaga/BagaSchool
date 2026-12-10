@@ -332,11 +332,19 @@ export function monterAssistant(ctx, opts) {
       const a = c.args, ph = Array.isArray(a.phases) ? a.phases : [];
       const sur = c.fiche ? "Mettre dans la fiche" : "Créer la fiche";
       const det = [a.numSeance && `Séance ${a.numSeance}`, a.duree].filter(Boolean).join(" · ");
-      return `<div class="ia-carte ${fait ? "fait" : ""}">
+      // v0.228 : fiche lisible sur téléphone. Ce qui la relie au programme d'abord (vérifié par l'app), une barre du temps,
+      // puis une ligne par phase qui s'ouvre au toucher (ouvertes d'office sur grand écran).
+      const F = (!c.fiche && ctx.infoFiche?.(a, c.ref)) || null, large = window.innerWidth >= 760, tot = F?.total || 0;
+      const liens = F ? [F.prevu && ["check", "Prévu", F.prevu], F.creneau && !F.pris && ["check", c.ref ? "Placée" : "Sera placée", F.creneau], F.competences.length && ["check", F.competences.length > 1 ? "Compétences" : "Compétence", F.competences.join(" ; ")],
+        ...F.att.map((x) => ["triangle-alert", "", x])].filter(Boolean) : [];
+      return `<div class="ia-carte ia-fp ${fait ? "fait" : ""}">
         <div class="ia-c-h">${ico("fiches")} <span>${c.fiche ? "Pour cette fiche" : "Fiche de prép"}${a.titre ? ` · ${esc(a.titre)}` : ""}</span><span class="sp"></span><small>${esc(det)}</small></div>
         ${a.objectif ? `<p class="ia-obj">${picto("target")}${esc(a.objectif)}</p>` : ""}
-        ${ph.length ? `<div class="ia-fiche">${ph.map((p, i) => `<b>${i + 1}</b><span>${esc([p.type, p.titre].filter(Boolean).join(" : "))}${p.deroulement ? `<small class="ia-der">${esc(p.deroulement)}</small>` : ""}</span><small>${esc(p.duree || "")}</small>`).join("")}</div>` : ""}
-        ${a.traceEcrite ? `<div class="ia-trace"><b>Trace écrite</b>${esc(a.traceEcrite)}</div>` : ""}
+        ${liens.length ? `<div class="ia-verif ia-fp-liens">${liens.map(([p, b, t]) => `<div class="${p === "check" ? "" : "att"}">${picto(p)}<span>${b ? `<b>${b}</b> ` : ""}${esc(t)}</span></div>`).join("")}</div>` : ""}
+        ${tot ? `<div class="ia-fp-barre" role="img" aria-label="Répartition du temps : ${tot} minutes">${F.phases.map((p) => (p.min ? `<i style="flex:${p.min};background:${p.fond};border-color:${p.trait}"></i>` : "")).join("")}</div>` : ""}
+        ${ph.length ? `<div class="ia-fp-ph">${ph.map((p, i) => `<details ${large ? "open" : ""}><summary><i style="background:${F?.phases[i]?.trait ?? "#b9b2d6"}"></i><span><b>${esc(p.type || `Phase ${i + 1}`)}</b>${p.titre ? ` ${esc(p.titre)}` : ""}</span><small>${esc(p.duree || "")}</small></summary>
+          <div>${p.modalite ? `<small class="ia-fp-mod">${esc(p.modalite)}</small>` : ""}${p.deroulement ? `<p>${esc(p.deroulement)}</p>` : ""}${p.criteresReussite ? `<p><b>Réussite</b> ${esc(p.criteresReussite)}</p>` : ""}${p.differenciation ? `<p><b>Différenciation</b> ${esc(p.differenciation)}</p>` : ""}</div></details>`).join("")}</div>` : ""}
+        ${a.traceEcrite ? `<details class="ia-fp-plus" ${large ? "open" : ""}><summary>${picto("pen-line")} Trace écrite</summary><div class="ia-trace">${esc(a.traceEcrite)}</div></details>` : ""}
         ${a.materiel ? `<p class="ia-mat">${picto("package")} ${esc(a.materiel)}</p>` : ""}
         ${actions(sur, "Modifier")}
       </div>`;
@@ -846,6 +854,8 @@ export function monterAssistant(ctx, opts) {
             ${etat === "ok" ? `<p class="ia-note">${picto("info")} Le mot est dans À imprimer. Annule l'étape pour le modifier ici.</p>` : ""}
           </div></div>`;
       }
+      if (c.type === "fiche") { const F = m.plan.etapes.filter((x) => x.carte != null && m.cartes[x.carte].type === "fiche"), n = F.indexOf(et) + 1;
+        return `<h2>${F.length > 1 ? `Fiche ${n} sur ${F.length}` : "Fiche de prép"}</h2><p class="exp">Relis-la, ouvre une phase pour voir son déroulement, puis valide : elle sera créée dans Fiches de prép.</p><div class="ia-pas-doc">${carteHTML({ ...c, etat: "" }, mi, et.carte)}</div>`; }
       return `${tete}<div class="ia-pas-doc">${carteHTML({ ...c, etat: "" }, mi, et.carte)}</div>`;
     }
     const lignes = et.lignes.map(([ci, i]) => {
