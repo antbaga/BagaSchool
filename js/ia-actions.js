@@ -713,11 +713,25 @@ export function creerActionsIA(d) {
     for (const c of new Set(L.flatMap(([, h]) => h.colls))) d.sauver(c);
     rafraichir();
   }
+  // v0.222 : aperçu du pas à pas. fn lit les données sans les changements du message (A), puis avec, moins les lignes « hors » (B).
+  // Tout est défait dans l'ordre inverse puis refait dans l'ordre : l'état en mémoire est le même après qu'avant.
+  // etape : les lignes de l'étape regardée. A garde les changements des autres étapes, pour ne montrer que ceux de celle-ci.
+  function vues(prefixe, hors, fn, etape = null) {
+    const L = [...lignes.entries()].filter(([k]) => k.startsWith(prefixe)); if (!L.length) return null;
+    const c0 = calcul; calcul = true; let A, B;
+    try {
+      [...L].reverse().forEach(([, h]) => h.R.annuler());
+      if (etape) { L.forEach(([k, h]) => { if (!etape.includes(k) && !hors.includes(k)) h.R.refaire(); }); A = fn(); [...L].reverse().forEach(([, h]) => h.R.annuler()); } else A = fn();
+      L.forEach(([k, h]) => { if (!hors.includes(k)) h.R.refaire(); }); B = fn();
+      [...L].reverse().forEach(([, h]) => h.R.annuler());
+    } finally { L.forEach(([, h]) => h.R.refaire()); calcul = c0; }
+    return { A, B };
+  }
   const refuserTout = () => refuser(enAttente().map(([k]) => k));
   const etat = (cle) => lignes.get(cle)?.etat ?? null;
   const convEnAttente = () => enAttente()[0]?.[0].split(":")[0] ?? null;
   // Après un changement de page : la surbrillance se recalcule pour la nouvelle page.
   function apresRoute() { if (!calcul && enAttente().length && baseHash !== location.hash) rafraichir(); }
 
-  return { TYPES, apercevoir, valider, refuser, annuler, refuserTout, etat, convEnAttente, propre, apresRoute, enAttente: () => enAttente().length };
+  return { TYPES, vues, apercevoir, valider, refuser, annuler, refuserTout, etat, convEnAttente, propre, apresRoute, enAttente: () => enAttente().length };
 }
