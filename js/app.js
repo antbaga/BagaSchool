@@ -77,7 +77,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.229";
+export const VERSION = "0.230";
 
 // ---------- état ----------
 let state = {};
@@ -8557,7 +8557,7 @@ function ctxAssistant(extra = {}) {
     ouvrirDocumentIA: (ref) => { if (ref && location.hash !== `#/rediger/${ref}`) location.hash = `#/rediger/${ref}`; },
     // v0.177 : adresse que l'assistant propose d'ouvrir (page, outil du tableau, modèle à imprimer) ; renvoie son nom ou "".
     outilRegle: (adresse, reglages) => reglerOutilIA(adresse, reglages),
-    ouvrirOutil(adresse, valeurs) { departOutil = { id: adresse.split("/")[2], v: valeurs }; if (location.hash === adresse) route(); else location.hash = adresse; },
+    ouvrirOutil(adresse, valeurs) { departOutil = { id: adresse.split("/")[2], v: valeurs }; if (location.hash === adresse) { rangerPanneauIA(); route(); } else location.hash = adresse; },
     nomAdresse(h) {
       const m = /^#\/([a-z]+)(?:\/([\w-]+))?$/.exec(String(h ?? "")); if (!m || !(m[1] in TITLES) || ["assistant", "admin", "connexion", "inscription", "voir", "lier", "bienvenue"].includes(m[1])) return "";
       if (!m[2]) return TITLES[m[1]];
@@ -8580,7 +8580,7 @@ function viewAssistant() {
   toolCleanup = monterAssistant(ctxAssistant(), { el: $("#iaConv") });
 }
 // ---------- v0.175 : bulle IA (en bas à droite de chaque page) et panneau de conversation à droite ----------
-// La bulle n'existe que pour les comptes qui ont l'assistant (iaVisible). Jamais en projection, plein écran, outil ouvert
+// La bulle n'existe que pour les comptes qui ont l'assistant (iaVisible). Jamais en projection, plein écran (sur un outil ouvert : petit rond, v0.230)
 // seul, Mon tableau, télécommande ni pages sans menu. Le panneau reste ouvert d'une page à l'autre : à chaque demande,
 // l'assistant reçoit la page affichée (pageIA). Sur une fiche, c'est le même panneau que « Demander à l'IA ».
 let panneauIA = null, finPanneauIA = null, rafraichirPageIA = null, tableauAMontrer = null;
@@ -8696,11 +8696,17 @@ function pageIA() {
 }
 function bulleIAPermise() {
   const [, name = "accueil", id] = location.hash.split("/"), b = document.body.classList;
-  return iaVisible() && !VUES_SANS_BULLE.includes(name) && !(name === "outils" && id)
+  return iaVisible() && !VUES_SANS_BULLE.includes(name)
     && !b.contains("projection") && !b.contains("remote-mode") && !document.fullscreenElement && !document.webkitFullscreenElement;
 }
+// v0.230 : Turing reste joignable sur un outil ouvert. En arrivant sur un outil, la fenêtre se ferme pour laisser voir l'outil,
+// la bulle reste, et la conversation en cours est reprise quand on rouvre (convOutilIA).
+let convOutilIA = null, hashBulleIA = "";
+const surOutilIA = () => { const [, name, id] = location.hash.split("/"); return name === "outils" && !!id; };
+function rangerPanneauIA() { if (!panneauIA) return; convOutilIA = finPanneauIA?.conv?.() ?? null; fermerPanneauIA(); }
 function majBulleIA() {
-  const ok = bulleIAPermise();
+  const ok = bulleIAPermise(), arrive = hashBulleIA !== location.hash; hashBulleIA = location.hash;
+  if (ok && panneauIA && arrive && surOutilIA() && !actionsIA?.convEnAttente()) return rangerPanneauIA();
   // Un aperçu en attente a toujours son chat à côté : sinon le panneau s'ouvre sur sa conversation, ou l'aperçu est retiré.
   const cv = actionsIA?.convEnAttente();
   if (cv && !panneauIA && (location.hash.split("/")[1] || "accueil") !== "assistant") { if (ok) return ouvrirPanneauIA(cv); actionsIA.refuserTout(); }
@@ -8714,6 +8720,7 @@ function majBulleIA() {
     document.body.append(b);
   }
   const cl = document.body.classList;
+  if (b) b.classList.toggle("ia-bulle-outil", surOutilIA());
   if (b) b.hidden = !ok || !!panneauIA || (cl.contains("mt-on") && !cl.contains("mt-mini-on")); // Mon tableau a son propre bouton Turing, sauf en miniature (v0.189)
 }
 addEventListener("mt-mini", () => majBulleIA());
@@ -8725,7 +8732,8 @@ function ouvrirPanneauIA(conv = null) {
   document.body.append(panneauIA);
   poigneeIA(panneauIA);
   finPanneauIA = monterAssistant(ctxAssistant({ page: true, apres: () => { if (rafraichirPageIA) rafraichirPageIA(); else if (modal.hidden) route(true); } }),
-    { el: panneauIA, panneau: true, fermer: fermerPanneauIA, page: pageCouranteIA, conv: typeof conv === "string" ? conv : null });
+    { el: panneauIA, panneau: true, fermer: fermerPanneauIA, page: pageCouranteIA, conv: typeof conv === "string" ? conv : convOutilIA });
+  convOutilIA = null;
   majBulleIA(); rafraichirPageIA?.();
 }
 // v0.188 (Kiara 2026-12-09) : sur téléphone, la poignée en haut de la fenêtre Turing l'agrandit ou la réduit (hauteur gardée sur l'appareil).

@@ -511,3 +511,8 @@ html.sombre .ia-suivi .ok .pi{color:#6fd3a0}
   .ia-glob .ia-chg .ia-chg-x{padding:5px 7px;font-size:13px}
   .ia-src.pc-seul{display:none}
 }
+
+/* v0.230 : sur un outil ouvert, la bulle Turing reste, en petit rond discret */
+.ia-bulle.ia-bulle-outil{width:46px;height:46px;padding:0;border-radius:50%;display:grid;opacity:.82}.ia-bulle.ia-bulle-outil .ia-nom{display:none}
+.ia-bulle.ia-bulle-outil:hover,.ia-bulle.ia-bulle-outil:focus-visible{opacity:1}
+.ia-bulle.ia-bulle-outil[hidden]{display:none}
