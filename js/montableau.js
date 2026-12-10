@@ -78,8 +78,13 @@ export const arbreZones = (ids) => {
 };
 export const nouveauTableau = (nom, zones, raccourcis) => ({ id: uid(), nom, groupes: groupesDepuis(raccourcis), racine: arbreZones(zones) });
 export const rondsTableau = (raccourcis) => groupesDepuis(raccourcis);
-export const resumeTableau = (t) => ({ zones: feuilles(t.racine).map((f) => f.o).filter(Boolean), raccourcis: (t.groupes ?? []).flatMap((g) => g.outils ?? []) });
-const copieArbre = (n) => (n.d ? C(n.d, n.r, copieArbre(n.a), copieArbre(n.b)) : F(n.o));
+// v0.231 : une zone peut garder les réglages de départ de son outil (posés par Turing) : f.dep = { o: outil, v: valeurs, dit: résumé },
+// passés à l'outil quand il se monte (ctx.depart), ignorés dès que la zone montre un autre outil.
+const depDe = (f) => (f?.dep && f.dep.o === f.o ? f.dep : null);
+export const feuillesTableau = (t) => feuilles(t.racine);
+export const resumeTableau = (t) => { const F2 = feuilles(t.racine), R = Object.fromEntries(F2.filter(depDe).map((f) => [f.o, f.dep.dit]));
+  return { zones: F2.map((f) => f.o).filter(Boolean), raccourcis: (t.groupes ?? []).flatMap((g) => g.outils ?? []), ...(Object.keys(R).length ? { reglages: R } : {}) }; };
+const copieArbre = (n) => (n.d ? C(n.d, n.r, copieArbre(n.a), copieArbre(n.b)) : { ...F(n.o), ...(depDe(n) ? { dep: structuredClone(n.dep) } : {}) });
 const feuilles = (n) => (n.d ? [...feuilles(n.a), ...feuilles(n.b)] : [n]);
 // parent et côté d'un nœud
 const trouver = (n, id, parent = null) => {
@@ -172,7 +177,7 @@ export function viewMonTableau(app, ctx) {
     demonter(z); viderCorps(z);
     const o = outil(z.o);
     if (!o) { z.corps.classList.add("mt-vide"); z.corps.innerHTML = choixVide(); return; }
-    try { z.fin = ctx.monter(z.corps, o) || null; }
+    try { z.fin = ctx.monter(z.corps, o, z.dep?.v) || null; }
     catch (e) { console.warn(e); z.corps.innerHTML = `<p class="hint">Cet outil ne s'ouvre pas dans une zone pour l'instant (${esc(e.message)}).</p>`; }
     z.finAjuste = ajusterZone(z.el, z.corps);
   };
@@ -190,7 +195,8 @@ export function viewMonTableau(app, ctx) {
       zones.set(f.id, z);
       brancherCoin(z, f.id);
     }
-    if (z.o !== f.o) { z.o = f.o; monter(z); }
+    const dep = depDe(f), cleDep = dep ? JSON.stringify(dep.v) : "";
+    if (z.o !== f.o || (z.cleDep ?? "") !== cleDep) { z.o = f.o; z.dep = dep; z.cleDep = cleDep; monter(z); }
     poserEchelle(z, f.e);
     return z.el;
   };
