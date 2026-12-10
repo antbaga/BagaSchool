@@ -101,6 +101,7 @@ const resumeCarte = (c) => {
   if (c.type === "mot") return `[Proposition : mot aux familles « ${c.args.titre || ""} »${e}]\n${String(c.args.texte || "").slice(0, 600)}`;
   if (c.type === "evaluation") return `[Proposition : évaluation « ${c.args.titre || ""} » (${(c.args.items ?? []).length} compétences)${e}]`;
   if (c.type === "ouvrir") return `[Proposition : ouvrir ${c.nom}${c.resume ? `, réglé : ${c.resume}` : ""}]`;
+  if (c.type === "rangement") return `[Proposition : ranger ${c.plan?.n ?? 0} documents dans ${(c.plan?.dossiers ?? []).map((x) => `« ${x.nom} »`).join(", ")}${c.etat === "ajoute" ? " (fait)" : ""}]`;
   if (c.type === "document") return `[Document proposé : « ${c.doc?.titre || c.args?.titre || ""} »${c.etat === "ajoute" ? ", rangé dans Mes documents" : ""}]\n${String(c.args?.contenu || "").slice(0, 1500)}`;
   if (c.type === "impression") return `[Fiche à imprimer proposée : modèle ${c.args.modele} (${c.nom})${c.args.titre ? `, ${c.args.titre}` : ""}, réglages ${JSON.stringify(c.args.reglages).slice(0, 500)}]`;
   if (c.type === "changements") return `[Changements proposés sur la page${c.titre ? ` : ${c.titre}` : ""}]\n${(c.lignes ?? []).map((l) => `- ${VERBES[l.action] ?? l.action} ${l.lib}${l.apres ? ` : ${l.apres}` : ""} (${l.etat === "valide" ? "validé" : l.etat === "refuse" ? "refusé par la prof" : l.etat === "annule" ? "annulé" : l.etat === "erreur" ? `impossible : ${l.erreur}` : "en attente de validation"})`).join("\n").slice(0, 1500)}`;
@@ -279,6 +280,17 @@ export function monterAssistant(ctx, opts) {
     const actions = (oui, modif) => fait
       ? `<div class="ia-c-a"><span class="ia-ok">${picto("circle-check")} ${esc(c.fait || "Ajouté")}</span><span class="sp"></span>${c.voir ? `<button class="ghost small" data-k="${k}" data-act="voir">${esc(c.voir)}</button>` : ""}${annulations.has(c) ? `<button class="link" data-k="${k}" data-act="annuler">Annuler</button>` : ""}</div>`
       : `<div class="ia-c-a"><span class="colle"><button class="primary small" data-k="${k}" data-act="ajouter">${picto("plus")} ${oui}</button><button class="ghost small" data-k="${k}" data-act="modifier">${modif}</button></span><span class="sp"></span><button class="link" data-k="${k}" data-act="ignorer">Ignorer</button></div>`;
+    // v0.232 : rangement de Mes documents proposé par Turing (dossiers créés au besoin, documents déplacés à la validation)
+    if (c.type === "rangement") {
+      const P = c.plan?.dossiers ?? [];
+      return `<div class="ia-carte ia-rang ${fait ? "fait" : ""}">
+        <div class="ia-c-h"><span class="ia-chg-ic">${picto("folder")}</span> <span>Rangement de Mes documents</span><span class="sp"></span><small>${c.plan?.n ?? 0} document${(c.plan?.n ?? 0) > 1 ? "s" : ""}</small></div>
+        <div class="ia-rang-l">${P.map((x) => `<details ${P.length <= 3 ? "open" : ""}><summary>${picto("folder")}<b>${esc(x.nom)}</b>${x.neuf ? `<em>nouveau</em>` : ""}<small>${x.docs.length}</small></summary><ul>${x.docs.map((f) => `<li>${esc(f.nom)}${f.avant ? `<small> · était dans ${esc(f.avant)}</small>` : ""}</li>`).join("")}</ul></details>`).join("")}</div>
+        ${fait ? "" : `<p class="ia-note">${picto("info")} Rien ne bouge tant que tu n'as pas validé. Les fichiers eux-mêmes ne sont pas envoyés à Turing, seulement leurs noms.</p>`}
+        ${fait ? `<div class="ia-c-a"><span class="ia-ok">${picto("circle-check")} ${esc(c.fait || "Rangé")}</span><span class="sp"></span>${annulations.has(c) ? `<button class="link" data-k="${k}" data-act="annuler">Annuler</button>` : ""}</div>`
+          : `<div class="ia-c-a"><span class="colle"><button class="primary small" data-k="${k}" data-act="ajouter">${picto("check")} Ranger</button><button class="ghost small" data-k="${k}" data-act="ignorer">Ignorer</button></span></div>`}
+      </div>`;
+    }
     if (c.type === "impression") {
       const m = ctx.modeleRegle?.(c.args.modele, c.args.reglages);
       if (!m) return `<div class="ia-carte"><span class="ia-chg-rien">Ce modèle n'existe plus.</span></div>`;
@@ -761,10 +773,11 @@ export function monterAssistant(ctx, opts) {
     }
     // Un outil qui touche la page ou un contenu existant devient des changements en aperçu ; sinon une carte à ajouter,
     // qui retient la fiche ou l'évaluation ouverte au moment de la demande (la prof peut changer de page ensuite).
-    const cartes = (r.appels ?? []).filter((a) => TYPE_OUTIL[a.nom] || a.nom === "proposer_changements" || a.nom === "proposer_ouverture" || a.nom === "proposer_impression" || (a.nom === "proposer_document" && ctx.documentIA)).map((a) => {
+    const cartes = (r.appels ?? []).filter((a) => TYPE_OUTIL[a.nom] || a.nom === "proposer_changements" || a.nom === "proposer_ouverture" || a.nom === "proposer_impression" || (a.nom === "proposer_document" && ctx.documentIA) || (a.nom === "proposer_rangement" && ctx.rangementIA)).map((a) => {
       const args = demasquer(a.args ?? {}), ops = versChangements({ nom: a.nom, args }, pg);
       if (a.nom === "proposer_impression") { const m = ctx.modeleRegle?.(String(args.modele ?? ""), args.reglages);
         return { type: "impression", args: { modele: String(args.modele ?? ""), titre: String(args.titre ?? "").slice(0, 100), reglages: (Array.isArray(args.reglages) ? args.reglages : []).filter((x) => x && x.cle != null).slice(0, 30).map((x) => ({ cle: String(x.cle), valeur: x.valeur })) }, nom: m?.nom ?? "", seed: Math.floor(Math.random() * 1e9), etat: "" }; }
+      if (a.nom === "proposer_rangement") return { type: "rangement", args: { dossiers: (Array.isArray(args.dossiers) ? args.dossiers : []).slice(0, 30).map((x) => ({ nom: String(x?.nom ?? "").slice(0, 60), documents: (Array.isArray(x?.documents) ? x.documents : []).map(String).slice(0, 200) })) }, plan: ctx.rangementIA(args), etat: "" };
       if (a.nom === "proposer_document") { const contenu = String(args.contenu ?? "").slice(0, 40000);
         return { type: "document", args: { titre: String(args.titre ?? "").slice(0, 120), contenu }, doc: ctx.documentIA({ ...args, contenu }), etat: "" }; }
       if (a.nom === "proposer_ouverture") { const regle = ctx.outilRegle?.(String(args.adresse ?? ""), args.reglages);
@@ -772,7 +785,7 @@ export function monterAssistant(ctx, opts) {
       if (ops) { const recus = ops.some((o) => o.type === "appel" || o.type === "comportement") ? [...new Set(JSON.stringify(a.args ?? {}).match(/[ÉE]l[èe]ve \d+/g) ?? [])].slice(0, 12) : [];
         return { type: "changements", titre: String(args.resume ?? args.titre ?? "").slice(0, 80), ops, lignes: [], ...(recus.length ? { recus } : {}) }; }
       return { type: TYPE_OUTIL[a.nom], args, etat: "" };
-    }).filter((c) => !(c.type === "ouvrir" && !c.reglages && c.args.adresse === location.hash)).filter((c) => (c.type === "ouvrir" || c.type === "impression" ? c.nom : c.type === "document" ? c.args.contenu.trim() : c.type === "changements" ? c.ops.length : c.type === "evaluation" ? c.args.items?.length : c.type === "mot" ? c.args.texte : true));
+    }).filter((c) => !(c.type === "ouvrir" && !c.reglages && c.args.adresse === location.hash)).filter((c) => (c.type === "ouvrir" || c.type === "impression" ? c.nom : c.type === "document" ? c.args.contenu.trim() : c.type === "changements" ? c.ops.length : c.type === "evaluation" ? c.args.items?.length : c.type === "mot" ? c.args.texte : c.type === "rangement" ? c.plan?.n : true));
     // v0.178 : jamais de réponse vide. Des changements que la page ne sait pas lire sont dits, pas avalés.
     const perdus = (r.appels ?? []).some((a) => a.nom === "proposer_changements") && !cartes.some((c) => c.type === "changements");
     let reponse = demasquer(r.texte || "");
@@ -1002,6 +1015,11 @@ export function monterAssistant(ctx, opts) {
         garder(conv); return dessiner();
       }
       return;
+    }
+    if (c.type === "rangement" && act === "ajouter") {
+      if (c.etat === "ajoute") return;
+      const r = await ctx.rangerDocuments(c.args).catch(() => null); if (!r) return;
+      c.etat = "ajoute"; c.fait = r.fait; annulations.set(c, r.annuler); garder(conv); return dessiner();
     }
     if (c.type === "impression") {
       if (act === "imp-print") return ctx.imprimerModele(c.args.modele, c.args.reglages, c.seed, !!c.corrige);
