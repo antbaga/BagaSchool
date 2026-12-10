@@ -259,7 +259,7 @@ export function monterAssistant(ctx, opts) {
   const page = () => opts.page?.() ?? { fiche: opts.fiche };
   let conv = (opts.conv && convs().find((c) => c.id === opts.conv)) || nouvelleConv();
   if (opts.conv && conv.id !== opts.conv) ctx.refuserTout?.(); // aperçu d'une conversation qui n'existe plus
-  let enCours = false, pop = null, erreur = "", pieces = [], erreurPJ = "", stats = null, dictee = null, infoMic = false, erreurMic = "";
+  let enCours = false, suivi = [], arret = null, pop = null, erreur = "", pieces = [], erreurPJ = "", stats = null, dictee = null, infoMic = false, erreurMic = "";
   let solde = lireJSON(CLE_SOLDE, null);
   const annulations = new Map(); // carte -> fonction d'annulation (en mémoire seulement)
   // v0.194 (admin) : pour copier une conversation et signaler un bug. Par réponse : page, durée, contexte envoyé, appels reçus.
@@ -316,11 +316,15 @@ export function monterAssistant(ctx, opts) {
         return `<div class="ia-chg-x ${cl}"><span class="g g-${esc(l.action)}" title="${esc(VERBES[l.action] ?? "")}">${picto(l.action === "creer" ? "plus" : l.action === "modifier" ? "pencil" : "trash-2")}</span>
           <span class="t"><b>${esc(l.lib || "")}</b>${l.avant && l.action !== "creer" ? `<del>${esc(l.avant)}</del>` : ""}${l.apres ? `<span>${esc(l.apres)}</span>` : ""}</span>${fin}</div>`;
       };
+      // v0.229 : sur téléphone, la page est cachée par la fenêtre : la carte montre en petit la grille après les changements
+      let mini = "";
+      if (attente.length && window.innerWidth < 760 && c.ops && ctx.vuesEtape) { try { const v = ctx.vuesEtape(attente.map((l) => c.ops[l.i]), `${conv.id}:${k.split(":")[0]}:`, [], attente.map((l) => `${conv.id}:${k}:${l.i}`));
+        if (v && /ia-vue-edt/.test(v.apres)) mini = `<div class="ia-chg-mini no-ia" role="img" aria-label="Aperçu de l'emploi du temps après les changements">${v.apres}</div>`; } catch { mini = ""; } }
       return `<div class="ia-carte ia-chg ${attente.length ? "ia-vivant" : valides.length ? "fait" : ""}">
         <div class="ia-c-h"><span class="ia-chg-ic">${picto("sparkles")}</span> <span>${attente.length ? "Aperçu sur la page" : "Changements"}${c.titre ? ` · ${esc(c.titre)}` : ""}</span><span class="sp"></span><small>${L.length} changement${L.length > 1 ? "s" : ""}</small></div>
-        <div class="ia-chg-l">${vu.map(ligne).join("")}</div>
-        ${V ? `<div class="ia-verif">${V.lu.length ? `<div>${picto("check")}<span><b>Lu</b> ${esc(V.lu.join(", "))}</span></div>` : ""}${V.corrige ? `<div>${picto("check")}<span><b>Corrigé</b> ${V.corrige} point${V.corrige > 1 ? "s" : ""} avant de te montrer</span></div>` : ""}<div>${picto("check")}<span><b>Vérifié</b> ${esc(V.ok.join(", "))}</span></div>${V.reste.map((x) => `<div class="att">${picto("triangle-alert")}<span><b>${esc(x.t)}</b> ${esc(x.d)}</span></div>`).join("")}</div>` : ""}
-        ${attente.length ? `<p class="ia-note">${picto("info")} Rien n'est enregistré tant que tu n'as pas validé.</p>` : ""}
+        ${mini}<div class="ia-chg-l">${vu.map(ligne).join("")}</div>
+        ${V ? `<div class="ia-verif">${V.lu.length ? `<div class="lu">${picto("check")}<span><b>Lu</b> ${esc(V.lu.join(", "))}</span></div>` : ""}${V.corrige ? `<div class="lu">${picto("check")}<span><b>Corrigé</b> ${V.corrige} point${V.corrige > 1 ? "s" : ""} avant de te montrer</span></div>` : ""}<div>${picto("check")}<span><b>Vérifié</b> ${esc(V.ok.join(", "))}</span></div>${V.reste.map((x) => `<div class="att">${picto("triangle-alert")}<span><b>${esc(x.t)}</b> ${esc(x.d)}</span></div>`).join("")}</div>` : ""}
+        ${attente.length ? `<p class="ia-note ia-note-val">${picto("info")} Rien n'est enregistré tant que tu n'as pas validé.</p>` : ""}
         ${c.recus?.length ? `<p class="ia-note">${picto("lock")} Turing a reçu « ${esc(c.recus.join(", "))} ». Les prénoms sont remis ici, sur ton appareil.</p>` : ""}
         <div class="ia-c-a">${attente.length ? `<span class="colle"><button class="primary small" data-k="${k}" data-act="chg-ok">${picto("check")} Valider${attente.length > 1 ? " tout" : ""}</button>${aCorriger ? `<button class="ghost small" data-k="${k}" data-act="chg-corriger" title="Demander à Turing de régler aussi ce qui reste">Corriger</button>` : ""}<button class="ghost small" data-k="${k}" data-act="chg-non">Refuser</button></span>`
           : perdus.length ? `<button class="ghost small" data-k="${k}" data-act="chg-revoir">${picto("sparkles")} Revoir l'aperçu</button>`
@@ -391,7 +395,9 @@ export function monterAssistant(ctx, opts) {
 
   function messageHTML(m, mi) {
     if (m.role === "user") return `${m.pieces?.length ? `<div class="ia-pj ia-pj-moi">${piecesHTML(m.pieces, false)}</div>${m.pieces.filter(texteSeul).map((p) => `<details class="ia-pj-lu"><summary>${picto("scan-text")} Texte lu sur la photo, envoyé à Turing</summary><pre>${esc(p.texte)}</pre></details>`).join("")}` : ""}<div class="ia-moi">${esc(m.texte)}</div>`;
-    const base = m.base?.length ? `<div class="ia-src">${picto("eye")} Basé sur ${m.base.map((b) => `<span>${esc(b)}</span>`).join("")}${m.cout ? `· ${m.cout} crédit${m.cout > 1 ? "s" : ""}` : ""}</div>` : "";
+    // v0.229 : sur téléphone, « Basé sur » tient en une ligne qui s'ouvre au toucher
+    const cred = m.cout ? ` · ${m.cout} crédit${m.cout > 1 ? "s" : ""}` : "", puces = (m.base ?? []).map((b) => `<span>${esc(b)}</span>`).join("");
+    const base = m.base?.length ? `<div class="ia-src pc-seul">${picto("eye")} Basé sur ${puces}${cred}</div><details class="ia-src-d tel-seul"><summary>${picto("eye")} Basé sur ${m.base.length} élément${m.base.length > 1 ? "s" : ""}${cred}</summary><div class="ia-src">${puces}</div></details>` : "";
     const paras = markdown(m.texte || "");
     const choix = m.choix?.length && mi === conv.messages.length - 1 && !enCours ? `<div class="ia-rapides ia-choix">${m.choix.map((r) => `<button class="ghost" data-rapide="${esc(r)}">${esc(r)}</button>`).join("")}</div>` : "";
     return `<div class="ia-lui"><span class="ia-av">${picto("sparkles")}</span><div class="ia-corps">${base}${paras}${m.plan ? planHTML(m, mi) : ""}${(m.cartes ?? []).map((c, ci) => (m.plan && c.type !== "ouvrir" ? "" : carteHTML(c, mi, ci))).join("")}${choix}</div></div>`;
@@ -407,10 +413,20 @@ export function monterAssistant(ctx, opts) {
         + (erreur ? `<p class="ia-err">${picto("triangle-alert")} ${esc(erreur)}</p>` : "");
     }
     return bandeau + conv.messages.map(messageHTML).join("")
-      + (enCours ? `<div class="ia-lui"><span class="ia-av">${picto("sparkles")}</span><div class="ia-corps"><p class="ia-attente"><i></i><i></i><i></i></p></div></div>` : "")
+      + (enCours ? `<div class="ia-lui"><span class="ia-av">${picto("sparkles")}</span><div class="ia-corps">${suiviHTML()}</div></div>` : "")
       + (erreur ? `<p class="ia-err">${picto("triangle-alert")} ${esc(erreur)}</p>` : "");
   }
 
+  // v0.229 : pendant l'attente, Turing dit ce qu'il fait, étape par étape, et la prof peut l'arrêter.
+  const suiviHTML = () => `<div class="ia-suivi" role="status">${suivi.map((s, i) => `<div class="${i < suivi.length - 1 ? "ok" : "cours"}">${i < suivi.length - 1 ? picto("check") : `<i class="ia-rond"></i>`}<span>${esc(s)}</span></div>`).join("")}
+    <button type="button" class="ghost ia-stop" data-act="arreter">${picto("square")} Arrêter</button></div>`;
+  // suivre(fait, ensuite) : l'étape en cours devient « fait » (texte au passé), puis « ensuite » commence
+  function suivre(fait, ensuite) {
+    if (fait) suivi[Math.max(0, suivi.length - 1)] = fait;
+    if (ensuite) suivi.push(ensuite);
+    const s = el.querySelector(".ia-suivi"), fil = el.querySelector(".ia-fil");
+    if (s) { s.outerHTML = suiviHTML(); if (fil) fil.scrollTop = fil.scrollHeight; }
+  }
   function dessiner() {
     const tete = `<div class="ia-tete">${opts.panneau ? `<span class="ia-poignee" role="separator" aria-orientation="horizontal" tabindex="0" title="Glisser pour agrandir ou réduire" aria-label="Agrandir ou réduire la fenêtre"></span>` : ""}
       ${opts.panneau ? "" : `<button class="ghost ia-menu" data-act="menu" title="Menu" aria-label="Menu"><svg class="pi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>`}
@@ -614,8 +630,12 @@ export function monterAssistant(ctx, opts) {
     if (!texte) texte = jointes.length > 1 ? "Voici des documents." : "Voici un document.";
     conv.messages.push(jointes.length ? { role: "user", texte, pieces: jointes } : { role: "user", texte });
     if (!conv.titre) conv.titre = texte.length > 48 ? texte.slice(0, 46).trim() + "…" : texte;
+    const nomPage = page().nom, photos = jointes.filter((p) => p.lu).length;
+    suivi = [photos ? `Je lis ${photos > 1 ? "tes photos" : "ta photo"}…` : "Je lis ce que tu as devant toi…"]; let stop = false; const coupe = new AbortController();
+    const arrete = new Promise((_, non) => { arret = () => { stop = true; coupe.abort(); non({ code: "arrete" }); }; }); arrete.catch(() => {});
+    const appeler = (corps) => (stop ? Promise.reject({ code: "arrete" }) : Promise.race([ctx.invoquer(corps, coupe.signal), arrete]));
     enCours = true; dessiner();
-    await Promise.all(jointes.map((p) => p.lu)); // lecture des photos terminée avant l'envoi
+    await Promise.race([Promise.all(jointes.map((p) => p.lu)), arrete]).catch(() => {}); // lecture des photos terminée avant l'envoi
     for (const p of jointes) if (texteSeul(p)) delete p.data;
     const { masquer, demasquer } = masqueur(ctx.prenoms());
     const pg = page(), cx = ctx.contexte(pg.fiche);
@@ -636,12 +656,14 @@ export function monterAssistant(ctx, opts) {
     // ajoute au contexte et redemande, deux fois au plus.
     // v0.199 : et demander à l'app des données qui lui manquent (fiches, évaluations, une autre semaine…), même boucle.
     const consulte = { modeles: [] };
+    const LUS = { journal: "ton cahier journal", fiches: "tes fiches", programmations: "tes programmations", evaluations: "tes évaluations", tableaux: "tes tableaux", competences: "les compétences des programmes" };
     // v0.215 : préparer, organiser, répartir, emploi du temps… : le serveur demande au modèle de réfléchir davantage
     const lourd = /pr[ée]par|organis|emploi du temps|r[ée]parti|[ée]quilibr|programmation|progression|ma semaine|p[ée]riode|rattrap|planifi/i.test(conv.messages.filter((m) => m.role === "user").slice(-3).map((m) => m.texte).join(" "))
       || ["edt", "programmations", "progression"].includes((location.hash.split("/")[1] || ""));
     const avecConsulte = () => ({ ...JSON.parse(masquer(JSON.stringify(cx.donnees))), ...(consulte.modeles.length || Object.keys(consulte).length > 1 ? { consulte: JSON.parse(masquer(JSON.stringify(consulte))) } : {}) });
+    suivre(`Lu : ${[nomPage ? `la page ${nomPage}` : "", "ta classe", "ta semaine", photos ? (photos > 1 ? "tes photos" : "ta photo") : ""].filter(Boolean).join(", ")}`, lourd ? "Je prépare une proposition, ça peut prendre un moment…" : "Je réfléchis à ta demande…");
     for (let tour = 0; tour < 3; tour++) {
-      try { r = await ctx.invoquer({ messages, contexte: avecConsulte(), ...(lourd ? { effort: "haut" } : {}) }); }
+      try { r = await appeler({ messages, contexte: avecConsulte(), ...(lourd ? { effort: "haut" } : {}) }); }
       catch (e) { r = { erreur: e?.code || "reseau" }; }
       if (r.erreur) break;
       cout += r.cout ?? 0;
@@ -657,6 +679,8 @@ export function monterAssistant(ctx, opts) {
       r.appels = (r.appels ?? []).filter((a) => a.nom !== "consulter");
       if ((!neufs.length && !Object.keys(recues).length) || r.appels.length || tour === 2) break;
       consulte.modeles.push(...neufs); Object.assign(consulte, recues);
+      const vus = [...Object.keys(recues).map((k) => LUS[k]).filter(Boolean), neufs.length ? "les réglages du modèle à imprimer" : ""].filter(Boolean);
+      suivre(`Consulté : ${vus.join(", ") || "tes données"}`, "Je reprends avec ces informations…");
     }
     if (!r.erreur) r.cout = cout;
     // v0.181 : tour de correction. Les changements proposés sont essayés à blanc ; s'il y en a d'impossibles (identifiant
@@ -675,7 +699,6 @@ export function monterAssistant(ctx, opts) {
     // v0.225 : ce que l'app a vérifié sur la proposition finale, gardé sur la carte pour que la prof le voie
     // (lu = la page et les données envoyées, corrige = points repris au tour de correction, ok = contrôles passés, reste = ce qui cloche encore).
     let repris = 0;
-    const LUS = { journal: "ton cahier journal", fiches: "tes fiches", programmations: "tes programmations", evaluations: "tes évaluations", tableaux: "tes tableaux", competences: "les compétences des programmes" };
     const controle = (rep) => { const tous = (rep.appels ?? []).flatMap((a) => versChangements({ nom: a.nom, args: demasquer(a.args ?? {}) }, pg) ?? []);
       if (!tous.length || !ctx.essayerApercu) return null;
       const ko = ctx.essayerApercu(tous).filter((l) => l.etat === "erreur").length, n = tous.length - ko; if (!n) return null;
@@ -693,17 +716,20 @@ export function monterAssistant(ctx, opts) {
       if (E.length) {
         const suite = [...messages, { role: "model", texte: masquer(`${r.texte || ""}\n[Changements proposés : ${JSON.stringify((r.appels ?? []).filter((a) => a.nom === "proposer_changements").map((a) => a.args)).slice(0, 3000)}]`) },
           { role: "user", texte: masquer(`Message automatique de l'app : ${E.length} changement(s) de ta proposition sont impossibles et la prof ne les verra pas.\n${E.slice(0, 20).join("\n")}\n${E.bilan ? `Pour l'emploi du temps : respecte les horaires officiels du ${E.bilan.niveau} à 15 minutes près (${E.bilan.heures.join(" ; ")}), avec les noms exacts des disciplines (${E.bilan.matieres.join(" ; ")}), et garde les récréations. ` : ""}Refais ta proposition complète avec proposer_changements : garde ce qui marchait, corrige ou retire ce qui est impossible, et donne bien les champs à changer pour chaque changement. Ton message doit décrire seulement ce que tu fais vraiment.`) }];
-        let r2; try { r2 = await ctx.invoquer({ messages: suite, contexte: avecConsulte(), ...(lourd ? { effort: "haut" } : {}) }); } catch { r2 = { erreur: "reseau" }; }
+        const nb = (r.appels ?? []).flatMap((a) => versChangements({ nom: a.nom, args: a.args ?? {} }, pg) ?? []).length;
+        suivre(`Proposition reçue : ${nb} changement${nb > 1 ? "s" : ""}`, `Je corrige ${E.length} point${E.length > 1 ? "s" : ""} avant de te la montrer…`);
+        let r2; try { r2 = await appeler({ messages: suite, contexte: avecConsulte(), ...(lourd ? { effort: "haut" } : {}) }); } catch (e) { if (e?.code === "arrete") r = { erreur: "arrete" }; r2 = { erreur: "reseau" }; }
         if (!r2.erreur) { r2.appels = (r2.appels ?? []).filter((a) => a.nom !== "consulter"); r2.cout = (r.cout ?? 0) + (r2.cout ?? 0); if (r2.credits) r.credits = r2.credits;
           const E2 = rates(r2); if (E2.length < E.length && (E2.bons >= E.bons || ((E.bilan || E.souple) && E2.bons > 0)) && (r2.appels.length || r2.texte)) { r = { ...r2, credits: r.credits }; repris = E.length - E2.length; } else r.cout = r2.cout; }
       }
     }
     let verif = null; if (!r.erreur) { try { verif = controle(r); } catch { verif = null; } }
-    enCours = false;
+    if (stop) r = { erreur: "arrete" };
+    enCours = false; arret = null; suivi = [];
     if (r.credits) { solde = r.credits; ecrireJSON(CLE_SOLDE, solde); }
     if (r.erreur) {
-      echec = { code: r.erreur, demande: masquer(texte), ...trace() };
-      erreur = ERREURS[r.erreur] ?? ERREURS.ia_erreur;
+      // Arrêtée par la prof : rien n'est gardé, sa demande revient dans le champ, sans message d'erreur
+      if (r.erreur !== "arrete") { echec = { code: r.erreur, demande: masquer(texte), ...trace() }; erreur = ERREURS[r.erreur] ?? ERREURS.ia_erreur; }
       conv.messages.pop(); // la demande et ses pièces jointes restent dans le champ pour réessayer
       pieces = jointes;
       if (!conv.messages.length) conv.titre = "";
@@ -729,9 +755,9 @@ export function monterAssistant(ctx, opts) {
     if (perdus && !cartes.length) reponse = "Je n'ai pas réussi à préparer ces changements. Redis-moi ce que tu veux changer, en nommant l'élément.";
     if (!reponse && !cartes.length) { r = { erreur: "ia_vide" }; erreur = ERREURS.ia_vide; conv.messages.pop(); pieces = jointes; if (!conv.messages.length) conv.titre = ""; dessiner(); el.querySelector("textarea").value = texte; return; }
     const choix = (Array.isArray(r.choix) ? r.choix : []).map((x) => demasquer(String(x)).slice(0, 80)).filter(Boolean).slice(0, 4);
-    const suivi = trace();
+    const tr = trace();
     conv.messages.push({ role: "model", texte: reponse, cartes, base: cx.base, cout: r.cout, ...(choix.length ? { choix } : {}) });
-    traces.set(conv.messages[conv.messages.length - 1], suivi);
+    traces.set(conv.messages[conv.messages.length - 1], tr);
     const mi = conv.messages.length - 1;
     cartes.forEach((c, ci) => { if (c.type === "changements") c.lignes = ctx.apercevoir(`${conv.id}:${mi}:${ci}`, c.ops); });
     { const c = cartes.find((x) => x.type === "changements"); if (c && verif) c.verif = verif; }
@@ -1007,6 +1033,7 @@ export function monterAssistant(ctx, opts) {
     if (t.dataset.plan) return agirPlan(+t.dataset.plan, t.dataset.act, t.dataset.e ?? null);
     if (t.dataset.k) return agirCarte(t.dataset.k, t.dataset.act, t.dataset.l ?? null);
     const act = t.dataset.act;
+    if (act === "arreter") return arret?.();
     if (act === "nouvelle") { ctx.refuserTout?.(); conv = nouvelleConv(); pop = null; erreur = ""; annulations.clear(); return dessiner(); }
     if (act === "fantome") { ctx.refuserTout?.(); conv = nouvelleConv(!conv.fantome || !!conv.messages.length); pop = null; erreur = ""; return dessiner(); }
     if (act === "menu") return document.body.classList.add("nav-open"); // v0.193 : page Turing sur téléphone, le menu est dans la barre de Turing

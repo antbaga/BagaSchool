@@ -77,7 +77,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.228";
+export const VERSION = "0.229";
 
 // ---------- état ----------
 let state = {};
@@ -8366,11 +8366,11 @@ function ctxAssistant(extra = {}) {
     accord: () => demanderAccord(openModal, closeModal),
     // v0.216 : une photo jointe est lue sur l'appareil (Numériser) ; Turing reçoit le texte, pas l'image
     lirePhoto: (f) => texteDePhoto(f),
-    async invoquer(body) {
+    async invoquer(body, signal) {
       if (!navigator.onLine) return { erreur: "reseau" };
       if (!(await compte.session().catch(() => null))) return { erreur: "session" };
       const c = await compte.client();
-      const { data, error } = await c.functions.invoke("assistant", { body });
+      const { data, error } = await c.functions.invoke("assistant", { body, ...(signal ? { signal } : {}) });
       if (!error) return data;
       try { const j = await error.context?.json?.(); if (j?.erreur) return j; } catch { /* réponse illisible */ }
       return { erreur: navigator.onLine ? "ia_erreur" : "reseau" };
