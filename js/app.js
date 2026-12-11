@@ -78,11 +78,12 @@ import { viewMessages, viewInviter, boiteReception } from "./messagerie.js";
 import { exempleComplet, DOCUMENTS_EXEMPLE } from "./demo.js";
 import { monterAssistant, demanderAccord } from "./assistant-ia.js";
 import { creerHistorique } from "./historique.js";
+import { viewPlan } from "./plan-classe.js";
 import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer, espionner as numEspionner, remettre as numRemettre } from "./numeriser.js";
 
-export const VERSION = "0.248";
+export const VERSION = "0.249";
 
 // ---------- état ----------
 let state = {};
@@ -5762,7 +5763,7 @@ function viewAppel(dateISO) {
         <input type="date" id="dp" value="${date}" style="width:auto">
         <a class="round-btn ghost" href="#/appel/${addDays(date, 1)}" aria-label="Jour suivant">›</a>
         <div class="seg"><button data-demi="matin" class="${demi === "matin" ? "on" : ""}">${picto("sun")} Matin</button><button data-demi="aprem" class="${demi === "aprem" ? "on" : ""}">${picto("cloud-sun")} Après-midi</button></div>
-        <a class="pill" href="#/appel/bilan">Bilan du mois</a>
+        <a class="pill" href="#/appel/bilan">Bilan du mois</a>${state.reglages.plans?.[classeActive().id] && date === isoLocal(new Date()) ? `<a class="pill" href="#/plan/appel">${picto("layout-dashboard")} Sur le plan</a>` : ""}
       </div>
       <div class="appel-sum"><span class="ok">${picto("circle-check")} ${elevesClasse().length - abs} présent(s)</span><span class="ko">${picto("circle-x")} ${abs} absent(s)</span>${ret ? `<span class="late">${picto("alarm-clock")} ${ret} retard(s)</span>` : ""}<span class="cant">${picto("utensils")} ${cant} à la cantine</span>${aide(`Touche un prénom pour passer de présent à absent, puis en retard. Touche ${picto("utensils")} pour la cantine.`, "Comment faire l'appel")}</div>
       <div class="appel-grid">${elevesClasse().map((e) => { const v = a[demi][e.id] ?? "P";
@@ -5777,6 +5778,28 @@ function viewAppel(dateISO) {
     draw();
   };
   draw();
+}
+// ---------- PLAN DE CLASSE (v0.249, js/plan-classe.js) ----------
+// Un plan par classe dans reglages.plans. L'appel fait sur le plan est celui du jour (matin ou après-midi selon l'heure).
+function viewPlanClasse(mode) {
+  const cl = classeActive().id, date = isoLocal(new Date()), demi = new Date().getHours() >= 12 ? "aprem" : "matin";
+  const A = () => (state.appel[date] ??= { matin: {}, aprem: {}, cantine: {} });
+  viewPlan({
+    app, picto, toast,
+    plan: () => state.reglages.plans?.[cl] ?? null,
+    creer: (p) => { state.reglages.plans ??= {}; if (p) state.reglages.plans[cl] = p; else delete state.reglages.plans[cl]; save("reglages"); },
+    sauver: () => save("reglages"),
+    eleves: () => elevesClasse(),
+    appel: {
+      lire: (id) => state.appel[date]?.[demi]?.[id],
+      basculer: (id) => { const a = A(), cur = a[demi][id] ?? "P", next = { P: "A", A: "R", R: "P" }[cur]; if (next === "P") delete a[demi][id]; else a[demi][id] = next; save("appel"); },
+      resume: () => {
+        const a = state.appel[date]?.[demi] ?? {}, E = elevesClasse();
+        return { date: capit(fmtLong(date)), demi: demi === "matin" ? "matin" : "après-midi", presents: E.filter((e) => a[e.id] !== "A").length, absents: E.filter((e) => a[e.id] === "A").map((e) => e.prenom), retards: E.filter((e) => a[e.id] === "R").map((e) => e.prenom) };
+      },
+    },
+    imprimer: (html) => imprimerDocument({ kind: "planClasse", titre: "Imprimer le plan de classe", doc: "Plan de classe", sous: nomClasseImp(), defauts: { o: "paysage" }, classe: "ep-plan", blocs: () => [html] }),
+  }, mode);
 }
 // Bilan mensuel de l'appel
 function imprimerAppelBilan(ym) {
@@ -8424,12 +8447,12 @@ const SECTIONS = [
   { id: "tableau", ico: ico("sec-tableau"), nom: "Au tableau", accueil: "outils", pages: [["montableau", "Mon tableau"], ["outils", "Outils"], ["telecommande", "Télécommande"]] },
   { id: "documents", ico: ico("documents"), nom: "Mes documents", court: "Documents", accueil: "ressources", aussi: ["rediger"], pages: [["ressources", "Mes documents"], ["editer", "Éditer"], ["numeriser", "Numériser"]] },
   { id: "preparer", ico: ico("sec-preparer"), nom: "Préparer", accueil: "preparer", pages: [["programmations", "Programmation"], ["progression", "Progression"], ["edt", "Emploi du temps"], ["fiches", "Fiches de prép"], ["imprimer", "À imprimer"]] },
-  { id: "eleves", ico: ico("sec-eleves"), nom: "Mes élèves", accueil: "classe", pages: [["classe", "Élèves"], ["evaluations", "Évaluations"], ["suivi", "Résultats"], ["comportement", "Comportement"], ["carnet", "Carnet de suivi"], ["apc", "APC"]] },
+  { id: "eleves", ico: ico("sec-eleves"), nom: "Mes élèves", accueil: "classe", pages: [["classe", "Élèves"], ["plan", "Plan de classe"], ["evaluations", "Évaluations"], ["suivi", "Résultats"], ["comportement", "Comportement"], ["carnet", "Carnet de suivi"], ["apc", "APC"]] },
   { id: "moi", ico: ico("sec-moi"), nom: "Moi", accueil: "moi", pages: [["remplacements", "Mes remplacements"], ["calendrier", "Calendrier"], ["competences", "Compétences"], ["preferences", "Mes préférences"], ["reglages", "Mon compte"], ["lier", "Lier un appareil"], ["messages", "Messages"], ["inviter", "Inviter des collègues"], ["aide", "Installer et projeter"]], aussi: ["connexion", "credits"] },
 ];
 const sectionDe = (page) => SECTIONS.find((s) => s.accueil === page || s.pages.some(([p]) => p === page) || s.aussi?.includes(page));
 // Pages dont l'identifiant est une date ou un filtre : on garde les onglets de section.
-const AVEC_ONGLETS = ["journal", "appel", "devoirs", "suivi", "comportement"];
+const AVEC_ONGLETS = ["journal", "appel", "devoirs", "suivi", "comportement", "plan"];
 // Pages propres à l'école, masquées quand seul le collège est coché.
 const PAGES_ECOLE = new Set(["apc"]);
 // Carnet de suivi (v0.247) : seulement avec une classe de maternelle.
@@ -9298,7 +9321,7 @@ function verifierTableauSeance() {
   if (auto) setTimeout(() => { if (propoTableau?.el === el) fermerPropoTableau(); }, 30000);
 }
 // ---------- routeur ----------
-const TITLES = { assistant: "Turing", accueil: "Aujourd'hui", outils: "Au tableau", montableau: "Mon tableau", imprimer: "À imprimer", edt: "Emploi du temps", programmations: "Programmation", progression: "Progression", fiches: "Fiches de préparation", evaluations: "Évaluations", classe: "Mes élèves", competences: "Compétences", preferences: "Mes préférences", reglages: "Mon compte", journal: "Cahier journal", appel: "Appel et cantine", calendrier: "Calendrier", telecommande: "Télécommande", lier: "Lier un appareil", devoirs: "Devoirs", suivi: "Résultats de la classe", comportement: "Comportement", carnet: "Carnet de suivi", preparer: "Préparer", moi: "Moi", apc: "APC", aide: "Installer et projeter", credits: "Crédits et sources", remplacements: "Mes remplacements", ressources: "Mes documents", numeriser: "Numériser un document", editer: "Éditer un document", rediger: "Document", partager: "Partager ma journée", voir: "Journée de classe", connexion: "Se connecter", inscription: "Créer mon compte", bienvenue: "Bienvenue", admin: "Administration", messages: "Messages", inviter: "Inviter des collègues" };
+const TITLES = { assistant: "Turing", plan: "Plan de classe", accueil: "Aujourd'hui", outils: "Au tableau", montableau: "Mon tableau", imprimer: "À imprimer", edt: "Emploi du temps", programmations: "Programmation", progression: "Progression", fiches: "Fiches de préparation", evaluations: "Évaluations", classe: "Mes élèves", competences: "Compétences", preferences: "Mes préférences", reglages: "Mon compte", journal: "Cahier journal", appel: "Appel et cantine", calendrier: "Calendrier", telecommande: "Télécommande", lier: "Lier un appareil", devoirs: "Devoirs", suivi: "Résultats de la classe", comportement: "Comportement", carnet: "Carnet de suivi", preparer: "Préparer", moi: "Moi", apc: "APC", aide: "Installer et projeter", credits: "Crédits et sources", remplacements: "Mes remplacements", ressources: "Mes documents", numeriser: "Numériser un document", editer: "Éditer un document", rediger: "Document", partager: "Partager ma journée", voir: "Journée de classe", connexion: "Se connecter", inscription: "Créer mon compte", bienvenue: "Bienvenue", admin: "Administration", messages: "Messages", inviter: "Inviter des collègues" };
 function setTitle(t) { $("#viewTitle").textContent = t; document.title = `${t} · BagaSchool`; }
 function notFound() { app.innerHTML = `<p>Élément introuvable. <a href="#/accueil">Retour</a></p>`; }
 function route(doux = false) {
@@ -9359,7 +9382,7 @@ function route(doux = false) {
     progressions: () => { qVue = "semaine"; location.replace("#/progression"); },
     fiches: () => (id === "ateliers" ? (setTitle("Ateliers de la semaine"), viewAteliersVide(app, ctxAteliers(), lundiDe(sub))) : id ? viewFiche(id) : viewFiches()),
     evaluations: () => (id ? viewEval(id) : viewEvals()),
-    classe: () => (id ? viewEleve(id, sub) : viewClasse()), competences: viewCompetences, preferences: viewPreferences, reglages: viewReglages,
+    classe: () => (id ? viewEleve(id, sub) : viewClasse()), plan: () => viewPlanClasse(id), competences: viewCompetences, preferences: viewPreferences, reglages: viewReglages,
     telecommande: () => { toolCleanup = viewTelecommande(app, { outils: OUTILS, actif: syncActif() }); },
     lier: () => viewLier(app, ctxLiaison(), id),
     connexion: () => viewConnexion(id), inscription: () => viewInscription(id), bienvenue: () => viewBienvenue(id), admin: viewAdmin,
