@@ -37,6 +37,7 @@ export const PREFS_DEF = {
   o: "portrait", marges: "normales", taille: 14, interligne: "1.15",
   signature: "", adresse: "tu", habitudes: "",
   journees: "journal", rythmePrep: "semaine", jourPrep: "samedi", duree: "45", modeleFiche: "", repartition: "etaler",
+  retours: 100, garderRetours: "oui", // v0.248 : retour en arrière (js/historique.js)
 };
 
 // v0.220 : ce que Turing peut régler (type « preference ») : clé -> [nom affiché, choix [valeur, nom] ou null = texte libre, longueur max].
