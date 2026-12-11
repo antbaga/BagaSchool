@@ -16,6 +16,7 @@ import { NUMERATION } from "./numeration.js";
 import { PHRASE_JOUR } from "./phrase.js";
 import { PROBLEME_JOUR } from "./probleme-jour.js";
 import { AVENT } from "./avent.js";
+import { etapesDuJour } from "./rituels.js";
 import { NOMBRE_CIBLE } from "./nombre-cible.js";
 import { REVISIONS } from "./revisions.js";
 import { ESPAGNOL as ES_CONJUGAISON, NIVEAUX_ES, CLE_NIV_ES } from "./espagnol.js";
@@ -3996,7 +3997,7 @@ function viewAccueil() {
           const cls = s.fin <= hm ? "past" : s.debut <= hm ? "now" : "";
           return `<li class="${cls}" style="--c:${s.couleur}"><span class="today-time">${esc(s.debut)}</span><span class="today-what"><b>${esc(s.discipline)}</b>${s.libelle ? ` · ${esc(s.libelle)}` : ""}</span>${cls === "now" ? `<span class="badge">en cours</span>` : ""}</li>`;
         }).join("")}</ol>` : `<div class="empty"><span>${ico("edt")}</span><p>${slotsEdt().length ? `Pas de cours prévu ce ${jour.toLowerCase()}.` : "Ton emploi du temps est vide."}</p>${state.edt.length ? "" : `<a class="primary btn" href="#/edt">Remplir mon emploi du temps</a>`}</div>`}
-        <div class="quick" style="margin-top:12px"><a class="quick-btn" href="#/journal"><span>${ico("journal")}</span>Cahier journal</a><a class="quick-btn" href="#/partager/${localISO(now)}"><span>${ico("partager")}</span>Partager ma journée</a>${elevesClasse().length ? `<a class="quick-btn" href="#/appel"><span>${ico("appel")}</span>${state.appel[localISO(now)] ? "Appel fait ✓" : "Faire l'appel"}</a>` : ""}${state.reglages.remplacant ? `<a class="quick-btn" href="#/remplacements"><span>${ico("remplacements")}</span>Mes remplacements</a>` : ""}</div>
+        <div class="quick" style="margin-top:12px">${etapesDuJour().length ? `<a class="quick-btn" href="#/outils/rituels" id="ritLancer"><span>${ico("rituels")}</span>Lancer mes rituels</a>` : ""}<a class="quick-btn" href="#/journal"><span>${ico("journal")}</span>Cahier journal</a><a class="quick-btn" href="#/partager/${localISO(now)}"><span>${ico("partager")}</span>Partager ma journée</a>${elevesClasse().length ? `<a class="quick-btn" href="#/appel"><span>${ico("appel")}</span>${state.appel[localISO(now)] ? "Appel fait ✓" : "Faire l'appel"}</a>` : ""}${state.reglages.remplacant ? `<a class="quick-btn" href="#/remplacements"><span>${ico("remplacements")}</span>Mes remplacements</a>` : ""}</div>
         ${(() => { const t = localISO(now), L = evenements().filter((e) => e.date >= t && e.date <= addDays(t, 14)).slice(0, 4);
           return L.length ? `<h4>Bientôt</h4>${L.map((e) => `<a class="item" href="#/calendrier">${evtPuce(e, e.date !== t)}${e.date === t ? ` <span class="badge">aujourd'hui</span>` : ""}</a>`).join("")}` : ""; })()}
         ${fiches.length ? `<h4>Fiches prévues aujourd'hui</h4>${fiches.map((f) => `<a class="item" href="#/fiches/${f.id}">${picto("square-pen")} ${esc(f.titre)}</a>`).join("")}` : ""}
@@ -4019,6 +4020,7 @@ function viewAccueil() {
     </div>`;
   brancherDemarrage();
   $("#bsOuvrir")?.addEventListener("click", () => bilanSoir(localISO(now)));
+  $("#ritLancer")?.addEventListener("click", () => sessionStorage.setItem("bagaschool-rituels-lancer", "1"));
   $(".ia-remarque", app)?.addEventListener("click", (e) => {
     if (e.target.closest("[data-rq-x]")) { localStorage.setItem(CLE_REMARQUES, isoLocal(new Date())); e.currentTarget.remove(); return; }
     const b = e.target.closest("[data-rq]"); if (b) { const r = remarquesIA()[+b.dataset.rq]; if (r?.local) r.local(); else demanderATuring(r?.demande); }
@@ -4341,7 +4343,7 @@ function ctxBarre() {
   return { presents: () => pres.map((e) => e.prenom), absents: elevesClasse().length - pres.length };
 }
 // Ce que reçoit un outil quand on le monte (page d'outil ou zone de Mon tableau).
-const ctxMontage = (imprimer) => ({ imprimer, eleves: elevesClasse(), esc, decks: state.decks, saveDecks: () => save("decks"), cahier: state.cahier, saveCahier: () => save("cahier"), fluence: state.fluence, saveFluence: () => save("fluence"), imprimerDocument });
+const ctxMontage = (imprimer) => ({ imprimer, outils: OUTILS, eleves: elevesClasse(), esc, decks: state.decks, saveDecks: () => save("decks"), cahier: state.cahier, saveCahier: () => save("cahier"), fluence: state.fluence, saveFluence: () => save("fluence"), imprimerDocument });
 // v0.227 : outils du tableau réglés par Turing. Chaque outil déclare ses réglages (o.reglages) ; decrireReglage en fait la
 // ligne envoyée au modèle (contexte.outilsReglables), reglerOutilIA valide ce qu'il renvoie et en tire le résumé de la carte.
 let departOutil = null;

@@ -3001,3 +3001,40 @@ body:has(#mt) .vx{bottom:70px}
 @media (max-width:759px){.vx{left:12px;transform:none;max-width:calc(100vw - 92px)}.vx.vx-info{max-width:calc(100vw - 24px)}}
 .vx-btn.on{background:#6c5ce7;color:#fff}
 @media print{.vx{display:none}}
+/* ---------- v0.251 : Mes rituels (js/rituels.js), liste par jour et enchaînement ---------- */
+.mr{display:flex;flex-direction:column;gap:12px;width:100%;max-width:760px;margin:0 auto}
+.mr-tete{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mr-tous{font-size:17px}
+.mr-meme{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700;color:var(--muted)}
+.mr-liste{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.mr-et{display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--panel);border-radius:16px;box-shadow:var(--shadow)}
+.mr-num{width:20px;text-align:center;font-weight:900;color:var(--muted)}
+.mr-ic{width:40px;height:40px;border-radius:12px;background:var(--primary-soft);display:grid;place-items:center;flex:none;color:var(--primary);font-size:26px}
+.mr-ic .ico{width:30px;height:30px}
+.mr-nom{font-weight:800;display:flex;flex-direction:column;min-width:0}
+.mr-nom small{font-weight:700;color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mr-act{margin-left:auto}
+.mr-act .pill{min-height:36px;padding:4px 10px}
+.mr-ajout{border:2px dashed var(--line);border-radius:16px;padding:12px;font-weight:800;color:var(--muted);background:none;display:flex;gap:6px;justify-content:center;align-items:center}
+.mr-choix{background:var(--panel);border-radius:16px;box-shadow:var(--shadow);padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.mr-g>b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:6px}
+.mr-els{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.mr-els button{padding:6px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--panel);font-weight:700;display:inline-flex;gap:6px;align-items:center;min-height:36px}
+.mr-els button.on{border-color:var(--primary);color:var(--primary)}
+.mr-els select{width:auto;max-width:100%}
+.mr-perso-f{display:flex;gap:8px;flex-wrap:wrap}.mr-perso-f input{flex:1 1 180px}
+.mr-fermer{align-self:flex-end}
+.mr-lancer{align-self:flex-start;font-size:18px;padding:12px 22px;display:inline-flex;gap:8px;align-items:center}
+.tool-top.mr-run{flex-wrap:nowrap;justify-content:flex-start}
+.mr-fil{overflow-x:auto;scrollbar-width:none;min-width:0;flex:0 1 auto}
+.mr-fil .pill{white-space:nowrap;flex:none}
+.mr-fil .pill.fait{color:#2f8a66}
+.mr-perso-v{margin:auto;text-align:center;max-width:900px}
+.mr-perso-v h3{font-size:clamp(36px,7cqw,84px);font-weight:900;margin:0 0 12px}
+.mr-perso-v p{font-size:clamp(22px,3.4cqw,40px);font-weight:700;margin:0}
+.mr-act,.mr-run>.colle{flex:none;flex-wrap:nowrap}
+.mr-nom{flex:1 1 auto}
+@media (max-width:640px){.mr-fil .pill:not(.on){display:none}.mr-fil{flex:1 1 0}.mr-fil .pill.on{max-width:100%;overflow:hidden;text-overflow:ellipsis;display:block}.mr-run>.grow{display:none}
+.mr-act .pill{padding:4px 7px;min-height:34px}.mr-et{gap:8px;padding:8px 10px}.mr-ic{width:34px;height:34px}.mr-ic .ico{width:24px;height:24px}.mr-num{width:14px}.mr-meme{font-size:13px}
+.tool-top.mr-run{gap:6px}.mr-run .pill{padding-left:9px;padding-right:9px}.mr-tete .colle .pill{padding:6px 9px;font-size:14px}}
+.mr-meme{white-space:nowrap}

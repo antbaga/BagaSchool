@@ -62,7 +62,8 @@ function cartesNombre(n, niv) {
   cartes.push(["doublemoitie", "Double et moitié", `<p>Double : ${fmtNb(2 * n)}</p><p>Moitié : ${n % 2 === 0 ? fmtNb(n / 2) : r >= 3 ? (n / 2).toLocaleString("fr-FR") : "pas de moitié entière"}</p>`]);
   // Monnaie : le moins de billets et de pièces possible (euros entiers)
   let reste = n; const tas = [];
-  for (const v of [500, 200, 100, 50, 20, 10, 5, 2, 1]) { const k = Math.floor(reste / v); if (k) { tas.push([v, k]); reste -= k * v; } }
+  // pas de billet de 500 € (plus émis, et absent de monnaie.js : plantait dès 500)
+  for (const v of [200, 100, 50, 20, 10, 5, 2, 1]) { const k = Math.floor(reste / v); if (k) { tas.push([v, k]); reste -= k * v; } }
   cartes.push(["euros", "En euros", `<div class="rit-monnaie">${tas.map(([v, k]) => `<span class="rit-m">${k <= 4 ? Array(k).fill(pieceHTML(v * 100, 'tabindex="-1"')).join("") : pieceHTML(v * 100, 'tabindex="-1"') + `<b>× ${k}</b>`}</span>`).join("")}</div>`]);
   // Droite graduée autour du nombre
   const u = 10 ** Math.max(0, String(n).length - 2), a0 = Math.floor(n / (10 * u)) * 10 * u, W = 520;
@@ -670,9 +671,28 @@ export function motDuJour(el, { niv }) {
 // Rituels du matin : date, nombre du jour, mot du jour, horloge,
 // enquête grammaticale, phrases à transformer.
 // =====================================================================
-const ONGLETS_R = [["date", "" + picto("calendar") + " Date"], ["nombre", "" + picto("hash") + " Nombre du jour"], ["mot", "" + picto("message-circle") + " Mot du jour"], ["horloge", "" + picto("clock-3") + " Horloge"], ["grammaire", "" + picto("search") + " Enquête grammaticale"], ["transfo", "" + picto("repeat") + " Phrases à transformer"]];
+// ---------- Mes rituels (v0.251) : la liste de la prof pour chaque jour, lancée d'un clic et enchaînée avec « Suivant » ----------
+// localStorage bagaschool-mes-rituels = { meme: bool, tous: [étape], jours: { 1: [étape] … 5 } } (1 = lundi).
+// Étape : { t: "r", k: onglet de cet outil } | { t: "o", id: outil du tableau } | { t: "p", titre, texte } (rituel écrit par la prof).
+// Le calendrier de l'avent ne se lance qu'en décembre.
+const CLE_MES = "bagaschool-mes-rituels";
+const JOURS_MES = [[1, "Lundi"], [2, "Mardi"], [3, "Mercredi"], [4, "Jeudi"], [5, "Vendredi"]];
+const OUTILS_DU_JOUR = ["phrase-jour", "probleme-jour", "calcul", "fluence", "avent"];
+export const lireMesRituels = () => { try { return JSON.parse(localStorage.getItem(CLE_MES) || "null") ?? {}; } catch { return {}; } };
+const ecrireMes = (v) => { try { localStorage.setItem(CLE_MES, JSON.stringify(v)); } catch { /* stockage plein */ } };
+export const listeMes = (cfg, j) => (cfg.meme ? cfg.tous : cfg.jours?.[j]) ?? [];
+export const etapesDuJour = (cfg = lireMesRituels(), d = new Date()) => listeMes(cfg, d.getDay()).filter((e) => !(e.t === "o" && e.id === "avent" && d.getMonth() !== 11));
+const jourDefaut = () => { const j = new Date().getDay(); return j >= 1 && j <= 5 ? j : 1; };
 
-export function rituels(el) {
+const ONGLETS_R = [["mes", "" + picto("list-checks") + " Mes rituels"], ["date", "" + picto("calendar") + " Date"], ["nombre", "" + picto("hash") + " Nombre du jour"], ["mot", "" + picto("message-circle") + " Mot du jour"], ["horloge", "" + picto("clock-3") + " Horloge"], ["grammaire", "" + picto("search") + " Enquête grammaticale"], ["transfo", "" + picto("repeat") + " Phrases à transformer"]];
+
+export function rituels(el, ctx = {}) {
+  const outils = ctx.outils ?? [];
+  const outil = (id) => outils.find((o) => o.id === id);
+  const nomEtape = (e) => (e.t === "r" ? (ONGLETS_R.find(([k]) => k === e.k)?.[1].replace(/<svg[\s\S]*?<\/svg>\s*/, "") ?? e.k) : e.t === "o" ? outil(e.id)?.nom ?? e.id : e.titre || "Mon rituel");
+  const iconeEtape = (e) => (e.t === "r" ? ONGLETS_R.find(([k]) => k === e.k)?.[1].match(/<svg[\s\S]*?<\/svg>/)?.[0] ?? "" : e.t === "o" ? outil(e.id)?.icone ?? picto("layout-grid") : picto("pencil"));
+  let mes = lireMesRituels(), jourMes = jourDefaut(), ajout = false, perso = false;
+  let run = null; // { etapes, i } quand les rituels sont lancés
   let niv = localStorage.getItem("bagaschool-rituel-niv") || "CE1";
   if (!NIVEAUX_R.includes(niv)) niv = "CE1";
   let onglet = localStorage.getItem("bagaschool-rituel-onglet") || "date";
@@ -687,6 +707,7 @@ export function rituels(el) {
   const listeT = () => TRANSFOS[["CM1", "CM2"].includes(niv) ? "c3" : "c2"];
   const cartesVisibles = () => cartesNombre(n, niv).filter(([k]) => !off.has(k));
   tirerNb(); ti = hasard(listeT().length);
+  if (sessionStorage.getItem("bagaschool-rituels-lancer")) { sessionStorage.removeItem("bagaschool-rituels-lancer"); const et = etapesDuJour(mes); if (et.length) run = { etapes: et, i: 0 }; }
 
   el.innerHTML = `<div class="tool-top wrap" id="ritTete"></div><div class="rituel" id="ritCorps"></div>`;
   const tete = el.querySelector("#ritTete"), corps = el.querySelector("#ritCorps");
@@ -737,16 +758,78 @@ export function rituels(el) {
       <div class="rit-phrase">${escO(p)}</div>
       <div class="rit-transfos">${cons.map(([c, rep], k) => `<div class="rit-tr"><p class="rit-cons">${escO(c)}</p><button class="rit-rep ${montreT.has(k) ? "vu" : ""}" data-tr="${k}" aria-label="${montreT.has(k) ? "Cacher" : "Montrer"} la réponse : ${escO(c)}">${montreT.has(k) ? escO(rep) : "Montrer la réponse"}</button></div>`).join("")}</div>`;
   };
+  const vueMes = () => {
+    const L = listeMes(mes, jourMes), nomJour = mes.meme ? "" : JOURS_MES.find(([j]) => j === jourMes)[1].toLowerCase();
+    const choixOutils = outils.filter((o) => o.id !== "rituels" && !OUTILS_DU_JOUR.includes(o.id)).sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
+    return `<div class="mr">
+      <div class="mr-tete">${mes.meme ? `<b class="mr-tous">Tous les jours</b>` : `<span class="colle">${JOURS_MES.map(([j, n]) => `<button type="button" class="pill${j === jourMes ? " on" : ""}" data-mrj="${j}">${n}</button>`).join("")}</span>`}
+        <label class="mr-meme"><input type="checkbox" id="mrMeme"${mes.meme ? " checked" : ""}> Pareil tous les jours</label></div>
+      <ol class="mr-liste">${L.map((e, i) => `<li class="mr-et"><span class="mr-num">${i + 1}</span><span class="mr-ic">${iconeEtape(e)}</span><span class="mr-nom">${escO(nomEtape(e))}${e.t === "p" && e.texte ? `<small>${escO(e.texte)}</small>` : e.t === "o" && e.id === "avent" ? `<small>Seulement en décembre</small>` : ""}</span>
+        <span class="colle mr-act"><button type="button" class="pill" data-mru="${i}" aria-label="Monter" title="Monter"${i ? "" : " disabled"}>${picto("chevron-up")}</button><button type="button" class="pill" data-mrd="${i}" aria-label="Descendre" title="Descendre"${i < L.length - 1 ? "" : " disabled"}>${picto("chevron-down")}</button><button type="button" class="pill" data-mrx="${i}" aria-label="Retirer" title="Retirer">${picto("x")}</button></span></li>`).join("")}</ol>
+      ${ajout ? `<div class="mr-choix">
+        <div class="mr-g"><b>Rituels du matin</b><div class="mr-els">${ONGLETS_R.filter(([k]) => k !== "mes").map(([k]) => `<button type="button" data-mra="r|${k}">${escO(nomEtape({ t: "r", k }))}</button>`).join("")}</div></div>
+        <div class="mr-g"><b>Outils du jour</b><div class="mr-els">${OUTILS_DU_JOUR.filter(outil).map((id) => `<button type="button" data-mra="o|${id}">${escO(outil(id).nom)}</button>`).join("")}</div></div>
+        <div class="mr-g"><b>Autre</b><div class="mr-els"><select id="mrOutil" aria-label="Un autre outil"><option value="">Un autre outil…</option>${choixOutils.map((o) => `<option value="${o.id}">${escO(o.nom)}</option>`).join("")}</select><button type="button" data-mra="p" class="${perso ? "on" : ""}">${picto("pencil")} Un rituel écrit par moi</button></div></div>
+        ${perso ? `<form class="mr-perso-f" id="mrPerso"><input name="titre" placeholder="Titre (ex. La météo)" required maxlength="60" autocomplete="off"><input name="texte" placeholder="Consigne affichée (facultatif)" maxlength="200" autocomplete="off"><button class="primary">Ajouter</button></form>` : ""}
+        <button type="button" class="pill mr-fermer" id="mrFermer">${picto("check")} Fermer</button></div>`
+      : `<button type="button" class="mr-ajout" id="mrAjout">${picto("plus")} Ajouter un rituel</button>`}
+      ${L.length ? `<button type="button" class="primary mr-lancer" id="mrLancer">${picto("play")} Lancer les rituels${nomJour ? ` du ${nomJour}` : ""}</button>` : ""}
+    </div>`;
+  };
+  const sauverMes = () => ecrireMes(mes);
+  const clicMes = (e) => {
+    const t = e.target.closest("button"); if (!t) return;
+    const L = () => { if (mes.meme) return (mes.tous ??= []); mes.jours ??= {}; return (mes.jours[jourMes] ??= []); };
+    if (t.dataset.mrj) { jourMes = +t.dataset.mrj; }
+    else if (t.id === "mrAjout") { ajout = true; }
+    else if (t.id === "mrFermer") { ajout = false; perso = false; }
+    else if (t.dataset.mra) { const [k, v] = t.dataset.mra.split("|"); if (k === "p") perso = !perso; else { L().push(k === "r" ? { t: "r", k: v } : { t: "o", id: v }); sauverMes(); } }
+    else if (t.dataset.mru) { const i = +t.dataset.mru, l = L(); [l[i - 1], l[i]] = [l[i], l[i - 1]]; sauverMes(); }
+    else if (t.dataset.mrd) { const i = +t.dataset.mrd, l = L(); [l[i + 1], l[i]] = [l[i], l[i + 1]]; sauverMes(); }
+    else if (t.dataset.mrx) { L().splice(+t.dataset.mrx, 1); sauverMes(); }
+    else if (t.id === "mrLancer") { const et = listeMes(mes, mes.meme ? new Date().getDay() : jourMes).filter((x) => !(x.t === "o" && x.id === "avent" && new Date().getMonth() !== 11)); if (!et.length) return; run = { etapes: et, i: 0 }; return monter(); }
+    else return;
+    corps.innerHTML = vueMes();
+  };
+  const changeMes = (e) => {
+    if (e.target.id === "mrMeme") { mes.meme = e.target.checked; if (mes.meme && !mes.tous?.length) mes.tous = [...(mes.jours?.[jourMes] ?? [])]; sauverMes(); corps.innerHTML = vueMes(); }
+    if (e.target.id === "mrOutil" && e.target.value) { (mes.meme ? (mes.tous ??= []) : ((mes.jours ??= {})[jourMes] ??= [])).push({ t: "o", id: e.target.value }); sauverMes(); corps.innerHTML = vueMes(); }
+  };
+  const soumettreMes = (e) => {
+    if (e.target.id !== "mrPerso") return; e.preventDefault();
+    const f = e.target, titre = f.titre.value.trim(), texte = f.texte.value.trim(); if (!titre) return;
+    (mes.meme ? (mes.tous ??= []) : ((mes.jours ??= {})[jourMes] ??= [])).push({ t: "p", titre, ...(texte ? { texte } : {}) });
+    sauverMes(); perso = false; corps.innerHTML = vueMes();
+  };
+  const filHTML = () => {
+    const n = run.etapes.length, der = run.i === n - 1;
+    return `<button type="button" class="pill" data-run="quit" aria-label="Arrêter les rituels" title="Arrêter les rituels">${picto("x")}</button>
+      <span class="colle mr-fil">${run.etapes.map((e, i) => `<button type="button" class="pill${i === run.i ? " on" : i < run.i ? " fait" : ""}" data-run="${i}">${i < run.i ? picto("check") : `${i + 1} ·`} ${escO(nomEtape(e))}</button>`).join("")}</span>
+      <span class="grow"></span>
+      <span class="colle"><button type="button" class="pill" data-run="prev" aria-label="Rituel précédent"${run.i ? "" : " disabled"}>${picto("chevron-left")}</button><button type="button" class="pill on" data-run="next">${der ? `${picto("check")} Terminer` : `Suivant ${picto("chevron-right")}`}</button></span>`;
+  };
   const dessinerTete = () => {
+    if (run) { tete.innerHTML = filHTML(); tete.classList.add("mr-run"); return; }
+    tete.classList.remove("mr-run");
     tete.innerHTML = `<div class="seg">${ONGLETS_R.map(([k, v]) => `<button data-ong="${k}" class="${onglet === k ? "on" : ""}">${v}</button>`).join("")}</div>
       <span class="grow"></span>
-      ${onglet === "date" ? "" : `<div class="seg">${NIVEAUX_R.map((x) => `<button data-niv="${x}" class="${niv === x ? "on" : ""}">${x}</button>`).join("")}</div>`}`;
+      ${onglet === "date" || onglet === "mes" ? "" : `<div class="seg">${NIVEAUX_R.map((x) => `<button data-niv="${x}" class="${niv === x ? "on" : ""}">${x}</button>`).join("")}</div>`}`;
   };
   const dessinerClassique = () => { corps.innerHTML = onglet === "nombre" ? vueNombre() : onglet === "grammaire" ? vueGrammaire() : vueTransfo(); };
   const monter = () => {
     if (typeof finSous === "function") finSous();
-    finSous = null; corps.onclick = corps.onchange = null; corps.innerHTML = "";
+    finSous = null; corps.onclick = corps.onchange = corps.onsubmit = null; corps.innerHTML = "";
     dessinerTete();
+    if (run) {
+      const e = run.etapes[run.i];
+      if (e.t === "o") { const o = outil(e.id); if (o) finSous = o.mount(corps, ctx) || null; else corps.innerHTML = `<p class="notice">Cet outil n'existe plus.</p>`; return; }
+      if (e.t === "p") { corps.innerHTML = `<div class="mr-perso-v"><h3>${escO(e.titre)}</h3>${e.texte ? `<p>${escO(e.texte)}</p>` : ""}</div>`; return; }
+      onglet = e.k; monterOnglet(); return; // onglet remis à « Mes rituels » à la fin
+    }
+    if (onglet === "mes") { corps.onclick = clicMes; corps.onchange = changeMes; corps.onsubmit = soumettreMes; corps.innerHTML = vueMes(); return; }
+    monterOnglet();
+  };
+  const monterOnglet = () => {
     if (onglet === "date") finSous = dateDuJour(corps);
     else if (onglet === "horloge") finSous = horloge(corps, { niv });
     else if (onglet === "mot") finSous = motDuJour(corps, { niv });
@@ -754,6 +837,14 @@ export function rituels(el) {
   };
   tete.onclick = (e) => {
     const t = e.target.closest("button"); if (!t) return;
+    if (t.dataset.run) {
+      const r = t.dataset.run;
+      if (r === "quit" || (r === "next" && run.i === run.etapes.length - 1)) { run = null; onglet = "mes"; }
+      else if (r === "prev") run.i = Math.max(0, run.i - 1);
+      else if (r === "next") run.i++;
+      else run.i = +r;
+      return monter();
+    }
     if (t.dataset.ong) { onglet = t.dataset.ong; localStorage.setItem("bagaschool-rituel-onglet", onglet); }
     if (t.dataset.niv) { niv = t.dataset.niv; localStorage.setItem("bagaschool-rituel-niv", niv); tirerNb(); montreF.clear(); montreN.clear(); ordreG = phrasesNiv(); gi = 0; marques = {}; ti = hasard(listeT().length); montreT.clear(); }
     if (t.dataset.ong || t.dataset.niv) monter();
