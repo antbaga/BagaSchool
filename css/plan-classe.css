@@ -15,7 +15,7 @@ p.pl-aide svg{vertical-align:-3px;margin-right:4px}
 .pl-grille{position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(to right,#efe5d8 1px,transparent 1px),linear-gradient(to bottom,#efe5d8 1px,transparent 1px);background-size:calc(100% / 14) calc(100% / 10)}
 .pl-place{position:absolute;width:calc(100% / 14);height:calc(100% / 10);display:grid;place-items:center;cursor:pointer}
 .pl-chaise{display:block;width:64%;height:64%;background:#a99fd6;border-radius:30% 30% 20% 20%;box-shadow:inset 0 -.3em 0 #8a7fc4;font-size:clamp(6px,1cqi,12px)}
-.pl-nom{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;border-radius:6px;padding:1px 5px;font-weight:800;font-size:clamp(10px,1.75cqi,18px);line-height:1.35;max-width:138%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-shadow:0 1px 3px #0002;transition:transform .15s}
+.pl-nom{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;border-radius:6px;padding:1px 4px;font-weight:800;font-size:clamp(10px,1.55cqi,17px);line-height:1.35;max-width:98%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-shadow:0 1px 3px #0002;transition:transform .15s}
 .pl-place.sel .pl-chaise,.pl-tableau.sel{outline:3px dashed var(--primary);outline-offset:3px}
 .m-eleves .pl-place.libre .pl-chaise{opacity:.55}
 .m-eleves .pl-place.sel .pl-nom{background:var(--primary);color:#fff}
@@ -64,6 +64,9 @@ p.pl-aide svg{vertical-align:-3px;margin-right:4px}
   .pl-barre .pl-modes{flex:1}
   .pl-barre .pl-modes button{flex:1}
   .pl-page .pl-salle:not(.m-salle){min-width:0}
-  .pl-nom{font-size:clamp(9px,1.75cqi,18px);padding:1px 3px}
+  .pl-nom{font-size:clamp(8px,1.75cqi,18px);padding:0 2px}
+  .pl-place.groupe .pl-nom{box-shadow:inset 0 0 0 1.5px var(--g)}
   .pl-tableau{font-size:clamp(7px,1.4cqi,15px);line-height:1}
 }
+
+.pl-nb-g{color:var(--muted);font-size:14px;align-self:center}

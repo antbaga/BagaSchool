@@ -47,6 +47,49 @@ export function groupesProches(places) {
   return [...g.values()];
 }
 
+// Tailles de groupes pour n élèves par groupes de « par » : écart d'un élève au plus (21 par 4 → 4,4,4,3,3,3)
+export function tailles(n, par) {
+  if (!n) return [];
+  const k = Math.max(1, Math.ceil(n / par)), t = Array(k).fill(Math.floor(n / k));
+  for (let i = 0; i < n % k; i++) t[i]++;
+  return t;
+}
+
+// Groupes de « par » élèves (écart d'un au plus) assis près les uns des autres. On commence par la table
+// ou l'îlot qui a le moins de places restantes (un îlot qui fait juste la bonne taille reste entier),
+// puis on ajoute la place la plus proche du groupe, en préférant le même îlot.
+export function groupesParTaille(places, par) {
+  const ilot = new Map();
+  groupesProches(places).forEach((c, i) => c.forEach((p) => ilot.set(p.id, i)));
+  const reste = [...places], T = tailles(places.length, par), G = [];
+  const restants = (i) => reste.filter((p) => ilot.get(p.id) === i).length;
+  const dist = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * 1.1) * (ilot.get(a.id) === ilot.get(b.id) ? 0.5 : 1);
+  while (reste.length) {
+    reste.sort((a, b) => restants(ilot.get(a.id)) - restants(ilot.get(b.id)) || a.y - b.y || a.x - b.x);
+    const graine = reste.shift(), n = restants(ilot.get(graine.id)) + 1;
+    const k = T.includes(n) ? T.indexOf(n) : 0, t = T.splice(k, 1)[0];
+    const g = [graine];
+    while (g.length < t && reste.length) {
+      let best = 0, d = Infinity;
+      reste.forEach((p, i) => { const e = Math.min(...g.map((q) => dist(p, q))); if (e < d) { d = e; best = i; } });
+      g.push(reste.splice(best, 1)[0]);
+    }
+    G.push(g);
+  }
+  // retouche : échanger deux élèves de groupes différents tant que les groupes deviennent plus serrés
+  const cout = (g) => g.reduce((s, a) => s + g.reduce((t, b) => t + dist(a, b) ** 2, 0), 0) / g.length;
+  for (let tour = 0, mieux = true; mieux && tour < 30; tour++) {
+    mieux = false;
+    for (let i = 0; i < G.length; i++) for (let j = i + 1; j < G.length; j++) for (let a = 0; a < G[i].length; a++) for (let b = 0; b < G[j].length; b++) {
+      const avant = cout(G[i]) + cout(G[j]);
+      [G[i][a], G[j][b]] = [G[j][b], G[i][a]];
+      if (cout(G[i]) + cout(G[j]) < avant - 1e-9) mieux = true; else [G[i][a], G[j][b]] = [G[j][b], G[i][a]];
+    }
+  }
+  const haut = (g) => Math.min(...g.map((p) => p.y * 100 + p.x));
+  return G.sort((a, b) => haut(a) - haut(b));
+}
+
 // ----- dessin -----
 // opts : { mode, noms: id -> prénom, etat: id -> "A" | "R", groupes: placeId -> n°, choisi: placeId, sel: id, imprime }
 export function salleHTML(plan, opts = {}) {
@@ -68,7 +111,7 @@ export function viewPlan(ctx, modeDepart = "salle") {
   const { app, picto } = ctx;
   let mode = ["salle", "eleves", "appel", "groupes"].includes(modeDepart) ? modeDepart : "salle";
   let surAccueil = null;
-  let sel = null, choisiNom = null, choisi = null, groupes = null, typeGroupes = "proches", nbGroupes = 4;
+  let sel = null, choisiNom = null, choisi = null, groupes = null, typeGroupes = "proches", parGroupe = 4;
   const P = () => ctx.plan();
   const noms = new Map(ctx.eleves().map((e) => [e.id, e.prenom]));
   // un élève qui n'est plus dans la classe libère sa place (sans rien enregistrer tant qu'on ne change rien)
@@ -80,12 +123,19 @@ export function viewPlan(ctx, modeDepart = "salle") {
     const plan = P(); if (!plan) return null;
     const presentes = plan.places.filter((p) => p.e && noms.has(p.e) && ctx.appel.lire(p.e) !== "A");
     const m = new Map();
-    if (typeGroupes === "proches") groupesProches(presentes).forEach((G, i) => G.forEach((p) => m.set(p.id, i)));
+    if (typeGroupes === "proches") groupesParTaille(presentes, parGroupe).forEach((G, i) => G.forEach((p) => m.set(p.id, i)));
     else {
-      const L2 = [...presentes].sort(() => Math.random() - 0.5);
-      L2.forEach((p, i) => m.set(p.id, i % nbGroupes));
+      const L2 = [...presentes].sort(() => Math.random() - 0.5), k = tailles(L2.length, parGroupe).length;
+      L2.forEach((p, i) => m.set(p.id, i % k));
     }
     return m;
+  }
+
+  function groupesTexte() {
+    if (!groupes) return "";
+    const n = new Map(); groupes.forEach((g) => n.set(g, (n.get(g) || 0) + 1));
+    const t = [...n.values()].sort((a, b) => b - a);
+    return `<span class="pl-nb-g">${n.size} groupe${n.size > 1 ? "s" : ""}${t.length && t[0] !== t[t.length - 1] ? ` (${t[0]} ou ${t[t.length - 1]})` : ""}</span>`;
   }
 
   function dessiner() {
@@ -113,8 +163,9 @@ export function viewPlan(ctx, modeDepart = "salle") {
     } else if (mode === "appel") {
       tete = `<p class="pl-aide"><b>${st.date}</b> · ${st.demi} · <b>${st.presents} présent${st.presents > 1 ? "s" : ""}</b>${st.absents.length ? ` · absent${st.absents.length > 1 ? "s" : ""} : ${st.absents.map(esc).join(", ")}` : ""}${st.retards.length ? ` · en retard : ${st.retards.map(esc).join(", ")}` : ""}. <a href="#/appel">Page Appel</a></p>`;
     } else if (mode === "groupes") {
+      groupes ??= calculerGroupes();
       tete = `<div class="pl-aide pl-grp"><span class="seg"><button type="button" data-grp="proches" class="${typeGroupes === "proches" ? "on" : ""}">Tables proches</button><button type="button" data-grp="hasard" class="${typeGroupes === "hasard" ? "on" : ""}">Au hasard</button></span>
-        ${typeGroupes === "hasard" ? `<span class="colle"><button type="button" class="ghost" data-nb="-1" aria-label="Moins de groupes">${picto("minus")}</button><span class="pl-nb">${nbGroupes} groupes</span><button type="button" class="ghost" data-nb="1" aria-label="Plus de groupes">${picto("plus")}</button></span><button type="button" class="ghost" data-act="melanger" title="Refaire les groupes">${picto("shuffle")}</button>` : ""}</div>`;
+        <span class="colle pl-par"><button type="button" class="ghost" data-nb="-1" aria-label="Groupes plus petits">${picto("minus")}</button><span class="pl-nb">par ${parGroupe}</span><button type="button" class="ghost" data-nb="1" aria-label="Groupes plus grands">${picto("plus")}</button></span>${typeGroupes === "hasard" ? `<button type="button" class="ghost" data-act="melanger" title="Refaire les groupes">${picto("shuffle")}</button>` : ""}${groupesTexte()}</div>`;
     }
     const opts = { mode, noms: nomDe, etat: (e) => ctx.appel.lire(e), groupes: mode === "groupes" ? groupes ?? (groupes = calculerGroupes()) : null, choisi, sel: mode === "salle" ? sel : mode === "eleves" ? choisi : null };
     app.innerHTML = `<div class="pl-page">${barre}${tete}<div class="pl-corps ${cote ? "avec-cote" : ""}"><div class="pl-cadre">${salleHTML(plan, opts)}</div>${cote}</div></div>`;
@@ -254,7 +305,7 @@ export function viewPlan(ctx, modeDepart = "salle") {
     const plan = P();
     if (b.dataset.mode) { mode = b.dataset.mode; sel = choisi = choisiNom = null; groupes = null; return dessiner(); }
     if (b.dataset.grp) { typeGroupes = b.dataset.grp; groupes = null; return dessiner(); }
-    if (b.dataset.nb) { nbGroupes = borne(nbGroupes + +b.dataset.nb, 2, 8); groupes = null; return dessiner(); }
+    if (b.dataset.nb) { parGroupe = borne(parGroupe + +b.dataset.nb, 2, 8); groupes = null; return dessiner(); }
     if (b.dataset.poser === "chaise") {
       // première case libre en partant du bas de la salle
       for (let y = H - 1; y >= 1; y--) for (let x = 0.5; x <= L - 1.5; x++) {
