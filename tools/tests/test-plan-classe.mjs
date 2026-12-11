@@ -76,10 +76,19 @@ try {
     await t(`${nom} : Groupes et tirage au sort`, async () => {
       await tap('[data-mode="groupes"]'); await p.waitForSelector(".pl-place.groupe");
       const couleurs = await p.$$eval(".pl-place.groupe", (l) => new Set(l.map((x) => x.style.getPropertyValue("--g"))).size);
-      assert.equal(couleurs, 6, "6 îlots");
+      assert.equal(couleurs, 6, "23 présents par 4 = 6 groupes");
+      const tailles = await p.$$eval(".pl-place.groupe", (l) => { const m = {}; l.forEach((x) => { const g = x.style.getPropertyValue("--g"); m[g] = (m[g] || 0) + 1; }); return Object.values(m).sort(); });
+      assert.deepEqual(tailles, [3, 4, 4, 4, 4, 4]);
+      assert.match(await p.textContent(".pl-grp"), /par 4.*6 groupes \(4 ou 3\)/);
+      // les prénoms ne se chevauchent pas
+      const chev = await p.$$eval(".pl-nom", (l) => { const r = l.map((x) => x.getBoundingClientRect()); let n = 0; for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) if (r[i].left < r[j].right - 1 && r[j].left < r[i].right - 1 && r[i].top < r[j].bottom - 1 && r[j].top < r[i].bottom - 1) n++; return n; });
+      assert.equal(chev, 0, "prénoms qui se chevauchent");
+      await tap('[data-nb="1"]');
+      assert.equal(await p.$$eval(".pl-place.groupe", (l) => new Set(l.map((x) => x.style.getPropertyValue("--g"))).size), 5, "par 5 = 5 groupes");
+      await tap('[data-nb="-1"]');
       await p.screenshot({ path: `${SHOTS}/${nom}-plan-4-groupes.png` });
       await tap('[data-grp="hasard"]'); await tap('[data-nb="-1"]');
-      assert.equal(await p.$$eval(".pl-place.groupe", (l) => new Set(l.map((x) => x.style.getPropertyValue("--g"))).size), 3);
+      assert.equal(await p.$$eval(".pl-place.groupe", (l) => new Set(l.map((x) => x.style.getPropertyValue("--g"))).size), 8, "par 3 = 8 groupes");
       await tap('[data-act="tirer"]'); await p.waitForTimeout(2500);
       const ch = await p.$$eval(".pl-place.choisi", (l) => l.map((x) => x.classList.contains("absent")));
       assert.deepEqual(ch, [false]);
