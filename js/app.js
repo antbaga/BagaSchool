@@ -15,6 +15,7 @@ import { GEO } from "./geo.js";
 import { NUMERATION } from "./numeration.js";
 import { PHRASE_JOUR } from "./phrase.js";
 import { PROBLEME_JOUR } from "./probleme-jour.js";
+import { AVENT } from "./avent.js";
 import { NOMBRE_CIBLE } from "./nombre-cible.js";
 import { REVISIONS } from "./revisions.js";
 import { ESPAGNOL as ES_CONJUGAISON, NIVEAUX_ES, CLE_NIV_ES } from "./espagnol.js";
@@ -24,7 +25,7 @@ import { choisirNiveau, niveauJeux } from "./niveau.js";
 import { projeterDocument, visionneuse, vignettePdf, chargerPdfjs } from "./documents.js";
 // Projeter un document de Mes documents (icône img/ico/documents.webp, comme la page Mes documents).
 const DOCUMENTS = [{ id: "documents", nom: "Projeter un document", couleur: "#e8e3ff", desc: "Tes PDF et images, on écrit par-dessus", mount: projeterDocument, encre: true }];
-const OUTILS = [...OUTILS_CLASSE, ...DOCUMENTS, ...OUTILS2, REVISIONS, ...FRANCAIS, PHRASE_JOUR, ...FLUENCE, ...MESURES, PROBLEME_JOUR, NOMBRE_CIBLE, ...PROBLEMES, ...NUMERATION, ...GEO, ...ANGLAIS, ...ESPAGNOL, ...DECOUVRIR, ...DECOUVRIR_PLUS, ...JEUX];
+const OUTILS = [...OUTILS_CLASSE, ...DOCUMENTS, ...OUTILS2, REVISIONS, ...FRANCAIS, PHRASE_JOUR, ...FLUENCE, ...MESURES, PROBLEME_JOUR, NOMBRE_CIBLE, AVENT, ...PROBLEMES, ...NUMERATION, ...GEO, ...ANGLAIS, ...ESPAGNOL, ...DECOUVRIR, ...DECOUVRIR_PLUS, ...JEUX];
 import { GENERATEURS, seeded } from "./imprimer.js";
 import { ico, appliquerIcones } from "./icones.js";
 appliquerIcones(OUTILS, GENERATEURS);
@@ -83,7 +84,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer, espionner as numEspionner, remettre as numRemettre } from "./numeriser.js";
 
-export const VERSION = "0.250";
+export const VERSION = "0.251";
 
 // ---------- état ----------
 let state = {};
@@ -4175,7 +4176,7 @@ const CAT_PAR_ID = {
   minuteur: "gestion", tirage: "gestion", groupes: "gestion", voix: "gestion", feu: "gestion",
   date: "rituels", rituels: "rituels", cahier: "rituels", ardoise: "rituels", documents: "rituels",
   pendu: "francais", des: "maths", calcul: "maths", horloge: "maths", cadre: "maths", droite: "maths", fractions: "maths",
-  pose: "maths", "fractions-img": "maths", geometrie: "maths", "phrase-jour": "francais", "probleme-jour": "maths", "nombre-cible": "maths", revisions: "rituels",
+  pose: "maths", "fractions-img": "maths", geometrie: "maths", "phrase-jour": "francais", "probleme-jour": "maths", "nombre-cible": "maths", revisions: "rituels", avent: "rituels",
 };
 const catOutil = (() => {
   const parListe = new Map();
