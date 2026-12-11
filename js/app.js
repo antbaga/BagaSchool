@@ -77,17 +77,20 @@ import { viewRediger, nouveauDoc, estRedaction, blocsImpression, styleFeuille, m
 import { viewMessages, viewInviter, boiteReception } from "./messagerie.js";
 import { exempleComplet, DOCUMENTS_EXEMPLE } from "./demo.js";
 import { monterAssistant, demanderAccord } from "./assistant-ia.js";
+import { creerHistorique } from "./historique.js";
 import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
-import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
+import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer, espionner as numEspionner, remettre as numRemettre } from "./numeriser.js";
 
-export const VERSION = "0.247";
+export const VERSION = "0.248";
 
 // ---------- état ----------
 let state = {};
 // v0.176 : un changement de l'assistant IA encore en aperçu n'est jamais enregistré (copie « propre » de la collection).
 let actionsIA = null;
-const save = (coll) => { const p = db.set(coll, actionsIA?.propre(coll) ?? state[coll]); planifierBackup(); marquer(coll); return p; };
+const save = (coll) => { const p = db.set(coll, actionsIA?.propre(coll) ?? state[coll]); planifierBackup(); marquer(coll); hist?.noter(coll); return p; };
+// v0.248 : retour en arrière dans toute l'app (js/historique.js). Les préférences retours / garderRetours règlent la taille.
+let hist = null;
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 // ---------- classes ----------
 // Plusieurs classes (v0.58) : reglages.classes = [{ id, nom }], chaque élève porte e.classe.
@@ -3860,6 +3863,11 @@ function viewPreferences() {
         ${ligne("Liste des emplois du temps", "Menu déroulant : un bouton en haut de la page Emploi du temps ouvre la liste. Cartes : une page avec un aperçu de chaque emploi du temps.", segD("listeEdt", [["menu", "Menu déroulant"], ["cartes", "Cartes"]], modeListeEdt()))}
         ${ligne("Proposer des compétences", "Dans les fiches, le cahier journal et la programmation, quand aucune compétence n'est choisie : quelques objectifs du programme adaptés à la discipline et au niveau, à ajouter d'un clic. Rien n'est ajouté tout seul.", segD("sugg", [["oui", "Oui"], ["non", "Non"]], suggOn() ? "oui" : "non"))}
       </section>
+      <section class="sheet pref-sec"><h2>${picto("undo-2")} Retour en arrière</h2>
+        ${ligne("Nombre de retours", "<p>Combien de changements on peut défaire avec le bouton Annuler (en haut de chaque page) ou Ctrl+Z. Plus il y en a, plus l'historique prend de place sur l'appareil.</p><p>Les changements de Turing en font partie : « Tout défaire » dans une conversation les reprend tous.</p>", segP("retours", [[20, "20"], [100, "100"], [300, "300"]]))}
+        ${ligne("Garder après fermeture", "Oui : on peut encore annuler après avoir fermé et rouvert l'app. Non : l'historique s'efface à la fermeture.", segP("garderRetours", [["oui", "Oui"], ["non", "Non"]]))}
+        <p class="hint" id="histTaille">${tailleHist()}</p>
+      </section>
       <section class="sheet pref-sec"><h2>${picto("monitor-smartphone")} Affichage de cet appareil</h2>
         ${ligne("Thème", "<p>Pour cet appareil seulement. Les logos ne changent pas.</p><p>En mode sombre, les outils de classe restent clairs pour bien se lire au TBI, et tout ce qui s'imprime reste sur fond blanc.</p>", segD("themeMode", [["clair", `${picto("sun")} Clair`], ["sombre", `${picto("moon")} Sombre`], ["auto", `${picto("monitor-smartphone")} <span class="pc-seul">Comme l'appareil</span><span class="tel-seul">Auto</span>`]], th.mode))}
         ${ligne("Teinte", "La couleur de l'interface sur cet appareil.", `<span class="theme-teintes" role="group" aria-label="Teinte">${[["violet", "#7a6cf0", "Violet"], ["bleu", "#3f7fe0", "Bleu"], ["vert", "#2e9a6a", "Vert"], ["rose", "#d9577a", "Rose"]].map(([v, c, n]) => `<button type="button" data-teinte="${v}" class="${th.teinte === v ? "on" : ""}" style="--c:${c}" title="${n}" aria-label="Teinte ${n}"></button>`).join("")}</span>`)}
@@ -3870,7 +3878,7 @@ function viewPreferences() {
     <aside class="pref-apercu" aria-label="Aperçu d'une fiche">${apercuPrefs()}</aside>
   </div>`;
   const maj = () => { appliquerPrefs(); save("reglages"); const a = $(".pref-apercu", app); if (a) a.innerHTML = apercuPrefs(); };
-  const poser = (k, v) => { if (String(v) === String(PREFS_DEF[k])) delete R[k]; else R[k] = typeof PREFS_DEF[k] === "number" ? +v : v; maj(); };
+  const poser = (k, v) => { if (String(v) === String(PREFS_DEF[k])) delete R[k]; else R[k] = typeof PREFS_DEF[k] === "number" ? +v : v; maj(); if (k === "retours" || k === "garderRetours") { hist?.reglageChange(); setTimeout(() => { const h = $("#histTaille"); if (h) h.textContent = tailleHist(); }, 900); } };
   app.onclick = (e) => {
     if (e.target.closest("#prefPolice")) return choisirPolice(p.police, (k) => { poser("police", k); viewPreferences(); });
     const t = e.target.closest(".theme-teintes [data-teinte]");
@@ -6303,7 +6311,10 @@ function importerCompetences(apres = null) {
 // (une seule copie) pour pouvoir revenir en arrière depuis Mon compte.
 const videColl = (c) => (db.OBJETS.includes(c) ? {} : []);
 async function remplacerDonnees(data) {
-  for (const c of db.COLLECTIONS) { state[c] = data?.[c] ?? videColl(c); await save(c); }
+  // L'import a son propre retour (_avantImport) : l'historique repart de zéro.
+  const tout = async () => { for (const c of db.COLLECTIONS) { state[c] = data?.[c] ?? videColl(c); await save(c); } };
+  await (hist ? hist.pause(tout) : tout());
+  hist?.effacer();
   rebuildComp();
 }
 function resumeDonnees(d) {
@@ -6369,6 +6380,97 @@ function rafraichir() {
   if (ecrit || !modal.hidden) { rafraichirEnAttente = true; return; }
   route(true);
 }
+// ---------- RETOUR EN ARRIÈRE (v0.248) ----------
+// Boutons annuler / rétablir dans la barre du haut, Ctrl+Z / Ctrl+Y (Cmd sur Mac), liste des retours en appui long
+// ou clic droit. Les champs de saisie gardent leur propre Ctrl+Z (celui du navigateur), comme les outils qui en ont un.
+async function initHistorique() {
+  hist = creerHistorique({
+    collections: db.COLLECTIONS,
+    valeur: (c) => actionsIA?.propre(c) ?? state[c],
+    appliquer: (c, v) => { state[c] = v; save(c); if (c === "reglages") rebuildComp(); },
+    lireDoc: (st, id) => (st === "num" ? numLire(id) : res.lireBrut(st, id)),
+    ecrireDoc: (st, id, o) => (st === "num" ? numRemettre(id, o) : res.remettre(st, id, o)),
+    reglage: () => ({ max: +pref("retours") || 100, garder: pref("garderRetours") !== "non" }),
+    stock: db, change: majBoutonsHist,
+  });
+  hist.init(pref("garderRetours") === "non" ? null : await db.get("_historique").catch(() => null));
+  res.espionner((st, id, av, ap) => hist.noterDoc(st, id, av, ap));
+  numEspionner((st, id, av, ap) => hist.noterDoc(st, id, av, ap));
+  installerBoutonsHist();
+  // Un geste dans Turing (conversation, pas à pas) : ce qui s'enregistre ensuite vient de Turing. Ailleurs : de la prof.
+  addEventListener("pointerdown", (e) => { if (!e.target.closest?.(".ia-racine, .ia-pas")) hist.origine(null); }, true);
+}
+function installerBoutonsHist() {
+  if ($("#histBtns")) return;
+  const b = document.createElement("span"); b.className = "colle hist-btns no-print"; b.id = "histBtns";
+  b.innerHTML = `<button type="button" class="ghost" id="histAv" aria-label="Annuler">${picto("undo-2")}</button><button type="button" class="ghost" id="histAp" aria-label="Rétablir">${picto("redo-2")}</button>`;
+  $("#syncIco").before(b);
+  const av = $("#histAv"), ap = $("#histAp");
+  let appui = 0, liste = false;
+  av.addEventListener("pointerdown", () => { liste = false; clearTimeout(appui); appui = setTimeout(() => { liste = true; ouvrirListeHist(); }, 550); });
+  for (const ev of ["pointerup", "pointerleave", "pointercancel"]) av.addEventListener(ev, () => clearTimeout(appui));
+  av.addEventListener("contextmenu", (e) => { e.preventDefault(); liste = true; ouvrirListeHist(); });
+  av.addEventListener("click", () => { if (liste) { liste = false; return; } annulerHist(1); });
+  ap.addEventListener("click", () => annulerHist(1, true));
+  // après les raccourcis propres à une page (cahier, ardoise) : écouté sur window, donc après document
+  addEventListener("keydown", (e) => {
+    if (e.defaultPrevented || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+    const k = e.key.toLowerCase(); if (k !== "z" && k !== "y") return;
+    const t = e.target;
+    if (t?.isContentEditable || t?.closest?.("input, textarea, select, [contenteditable]")) return;
+    e.preventDefault(); annulerHist(1, k === "y" || e.shiftKey);
+  });
+  majBoutonsHist();
+}
+const ilYa = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "à l'instant" : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }); };
+function majBoutonsHist() {
+  const av = $("#histAv"), ap = $("#histAp"); if (!av || !hist) return;
+  const [d] = hist.liste();
+  av.disabled = !d; ap.disabled = !hist.aRefaire();
+  av.title = d ? `Annuler : ${d.label} (Ctrl+Z). Appui long : la liste` : "Rien à annuler";
+  ap.title = hist.aRefaire() ? "Rétablir (Ctrl+Y)" : "Rien à rétablir";
+  dispatchEvent(new CustomEvent("historique-change"));
+}
+async function annulerHist(n = 1, refaire = false) {
+  if (!hist) return;
+  if (actionsIA?.enAttente?.()) { toast("Valide ou refuse d'abord les propositions de Turing."); return; }
+  $(".hist-pop")?.remove();
+  const e = refaire ? await hist.retablir() : await hist.annuler(n);
+  if (!e) { toast(refaire ? "Rien à rétablir." : "Rien à annuler."); return; }
+  toast(`${refaire ? "Rétabli" : n > 1 ? `${n} retours annulés, jusqu'à` : "Annulé"} : ${e.label}`);
+  apresHist();
+}
+function tailleHist() {
+  if (!hist) return "";
+  const n = hist.liste().length, o = hist.taille();
+  return `En ce moment : ${n} retour${n > 1 ? "s" : ""}, ${o < 1e6 ? `${Math.max(1, Math.round(o / 1e3))} Ko` : `${(o / 1e6).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mo`} sur cet appareil.`;
+}
+function apresHist() { closeModal(true); route(true); }
+function ouvrirListeHist() {
+  $(".hist-pop")?.remove();
+  const L = hist.liste().slice(0, 30), btn = $("#histAv");
+  const p = document.createElement("div"); p.className = "hist-pop no-print"; p.setAttribute("role", "menu");
+  p.innerHTML = L.length ? `<b>Revenir à…</b>${L.map((e, i) => `<button type="button" role="menuitem" data-n="${i + 1}" class="${e.ia ? "ia" : ""}">${picto(e.ia ? "sparkles" : "undo-2")}<span>${esc(e.label)}</span><small>${ilYa(e.t)}</small></button>`).join("")}<p class="hint">${picto("info")} Choisir une ligne annule aussi tout ce qui est au-dessus.</p>`
+    : `<p class="hint">Rien à annuler pour l'instant.</p>`;
+  document.body.append(p);
+  const r = btn.getBoundingClientRect();
+  p.style.top = `${r.bottom + 6}px`; p.style.left = `${Math.max(8, Math.min(r.right - p.offsetWidth, innerWidth - p.offsetWidth - 8))}px`;
+  const fermer = (e) => { if (e && p.contains(e.target)) return; p.remove(); removeEventListener("pointerdown", fermer, true); };
+  setTimeout(() => addEventListener("pointerdown", fermer, true), 0);
+  p.onclick = (e) => { const b = e.target.closest("[data-n]"); if (b) { fermer(); annulerHist(+b.dataset.n); } };
+  p.querySelector("button")?.focus();
+}
+// Turing : nombre de retours venus d'une conversation, et « tout défaire ».
+async function defaireIA(conv) {
+  if (!hist) return;
+  if (actionsIA?.enAttente?.()) { toast("Valide ou refuse d'abord les propositions de Turing."); return; }
+  const n = hist.nbIA(conv); if (!n) return;
+  const conflits = await hist.conflitsIA(conv);
+  if (conflits && !confirm(`${conflits > 1 ? `${conflits} éléments changés par Turing ont été retouchés` : "Un élément changé par Turing a été retouché"} depuis. ${conflits > 1 ? "Ils restent" : "Il reste"} tel${conflits > 1 ? "s" : ""} quel${conflits > 1 ? "s" : ""}. Défaire le reste ?`)) return;
+  const r = await hist.annulerIA(conv);
+  toast(`Changements de Turing défaits.${r.conflits ? ` ${r.conflits} retouché${r.conflits > 1 ? "s" : ""} par toi, laissé${r.conflits > 1 ? "s" : ""} tel${r.conflits > 1 ? "s" : ""} quel${r.conflits > 1 ? "s" : ""}.` : ""} Ctrl+Z pour revenir.`);
+  route(true);
+}
 document.addEventListener("focusout", () => setTimeout(() => { if (rafraichirEnAttente && !app.contains(document.activeElement)) { rafraichirEnAttente = false; rafraichir(); } }, 300));
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && ecran.actif) quitterProjection(); });
 
@@ -6421,7 +6523,7 @@ async function apresActivation() {
 // Se déconnecter : la clé quitte toujours l'appareil ; effacer les données, conseillé sur un ordinateur partagé.
 async function toutEffacerIci() {
   await db.clear(); await res.toutSupprimer().catch(() => {}); await numerisationsToutSupprimer().catch(() => {});
-  state = await db.loadAll(); rebuildComp(); backup.handle = null; backup.etat = "off";
+  state = await db.loadAll(); rebuildComp(); backup.handle = null; backup.etat = "off"; hist?.effacer();
 }
 // v0.213 (Kiara) : deux sections, « Synchronisation des données » (syncBox) et « Compte » (box).
 async function remplirCompte(box, syncBox) {
@@ -8648,6 +8750,8 @@ function ctxAssistant(extra = {}) {
       return { erreur: navigator.onLine ? "ia_erreur" : "reseau" };
     },
     rangementIA, rangerDocuments: (a) => rangerDocumentsIA(a),
+    // v0.248 : retour en arrière de ce que Turing a changé dans une conversation
+    origine: (c) => hist?.origine(c ? { conv: c.id, titre: c.titre } : null), nbChangements: (id) => hist?.nbIA(id) ?? 0, defaire: (id) => defaireIA(id),
     infoFiche: (a, ref) => infoFicheIA(a ?? {}, (id) => ctx.creneau(id), ref),
     creerFiche(a) {
       const init = ficheDepuisIA(a), comps = [...new Set(Array.isArray(a.competences) ? a.competences : [])].filter((id) => compById[id]).slice(0, 8);
@@ -9295,10 +9399,11 @@ new MutationObserver(() => $("#menuBtn").setAttribute("aria-expanded", String(do
 (async () => {
   state = await db.loadAll();
   rebuildComp();
+  await initHistorique().catch((e) => console.warn(e));
   await initBackup().catch(() => {});
   initSync({
     lire: (c) => state[c],
-    ecrire: async (c, v) => { syncRecuJusqua = Date.now() + 600; state[c] = v; await db.set(c, v); planifierBackup(); if (c === "reglages") rebuildComp(); rafraichir(); },
+    ecrire: async (c, v) => { syncRecuJusqua = Date.now() + 600; state[c] = v; hist?.connaitre(c, v); await db.set(c, v); planifierBackup(); if (c === "reglages") rebuildComp(); rafraichir(); },
     etat: majEtatSync,
     rc: (msg) => { if (msg?.cmd === "sortie") return sortieDistante(msg); surRcEcran(msg); surRcTel(msg); },
   });

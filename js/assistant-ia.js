@@ -263,6 +263,9 @@ const Dictee = () => window.SpeechRecognition || window.webkitSpeechRecognition;
 const CLE_DICTEE = "bagaschool-ia-dictee-ok";
 export function monterAssistant(ctx, opts) {
   const { el } = opts;
+  // v0.248 : ce qui s'enregistre après un geste ici vient de Turing (retour en arrière : « Tout défaire »)
+  el.classList.add("ia-racine");
+  el.addEventListener("pointerdown", () => ctx.origine?.(conv), true);
   const page = () => opts.page?.() ?? { fiche: opts.fiche };
   let conv = (opts.conv && convs().find((c) => c.id === opts.conv)) || nouvelleConv();
   if (opts.conv && conv.id !== opts.conv) ctx.refuserTout?.(); // aperçu d'une conversation qui n'existe plus
@@ -458,7 +461,7 @@ export function monterAssistant(ctx, opts) {
         <div class="ia-rapides">${rapides().map((r) => `<button class="ghost" data-rapide="${esc(r)}">${esc(r)}</button>`).join("")}</div></div>`
         + (erreur ? `<p class="ia-err">${picto("triangle-alert")} ${esc(erreur)}</p>` : "");
     }
-    return bandeau + conv.messages.map(messageHTML).join("")
+    return bandeau + conv.messages.map(messageHTML).join("") + defaireHTML()
       + (enCours ? `<div class="ia-lui"><span class="ia-av">${picto("sparkles")}</span><div class="ia-corps">${suiviHTML()}</div></div>` : "")
       + (erreur ? `<p class="ia-err">${picto("triangle-alert")} ${esc(erreur)}</p>` : "");
   }
@@ -474,6 +477,17 @@ export function monterAssistant(ctx, opts) {
     if (s) { s.outerHTML = suiviHTML(); if (fil) fil.scrollTop = fil.scrollHeight; }
     const sp = pas?.box.querySelector(".ia-suivi"); if (sp) sp.outerHTML = suiviHTML();
   }
+  // v0.248 : tout ce que Turing a changé dans cette conversation, défait d'un coup (Ctrl+Z pour revenir)
+  function defaireHTML() {
+    const n = ctx.nbChangements?.(conv.id) ?? 0;
+    return n ? `<div class="ia-defaire"><span>${picto("undo-2")} Tout ce que Turing a changé dans cette conversation</span><button class="ghost small" data-act="defaire" title="Défaire tous ses changements validés ici. Ctrl+Z (ou Annuler en haut) pour revenir.">Tout défaire</button></div>` : "";
+  }
+  const majDefaire = () => {
+    const f = el.isConnected && el.querySelector(".ia-fil"); if (!f) return;
+    const html = defaireHTML(), d = f.querySelector(".ia-defaire");
+    if (d) { if (html) d.outerHTML = html; else d.remove(); } else if (html && !enCours) f.insertAdjacentHTML("beforeend", html);
+  };
+  addEventListener("historique-change", majDefaire);
   function dessiner() {
     const tete = `<div class="ia-tete">${opts.panneau ? `<span class="ia-poignee" role="separator" aria-orientation="horizontal" tabindex="0" title="Glisser pour agrandir ou réduire" aria-label="Agrandir ou réduire la fenêtre"></span>` : ""}
       ${opts.panneau ? "" : `<button class="ghost ia-menu" data-act="menu" title="Menu" aria-label="Menu"><svg class="pi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>`}
@@ -957,6 +971,7 @@ export function monterAssistant(ctx, opts) {
     pas?.box.remove();
     const box = document.createElement("div"); box.className = "ia-pas no-print"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", `Pas à pas : ${m.plan.titre}`);
     document.body.append(box);
+    box.addEventListener("pointerdown", () => ctx.origine?.(conv), true);
     const premier = m.plan.etapes.findIndex((et) => etatEtape(m, mi, et) === "attente");
     pas = { mi, e: e ?? (premier < 0 ? m.plan.etapes.length : premier), non: new Set(), box };
     box.onclick = clicPas; box.oninput = saisiePas;
@@ -1277,6 +1292,7 @@ export function monterAssistant(ctx, opts) {
     if (t.dataset.k) return agirCarte(t.dataset.k, t.dataset.act, t.dataset.l ?? null);
     const act = t.dataset.act;
     if (act === "arreter") return arret?.();
+    if (act === "defaire") { ctx.defaire?.(conv.id); return; }
     if (act === "nouvelle") { ctx.refuserTout?.(); conv = nouvelleConv(); pop = null; erreur = ""; annulations.clear(); return dessiner(); }
     if (act === "fantome") { ctx.refuserTout?.(); conv = nouvelleConv(!conv.fantome || !!conv.messages.length); pop = null; erreur = ""; return dessiner(); }
     if (act === "menu") return document.body.classList.add("nav-open"); // v0.193 : page Turing sur téléphone, le menu est dans la barre de Turing
@@ -1324,7 +1340,7 @@ export function monterAssistant(ctx, opts) {
   dessiner();
   // Solde à jour en arrivant (ne consomme rien).
   ctx.invoquer({ action: "solde" }).then((r) => { if (r?.credits) { solde = r.credits; ecrireJSON(CLE_SOLDE, solde); dessiner(); } else if (r?.erreur && ["session", "acces", "base_non_prete"].includes(r.erreur)) { erreur = ERREURS[r.erreur]; if (!conv.messages.length) dessiner(); } }).catch(() => {});
-  const fin = () => { arreterDictee(); document.removeEventListener("keydown", echap); removeEventListener("ia-etats-lies", etatsLies); pas?.box.remove(); pas = null; };
+  const fin = () => { arreterDictee(); document.removeEventListener("keydown", echap); removeEventListener("ia-etats-lies", etatsLies); removeEventListener("historique-change", majDefaire); pas?.box.remove(); pas = null; };
   // La page a changé (panneau de la bulle) : l'accueil vide se redessine, une conversation en cours ne bouge pas.
   fin.conv = () => (conv.messages.length ? conv.id : null);
   fin.majPage = () => { if (!conv.messages.length && !enCours && !pieces.length && !el.querySelector("textarea")?.value) dessiner(); };

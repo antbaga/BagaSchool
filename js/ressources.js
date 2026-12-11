@@ -27,9 +27,24 @@ export const enregistrer = async (f) => {
   if (!f.cats) f.cats = cats(f);
   // Gardé pour une version antérieure de l'app (retour en arrière) : le privé y reste privé.
   f.rangement = f.cats.includes("prive") ? "prive" : f.cats[0] || "cours";
-  return tx("readwrite", (s) => s.put(f));
+  return ecrire(f);
 };
-export const supprimer = async (id) => { await tx("readwrite", (s) => s.delete(id)); await tx("readwrite", (s) => s.delete(id), AN).catch(() => {}); };
+export const supprimer = async (id) => { const av = espion ? await lire(id).catch(() => null) : null; await tx("readwrite", (s) => s.delete(id)); await tx("readwrite", (s) => s.delete(id), AN).catch(() => {}); if (av) espion?.("res", id, av, null); };
+// v0.248 : chaque écriture est signalée au retour en arrière (js/historique.js), avec la version d'avant.
+let espion = null;
+export const espionner = (f) => { espion = f; };
+const copie = (o) => { try { return structuredClone(o); } catch { return { ...o }; } };
+async function ecrire(f, st = ST) {
+  const av = espion ? await tx("readonly", (s) => s.get(f.id), st).catch(() => null) : null;
+  await tx("readwrite", (s) => s.put(f), st);
+  espion?.(st === DO ? "dos" : "res", f.id, av, copie(f));
+}
+// Remise d'une version (retour en arrière) : sans rien signaler, sans rien recalculer.
+export async function remettre(store, id, o) {
+  const st = store === "dos" ? DO : ST;
+  if (o) await tx("readwrite", (s) => s.put(o), st); else await tx("readwrite", (s) => s.delete(id), st);
+}
+export const lireBrut = (store, id) => tx("readonly", (s) => s.get(id), store === "dos" ? DO : ST);
 export const toutSupprimer = async () => { await tx("readwrite", (s) => s.clear()); await tx("readwrite", (s) => s.clear(), AN).catch(() => {}); await tx("readwrite", (s) => s.clear(), DO).catch(() => {}); };
 // Annotations d'un document : { [n° de page]: données de l'encre }.
 export const lireAnnotations = async (id) => (await tx("readonly", (s) => s.get(id), AN).catch(() => null)) || {};
@@ -60,7 +75,7 @@ export const fixer = (f, k, on) => (dans(f, k) === on ? f : basculer(f, k));
 
 // ---------- dossiers ----------
 export const listerDossiers = async () => ((await tx("readonly", (s) => s.getAll(), DO)) || []).sort((a, b) => a.nom.localeCompare(b.nom, "fr", { numeric: true }));
-export const enregistrerDossier = (d) => tx("readwrite", (s) => s.put(d), DO);
+export const enregistrerDossier = (d) => ecrire(d, DO);
 const uidDo = () => "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 export const creerDossier = async (nom, parent = "") => { const d = { id: uidDo(), nom: nom.trim() || "Nouveau dossier", parent: parent || "", cree: new Date().toISOString() }; await enregistrerDossier(d); return d; };
 async function dossierParNom(nom) {
@@ -76,14 +91,14 @@ export async function supprimerDossier(id) {
   const dossiers = await listerDossiers(), d = dossiers.find((x) => x.id === id); if (!d) return;
   const parent = dossiers.find((x) => x.id === d.parent);
   for (const s of dossiers.filter((x) => x.parent === id)) await enregistrerDossier({ ...s, parent: d.parent || "" });
-  for (const f of (await lister()).filter((x) => x.dossierId === id)) await tx("readwrite", (s) => s.put({ ...f, dossierId: parent?.id || "", dossier: parent?.nom || "" }));
-  await tx("readwrite", (s) => s.delete(id), DO);
+  for (const f of (await lister()).filter((x) => x.dossierId === id)) await ecrire({ ...f, dossierId: parent?.id || "", dossier: parent?.nom || "" });
+  await tx("readwrite", (s) => s.delete(id), DO); espion?.("dos", id, d, null);
 }
 // Renomme un dossier et met à jour le nom gardé sur ses fichiers.
 export async function renommerDossier(id, nom) {
   const d = (await listerDossiers()).find((x) => x.id === id); if (!d || !nom.trim()) return;
   d.nom = nom.trim(); await enregistrerDossier(d);
-  for (const f of (await lister()).filter((x) => x.dossierId === id)) await tx("readwrite", (s) => s.put({ ...f, dossier: d.nom }));
+  for (const f of (await lister()).filter((x) => x.dossierId === id)) await ecrire({ ...f, dossier: d.nom });
 }
 export const deplacer = (f, dossier) => { f.dossierId = dossier?.id || ""; f.dossier = dossier?.nom || ""; return enregistrer(f); };
 // Migration v0.81, une fois par fichier : catégories en liste, dossier texte → vrai dossier.

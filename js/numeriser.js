@@ -36,8 +36,16 @@ const tx = async (mode, fn) => { const db = await ouvrirDB(); return new Promise
 export const lister = async () => ((await tx("readonly", (s) => s.getAll())) || []).sort((a, b) => (b.modifie || "").localeCompare(a.modifie || ""));
 // v0.84 : les numérisations apparaissent aussi dans Mes documents (catégories f.cats, dossier dossierId/dossier, comme un fichier).
 export const lire = (id) => tx("readonly", (s) => s.get(id));
-export const enregistrer = (d) => tx("readwrite", (s) => s.put(d));
-export const supprimer = (id) => tx("readwrite", (s) => s.delete(id));
+// v0.248 : chaque écriture est signalée au retour en arrière (js/historique.js), avec la version d'avant.
+let espion = null;
+export const espionner = (f) => { espion = f; };
+export const enregistrer = async (d) => {
+  const av = espion ? await lire(d.id).catch(() => null) : null;
+  await tx("readwrite", (s) => s.put(d));
+  if (espion) { let ap; try { ap = structuredClone(d); } catch { ap = { ...d }; } espion("num", d.id, av, ap); }
+};
+export const supprimer = async (id) => { const av = espion ? await lire(id).catch(() => null) : null; await tx("readwrite", (s) => s.delete(id)); if (av) espion?.("num", id, av, null); };
+export const remettre = (id, o) => (o ? tx("readwrite", (s) => s.put(o)) : tx("readwrite", (s) => s.delete(id)));
 // Dossier et catégorie donnés à la prochaine numérisation, quand elle est lancée depuis Mes documents.
 let destination = null;
 export const viserDossier = (m) => { destination = m; };
