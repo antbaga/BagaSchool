@@ -23,11 +23,11 @@ try {
     await prep(p);
     await p.goto("http://localhost:8765/index.html#/classe/e0/carnet"); await p.reload();
     await t(`${nom} : onglet Carnet, partie Parler`, async () => {
-      await p.waitForSelector(".cm-page .cm-it", { timeout: 15000 });
+      await p.waitForSelector(".cm-page .cm-pt", { timeout: 15000 });
       assert.ok(await p.$('.tabs a[href="#/classe/e0/carnet"].on'));
       await p.click('[data-k="parler-comprendre:0:0"]'); await p.click('[data-k="parler-comprendre:1:0"]'); await p.click('[data-k="parler-comprendre:0:1"]');
       await p.click('[data-k="parler-comptines"]');
-      assert.equal(await p.$$eval(".cm-cel.on, .cm-it.on", (l) => l.length), 4);
+      assert.equal(await p.$$eval(".cm-cel.on, .cm-pl.on", (l) => l.length), 4);
       const e = await p.evaluate(async () => { const db = await new Promise((ok) => { const r = indexedDB.open("bagaschool", 1); r.onsuccess = () => ok(r.result); }); return new Promise((ok) => { const q = db.transaction("kv").objectStore("kv").get("eleves"); q.onsuccess = () => ok(q.result); }); });
       assert.ok(e[0].carnet.v["parler-comptines"].d);
       await p.screenshot({ path: `${SHOTS}/${nom}-1-parler.png`, fullPage: nom === "pc" });
@@ -36,7 +36,7 @@ try {
       await p.click('[data-k="parler-comptines"]');
       await p.fill("#cmF textarea", "Toute la comptine des lapins, seule.");
       await p.click("#cmF .primary");
-      await p.waitForSelector('[data-k="parler-comptines"] .cm-d .pi');
+      await p.waitForSelector('[data-k="parler-comptines"] .pi');
     });
     await t(`${nom} : nombres (comptine, collections) et lettres`, async () => {
       await p.click('[data-sec="nombres"]');
@@ -53,7 +53,7 @@ try {
       await p.click('[data-perso="deplace"]');
       await p.fill("#cmP input", "Je sais attraper un ballon à deux mains.");
       await p.click("#cmP .primary");
-      await p.waitForSelector(".cm-perso .cm-it.on");
+      await p.waitForSelector(".cm-pl.on:has(.cm-x)");
       await p.click('[data-trace=""]');
       await p.fill("#cmT textarea", "Parcours de motricité : a franchi la poutre sans aide.");
       await p.setInputFiles("#cmT input[type=file]", "/home/user/bagaschool/img/anglais/ia/actions-run.webp");

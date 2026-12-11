@@ -15,6 +15,8 @@ import { GEO } from "./geo.js";
 import { NUMERATION } from "./numeration.js";
 import { PHRASE_JOUR } from "./phrase.js";
 import { PROBLEME_JOUR } from "./probleme-jour.js";
+import { AVENT } from "./avent.js";
+import { etapesDuJour } from "./rituels.js";
 import { NOMBRE_CIBLE } from "./nombre-cible.js";
 import { REVISIONS } from "./revisions.js";
 import { ESPAGNOL as ES_CONJUGAISON, NIVEAUX_ES, CLE_NIV_ES } from "./espagnol.js";
@@ -24,7 +26,7 @@ import { choisirNiveau, niveauJeux } from "./niveau.js";
 import { projeterDocument, visionneuse, vignettePdf, chargerPdfjs } from "./documents.js";
 // Projeter un document de Mes documents (icône img/ico/documents.webp, comme la page Mes documents).
 const DOCUMENTS = [{ id: "documents", nom: "Projeter un document", couleur: "#e8e3ff", desc: "Tes PDF et images, on écrit par-dessus", mount: projeterDocument, encre: true }];
-const OUTILS = [...OUTILS_CLASSE, ...DOCUMENTS, ...OUTILS2, REVISIONS, ...FRANCAIS, PHRASE_JOUR, ...FLUENCE, ...MESURES, PROBLEME_JOUR, NOMBRE_CIBLE, ...PROBLEMES, ...NUMERATION, ...GEO, ...ANGLAIS, ...ESPAGNOL, ...DECOUVRIR, ...DECOUVRIR_PLUS, ...JEUX];
+const OUTILS = [...OUTILS_CLASSE, ...DOCUMENTS, ...OUTILS2, REVISIONS, ...FRANCAIS, PHRASE_JOUR, ...FLUENCE, ...MESURES, PROBLEME_JOUR, NOMBRE_CIBLE, AVENT, ...PROBLEMES, ...NUMERATION, ...GEO, ...ANGLAIS, ...ESPAGNOL, ...DECOUVRIR, ...DECOUVRIR_PLUS, ...JEUX];
 import { GENERATEURS, seeded } from "./imprimer.js";
 import { ico, appliquerIcones } from "./icones.js";
 appliquerIcones(OUTILS, GENERATEURS);
@@ -83,7 +85,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer, espionner as numEspionner, remettre as numRemettre } from "./numeriser.js";
 
-export const VERSION = "0.250";
+export const VERSION = "0.251";
 
 // ---------- état ----------
 let state = {};
@@ -3995,7 +3997,7 @@ function viewAccueil() {
           const cls = s.fin <= hm ? "past" : s.debut <= hm ? "now" : "";
           return `<li class="${cls}" style="--c:${s.couleur}"><span class="today-time">${esc(s.debut)}</span><span class="today-what"><b>${esc(s.discipline)}</b>${s.libelle ? ` · ${esc(s.libelle)}` : ""}</span>${cls === "now" ? `<span class="badge">en cours</span>` : ""}</li>`;
         }).join("")}</ol>` : `<div class="empty"><span>${ico("edt")}</span><p>${slotsEdt().length ? `Pas de cours prévu ce ${jour.toLowerCase()}.` : "Ton emploi du temps est vide."}</p>${state.edt.length ? "" : `<a class="primary btn" href="#/edt">Remplir mon emploi du temps</a>`}</div>`}
-        <div class="quick" style="margin-top:12px"><a class="quick-btn" href="#/journal"><span>${ico("journal")}</span>Cahier journal</a><a class="quick-btn" href="#/partager/${localISO(now)}"><span>${ico("partager")}</span>Partager ma journée</a>${elevesClasse().length ? `<a class="quick-btn" href="#/appel"><span>${ico("appel")}</span>${state.appel[localISO(now)] ? "Appel fait ✓" : "Faire l'appel"}</a>` : ""}${state.reglages.remplacant ? `<a class="quick-btn" href="#/remplacements"><span>${ico("remplacements")}</span>Mes remplacements</a>` : ""}</div>
+        <div class="quick" style="margin-top:12px">${etapesDuJour().length ? `<a class="quick-btn" href="#/outils/rituels" id="ritLancer"><span>${ico("rituels")}</span>Lancer mes rituels</a>` : ""}<a class="quick-btn" href="#/journal"><span>${ico("journal")}</span>Cahier journal</a><a class="quick-btn" href="#/partager/${localISO(now)}"><span>${ico("partager")}</span>Partager ma journée</a>${elevesClasse().length ? `<a class="quick-btn" href="#/appel"><span>${ico("appel")}</span>${state.appel[localISO(now)] ? "Appel fait ✓" : "Faire l'appel"}</a>` : ""}${state.reglages.remplacant ? `<a class="quick-btn" href="#/remplacements"><span>${ico("remplacements")}</span>Mes remplacements</a>` : ""}</div>
         ${(() => { const t = localISO(now), L = evenements().filter((e) => e.date >= t && e.date <= addDays(t, 14)).slice(0, 4);
           return L.length ? `<h4>Bientôt</h4>${L.map((e) => `<a class="item" href="#/calendrier">${evtPuce(e, e.date !== t)}${e.date === t ? ` <span class="badge">aujourd'hui</span>` : ""}</a>`).join("")}` : ""; })()}
         ${fiches.length ? `<h4>Fiches prévues aujourd'hui</h4>${fiches.map((f) => `<a class="item" href="#/fiches/${f.id}">${picto("square-pen")} ${esc(f.titre)}</a>`).join("")}` : ""}
@@ -4018,6 +4020,7 @@ function viewAccueil() {
     </div>`;
   brancherDemarrage();
   $("#bsOuvrir")?.addEventListener("click", () => bilanSoir(localISO(now)));
+  $("#ritLancer")?.addEventListener("click", () => sessionStorage.setItem("bagaschool-rituels-lancer", "1"));
   $(".ia-remarque", app)?.addEventListener("click", (e) => {
     if (e.target.closest("[data-rq-x]")) { localStorage.setItem(CLE_REMARQUES, isoLocal(new Date())); e.currentTarget.remove(); return; }
     const b = e.target.closest("[data-rq]"); if (b) { const r = remarquesIA()[+b.dataset.rq]; if (r?.local) r.local(); else demanderATuring(r?.demande); }
@@ -4175,7 +4178,7 @@ const CAT_PAR_ID = {
   minuteur: "gestion", tirage: "gestion", groupes: "gestion", voix: "gestion", feu: "gestion",
   date: "rituels", rituels: "rituels", cahier: "rituels", ardoise: "rituels", documents: "rituels",
   pendu: "francais", des: "maths", calcul: "maths", horloge: "maths", cadre: "maths", droite: "maths", fractions: "maths",
-  pose: "maths", "fractions-img": "maths", geometrie: "maths", "phrase-jour": "francais", "probleme-jour": "maths", "nombre-cible": "maths", revisions: "rituels",
+  pose: "maths", "fractions-img": "maths", geometrie: "maths", "phrase-jour": "francais", "probleme-jour": "maths", "nombre-cible": "maths", revisions: "rituels", avent: "rituels",
 };
 const catOutil = (() => {
   const parListe = new Map();
@@ -4340,7 +4343,7 @@ function ctxBarre() {
   return { presents: () => pres.map((e) => e.prenom), absents: elevesClasse().length - pres.length };
 }
 // Ce que reçoit un outil quand on le monte (page d'outil ou zone de Mon tableau).
-const ctxMontage = (imprimer) => ({ imprimer, eleves: elevesClasse(), esc, decks: state.decks, saveDecks: () => save("decks"), cahier: state.cahier, saveCahier: () => save("cahier"), fluence: state.fluence, saveFluence: () => save("fluence"), imprimerDocument });
+const ctxMontage = (imprimer) => ({ imprimer, outils: OUTILS, eleves: elevesClasse(), esc, decks: state.decks, saveDecks: () => save("decks"), cahier: state.cahier, saveCahier: () => save("cahier"), fluence: state.fluence, saveFluence: () => save("fluence"), imprimerDocument });
 // v0.227 : outils du tableau réglés par Turing. Chaque outil déclare ses réglages (o.reglages) ; decrireReglage en fait la
 // ligne envoyée au modèle (contexte.outilsReglables), reglerOutilIA valide ce qu'il renvoie et en tire le résumé de la carte.
 let departOutil = null;
