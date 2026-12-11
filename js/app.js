@@ -70,6 +70,7 @@ import { viewMonTableau, nouveauTableau, arbreZones, rondsTableau, resumeTableau
 import { panneauLiaison, scanner, viewLier, autreAppareil } from "./liaison.js";
 import { lancerVisite } from "./visite.js";
 import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.js";
+import { viewCarnetEleve, viewCarnetClasse, imprimerCarnet } from "./carnet-mat.js";
 import { viewAteliers, viewAteliersVide, nouveauxAteliers, rotationDuJour, texteLigne, fairTourner, colonnes as colonnesAteliers } from "./ateliers.js";
 import { viewEditer } from "./editer.js";
 import { viewRediger, nouveauDoc, estRedaction, blocsImpression, styleFeuille, miseDe, documentDepuisIA, apercuFeuille, monterEditeur, texteDe } from "./redaction.js";
@@ -80,7 +81,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer } from "./numeriser.js";
 
-export const VERSION = "0.246";
+export const VERSION = "0.247";
 
 // ---------- état ----------
 let state = {};
@@ -6006,7 +6007,10 @@ function viewEleve(id, sub) {
   const el = state.eleves.find((x) => x.id === id);
   if (!el) return notFound();
   setTitle(el.prenom);
-  const onglets = `<div class="tabs grow"><a class="${!sub ? "on" : ""}" href="#/classe/${id}">${picto("chart-column")} Résultats</a><a class="${sub === "comportement" ? "on" : ""}" href="#/classe/${id}/comportement">${picto("smile")} Comportement</a><a class="${sub === "fiche" ? "on" : ""}" href="#/classe/${id}/fiche">${picto("square-pen")} Fiche élève</a></div>`;
+  // v0.247 : onglet Carnet de suivi pour un élève de maternelle (niveau PS/MS/GS, ou classe de maternelle sans niveau noté).
+  const carnet = el.niveau ? NIVEAUX_MAT.includes(el.niveau) : aMaternelle();
+  const onglets = `<div class="tabs grow"><a class="${!sub ? "on" : ""}" href="#/classe/${id}">${picto("chart-column")} Résultats</a>${carnet ? `<a class="${sub === "carnet" ? "on" : ""}" href="#/classe/${id}/carnet">${picto("notebook")} Carnet</a>` : ""}<a class="${sub === "comportement" ? "on" : ""}" href="#/classe/${id}/comportement">${picto("smile")} Comportement</a><a class="${sub === "fiche" ? "on" : ""}" href="#/classe/${id}/fiche">${picto("square-pen")} Fiche élève</a></div>`;
+  if (sub === "carnet") { toolCleanup = viewCarnetEleve(app, el, onglets, depsCarnet()); return; }
   if (sub === "fiche") return viewFicheEleve(el, onglets);
   if (sub === "comportement") return viewComportementEleve(el, onglets);
   const evs = state.evaluations.filter((ev) => ev.items.length && ev.resultats[id] && Object.values(ev.resultats[id]).some(Boolean));
@@ -6036,6 +6040,8 @@ function viewEleve(id, sub) {
   $("#obs").oninput = (e) => { el.observations = e.target.value; save("eleves"); };
 }
 
+const depsCarnet = () => ({ state, save, esc, picto, openModal, closeModal, uid, toast, res, elevesClasse, domaineMat, nomClasseImp, anneeScolaire,
+  aujourdhui: () => isoLocal(new Date()), imprimerDocument });
 function viewFicheEleve(el, onglets) {
   const f = ficheEleve(el);
   const today = localISO(new Date());
@@ -8316,7 +8322,7 @@ const SECTIONS = [
   { id: "tableau", ico: ico("sec-tableau"), nom: "Au tableau", accueil: "outils", pages: [["montableau", "Mon tableau"], ["outils", "Outils"], ["telecommande", "Télécommande"]] },
   { id: "documents", ico: ico("documents"), nom: "Mes documents", court: "Documents", accueil: "ressources", aussi: ["rediger"], pages: [["ressources", "Mes documents"], ["editer", "Éditer"], ["numeriser", "Numériser"]] },
   { id: "preparer", ico: ico("sec-preparer"), nom: "Préparer", accueil: "preparer", pages: [["programmations", "Programmation"], ["progression", "Progression"], ["edt", "Emploi du temps"], ["fiches", "Fiches de prép"], ["imprimer", "À imprimer"]] },
-  { id: "eleves", ico: ico("sec-eleves"), nom: "Mes élèves", accueil: "classe", pages: [["classe", "Élèves"], ["evaluations", "Évaluations"], ["suivi", "Résultats"], ["comportement", "Comportement"], ["apc", "APC"]] },
+  { id: "eleves", ico: ico("sec-eleves"), nom: "Mes élèves", accueil: "classe", pages: [["classe", "Élèves"], ["evaluations", "Évaluations"], ["suivi", "Résultats"], ["comportement", "Comportement"], ["carnet", "Carnet de suivi"], ["apc", "APC"]] },
   { id: "moi", ico: ico("sec-moi"), nom: "Moi", accueil: "moi", pages: [["remplacements", "Mes remplacements"], ["calendrier", "Calendrier"], ["competences", "Compétences"], ["preferences", "Mes préférences"], ["reglages", "Mon compte"], ["lier", "Lier un appareil"], ["messages", "Messages"], ["inviter", "Inviter des collègues"], ["aide", "Installer et projeter"]], aussi: ["connexion", "credits"] },
 ];
 const sectionDe = (page) => SECTIONS.find((s) => s.accueil === page || s.pages.some(([p]) => p === page) || s.aussi?.includes(page));
@@ -8324,7 +8330,8 @@ const sectionDe = (page) => SECTIONS.find((s) => s.accueil === page || s.pages.s
 const AVEC_ONGLETS = ["journal", "appel", "devoirs", "suivi", "comportement"];
 // Pages propres à l'école, masquées quand seul le collège est coché.
 const PAGES_ECOLE = new Set(["apc"]);
-const pagesDe = (s) => (collegeSeul() ? s.pages.filter(([p]) => !PAGES_ECOLE.has(p)) : s.pages);
+// Carnet de suivi (v0.247) : seulement avec une classe de maternelle.
+const pagesDe = (s) => s.pages.filter(([p]) => !(collegeSeul() && PAGES_ECOLE.has(p)) && (p !== "carnet" || aMaternelle()));
 // Lien discret vers la page de l'aide (site/aide) qui explique l'endroit où l'on est, à côté du titre de la barre du haut.
 const GUIDE = { accueil: "cahier-journal#ma-journee", journal: "cahier-journal", appel: "appel-devoirs#appel", devoirs: "appel-devoirs#devoirs", partager: "appel-devoirs#partager",
   outils: "outils", montableau: "mon-tableau", telecommande: "telecommande#piloter", ressources: "documents", rediger: "rediger", editer: "documents#editer", numeriser: "documents#numeriser",
@@ -9187,7 +9194,7 @@ function verifierTableauSeance() {
   if (auto) setTimeout(() => { if (propoTableau?.el === el) fermerPropoTableau(); }, 30000);
 }
 // ---------- routeur ----------
-const TITLES = { assistant: "Turing", accueil: "Aujourd'hui", outils: "Au tableau", montableau: "Mon tableau", imprimer: "À imprimer", edt: "Emploi du temps", programmations: "Programmation", progression: "Progression", fiches: "Fiches de préparation", evaluations: "Évaluations", classe: "Mes élèves", competences: "Compétences", preferences: "Mes préférences", reglages: "Mon compte", journal: "Cahier journal", appel: "Appel et cantine", calendrier: "Calendrier", telecommande: "Télécommande", lier: "Lier un appareil", devoirs: "Devoirs", suivi: "Résultats de la classe", comportement: "Comportement", preparer: "Préparer", moi: "Moi", apc: "APC", aide: "Installer et projeter", credits: "Crédits et sources", remplacements: "Mes remplacements", ressources: "Mes documents", numeriser: "Numériser un document", editer: "Éditer un document", rediger: "Document", partager: "Partager ma journée", voir: "Journée de classe", connexion: "Se connecter", inscription: "Créer mon compte", bienvenue: "Bienvenue", admin: "Administration", messages: "Messages", inviter: "Inviter des collègues" };
+const TITLES = { assistant: "Turing", accueil: "Aujourd'hui", outils: "Au tableau", montableau: "Mon tableau", imprimer: "À imprimer", edt: "Emploi du temps", programmations: "Programmation", progression: "Progression", fiches: "Fiches de préparation", evaluations: "Évaluations", classe: "Mes élèves", competences: "Compétences", preferences: "Mes préférences", reglages: "Mon compte", journal: "Cahier journal", appel: "Appel et cantine", calendrier: "Calendrier", telecommande: "Télécommande", lier: "Lier un appareil", devoirs: "Devoirs", suivi: "Résultats de la classe", comportement: "Comportement", carnet: "Carnet de suivi", preparer: "Préparer", moi: "Moi", apc: "APC", aide: "Installer et projeter", credits: "Crédits et sources", remplacements: "Mes remplacements", ressources: "Mes documents", numeriser: "Numériser un document", editer: "Éditer un document", rediger: "Document", partager: "Partager ma journée", voir: "Journée de classe", connexion: "Se connecter", inscription: "Créer mon compte", bienvenue: "Bienvenue", admin: "Administration", messages: "Messages", inviter: "Inviter des collègues" };
 function setTitle(t) { $("#viewTitle").textContent = t; document.title = `${t} · BagaSchool`; }
 function notFound() { app.innerHTML = `<p>Élément introuvable. <a href="#/accueil">Retour</a></p>`; }
 function route(doux = false) {
@@ -9252,7 +9259,7 @@ function route(doux = false) {
     telecommande: () => { toolCleanup = viewTelecommande(app, { outils: OUTILS, actif: syncActif() }); },
     lier: () => viewLier(app, ctxLiaison(), id),
     connexion: () => viewConnexion(id), inscription: () => viewInscription(id), bienvenue: () => viewBienvenue(id), admin: viewAdmin,
-    devoirs: () => viewDevoirs(id), suivi: () => viewSuivi(id), apc: () => (id ? viewApc(id) : viewApcList()), comportement: () => viewComportement(id), aide: viewAide, credits: () => viewCredits(app),
+    devoirs: () => viewDevoirs(id), suivi: () => viewSuivi(id), apc: () => (id ? viewApc(id) : viewApcList()), comportement: () => viewComportement(id), carnet: () => viewCarnetClasse(app, depsCarnet()), aide: viewAide, credits: () => viewCredits(app),
     journal: () => (id === "semaine" ? viewEdtDetail({ journal: true, date: sub }) : viewJournal(id)), appel: () => (id === "bilan" ? viewAppelBilan() : viewAppel(id)), calendrier: viewCalendrier, remplacements: viewRemplacements, partager: () => viewPartager(ctxPartage(), id), voir: () => viewVoir(ctxPartage(), location.hash.slice("#/voir/".length)), ressources: () => (id ? viewRessource(id) : viewRessources()),
     numeriser: () => { toolCleanup = viewNumeriser(app, id, { openModal, closeModal }); },
     editer: () => { toolCleanup = viewEditer(app, id); },

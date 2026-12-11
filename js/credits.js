@@ -30,6 +30,7 @@ const DONNEES = [
   ["Histoire (frises, Remettre dans l'ordre)", "Repères des programmes d'histoire 2026, cycles 2 et 3 (BO n°22 du 28 mai 2026). Les repères « hors programme » sont des dates classiques ajoutées pour enrichir la frise."],
   ["Arts (musée de la classe, mots pour en parler, qui a fait quoi)", "Repères des programmes 2026. Textes et schémas écrits et dessinés pour BagaSchool."],
   ["Le climat change", "Émissions de la France 2025 : estimation provisoire du SDES, d'après le Citepa. Réchauffement et chaleurs extrêmes : rapports du GIEC (moyenne mondiale par rapport à 1850-1900)."],
+  ["Carnet de suivi (maternelle)", `Intitulés des réussites et leur ordre d'après ${lien("https://pedagogie.ac-orleans-tours.fr/documents/pdf/dsden_41_carnet_de_suivi_2026.pdf", "« Le carnet de suivi des apprentissages à l'école maternelle »")}, proposition du groupe départemental « Maternelle » du Loir-et-Cher (DSDEN 41, académie d'Orléans-Tours), 2026. Les illustrations du document ne sont pas reprises. Synthèse des acquis de fin d'école maternelle : modèle national du ministère de l'Éducation nationale.`],
   ["Compétences et horaires", "Programmes officiels publiés sur education.gouv.fr (textes repris mot pour mot)."],
 ];
 

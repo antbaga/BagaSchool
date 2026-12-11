@@ -1,0 +1,110 @@
+/* Carnet de suivi des apprentissages, maternelle (v0.247, js/carnet-mat.js). Couleur de la partie : --cm (domaine). */
+.cm-secs{margin:10px 0 12px;gap:2px}
+.cm-secs button{display:inline-flex;align-items:center;gap:6px;font-weight:700}
+.cm-secs button::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--cm,var(--muted));flex:none}
+.cm-secs button[data-sec="synthese"]::before{background:#4a5b7a}
+.cm-nb{font-size:12px;font-weight:800;color:var(--cm);background:color-mix(in srgb,var(--cm) 15%,var(--panel));border-radius:99px;padding:0 6px;line-height:18px}
+.cm-secs-l{display:flex;align-items:flex-start;gap:8px}
+.cm-secs-l .cm-secs{flex:1;margin-top:0}
+.cm-secs-l #cmEdit.on{background:var(--primary-soft);color:var(--primary)}
+.cm-page{padding-top:0;overflow:hidden}
+.cm-tete{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:0 -24px 14px;padding:16px 24px 12px;background:color-mix(in srgb,var(--cm) 14%,var(--panel));border-bottom:3px solid var(--cm)}
+.cm-tete h2{margin:0;font-size:20px}
+.cm-dom{font-size:13px;font-weight:700;color:var(--muted)}
+.cm-compte{margin-left:auto;font-weight:800;color:var(--cm)}
+.cm-groupe{margin:0 0 16px}
+.cm-groupe h3{margin:0 0 8px;font-size:15px;color:var(--cm)}
+.cm-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.cm-bloc{margin:0 0 12px}
+.cm-q{margin:0 0 6px;font-weight:700}
+.cm-q .cm-d,.cm-q b{margin-left:6px}
+/* une réussite : une case à toucher */
+.cm-it{display:grid;grid-template-columns:auto 1fr;align-items:start;gap:4px 8px;text-align:left;padding:10px 12px;border-radius:14px;min-height:64px;
+  background:var(--panel);border:2px dashed var(--line);color:var(--ink);font-weight:600;font-size:15px;line-height:1.3;cursor:pointer;width:100%}
+.cm-it:hover{border-color:color-mix(in srgb,var(--cm) 50%,var(--line))}
+.cm-coche{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);color:#fff;margin-top:1px}
+.cm-it.on{border:2px solid var(--cm);background:color-mix(in srgb,var(--cm) 12%,var(--panel))}
+.cm-it.on .cm-coche{background:var(--cm);border-color:var(--cm)}
+.cm-d{grid-column:2;font-size:12px;font-weight:800;color:var(--cm);display:inline-flex;align-items:center;gap:4px}
+.cm-perso{position:relative;display:block}
+.cm-x{position:absolute;top:4px;right:4px;min-height:0;width:26px;height:26px;padding:0;border-radius:50%;background:transparent;color:var(--muted)}
+.cm-ajout{border:2px dashed var(--line);background:transparent;color:var(--muted);border-radius:14px;min-height:64px;font-weight:700}
+.cm-ajout:hover{color:var(--cm,var(--primary));border-color:var(--cm,var(--primary))}
+/* grilles (lignes × colonnes) */
+.cm-grille-d,.cm-lettres-d{overflow-x:auto}
+.cm-grille{border-collapse:separate;border-spacing:4px;min-width:100%}
+.cm-grille th{font-size:13px;font-weight:700;text-align:left;vertical-align:bottom;padding:2px 4px;color:var(--muted)}
+.cm-grille tbody th{color:var(--ink);max-width:200px}
+.cm-cel{width:100%;min-width:76px;min-height:48px;border-radius:12px;border:2px dashed var(--line);background:var(--panel);display:grid;place-items:center;padding:4px;color:#fff}
+.cm-cel.on{border:2px solid var(--cm);background:var(--cm)}
+.cm-cel small{font-size:11px;font-weight:800;line-height:1}
+/* comptine 1 à 30, lettres */
+.cm-comptine{display:flex;flex-wrap:wrap;gap:4px}
+.cm-comptine button{width:38px;min-height:38px;padding:0;border-radius:10px;border:2px solid var(--line);background:var(--panel);font-weight:800}
+.cm-comptine button.on{background:var(--cm);border-color:var(--cm);color:#fff}
+.cm-lettres{border-collapse:separate;border-spacing:3px}
+.cm-lettres th{font-size:13px;font-weight:800;padding:0 2px}
+.cm-lettres td button{width:30px;height:30px;min-height:0;padding:0;border-radius:8px;border:2px solid var(--line);background:var(--panel);font-weight:800}
+.cm-lettres td button.on{background:var(--cm);border-color:var(--cm);color:#fff}
+/* traces */
+.cm-traces{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.cm-trace{display:flex;flex-direction:column;align-items:stretch;gap:6px;text-align:left;padding:6px;border-radius:14px;background:var(--panel);border:1px solid var(--line);font-weight:500;font-size:14px;color:var(--ink)}
+.cm-trace img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:var(--doux)}
+.cm-trace span{padding:0 4px 4px}
+.cm-source{margin:18px 0 0;font-size:12px}
+/* synthèse de fin de GS */
+.cm-ecole{max-width:420px}
+.cm-sy{margin:16px 0}
+.cm-sy h3{margin:0 0 6px;font-size:16px}
+.cm-sy-t{width:100%;border-collapse:collapse;font-size:14px}
+.cm-sy-t th{font-size:12px;color:var(--muted);font-weight:800;padding:4px;width:84px;text-align:center}
+.cm-sy-t thead th:first-child{width:auto}
+.cm-sy-t td{padding:6px 4px;border-top:1px solid var(--line)}
+.cm-sy-t td:not(:first-child){text-align:center}
+.cm-sy-p th{text-align:left!important;color:var(--ink)!important;font-size:13px!important;padding-top:10px!important;width:auto!important}
+.cm-sv{width:30px;height:30px;min-height:0;padding:0;border-radius:50%;border:2px solid var(--line);background:var(--panel)}
+.cm-sv.on.n1{background:#e9a23b;border-color:#e9a23b}.cm-sv.on.n2{background:#5b97ef;border-color:#5b97ef}.cm-sv.on.n3{background:#3aa86a;border-color:#3aa86a}
+/* vue classe */
+.cm-cl-l{display:grid;grid-template-columns:minmax(180px,30%) 1fr;gap:8px 14px;padding:8px 0;border-top:1px solid var(--line);align-items:start}
+.cm-cl-t{font-weight:600;font-size:14px}
+.cm-cl-els{display:flex;flex-wrap:wrap;gap:4px}
+.cm-cl-els button,.cm-cl-els a{min-height:32px;padding:3px 10px;border-radius:99px;border:1.5px solid var(--line);background:var(--panel);font-size:14px;font-weight:700;color:var(--muted);text-decoration:none;display:inline-flex;align-items:center;gap:4px}
+.cm-cl-els .on{background:var(--cm);border-color:var(--cm);color:#fff}
+.cm-classe .cm-ajout{min-height:40px;width:100%;margin-top:6px}
+.cm-ed{display:flex;align-items:center;gap:6px;margin:0 0 6px}
+.cm-ed input{flex:1}
+.cm-ed.cache input{opacity:.5;text-decoration:line-through}
+@media (max-width:600px){
+  .cm-tete{margin:0 -14px 12px;padding:14px}
+  .cm-items{grid-template-columns:1fr 1fr}
+  .cm-it{min-height:56px;font-size:14px;padding:8px 10px}
+  .cm-cl-l{grid-template-columns:1fr}
+  .cm-secs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .cm-secs button{flex:none;white-space:nowrap}
+}
+/* impression (fenêtre commune) */
+.cm-isec h2{border-left:5px solid var(--cm);padding-left:8px}
+.cm-iliste{list-style:none;margin:0;padding:0;columns:2;column-gap:18px}
+.cm-iliste li{display:flex;gap:6px;align-items:baseline;break-inside:avoid;padding:2px 0;font-size:.92em;color:#666}
+.cm-iliste li.ok{color:#222}
+.cm-iliste .cm-ig{font-weight:800;color:var(--cm);margin-top:4px;break-after:avoid}
+.cm-ic{display:inline-grid;place-items:center;width:1.1em;height:1.1em;border:1.5px solid #bbb;border-radius:50%;flex:none;font-size:.85em;color:#fff}
+.cm-iliste li.ok .cm-ic{background:var(--cm);border-color:var(--cm)}
+.cm-iliste .cm-il .cm-ic{display:none}
+.cm-id{margin-left:auto;font-size:.85em;font-weight:700;color:var(--cm);white-space:nowrap}
+.cm-iliste em{color:#555}
+.cm-itr{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.cm-itr figure{margin:0;font-size:.85em;break-inside:avoid}
+.cm-itr img{width:100%;max-height:150px;object-fit:cover;border-radius:6px}
+.cm-isy-t th{font-size:.8em}
+.cm-isv{text-align:center;width:70px}
+.cm-sy-d th{text-align:left;background:#eef1f7}
+.cm-visas{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px;font-size:.85em}
+.cm-visas div{border:1px solid #bbb;border-radius:6px;padding:6px;min-height:110px;line-height:1.7}
+.cm-isrc{margin-top:10px;font-size:.75em}
+.cm-grille th,.cm-grille td,.cm-lettres th,.cm-lettres td{border:0;background:none;padding:2px}
+.cm-grille tbody th{vertical-align:middle;padding-right:8px}
+.cm-sy-t th,.cm-sy-t td{border-left:0;border-right:0;border-bottom:0;background:none}
+.cm-cl-q{margin:12px 0 2px;color:var(--cm)}
+.cm-iliste .cm-iq{font-weight:700;color:#333;break-after:avoid}
+.cm-perso .cm-it{padding-right:30px}
