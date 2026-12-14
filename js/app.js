@@ -58,7 +58,7 @@ import { ouvrirBilanSoir } from "./bilan-soir.js";
 import { ouvrirInspection, etatInspection, inspectionPourIA } from "./inspection.js";
 import { proposerOutils, modeleProbable } from "./suggestions-outils.js";
 import { critere, aide as aidePhase, phaseDuGroupe, planTrace } from "./assistant-fiche.js";
-import { grilleHTML, brancherGrille, appliquer as appliquerGrille, enMinutes, NOUVEAU as COPIE_GRILLE, PAS as PAS_GRILLE, estAncre } from "./edt-grille.js";
+import { grilleHTML, brancherGrille, appliquer as appliquerGrille, enMinutes, NOUVEAU as COPIE_GRILLE, PAS as PAS_GRILLE, estAncre, ZOOMS } from "./edt-grille.js";
 import { proposerGroupes, dejaEnApc } from "./besoins.js";
 import { SEUILS, tendance, repereLecture, signauxEleve, attention, etatProgression } from "./bilan-classe.js";
 import { repartir, compterCours } from "./progression-auto.js";
@@ -73,7 +73,7 @@ import { panneauLiaison, scanner, viewLier, autreAppareil } from "./liaison.js";
 import { lancerVisite } from "./visite.js";
 import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.js";
 import { viewCarnetEleve, viewCarnetClasse, imprimerCarnet } from "./carnet-mat.js";
-import { viewAteliers, viewAteliersVide, nouveauxAteliers, rotationDuJour, texteLigne, fairTourner, colonnes as colonnesAteliers } from "./ateliers.js";
+import { viewAteliers, viewAteliersVide, nouveauxAteliers, ateliersDuCreneau, continuerRotation, texteLigne, fairTourner, colonnes as colonnesAteliers } from "./ateliers.js";
 import { viewEditer } from "./editer.js";
 import { viewRediger, nouveauDoc, estRedaction, blocsImpression, styleFeuille, miseDe, documentDepuisIA, apercuFeuille, monterEditeur, texteDe } from "./redaction.js";
 import { viewMessages, viewInviter, boiteReception } from "./messagerie.js";
@@ -85,7 +85,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer, espionner as numEspionner, remettre as numRemettre } from "./numeriser.js";
 
-export const VERSION = "0.252";
+export const VERSION = "0.253";
 
 // ---------- état ----------
 let state = {};
@@ -139,6 +139,7 @@ const modal = $("#modal");
 let onModalClose = null;
 function openModal(html, onMount, onClose = null) {
   onModalClose = onClose;
+  document.querySelector(".eg-annul")?.remove(); // le bandeau « Annuler » passait devant les boutons de la fenêtre (téléphone)
   // Chaque fenêtre repart des classes de base : une fenêtre large (modal-large, modal-semaine…) ne doit pas déteindre
   // sur la suivante quand on en ouvre une autre par-dessus sans fermer (ex. une séance depuis l'assistant).
   modal.firstElementChild.className = "modal";
@@ -484,6 +485,15 @@ let edtSel = null, edtDefil = 0, finGrille = null, edtAnnulMinuteur = 0;
 // Le choix reste sur l'appareil : le TBI peut rester en détaillé pendant que le téléphone modifie le type.
 let edtDetail = localStorage.getItem("bagaschool-edt-detail") === "1", edtLundi = null, edtVuDetail = null;
 const choixVueEdt = () => `<div class="seg edt-mode" role="group" aria-label="Affichage"><button type="button" data-edtmode="0" class="${edtDetail ? "" : "on"}" aria-pressed="${!edtDetail}">Simplifié</button><button type="button" data-edtmode="1" class="${edtDetail ? "on" : ""}" aria-pressed="${edtDetail}">Détaillé</button></div>`;
+// Zoom de la grille (v0.253, sœur de Kiara : « augmenter ou réduire l'espacement pour voir tout ce qu'il y a écrit »),
+// un par vue, gardé sur l'appareil.
+const zoomEdt = (v) => { try { const z = JSON.parse(localStorage.getItem("bagaschool-edt-zoom") || "{}")[v]; return ZOOMS.includes(z) ? z : 1; } catch { return 1; } };
+function changerZoomEdt(v, sens) {
+  const L = ZOOMS, k = L.indexOf(zoomEdt(v)), z = L[Math.max(0, Math.min(L.length - 1, k + (sens === "+" ? 1 : -1)))];
+  let o = {}; try { o = JSON.parse(localStorage.getItem("bagaschool-edt-zoom") || "{}"); } catch {}
+  o[v] = z; localStorage.setItem("bagaschool-edt-zoom", JSON.stringify(o));
+}
+const boutonsZoomEdt = (v) => { const z = zoomEdt(v); return `<span class="colle eg-zoom no-print"><button type="button" class="ghost small" data-egzoom="-" title="Resserrer" aria-label="Resserrer la grille" ${z === ZOOMS[0] ? "disabled" : ""}>${picto("zoom-out")}</button><button type="button" class="ghost small" data-egzoom="+" title="Agrandir pour tout lire" aria-label="Agrandir la grille" ${z === ZOOMS.at(-1) ? "disabled" : ""}>${picto("zoom-in")}</button></span>`; };
 // Cahier journal : un jour (le tableau à remplir) ou la semaine (la vue détaillée de l'emploi du temps).
 const choixVueJournal = (date, semaine) => `<div class="seg edt-mode" role="group" aria-label="Affichage"><a class="seg-link ${semaine ? "" : "on"}" href="#/journal/${date}"${semaine ? "" : ' aria-current="page"'}>Jour</a><a class="seg-link ${semaine ? "on" : ""}" href="#/journal/semaine/${date}"${semaine ? ' aria-current="page"' : ""}>Semaine</a></div>`;
 // En changeant de vue, la grille s'étire (ou se resserre) depuis sa hauteur d'avant : --ppm (propriété enregistrée dans css/edt-grille.css) est animé.
@@ -529,12 +539,70 @@ function validerGrille(res, op, opt = {}) {
   const nom = `« ${src?.discipline || "Créneau"} »`;
   const quoi = op.type === "duree" ? `${nom} : ${dureeTxt(src.debut, src.fin)}` : remplace ? `${nom} remplace « ${remplace.discipline || "un créneau"} »` : `${nom} ${op.type === "copier" ? "dupliqué" : "déplacé"}`;
   save("edt");
-  annulerEdt(avant, quoi + (pousses ? ` · ${pousses} cours décalé${pousses > 1 ? "s" : ""}` : ""));
+  const suivi = propagerEdt(avant);
+  annulerEdt(avant, quoi + (pousses ? ` · ${pousses} cours décalé${pousses > 1 ? "s" : ""}` : "") + (suivi.n ? " · semaines à venir aussi" : ""), suivi.defaire);
   viewEdt();
   if (opt.focus) $(`.eg-b[data-id="${CSS.escape(opt.focus)}"]`, app)?.focus();
 }
-function annulerEdt(avant, texte) {
-  toastAnnuler(texte, () => { state.edt = avant; save("edt"); if (document.body.dataset.view === "edt") viewEdt(); });
+function annulerEdt(avant, texte, defaire = null) {
+  toastAnnuler(texte, () => { state.edt = avant; save("edt"); defaire?.(); if (document.body.dataset.view === "edt") viewEdt(); });
+}
+// v0.253 (sœur de Kiara : « ce que je modifie dans mon emploi du temps général ne se modifie pas » dans les semaines à venir).
+// Un jour adapté du cahier journal (J.slots, copie avec les mêmes ids) ou une semaine modifiée (variante, s.src) est une copie
+// de l'emploi du temps type : un changement du type la suit aussi, à partir d'aujourd'hui, pour tout ce que la copie n'a pas
+// changé de son côté (un horaire adapté pour un jour reste). Un créneau qui a du contenu ce jour-là n'est jamais retiré.
+const CHAMPS_SLOT = ["jour", "debut", "fin", "discipline", "libelle", "couleur", "niveau", "organisation", "atsem"];
+const pareilSlot = (x, a, champs = CHAMPS_SLOT) => champs.every((k) => (x[k] ?? "") === (a[k] ?? ""));
+function diffSlots(avant, apres) {
+  const A = new Map(avant.map((s) => [s.id, s])), B = new Map(apres.map((s) => [s.id, s])), ch = [];
+  for (const [id, b] of B) { const a = A.get(id); if (!a) ch.push({ id, b, neuf: true }); else { const champs = CHAMPS_SLOT.filter((k) => (a[k] ?? "") !== (b[k] ?? "")); if (champs.length) ch.push({ id, a, b, champs }); } }
+  for (const [id, a] of A) if (!B.has(id)) ch.push({ id, a, parti: true });
+  return ch;
+}
+// Applique les changements ch à la copie L. cle(x) : id d'origine de x ; jour : la copie ne couvre que ce jour (J.slots).
+function appliquerDiff(L, ch, { cle, jour = null, creer, garder }) {
+  let n = 0;
+  const retirer = (x) => { if (!garder(x)) { L.splice(L.indexOf(x), 1); n++; } };
+  for (const c of ch) {
+    const x = L.find((y) => cle(y) === c.id);
+    if (c.neuf) { if (!x && (!jour || c.b.jour === jour)) { L.push(creer(c.b)); n++; } continue; }
+    if (c.parti) { if (x && pareilSlot(x, c.a)) retirer(x); continue; }
+    if (!x) { if (jour && c.b.jour === jour && c.a.jour !== jour) { L.push(creer(c.b)); n++; } continue; }
+    if (jour && c.b.jour !== jour) { if (pareilSlot(x, c.a)) retirer(x); continue; }
+    for (const k of c.champs) if ((x[k] ?? "") === (c.a[k] ?? "")) { if (c.b[k] === undefined) delete x[k]; else x[k] = c.b[k]; n++; }
+  }
+  return n;
+}
+// avant : copie de state.edt avant la modification. Renvoie { n, defaire } (defaire remet les jours du cahier journal touchés).
+function propagerEdt(avant) {
+  const auj = isoLocal(new Date()), journalAvant = new Map(), avantDe = (id) => avant.filter((s) => edtDe(s) === id);
+  let n = 0;
+  // 1. Le type change : ses semaines modifiées à venir suivent.
+  for (const e of edts().filter((x) => !estVariante(x))) {
+    const ch = diffSlots(avantDe(e.id), slotsEdt(e.id));
+    if (ch.length) for (const v of variantesDe(e.id)) {
+      if (v.au < auj) continue;
+      const W = structuredClone(slotsEdt(v.id)), dates = joursEntre(v.du > auj ? v.du : auj, v.au);
+      const k = appliquerDiff(W, ch, { cle: (x) => x.src, creer: (b) => ({ ...structuredClone(b), id: uid(), edt: v.id, src: b.id }),
+        garder: (x) => dates.some((d) => !contenuVide(state.journal[d]?.creneaux?.[x.id])) });
+      if (k) { n += k; state.edt = [...state.edt.filter((s) => edtDe(s) !== v.id), ...W]; }
+    }
+  }
+  // 2. Les jours adaptés à venir suivent l'emploi du temps (type ou semaine modifiée) dont ils sont la copie.
+  const diffs = new Map(edts().map((e) => [e.id, diffSlots(avantDe(e.id), slotsEdt(e.id))]));
+  for (const [date, J] of Object.entries(state.journal ?? {})) {
+    if (date < auj || !J?.slots?.length) continue;
+    const ed = edtDuJour(date).id, chJ = diffs.get(ed);
+    if (!chJ?.length) continue;
+    // Seulement un jour copié de cet emploi du temps (pas un jour figé d'un autre, choisi avant).
+    const ids = new Set([...avantDe(ed), ...slotsEdt(ed)].map((s) => s.id));
+    if (!J.slots.some((x) => ids.has(x.id))) continue;
+    const av = structuredClone(J.slots);
+    const k = appliquerDiff(J.slots, chJ, { cle: (x) => x.id, jour: jourDe(date), creer: (b) => structuredClone(b), garder: (x) => !contenuVide(J.creneaux?.[x.id]) });
+    if (k) { n += k; journalAvant.set(date, av); J.slots.sort(parDebut); }
+  }
+  if (n) { save("edt"); if (journalAvant.size) save("journal"); }
+  return { n, defaire: journalAvant.size ? () => { for (const [d, L] of journalAvant) if (state.journal[d]) state.journal[d].slots = L; save("journal"); } : null };
 }
 // Bandeau « Annuler » en bas de l'écran pendant 7 s (gestes de la grille, duplication d'un créneau…).
 function toastAnnuler(texte, annuler) {
@@ -564,7 +632,7 @@ function choixEdtHTML(vu, actif) {
   const utiliser = !estVariante(vu) && vu.id !== actif.id ? `<button type="button" class="ghost small" id="edtUse" title="Ta journée et ton cahier journal suivent « ${esc(actif.nom)} »">${picto("circle-check")} Utiliser<span class="pc-seul"> celui-ci</span></button>` : "";
   const reglages = `<button type="button" class="ghost small" id="edtReg" title="Nom, niveaux et horaires" aria-label="Réglages de cet emploi du temps">${picto("settings")}<span class="pc-seul"> Réglages</span></button>`;
   // La bascule Simplifié / Détaillé est sur cette rangée dans les deux vues : elle ne bouge pas quand on change.
-  const vue = `<span class="grow"></span>${choixVueEdt()}`;
+  const vue = `<span class="grow"></span><span class="edt-vue-z">${choixVueEdt()}${boutonsZoomEdt(edtDetail ? "d" : "s")}</span>`;
   if (modeListeEdt() === "cartes") return `<div class="edt-choix"><span class="colle"><a class="btn ghost small" href="#/edt/liste" title="Tous mes emplois du temps">${picto("layout-grid")}<span class="pc-seul"> Mes emplois du temps</span></a><span class="btn ghost small edt-sel-lib">${nom}</span>${reglages}${utiliser}</span>${vue}</div>`;
   return `<div class="edt-choix"><span class="colle edt-sel"><button type="button" class="ghost small edt-sel-btn" id="edtListe" aria-haspopup="true" aria-expanded="false" title="Mes emplois du temps">${nom} ${picto("chevron-down")}</button>${reglages}${utiliser}</span>${vue}</div>`;
 }
@@ -670,7 +738,7 @@ function viewEdt() {
   app.innerHTML = `
     ${choixEdtHTML(vu, actif)}
     ${estVariante(vu) ? `<div class="banner-soft edt-autre">${picto("calendar-range")} Utilisé ${esc(datesVariante(vu))} à la place de « ${esc(edts().find((e) => e.id === vu.base)?.nom ?? "")} ». <button type="button" class="link" id="edtReg2">Changer les dates</button></div>` : ""}
-    <p class="intro">Ton emploi du temps type, valable toute l'année : place chaque moment une seule fois${mat ? " (un créneau peut être créé pour plusieurs jours d'un coup)" : ""}. Il remplit chaque jour du <a href="#/journal">cahier journal</a>. Pour un jour particulier (sortie, piscine…), modifie les horaires directement dans le cahier journal.${multi ? " Classe à plusieurs niveaux : indique le niveau d'un créneau pour faire deux activités en parallèle." : ""}</p>
+    <p class="intro">Ton emploi du temps type, valable toute l'année : place chaque moment une seule fois${mat ? " (un créneau peut être créé pour plusieurs jours d'un coup)" : ""}. Il remplit chaque jour du <a href="#/journal">cahier journal</a> ; ce que tu changes ici vaut aussi pour les semaines à venir. Pour une semaine ou un jour particulier (sortie, piscine…), passe en Détaillé.${multi ? " Classe à plusieurs niveaux : indique le niveau d'un créneau pour faire deux activités en parallèle." : ""}</p>
     <div class="toolbar edt-barre">
       <div class="days-pick colle" role="group" aria-label="Jours de classe">${JOURS.map((d) => `<label title="${d}"><input type="checkbox" value="${d}" ${days.includes(d) ? "checked" : ""}> ${d.slice(0, 3)}</label>`).join("")}</div>
       <span class="no-print">${aide(`<span class="pc-seul">Glisse un créneau : sur un cours, il le remplace ; entre deux cours, il s'insère et pousse la suite. Alt ou Ctrl en lâchant : il est dupliqué. Tire son bas pour changer sa durée.</span><span class="tel-seul">Touche un créneau pour le choisir, garde le doigt appuyé pour le déplacer, tire son bas pour changer sa durée.</span>`, "Comment déplacer les créneaux")}</span>
@@ -679,7 +747,7 @@ function viewEdt() {
     ${!mesSlots.length && !mat ? `<div class="banner-soft edt-modeles">${picto("sparkles")} Pas encore de créneau. Donne tes matières et leur temps par semaine : l'app te propose des emplois du temps. <button type="button" class="primary small" id="edtAuto2">Générer un emploi du temps</button></div>` : ""}
     ${!mesSlots.length && mat ? `<div class="banner-soft edt-modeles">${picto("sparkles")} Pars d'une journée type de maternelle, puis adapte-la : ${NIVEAUX_MAT.map((n) => `<button type="button" class="pill" data-modele="${n}">Modèle ${n}</button>`).join("")}</div>` : ""}
     <div class="banner-soft eg-alerte" ${horsN ? "" : "hidden"}>${picto("triangle-alert")} <span>${horsN > 1 ? `${horsN} créneaux sortent` : "Un créneau sort"} de ta journée (${esc(H.debut)}–${esc(H.fin)}) : en rouge pointillé.</span> <button type="button" class="link" id="edtHor">Changer les horaires</button></div>
-    ${grilleHTML({ jours: days, slots: mesSlots, horaires: H, contenu: contenuBulle, couleur: (s) => s.couleur || COULEURS[0], selection: edtSel, picto, esc })}
+    ${grilleHTML({ jours: days, slots: mesSlots, horaires: H, contenu: contenuBulle, couleur: (s) => s.couleur || COULEURS[0], selection: edtSel, picto, esc, zoom: zoomEdt("s") })}
     ${mat ? reperesMatHTML(days) : ""}
     ${volumesHTML(days)}`;
   $(".days-pick", app).onchange = () => {
@@ -700,12 +768,13 @@ function viewEdt() {
       const s = state.edt.find((x) => x.id === id); if (!s) return;
       const avant = structuredClone(state.edt);
       state.edt = state.edt.filter((x) => x.id !== id); edtSel = null;
-      save("edt"); annulerEdt(avant, `« ${s.discipline || "Créneau"} » supprimé`); viewEdt();
+      save("edt"); const suivi = propagerEdt(avant); annulerEdt(avant, `« ${s.discipline || "Créneau"} » supprimé`, suivi.defaire); viewEdt();
     },
     valider: (res, op, opt) => validerGrille(res, op, opt),
   });
   app.onclick = (e) => {
     const mo = e.target.closest("[data-edtmode]"); if (mo) return changerVueEdt(mo);
+    const zb = e.target.closest("[data-egzoom]"); if (zb) { changerZoomEdt("s", zb.dataset.egzoom); return viewEdt(); }
     const a = e.target.closest("[data-add]"); if (a) return editSlot({ jour: a.dataset.add });
     if (e.target.closest("#edtHor")) return reglerEdt(vu);
     const nv = e.target.closest("[data-volniv]"); if (nv) { volNiveau = nv.dataset.volniv; return viewEdt(); }
@@ -754,11 +823,13 @@ function viewEdtDetail(o = {}) {
   for (const d of jours) {
     const date = dateDe(d), J = state.journal[date], st = statutJour(date);
     if (st && st.type !== "weekend" && !(sertCeJour(date) && J?.slots)) { slots.push({ id: "ferie-" + d, jour: d, ferie: true, discipline: st.nom, couleur: "#ececec" }); continue; }
-    for (const s of sertCeJour(date) ? creneauxDuJour(date) : slotsEdt(edtCeJour(date).id).filter((x) => x.jour === d).sort(parDebut)) {
+    const duJour = sertCeJour(date) ? creneauxDuJour(date) : slotsEdt(edtCeJour(date).id).filter((x) => x.jour === d).sort(parDebut);
+    const atJ = duJour.filter(estAtelier);
+    for (const s of duJour) {
       const id = `${date}|${s.id}`, c = J?.creneaux?.[s.id];
       const sug = contenuVide(c) && !estAncre(s) ? prevues.find((x) => !utilisees.has(x.cle) && !proposees.has(x.cle) && progVaSur(x.p, s)) : null;
       if (sug) proposees.add(sug.cle);
-      const at = fAt && estAtelier(s) ? rotationDuJour(fAt, d, hm2min(s.debut) < 720 ? "matin" : "aprem") : null;
+      const at = fAt && estAtelier(s) ? ateliersDuCreneau(fAt, d, atJ, s) : null;
       const ip = J?.imprevu, touche = ip && (ip.journee || (s.debut < ip.fin && s.fin > ip.debut));
       infos.set(id, { date, s, c, sug, at, touche });
       slots.push({ ...s, id, jour: d });
@@ -771,7 +842,8 @@ function viewEdtDetail(o = {}) {
   const ligne = (cls, html) => `<span class="eg-d ${cls}">${html}</span>`;
   const contenu = (x) => {
     if (x.ferie) return `<strong>${esc(x.discipline)}</strong>`;
-    const { s, c, sug, at, touche } = infos.get(x.id), f = c?.ficheId && state.fiches.find((y) => y.id === c.ficheId);
+    // Une fiche « Ateliers » liée au créneau (copiée d'une autre semaine) n'est pas montrée : les ateliers affichés sont ceux de la semaine.
+    const { s, c, sug, at, touche } = infos.get(x.id), f0 = c?.ficheId && state.fiches.find((y) => y.id === c.ficheId), f = f0?.genre === "ateliers" ? null : f0;
     const statut = c?.statut ?? (c?.fait ? "fait" : "");
     const notes = (c?.notes ?? "").trim(), d = [];
     if (f) d.push(ligne("eg-dt", esc(f.titre)));
@@ -785,28 +857,75 @@ function viewEdtDetail(o = {}) {
   };
   const entete = (d, court) => { const n = new Date(dateDe(d) + "T12:00").getDate(); return `<a class="eg-jlien" href="#/journal/${dateDe(d)}" title="Ouvrir ce jour du cahier journal">${court ? d.slice(0, 3) : d} ${n === 1 ? "1er" : n}</a>${dateDe(d) === auj ? ` <span class="eg-auj">aujourd'hui</span>` : ""}`; };
   const jourOuvert = auj >= lundi && auj <= addDays(lundi, 6) ? auj : lundi;
+  // v0.253 : la semaine se modifie ici comme l'emploi du temps type, mais pour ces jours-là seulement (cahier journal, J.slots).
+  // Seulement si l'emploi du temps affiché est celui qui sert ces jours-là (sinon on regarde la semaine type d'un autre).
+  const editable = jours.every((d) => sertCeJour(dateDe(d)));
   app.innerHTML = `
     ${o.journal ? "" : choixEdtHTML(vu, actif)}
     ${!o.journal && estVariante(vu) ? `<div class="banner-soft edt-autre">${picto("calendar-range")} Utilisé ${esc(datesVariante(vu))} à la place de « ${esc(edts().find((e) => e.id === vu.base)?.nom ?? "")} ». <button type="button" class="link" id="edtReg2">Changer les dates</button></div>` : ""}
     <div class="toolbar edt-barre edt-detail-barre">
       ${o.journal ? choixVueJournal(jourOuvert, true) : ""}
-      <span class="no-print">${aide(`Chaque créneau montre ce que tu as prévu ce jour-là dans le <a href="#/journal/${lundi}">cahier journal</a>. Touche un créneau pour écrire ce que tu vas y faire. « Prévu » : ce que tes progressions placent cette semaine, pas encore repris. « Remplir ma semaine » le place dans les créneaux vides.${liste.length > 1 ? ` Emploi du temps affiché : « ${esc(vu.nom)} ».${vu.id !== actif.id && !estVariante(vu) ? " Il n'est pas en cours : tu vois sa semaine type, sans le contenu du cahier journal." : ""}` : ""}`, "Emploi du temps détaillé")}</span>
+      <span class="no-print">${aide(`Chaque créneau montre ce que tu as prévu ce jour-là dans le <a href="#/journal/${lundi}">cahier journal</a>. Touche un créneau pour écrire ce que tu vas y faire. « Prévu » : ce que tes progressions placent cette semaine, pas encore repris. « Remplir ma semaine » le place dans les créneaux vides.${editable ? " Glisse un créneau sur un autre pour les échanger, entre deux pour le déplacer ; tire son bas pour sa durée ; touche un vide pour en ajouter un. Ces changements ne valent que pour cette semaine : pour toutes les semaines, passe en Simplifié." : ""}${liste.length > 1 ? ` Emploi du temps affiché : « ${esc(vu.nom)} ».${vu.id !== actif.id && !estVariante(vu) ? " Il n'est pas en cours : tu vois sa semaine type, sans le contenu du cahier journal." : ""}` : ""}`, "Emploi du temps détaillé")}</span>
       <span class="edt-sem"><button type="button" class="ghost" data-sem="-7" aria-label="Semaine précédente">${picto("chevron-left")}</button><span class="edt-sem-txt">${esc(datesSemaine({ semaine: lundi, jours }))}</span><button type="button" class="ghost" data-sem="7" aria-label="Semaine suivante">${picto("chevron-right")}</button>${lundi !== lundiDe(auj) ? `<button type="button" class="ghost" data-sem="0">Cette semaine</button>` : ""}</span>
       <span class="grow"></span>
+      ${o.journal ? boutonsZoomEdt("d") : ""}
       <span class="colle plein-tel"><button class="primary" id="edtRemplir">${picto("sparkles")} Remplir<span class="pc-seul"> ma semaine</span></button><button class="ghost" id="edtModif">${picto("calendar-range")} Modifier<span class="pc-seul"> cette semaine</span></button><button class="ghost" id="edtImp">${picto("printer")} Imprimer<span class="pc-seul"> ou PDF</span></button></span>
     </div>
     ${(() => { const V = [...new Set(jours.map((d) => varianteDu(dateDe(d))).filter(Boolean))], adaptes = jours.filter((d) => state.journal[dateDe(d)]?.slots);
       return V.length || adaptes.length ? `<div class="banner-soft edt-semmod">${picto("calendar-range")} ${V.map((v) => `Cette semaine suit <b>${esc(v.nom)}</b> (${esc(datesVariante(v))}). <button type="button" class="link" data-voirvar="${v.id}">Le modifier</button>`).join(" ")}${adaptes.length ? ` ${V.length ? "" : ""}Horaires adaptés le ${adaptes.map((d) => `<a href="#/journal/${dateDe(d)}">${d.toLowerCase()}</a>`).join(", ")}.` : ""}</div>` : ""; })()}
     ${!vrais.length && !slots.length ? `<div class="banner-soft">${picto("info")} Pas encore de créneau dans ton emploi du temps. <button type="button" class="primary small" data-edtmode="0">Faire mon emploi du temps</button></div>` : ""}
-    ${slots.length ? grilleHTML({ jours, slots, horaires: { debut: t0 < H.debut ? t0 : H.debut, fin: t1 > H.fin ? t1 : H.fin }, contenu, couleur: (x) => x.couleur || COULEURS[0], selection: null, picto, esc, lecture: true, entete }) : ""}`;
+    ${slots.length ? grilleHTML({ jours, slots, horaires: { debut: t0 < H.debut ? t0 : H.debut, fin: t1 > H.fin ? t1 : H.fin }, contenu, couleur: (x) => x.couleur || COULEURS[0], selection: null, picto, esc, lecture: true, edition: editable, zoom: zoomEdt("d"), entete }) : ""}`;
   // Les jours fériés ne s'ouvrent pas.
   $$(".eg-b", app).forEach((b) => { if (b.dataset.id.startsWith("ferie-")) { b.classList.add("eg-ferie"); b.removeAttribute("role"); b.removeAttribute("tabindex"); } else b.setAttribute("aria-label", `${b.getAttribute("aria-label")}, ${fmtLong(infos.get(b.dataset.id).date)}`); });
+  if (editable) finGrille = brancherGrille(app, {
+    slots: slots.filter((x) => !x.ferie), echange: true,
+    selection: () => null, choisir: () => {}, barre: () => "",
+    ouvrir: (id) => ouvrir({ dataset: { id } }), modifier: (id) => ouvrir({ dataset: { id } }),
+    ajouter: (jour, t) => { const date = dateDe(jour); if (statutJour(date)) return; editSlot({ jour, debut: min2hm(t), fin: min2hm(t + 45) }, cibleJourDe(date, redessiner)); },
+    valider: (res, op) => validerSemaine(res, op),
+  });
+  // Résultat d'un geste sur la semaine → les créneaux de chaque jour touché (J.slots), le contenu suit son créneau.
+  function validerSemaine(res, op) {
+    const avant = new Map(), garde = (d) => { if (!avant.has(d)) avant.set(d, structuredClone(state.journal[d] ?? null)); };
+    const src = infos.get(op.id), nouvelId = uid(), listes = new Map();
+    for (const d of jours) {
+      const date = dateDe(d), N = res.filter((r) => r.jour === d), O = slots.filter((x) => x.jour === d && !x.ferie);
+      const change = N.length !== O.length || N.some((r) => { const x = O.find((y) => y.id === r.id); return !x || hm2min(x.debut) !== r.debut || hm2min(x.fin) !== r.fin; });
+      if (!change) continue;
+      if (slots.some((x) => x.jour === d && x.ferie)) { toastAnnuler("Pas de classe ce jour-là", () => {}); return redessiner(); }
+      listes.set(date, N);
+    }
+    if (!listes.size) return redessiner();
+    for (const [date, N] of listes) {
+      garde(date);
+      const J = (state.journal[date] ??= { creneaux: {}, notes: "" }), L = [];
+      for (const r of N) {
+        const x = r.id === COPIE_GRILLE ? src : infos.get(r.id); if (!x) continue;
+        let sid = r.id === COPIE_GRILLE ? nouvelId : x.s.id;
+        if (L.some((y) => y.id === sid)) sid = uid(); // le même créneau existe déjà ce jour-là (jour recopié d'un autre)
+        L.push({ ...structuredClone(x.s), id: sid, jour: jourDe(date), debut: min2hm(r.debut), fin: min2hm(r.fin) });
+        // Le contenu du cahier journal suit son créneau d'un jour à l'autre ; une copie emporte une copie du contenu.
+        const C = state.journal[x.date]?.creneaux?.[x.s.id];
+        if (r.id === COPIE_GRILLE) { if (C) { const k = structuredClone(C); delete k.fait; delete k.statut; delete k.reporteVers; delete k.reporteDe; (J.creneaux ??= {})[sid] = k; } }
+        else if (x.date !== date || sid !== x.s.id) { if (C) { garde(x.date); (J.creneaux ??= {})[sid] = C; if (x.date !== date) delete state.journal[x.date].creneaux[x.s.id]; } }
+      }
+      J.slots = L.sort(parDebut);
+    }
+    save("journal");
+    const nom = (x) => `« ${x?.s.discipline || "Créneau"} »`, cible = op.remplace && infos.get(op.remplace);
+    const quoi = op.type === "duree" ? `${nom(src)} : ${dureeTxt(min2hm(res.find((r) => r.id === op.id).debut), min2hm(res.find((r) => r.id === op.id).fin))}`
+      : op.echange ? `${nom(src)} et ${nom(cible)} échangés` : op.type === "copier" ? `${nom(src)} dupliqué` : `${nom(src)} déplacé`;
+    toastAnnuler(`${quoi} · cette semaine seulement`, () => { for (const [d, J] of avant) { if (J) state.journal[d] = J; else delete state.journal[d]; } save("journal"); redessiner(); });
+    redessiner();
+  }
   const defil = $(".eg-defil", app); if (defil) defil.scrollLeft = edtDefil;
   defil?.addEventListener("scroll", () => (edtDefil = defil.scrollLeft), { passive: true });
   const ouvrir = (b) => { const x = infos.get(b?.dataset.id); if (x) creneauDuJour(x.date, x.s, x.sug, x.at, redessiner); };
-  app.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".eg-b[data-id]")) { e.preventDefault(); ouvrir(e.target); } };
+  app.onkeydown = editable ? null : (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".eg-b[data-id]")) { e.preventDefault(); ouvrir(e.target); } };
   app.onclick = (e) => {
     const mo = e.target.closest("[data-edtmode]"); if (mo) return changerVueEdt(mo);
+    const zb = e.target.closest("[data-egzoom]"); if (zb) { changerZoomEdt("d", zb.dataset.egzoom); return redessiner(); }
+    const ad = e.target.closest("[data-add]"); if (ad) { const date = dateDe(ad.dataset.add); if (!statutJour(date)) editSlot({ jour: ad.dataset.add }, cibleJourDe(date, redessiner)); return; }
     if (e.target.closest("#edtListe")) return document.querySelector(".edt-pop-edts") ? finMenuEdt?.() : ouvrirListeEdts(e.target.closest("#edtListe"));
     if (e.target.closest("#edtReg, #edtReg2")) return reglerEdt(vu);
     if (e.target.closest("#edtUse")) { utiliserEdt(vu.id); return viewEdt(); }
@@ -815,8 +934,13 @@ function viewEdtDetail(o = {}) {
     if (e.target.closest("#edtRemplir")) return remplirMaSemaine(lundi, redessiner);
     if (e.target.closest("#edtModif")) return modifierPeriode(lundi, null);
     const vv = e.target.closest("[data-voirvar]"); if (vv) { edtVu = vv.dataset.voirvar; edtDetail = false; localStorage.setItem("bagaschool-edt-detail", "0"); if (o.journal) location.hash = "#/edt"; else viewEdt(); return; }
-    const b = e.target.closest(".eg-b[data-id]"); if (b && !e.target.closest("a")) ouvrir(b);
+    const b = e.target.closest(".eg-b[data-id]"); if (b && !editable && !e.target.closest("a")) ouvrir(b);
   };
+}
+// Modifier les créneaux d'un seul jour (cahier journal) : la première modification copie les créneaux du jour (J.slots).
+function cibleJourDe(date, apres) {
+  const J = (state.journal[date] ??= { creneaux: {}, notes: "" });
+  return { jourFixe: true, liste: () => { if (!J.slots) J.slots = structuredClone(creneauxDuJour(date)); return J.slots; }, apres: () => { J.slots?.sort(parDebut); save("journal"); apres(); } };
 }
 // Dupliquer un créneau du cahier journal (accueil, rituels…) sur d'autres jours : cette semaine ou jusqu'aux vacances.
 // Le contenu va sur le créneau de même matière et même niveau de chaque jour, le plus proche en heure.
@@ -909,8 +1033,12 @@ function creneauDuJour(date, s, sug, at, apres) {
     <label>Objectif<textarea id="cjObj" rows="2" placeholder="À la fin de la séance, les élèves sauront…">${esc(k.objectif ?? "")}</textarea></label>
     <div class="field"><span class="field-label">Fiche de préparation</span><span class="colle cj-fiche"><select id="cjFiche" aria-label="Fiche de préparation"><option value="">Aucune fiche</option>${fiches.map((f) => `<option value="${f.id}" ${f.id === k.ficheId ? "selected" : ""}>${esc(f.titre)}${f.discipline ? ` (${esc(f.discipline)})` : ""}</option>`).join("")}</select><span id="cjOuv">${lienFiche(k.ficheId)}</span></span></div>
     ${at?.lignes.some((l) => l.a) ? `<div class="jt-at"><a href="#/fiches/${esc(ateliersDe(lundiDe(date))?.id ?? "")}" data-close>${picto("layout-grid")} ${esc(at.t.nom)}</a>${at.lignes.map((l) => `<span class="jt-atg" style="--g:${l.g.couleur}"><i></i>${esc(l.g.nom)} : ${texteLigne(l, esc)}</span>`).join("")}</div>` : ""}
-    <div class="actions"><span class="colle"><button type="button" class="ghost" id="cjDup">${picto("copy")} Dupliquer<span class="pc-seul"> sur d'autres jours</span></button><a class="btn ghost" href="#/journal/${date}" data-close>${picto("notebook-pen")} <span class="pc-seul">Tout le </span>cahier journal</a></span><button type="button" class="primary" data-close>OK</button></div>`, (m) => {
+    <div class="actions"><span class="colle">${creneauxDuJour(date).some((y) => y.id === s.id) ? `<button type="button" class="ghost" id="cjHor" title="Horaires et matière de ce créneau, ce jour-là">${picto("clock")}<span class="pc-seul"> Horaires</span></button>` : ""}<button type="button" class="ghost" id="cjDup">${picto("copy")} Dupliquer<span class="pc-seul"> sur d'autres jours</span></button><a class="btn ghost" href="#/journal/${date}" data-close>${picto("notebook-pen")} <span class="pc-seul">Tout le </span>cahier journal</a></span><button type="button" class="primary" data-close>OK</button></div>`, (m) => {
     $("#cjDup", m).onclick = () => dupliquerCreneau(date, s, apres);
+    $("#cjHor", m)?.addEventListener("click", () => {
+      const cj = cibleJourDe(date, apres ?? (() => {})), x = cj.liste().find((y) => y.id === s.id);
+      if (x) editSlot(x, cj); else closeModal(true);
+    });
     m.oninput = (e) => {
       if (e.target.id === "cjNotes") { c().notes = e.target.value; save("journal"); }
       if (e.target.id === "cjObj") { c().objectif = e.target.value; save("journal"); }
@@ -1569,12 +1697,13 @@ const min2hm = (n) => `${String(Math.floor(n / 60) % 24).padStart(2, "0")}:${Str
 const dureeTxt = (a, b) => { const d = hm2min(b) - hm2min(a); return d >= 60 ? `${Math.floor(d / 60)} h${d % 60 ? String(d % 60).padStart(2, "0") : ""}` : `${d} min`; };
 // cible : par défaut l'emploi du temps affiché ; le cahier journal passe la liste des créneaux adaptés d'un jour (jourFixe).
 const CIBLE_EDT = {
-  liste: () => slotsEdt(edtAffiche().id), apres: () => { save("edt"); viewEdt(); },
+  liste: () => slotsEdt(edtAffiche().id),
+  apres: (avant) => { save("edt"); const suivi = avant ? propagerEdt(avant) : { n: 0 }; if (suivi.n) annulerEdt(avant, "Créneau enregistré · semaines à venir aussi", suivi.defaire); viewEdt(); },
   ajouter: (x) => state.edt.push({ ...x, edt: edtAffiche().id }), retirer: (id) => { state.edt = state.edt.filter((x) => x.id !== id); },
   mat: () => edtMaternelle(), niveaux: () => niveauxEdt(),
 };
 function editSlot(s, cible = CIBLE_EDT) {
-  const isNew = !s.id;
+  const isNew = !s.id, avantEdt = cible === CIBLE_EDT ? structuredClone(state.edt) : null;
   if (isNew) { // le nouveau créneau commence à la fin du dernier créneau du jour
     const last = cible.liste().filter((x) => cible.jourFixe || x.jour === s.jour).sort((a, b) => b.fin.localeCompare(a.fin))[0];
     const debut = last ? last.fin : "08:30";
@@ -1637,11 +1766,11 @@ function editSlot(s, cible = CIBLE_EDT) {
         if (mat && !d.organisation) delete x.organisation;
         if (mat && !d.atsem) delete x.atsem;
       }
-      closeModal(); cible.apres();
+      closeModal(); cible.apres(avantEdt);
     };
     $("#del", m)?.addEventListener("click", () => {
       if (cible.retirer) cible.retirer(s.id); else { const L = cible.liste(); L.splice(L.findIndex((x) => x.id === s.id), 1); }
-      closeModal(); cible.apres();
+      closeModal(); cible.apres(avantEdt);
     });
   });
 }
@@ -2639,7 +2768,10 @@ function nouvelleFicheAteliers(lundi = lundiAPreparer(), init = {}) {
 }
 // Recopie une fiche d'ateliers (ateliers, groupes, rotation) sur une autre semaine, ou ouvre celle qui existe déjà.
 function copierAteliers(f, lundi) {
-  return ateliersDe(lundi) ?? nouvelleFicheAteliers(lundi, { ...structuredClone(f), id: uid(), semaine: lundi, date: lundi, notes: "", annee: anneeDeDate(lundi), periode: semaineDans(lundi)?.periode ?? f.periode ?? "" });
+  const deja = ateliersDe(lundi); if (deja) return deja;
+  const c = structuredClone(f), n = Math.round((new Date(lundi + "T12:00") - new Date(f.semaine + "T12:00")) / 6048e5);
+  if (n > 0) for (const t of c.temps ?? []) continuerRotation(t, state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"], n);
+  return nouvelleFicheAteliers(lundi, { ...c, id: uid(), semaine: lundi, date: lundi, notes: "", annee: anneeDeDate(lundi), periode: semaineDans(lundi)?.periode ?? f.periode ?? "" });
 }
 const ctxAteliers = () => ({ state, save, esc, $, $$, picto, uid, openModal, closeModal, pickCompetences, compById, ouvrirImpression,
   eleves: elevesClasse, niveauxDe, niveauxClasse, disciplinesElem, optsNiveau, lundiDe, anneeDeDate, texteSemaine, infoSemaine,
@@ -4992,13 +5124,14 @@ function viewJournal(dateISO) {
   const ateliersHTML = (s) => {
     if (!estAtelier(s) || !(fAt || aMaternelle())) return "";
     if (!fAt) return `<div class="jt-at no-print">${picto("layout-grid")} <button type="button" class="link" data-atnew>Préparer les ateliers de cette semaine</button></div>`;
-    const r = rotationDuJour(fAt, jour, hm2min(s.debut) < 720 ? "matin" : "aprem");
+    const r = ateliersDuCreneau(fAt, jour, slots.filter(estAtelier), s);
     if (r?.repos) return "";
     if (!r?.lignes.some((l) => l.a)) return `<div class="jt-at no-print">${picto("layout-grid")} <a href="#/fiches/${fAt.id}">Ateliers de la semaine</a> <span class="hint">: rotation à faire</span></div>`;
     return `<div class="jt-at"><a href="#/fiches/${fAt.id}">${picto("layout-grid")} ${esc(r.t.nom)}</a>${r.lignes.map((l) => `<span class="jt-atg" style="--g:${l.g.couleur}"><i></i>${esc(l.g.nom)} : ${texteLigne(l, esc)}</span>`).join("")}</div>`;
   };
   const ficheOpts = (sel, disc) => {
-    const list = [...state.fiches].sort((a, b) => (b.discipline === disc) - (a.discipline === disc));
+    // Les fiches d'ateliers ne se lient pas à un créneau : le créneau d'ateliers montre déjà ceux de sa semaine.
+    const list = [...state.fiches].filter((f) => f.genre !== "ateliers" || f.id === sel).sort((a, b) => (b.discipline === disc) - (a.discipline === disc));
     return `<option value="">— Aucune fiche —</option>` + list.map((f) => `<option value="${f.id}" ${f.id === sel ? "selected" : ""}>${esc(f.titre)}${f.discipline ? ` (${esc(f.discipline)})` : ""}</option>`).join("");
   };
   const recentsJ = competencesRecentes(null, date);

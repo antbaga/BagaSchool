@@ -6,7 +6,8 @@
 //       temps: [{ id, nom, domaines, moment: "matin" | "aprem",
 //                 ateliers: [{ id, type, titre, domaine, prerequis, competences: [ids], comp, descriptif }],
 //                 jours: [noms de jours] (absent = tous les jours de classe), passages: 1 à 3 par jour (absent = 1),
-//                 rotation: { [jour ou "jour#2"]: { [groupeId]: atelierId } } }],
+//                 rotation: { [jour ou "jour#2"]: { [groupeId]: atelierId } },
+//                 places: { [jour ou "jour#2"]: "matin" | "aprem" } (absent = le moment des ateliers) }],
 //       notes, phases: [], competences: [] }
 // Le modèle imprimé reprend la fiche « Descriptif des ateliers » : bandeau par moment de la journée avec ses domaines,
 // une carte par atelier (Domaine, Pré-requis, Compétences travaillées, Descriptif et matériel).
@@ -59,6 +60,38 @@ export function rotationDuJour(f, jour, moment) {
     return { g, a: items[0]?.a, code: items[0]?.code, items };
   }) };
 }
+// v0.253 (sœur de Kiara) : chaque passage a sa place dans la journée, matin ou après-midi (t.places[clé], sinon le moment
+// des ateliers), et va dans son propre créneau d'ateliers : les passages d'une demi-journée remplissent ses créneaux d'ateliers
+// dans l'ordre (avant puis après la récréation). Plus de passages que de créneaux : le dernier créneau prend le reste.
+// Une demi-journée sans créneau d'ateliers ce jour-là envoie ses passages dans l'autre.
+export const placeDe = (t, c) => t.places?.[c] ?? (t.moment === "aprem" ? "aprem" : "matin");
+const demiDe = (x) => { const [h, m] = String(x.debut).split(":").map(Number); return h * 60 + (m || 0) < 720 ? "matin" : "aprem"; };
+// creneaux : les créneaux d'ateliers du jour (triés par heure) ; s : l'un d'eux.
+export function ateliersDuCreneau(f, jour, creneaux, s) {
+  const P = { matin: [], aprem: [] };
+  let repos = false;
+  for (const t of f.temps) {
+    if (t.jours && !t.jours.includes(jour)) { repos = true; continue; }
+    for (let p = 1; p <= nbPassages(t); p++) P[placeDe(t, cle(jour, p))].push({ t, r: t.rotation?.[cle(jour, p)] ?? {} });
+  }
+  const C = { matin: creneaux.filter((x) => demiDe(x) === "matin"), aprem: creneaux.filter((x) => demiDe(x) === "aprem") };
+  for (const [a, b] of [["matin", "aprem"], ["aprem", "matin"]]) if (P[a].length && !C[a].length) { P[b].push(...P[a]); P[a] = []; }
+  const d = demiDe(s), mien = C[d], k = mien.findIndex((x) => x.id === s.id), L = P[d];
+  const miens = k < 0 ? [] : k < mien.length - 1 ? L.slice(k, k + 1) : L.slice(k);
+  if (!miens.length) return repos || L.length ? { t: L[0]?.t ?? f.temps[0], lignes: [], repos: true } : null;
+  return { t: miens[0].t, lignes: f.groupes.map((g) => {
+    const items = miens.map(({ t, r }) => { const a = t.ateliers.find((x) => x.id === r[g.id]); return a ? { a, code: codes(t)[a.id] } : null; }).filter(Boolean);
+    return { g, a: items[0]?.a, code: items[0]?.code, items };
+  }) };
+}
+// Recopie sur la semaine suivante : quand la semaine n'a pas assez de passages pour tous les ateliers, la rotation
+// continue là où elle s'est arrêtée (sinon chaque groupe referait les mêmes ateliers que la semaine d'avant).
+export function continuerRotation(t, js, semaines = 1) {
+  const n = t.ateliers.length, C = colonnes(t, js).length;
+  if (!n || C >= n || !t.rotation) return;
+  const dec = (C * semaines) % n, ids = t.ateliers.map((a) => a.id);
+  for (const r of Object.values(t.rotation)) for (const g in r) { const i = ids.indexOf(r[g]); if (i >= 0) r[g] = ids[(i + dec) % n]; }
+}
 // Texte d'une ligne du cahier journal : « AD1 Le marchand » ou, sur plusieurs passages, « AD1 Le marchand puis AA2 Perles ».
 export const texteLigne = (l, esc) => (l.items.length ? l.items.map((i) => `<b>${esc(i.code)}</b> ${esc(i.a.titre || "")}`.trim()).join(" puis ") : "—");
 
@@ -104,7 +137,8 @@ export function viewAteliers(app, ctx, f) {
         <span class="seg mini" title="Passages par jour">${[1, 2, 3].map((k) => `<button type="button" data-tp="${t.id}:${k}" class="${n === k ? "on" : ""}">${k} passage${k > 1 ? "s" : ""}</button>`).join("")}</span>
         ${manque ? `<span class="at-rot-manque">${picto("triangle-alert")} ${cols.length} ${cols.length > 1 ? "passages" : "passage"} pour ${t.ateliers.length} ateliers : chaque groupe n'en fera que ${cols.length}.</span>` : ""}
       </div>
-      <div class="at-rot-scroll"><table><thead><tr><th>Groupe</th>${cols.map((c) => `<th>${c.j}${n > 1 ? ` <small>${c.p}</small>` : ""}</th>`).join("")}</tr></thead><tbody>
+      <div class="at-rot-scroll"><table><thead><tr><th>Groupe</th>${cols.map((c) => { const pl = placeDe(t, c.cle);
+          return `<th>${c.j}${n > 1 ? ` <small>${c.p}</small>` : ""}<button type="button" class="at-place" data-tplace="${t.id}|${c.cle}" title="${pl === "aprem" ? "L'après-midi : toucher pour le matin" : "Le matin : toucher pour l'après-midi"}" aria-label="${c.j}${n > 1 ? ` passage ${c.p}` : ""} : ${pl === "aprem" ? "après-midi" : "matin"}">${picto(pl === "aprem" ? "sunset" : "sun")}<span>${pl === "aprem" ? "ap.-midi" : "matin"}</span></button></th>`; }).join("")}</tr></thead><tbody>
         ${f.groupes.map((g) => `<tr><th><span class="at-g" style="--g:${g.couleur}"></span>${esc(g.nom)}</th>${cols.map((c) => {
           const aid = t.rotation?.[c.cle]?.[g.id], a = t.ateliers.find((x) => x.id === aid);
           return `<td style="${a ? `--t:${typeAt(a.type).fond}` : ""}"><select data-rot="${t.id}|${c.cle}|${g.id}" aria-label="${esc(g.nom)}, ${c.j}${n > 1 ? `, passage ${c.p}` : ""}"><option value="">—</option>${t.ateliers.map((x) => `<option value="${x.id}" ${x.id === aid ? "selected" : ""}>${cs[x.id]}${x.titre ? ` · ${esc(x.titre)}` : ""}</option>`).join("")}</select></td>`;
@@ -189,6 +223,12 @@ export function viewAteliers(app, ctx, f) {
     }
     else if (d.tp) { const [t1, k] = d.tp.split(":"), t = T(t1); if (+k > 1) t.passages = +k; else delete t.passages; }
     else if (d.vider) T(d.vider).rotation = {};
+    else if (d.tplace) {
+      const [t1, c] = d.tplace.split("|"), t = T(t1), v = placeDe(t, c) === "aprem" ? "matin" : "aprem";
+      t.places ??= {};
+      if (v === (t.moment === "aprem" ? "aprem" : "matin")) delete t.places[c]; else t.places[c] = v;
+      if (!Object.keys(t.places).length) delete t.places;
+    }
     else if (d.addc) {
       const a = A(tid, x);
       return pickCompetences(a.competences, (ids) => { a.competences = ids; if (!a.domaine && compById[ids[0]] && domaines().includes(compById[ids[0]].discipline)) a.domaine = compById[ids[0]].discipline; sauver(); draw(); },
