@@ -5762,27 +5762,62 @@ function journalJourBlocs(x, c, avecDate) {
 }
 
 // ---------- APPEL ----------
+// state.appel[date] = { matin: {id: "A"|"R"}, aprem: {...}, cantine: {id: true},
+//   motifs: {id: { motif, note?, justifie? }} (v0.253 : pour la journée, vaut pour les absences et retards du jour),
+//   decharges: [{ id, eleve, heure, par, motif? }] (v0.253 : élève récupéré pendant la journée, la personne signe une décharge) }.
+// Tout reste sur l'appareil. Turing peut écrire l'appel (prénoms remplacés), il ne lit ni les motifs ni les décharges.
+const MOTIFS_ABS = ["Maladie", "Rendez-vous médical", "Raison familiale", "Autre"];
+const appelVide = () => ({ matin: {}, aprem: {}, cantine: {} });
+const etatJour = (x, id) => ({ m: x?.matin?.[id], a: x?.aprem?.[id] });
+function lienAppelTxt(x, id) {
+  const { m, a } = etatJour(x, id), L = { A: "absent", R: "en retard" };
+  if (m && m === a) return `${L[m]} toute la journée`;
+  return [m && `${L[m]} le matin`, a && `${L[a]} l'après-midi`].filter(Boolean).join(", ");
+}
+// Chiffres d'un élève sur une liste de jours : demi-journées d'absence (dont justifiées), retards, décharges, cantine.
+function chiffresAppel(jours, id) {
+  const r = { a: 0, aj: 0, r: 0, d: 0, k: 0, detail: [] };
+  for (const d of jours) {
+    const x = state.appel[d]; if (!x) continue;
+    const mo = x.motifs?.[id], { m, a } = etatJour(x, id);
+    for (const v of [m, a]) { if (v === "A") { r.a++; if (mo?.justifie) r.aj++; } if (v === "R") r.r++; }
+    if (x.cantine?.[id]) r.k++;
+    const dch = (x.decharges ?? []).filter((y) => y.eleve === id); r.d += dch.length;
+    if (m || a || dch.length) r.detail.push({ date: d, etat: lienAppelTxt(x, id), mo: m || a ? mo : null, dch });
+  }
+  return r;
+}
+const motifTxt = (mo) => (mo ? [mo.motif, mo.note?.trim()].filter(Boolean).join(" : ") + (mo.justifie ? " (justifié)" : " (non justifié)") : "motif non noté");
+const dechargeTxt = (y) => [`récupéré(e) à ${y.heure || "?"}`, y.par?.trim() && `par ${y.par.trim()}`, y.motif?.trim() && `(${y.motif.trim()})`].filter(Boolean).join(" ");
 function viewAppel(dateISO) {
   const date = dateISO || isoLocal(new Date());
   if (!dateISO) { location.replace(`#/appel/${date}`); return; }
   if (!elevesClasse().length) { app.innerHTML = `<div class="empty"><span>${ico("sec-eleves")}</span><p>Ajoute d'abord tes élèves.</p><a class="primary btn" href="#/classe">Mes élèves</a></div>`; return; }
   let demi = new Date().getHours() >= 12 && date === isoLocal(new Date()) ? "aprem" : "matin";
-  const A = () => (state.appel[date] ??= { matin: {}, aprem: {}, cantine: {} });
+  const A = () => (state.appel[date] ??= appelVide());
   const draw = () => {
-    const a = state.appel[date] ?? { matin: {}, aprem: {}, cantine: {} };
-    const abs = elevesClasse().filter((e) => a[demi][e.id] === "A").length, ret = elevesClasse().filter((e) => a[demi][e.id] === "R").length;
-    const cant = elevesClasse().filter((e) => a.cantine[e.id]).length;
+    const a = state.appel[date] ?? appelVide(), E = elevesClasse(), ids = new Set(E.map((e) => e.id));
+    const abs = E.filter((e) => a[demi][e.id] === "A").length, ret = E.filter((e) => a[demi][e.id] === "R").length;
+    const cant = E.filter((e) => a.cantine[e.id]).length;
+    const manquants = E.filter((e) => a.matin[e.id] || a.aprem[e.id]);
+    const dch = (a.decharges ?? []).filter((y) => ids.has(y.eleve)).sort((x, y) => (x.heure || "").localeCompare(y.heure || ""));
+    const prenom = (id) => esc(E.find((e) => e.id === id)?.prenom ?? "?");
     app.innerHTML = `
       <div class="toolbar">
         <a class="round-btn ghost" href="#/appel/${addDays(date, -1)}" aria-label="Jour précédent">‹</a>
         <input type="date" id="dp" value="${date}" style="width:auto">
         <a class="round-btn ghost" href="#/appel/${addDays(date, 1)}" aria-label="Jour suivant">›</a>
         <div class="seg"><button data-demi="matin" class="${demi === "matin" ? "on" : ""}">${picto("sun")} Matin</button><button data-demi="aprem" class="${demi === "aprem" ? "on" : ""}">${picto("cloud-sun")} Après-midi</button></div>
-        <a class="pill" href="#/appel/bilan">Bilan du mois</a>${state.reglages.plans?.[classeActive().id] && date === isoLocal(new Date()) ? `<a class="pill" href="#/plan/appel">${picto("layout-dashboard")} Sur le plan</a>` : ""}
+        <span class="colle"><button class="pill ico-tel" data-dch="" title="Noter une décharge : un élève récupéré pendant la journée">${picto("file-pen")} Décharge</button><a class="pill" href="#/appel/bilan">Bilan du mois</a>${state.reglages.plans?.[classeActive().id] && date === isoLocal(new Date()) ? `<a class="pill" href="#/plan/appel">${picto("layout-dashboard")} Sur le plan</a>` : ""}</span>
       </div>
-      <div class="appel-sum"><span class="ok">${picto("circle-check")} ${elevesClasse().length - abs} présent(s)</span><span class="ko">${picto("circle-x")} ${abs} absent(s)</span>${ret ? `<span class="late">${picto("alarm-clock")} ${ret} retard(s)</span>` : ""}<span class="cant">${picto("utensils")} ${cant} à la cantine</span>${aide(`Touche un prénom pour passer de présent à absent, puis en retard. Touche ${picto("utensils")} pour la cantine.`, "Comment faire l'appel")}</div>
-      <div class="appel-grid">${elevesClasse().map((e) => { const v = a[demi][e.id] ?? "P";
-        return `<div class="appel-card s-${v}"><button class="appel-name" data-e="${e.id}"><span class="appel-ico">${v === "A" ? picto("circle-x") : v === "R" ? picto("alarm-clock") : picto("circle-check")}</span>${esc(e.prenom)}</button><button class="appel-cant ${a.cantine[e.id] ? "on" : ""}" data-c="${e.id}" aria-label="Cantine ${esc(e.prenom)}">${picto("utensils")}</button></div>`; }).join("")}</div>`;
+      <div class="appel-sum"><span class="ok">${picto("circle-check")} ${E.length - abs} présent(s)</span><span class="ko">${picto("circle-x")} ${abs} absent(s)</span>${ret ? `<span class="late">${picto("alarm-clock")} ${ret} retard(s)</span>` : ""}<span class="cant">${picto("utensils")} ${cant} à la cantine</span>${aide(`<p>Touche un prénom pour passer de présent à absent, puis en retard. L'appel du matin et celui de l'après-midi sont séparés : choisis le moment en haut.</p><p>Touche ${picto("utensils")} pour la cantine.</p><p>Sous la liste, note le motif de chaque absence et si elle est justifiée. Le bouton Décharge sert quand un parent vient chercher un élève pendant la journée.</p>`, "Comment faire l'appel")}</div>
+      <div class="appel-grid">${E.map((e) => { const v = a[demi][e.id] ?? "P";
+        return `<div class="appel-card s-${v}"><button class="appel-name" data-e="${e.id}"><span class="appel-ico">${v === "A" ? picto("circle-x") : v === "R" ? picto("alarm-clock") : picto("circle-check")}</span>${esc(e.prenom)}</button><button class="appel-cant ${a.cantine[e.id] ? "on" : ""}" data-c="${e.id}" aria-label="Cantine ${esc(e.prenom)}">${picto("utensils")}</button></div>`; }).join("")}</div>
+      ${manquants.length ? `<section class="panel appel-motifs"><div class="panel-head"><h3>Absences et retards du jour</h3></div>
+        <ul class="appel-liste">${manquants.map((e) => { const mo = a.motifs?.[e.id];
+          return `<li><button class="appel-ligne" data-mo="${e.id}"><b>${esc(e.prenom)}</b><span class="hint">${esc(lienAppelTxt(a, e.id))}</span><span class="grow"></span>${mo ? `<span class="appel-motif ${mo.justifie ? "j" : "nj"}">${mo.justifie ? picto("circle-check") : picto("circle-help")} ${esc(mo.motif || "Motif")}${mo.justifie ? " · justifiée" : " · non justifiée"}</span>` : `<span class="appel-motif vide">${picto("pencil")} Motif</span>`}</button></li>`; }).join("")}</ul></section>` : ""}
+      ${dch.length ? `<section class="panel appel-motifs"><div class="panel-head"><h3>Décharges</h3></div>
+        <ul class="appel-liste">${dch.map((y) => `<li><button class="appel-ligne" data-dch="${y.id}"><b>${prenom(y.eleve)}</b><span class="hint">${esc(dechargeTxt(y))}</span></button></li>`).join("")}</ul></section>` : ""}`;
     $("#dp").onchange = (ev) => { if (ev.target.value) location.hash = `#/appel/${ev.target.value}`; };
   };
   app.onclick = (e) => {
@@ -5790,9 +5825,58 @@ function viewAppel(dateISO) {
     if (t.dataset.demi) demi = t.dataset.demi;
     if (t.dataset.e) { const a = A(), cur = a[demi][t.dataset.e] ?? "P"; const next = { P: "A", A: "R", R: "P" }[cur]; if (next === "P") delete a[demi][t.dataset.e]; else a[demi][t.dataset.e] = next; save("appel"); }
     if (t.dataset.c) { const a = A(); a.cantine[t.dataset.c] = !a.cantine[t.dataset.c]; save("appel"); }
+    if (t.dataset.mo) return ouvrirMotif(date, t.dataset.mo, draw);
+    if (t.dataset.dch !== undefined) return ouvrirDecharge(date, t.dataset.dch, draw);
     draw();
   };
   draw();
+}
+function ouvrirMotif(date, id, redraw) {
+  const el = state.eleves.find((e) => e.id === id); if (!el) return;
+  const mo = state.appel[date]?.motifs?.[id] ?? {};
+  let motif = mo.motif ?? "", just = !!mo.justifie;
+  const seg = () => MOTIFS_ABS.map((m) => `<button type="button" data-m="${esc(m)}" class="${motif === m ? "on" : ""}" aria-pressed="${motif === m}">${esc(m)}</button>`).join("");
+  const segJ = () => `<button type="button" data-j="1" class="${just ? "on" : ""}" aria-pressed="${just}">${picto("circle-check")} Oui</button><button type="button" data-j="0" class="${just ? "" : "on"}" aria-pressed="${!just}">Non</button>`;
+  openModal(`<form id="fmo" class="dv-form"><h2>${esc(el.prenom)}</h2><p class="hint">${capit(fmtLong(date))} · ${esc(lienAppelTxt(state.appel[date], id) || "présent")}</p>
+    <div class="field"><span class="field-label">Motif</span><div class="seg wrap" id="moSeg">${seg()}</div></div>
+    <label>Précision <span class="hint">(facultatif)</span><input name="note" value="${esc(mo.note ?? "")}" placeholder="Ex. : certificat médical, mot des parents"></label>
+    <div class="field"><span class="field-label">Justifiée${aide("Oui quand la famille a donné un motif valable (mot, appel, certificat). Le bilan du mois sépare les demi-journées justifiées des autres.")}</span><div class="seg" id="moJ">${segJ()}</div></div>
+    <div class="actions">${state.appel[date]?.motifs?.[id] ? `<button type="button" class="danger" id="moSup" title="Effacer le motif" aria-label="Effacer le motif">${picto("trash-2")}<span class="pc-seul"> Effacer</span></button>` : ""}<button type="button" class="ghost" data-close>Annuler</button><button class="primary">Enregistrer</button></div></form>`, (m) => {
+    const f = $("#fmo", m);
+    $("#moSeg", m).onclick = (e) => { const b = e.target.closest("[data-m]"); if (!b) return; motif = motif === b.dataset.m ? "" : b.dataset.m; $("#moSeg", m).innerHTML = seg(); };
+    $("#moJ", m).onclick = (e) => { const b = e.target.closest("[data-j]"); if (!b) return; just = b.dataset.j === "1"; $("#moJ", m).innerHTML = segJ(); };
+    $("#moSup", m)?.addEventListener("click", () => { const x = state.appel[date]; delete x.motifs[id]; if (!Object.keys(x.motifs).length) delete x.motifs; save("appel"); closeModal(true); redraw(); });
+    f.onsubmit = (e) => {
+      e.preventDefault();
+      const x = (state.appel[date] ??= appelVide()), note = f.note.value.trim();
+      (x.motifs ??= {})[id] = Object.fromEntries(Object.entries({ motif: motif || undefined, note: note || undefined, justifie: just || undefined }).filter(([, v]) => v !== undefined));
+      save("appel"); closeModal(true); redraw();
+    };
+  });
+}
+function ouvrirDecharge(date, did, redraw) {
+  const x0 = state.appel[date], d = did ? x0?.decharges?.find((y) => y.id === did) : null;
+  if (did && !d) return;
+  const E = elevesClasse(), now = new Date(), heure = d?.heure ?? `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  openModal(`<form id="fdch" class="dv-form"><h2>${picto("file-pen")} ${d ? "Modifier la décharge" : "Décharge"}</h2><p class="hint">${capit(fmtLong(date))}</p>
+    <div class="dv-champs">
+      <label>Élève<select name="eleve" required>${d ? "" : `<option value="">Choisir</option>`}${E.map((e) => `<option value="${e.id}" ${d?.eleve === e.id ? "selected" : ""}>${esc(e.prenom)}</option>`).join("")}</select></label>
+      <label>Heure<input type="time" name="heure" value="${heure}" required></label>
+    </div>
+    <label>Récupéré(e) par<input name="par" value="${esc(d?.par ?? "")}" placeholder="Nom et lien : sa mère, son grand-père…" required></label>
+    <label>Motif <span class="hint">(facultatif)</span><input name="motif" value="${esc(d?.motif ?? "")}" placeholder="Ex. : rendez-vous chez l'orthophoniste"></label>
+    <div class="actions">${d ? `<button type="button" class="danger" id="dchSup" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}<span class="pc-seul"> Supprimer</span></button>` : ""}<button type="button" class="ghost" data-close>Annuler</button><button class="primary">${d ? "Enregistrer" : "Ajouter"}</button></div></form>`, (m) => {
+    const f = $("#fdch", m);
+    $("#dchSup", m)?.addEventListener("click", () => { x0.decharges = x0.decharges.filter((y) => y !== d); if (!x0.decharges.length) delete x0.decharges; save("appel"); closeModal(true); redraw(); });
+    f.onsubmit = (e) => {
+      e.preventDefault();
+      if (!f.eleve.value) return f.eleve.focus();
+      const champs = { eleve: f.eleve.value, heure: f.heure.value, par: f.par.value.trim(), motif: f.motif.value.trim() || undefined };
+      if (d) { Object.assign(d, champs); if (!d.motif) delete d.motif; }
+      else { const x = (state.appel[date] ??= appelVide()); (x.decharges ??= []).push(Object.fromEntries(Object.entries({ id: uid(), ...champs }).filter(([, v]) => v !== undefined))); }
+      save("appel"); closeModal(true); redraw();
+    };
+  });
 }
 // ---------- PLAN DE CLASSE (v0.249, js/plan-classe.js) ----------
 // Un plan par classe dans reglages.plans. L'appel fait sur le plan est celui du jour (matin ou après-midi selon l'heure).
@@ -5822,23 +5906,21 @@ function imprimerAppelBilan(ym) {
   imprimerDocument({
     kind: "appelBilan", titre: "Imprimer le bilan de l'appel", doc: `Absences et retards : ${mois}`,
     sous: nomClasseImp(),
-    defauts: { o: "portrait", abs: true, ret: true, cantine: true, seulement: false },
-    champs: [{ t: "bascules", label: "Colonnes", items: [["abs", "Demi-journées d'absence"], ["ret", "Retards"], ["cantine", "Repas à la cantine"], ["seulement", "Seulement les élèves absents ou en retard"]] }],
+    defauts: { o: "portrait", abs: true, just: true, ret: true, dch: true, detail: true, cantine: false, seulement: false },
+    champs: [{ t: "bascules", label: "Afficher", items: [["abs", "Demi-journées d'absence"], ["just", "Dont justifiées"], ["ret", "Retards"], ["dch", "Décharges"], ["cantine", "Repas à la cantine"], ["detail", "Détail : dates, motifs, décharges"], ["seulement", "Seulement les élèves absents ou en retard"]] }],
     blocs: (c) => {
       const jours = Object.keys(state.appel).filter((d) => d.startsWith(ym)).sort();
-      let rows = elevesClasse().map((e) => {
-        let a = 0, r = 0, k = 0;
-        for (const d of jours) { const x = state.appel[d]; for (const m of ["matin", "aprem"]) { if (x[m]?.[e.id] === "A") a++; if (x[m]?.[e.id] === "R") r++; } if (x.cantine?.[e.id]) k++; }
-        return { e, a, r, k };
-      });
-      if (c.seulement) rows = rows.filter((x) => x.a || x.r);
-      const cols = [["abs", "Demi-journées d'absence", "a"], ["ret", "Retards", "r"], ["cantine", "Repas à la cantine", "k"]].filter(([k]) => c[k]);
+      let rows = elevesClasse().map((e) => ({ e, ...chiffresAppel(jours, e.id) }));
+      if (c.seulement) rows = rows.filter((x) => x.a || x.r || x.d);
+      const cols = [["abs", "Demi-journées d'absence", "a"], ["just", "Dont justifiées", "aj"], ["ret", "Retards", "r"], ["dch", "Décharges", "d"], ["cantine", "Repas à la cantine", "k"]].filter(([k]) => c[k]);
       const tot = (f) => rows.reduce((t, x) => t + x[f], 0);
+      const det = rows.filter((x) => x.detail.length);
       return [
         `<p class="ep-leg">${jours.length} jour(s) d'appel enregistré(s). Les absences sont comptées en demi-journées.</p>`,
         rows.length ? `<table class="ep-tab ep-centre"><thead><tr><th>Élève</th>${cols.map(([, l]) => `<th>${l}</th>`).join("")}</tr></thead>
           <tbody>${rows.map((x) => `<tr><th>${esc(x.e.prenom)}</th>${cols.map(([, , f]) => `<td>${x[f] || ""}</td>`).join("")}</tr>`).join("")}</tbody>
           ${cols.length ? `<tfoot><tr><th>Total</th>${cols.map(([, , f]) => `<td>${tot(f)}</td>`).join("")}</tr></tfoot>` : ""}</table>` : `<p class="ep-vide">Aucune absence ni aucun retard ce mois-ci.</p>`,
+        c.detail && det.length && epSection("Détail", `<ul class="ep-puces">${det.map((x) => `<li><b>${esc(x.e.prenom)}</b> : ${x.detail.map((y) => [y.etat && `${fmtCourt(y.date)}, ${esc(y.etat)}, ${esc(motifTxt(y.mo))}`, ...y.dch.map((z) => `${fmtCourt(y.date)}, décharge, ${esc(dechargeTxt(z))}`)].filter(Boolean).join(" ; ")).join(" ; ")}</li>`).join("")}</ul>`),
       ];
     },
   });
@@ -5882,17 +5964,15 @@ function viewAppelBilan() {
   let ym = state.reglages._bilanMois ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   const draw = () => {
     const jours = Object.keys(state.appel).filter((d) => d.startsWith(ym)).sort();
-    const rows = elevesClasse().map((e) => {
-      let a = 0, r = 0, c = 0;
-      for (const d of jours) { const x = state.appel[d]; for (const k of ["matin", "aprem"]) { if (x[k]?.[e.id] === "A") a++; if (x[k]?.[e.id] === "R") r++; } if (x.cantine?.[e.id]) c++; }
-      return { e, a, r, c };
-    });
+    const rows = elevesClasse().map((e) => ({ e, ...chiffresAppel(jours, e.id) }));
+    const avecDetail = rows.filter((x) => x.detail.length);
     app.innerHTML = `
       <div class="toolbar"><a class="pill ico-tel" href="#/appel">${picto("arrow-left")} Appel</a><input type="month" id="mo" value="${ym}" style="width:auto"><span class="grow"></span>${boutonImprimer("appelBilan", ym)}</div>
       <div class="sheet"><h2>Bilan ${new Date(ym + "-15").toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}</h2>
       <p class="hint">${jours.length} jour(s) d'appel enregistrés. Les absences sont comptées en demi-journées.</p>
-      <table><thead><tr><th>Élève</th><th>Demi-journées d'absence</th><th>Retards</th><th>Repas à la cantine</th></tr></thead>
-      <tbody>${rows.map(({ e, a, r, c }) => `<tr><td><a href="#/classe/${e.id}">${esc(e.prenom)}</a></td><td>${a}</td><td>${r}</td><td>${c}</td></tr>`).join("")}</tbody></table></div>`;
+      <table><thead><tr><th>Élève</th><th>Demi-journées d'absence</th><th>Dont justifiées</th><th>Retards</th><th>Décharges</th></tr></thead>
+      <tbody>${rows.map(({ e, a, aj, r, d }) => `<tr><td><a href="#/classe/${e.id}">${esc(e.prenom)}</a></td><td>${a}</td><td>${a ? aj : ""}</td><td>${r}</td><td>${d || ""}</td></tr>`).join("")}</tbody></table>
+      ${avecDetail.length ? `<h3>Détail</h3><div class="appel-detail">${avecDetail.map(({ e, detail }) => `<div><b>${esc(e.prenom)}</b><ul>${detail.map((x) => `<li><a href="#/appel/${x.date}">${fmtCourt(x.date)}</a> : ${[x.etat && `${esc(x.etat)}, ${esc(motifTxt(x.mo))}`, ...x.dch.map((y) => `décharge, ${esc(dechargeTxt(y))}`)].filter(Boolean).join(" ; ")}</li>`).join("")}</ul></div>`).join("")}</div>` : ""}</div>`;
     $("#mo").onchange = (ev) => { ym = ev.target.value; draw(); };
   };
   draw();
