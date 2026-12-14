@@ -32,6 +32,21 @@ export const EXEMPLES = [
   { id: "ex-en-days", nom: "English : days and months", exemple: true, cartes: c("lundi=Monday|mardi=Tuesday|mercredi=Wednesday|jeudi=Thursday|vendredi=Friday|samedi=Saturday|dimanche=Sunday|janvier=January|avril=April|juillet=July|octobre=October|décembre=December") },
   { id: "ex-en-animals", nom: "English : animals", exemple: true, cartes: c("chien=dog|chat=cat|lapin=rabbit|oiseau=bird|poisson=fish|cheval=horse|vache=cow|cochon=pig|mouton=sheep|poule=hen|souris=mouse|grenouille=frog") },
 ];
+export const MATIERES_PAQ = ["Français", "Mathématiques", "Questionner le monde", "Sciences et technologie", "Histoire-géographie", "Langues vivantes", "Arts plastiques", "Éducation musicale", "EMC", "EPS"];
+export const DOMAINES_PAQ = ["Langage oral et écrit", "Activités physiques", "Activités artistiques", "Outils mathématiques", "Se repérer dans le temps et l'espace", "Découvrir le monde"];
+// v0.253 : matière (élémentaire) et domaine (maternelle) des paquets tout prêts, pour les ranger dans Révisions flash.
+// null en maternelle = paquet pensé pour l'élémentaire (rangé dans « Autres paquets »).
+const LV = "Langues vivantes", LG = "Langage oral et écrit", OM = "Outils mathématiques", DM = "Découvrir le monde";
+export const MATIERE_EX = {
+  "ex-contraires": ["Français", LG], "ex-synonymes": ["Français", LG], "ex-cris": ["Français", LG],
+  "ex-table7": ["Mathématiques", null], "ex-unites": ["Mathématiques", null], "ex-doubles": ["Mathématiques", OM], "ex-complements": ["Mathématiques", OM], "ex-tables-6-9": ["Mathématiques", null], "ex-solides": ["Mathématiques", OM],
+  "ex-capitales": ["Histoire-géographie", null], "ex-capitales-monde": ["Histoire-géographie", null], "ex-histoire": ["Histoire-géographie", null], "ex-fleuves": ["Histoire-géographie", null], "ex-continents": ["Histoire-géographie", null],
+  "ex-petits": ["Questionner le monde", DM], "ex-planetes": ["Sciences et technologie", DM],
+  "ex-oeuvres": ["Arts plastiques", null],
+  "ex-en-colours": [LV, LG], "ex-en-days": [LV, LG], "ex-en-animals": [LV, LG],
+};
+// Matière d'un paquet : celle choisie par la prof, sinon celle du paquet tout prêt.
+export const matierePaquet = (p, maternelle) => p.matiere || (MATIERE_EX[p.id] ?? [])[maternelle ? 1 : 0] || "";
 const tousPaquets = (ctx) => [...(ctx.decks ?? []), ...EXEMPLES];
 const parseCartes = (txt) => txt.split("\n").map((l) => l.split(/\s*(?:;|\t|=)\s*/)).filter((p) => p.length >= 2 && p[0].trim() && p[1].trim()).map(([recto, ...v]) => ({ recto: recto.trim(), verso: v.join(" ; ").trim() }));
 
@@ -52,7 +67,8 @@ function flashcards(el, ctx) {
     edition = p; deck = null;
     el.innerHTML = `
       <form class="deck-edit" id="f">
-        <label>Nom du paquet<input id="dn" value="${esc(p?.nom ?? "")}" required placeholder="ex. Vocabulaire de l'eau"></label>
+        <div class="deck-champs"><label>Nom du paquet<input id="dn" value="${esc(p?.nom ?? "")}" required placeholder="ex. Vocabulaire de l'eau"></label>
+          <label>${ctx.maternelle ? "Domaine" : "Matière"}<select id="dm"><option value="">${ctx.maternelle ? "Sans domaine" : "Sans matière"}</option>${(ctx.maternelle ? DOMAINES_PAQ : MATIERES_PAQ).concat(p?.matiere && !(ctx.maternelle ? DOMAINES_PAQ : MATIERES_PAQ).includes(p.matiere) ? [p.matiere] : []).map((m) => `<option ${m === p?.matiere ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></label></div>
         <label>Cartes : une par ligne, recto ; verso<textarea id="dc" rows="10" placeholder="chien ; dog&#10;3 × 4 ; 12&#10;Capitale de l'Italie ; Rome">${esc((p?.cartes ?? []).map((c) => `${c.recto} ; ${c.verso}`).join("\n"))}</textarea></label>
         <div class="pills separes">${p ? `<button type="button" class="pill danger" id="del">Supprimer</button>` : ""}<button type="button" class="pill" id="back">Annuler</button><button class="big-btn">Enregistrer</button></div>
       </form>`;
@@ -60,8 +76,8 @@ function flashcards(el, ctx) {
       e.preventDefault();
       const cartes = parseCartes(el.querySelector("#dc").value);
       if (!cartes.length) { el.querySelector("#dc").setCustomValidity("Écris au moins une carte : recto ; verso"); el.querySelector("#dc").reportValidity(); return; }
-      const nom = el.querySelector("#dn").value.trim();
-      if (p) Object.assign(p, { nom, cartes }); else ctx.decks.unshift({ id: uidJ(), nom, cartes });
+      const nom = el.querySelector("#dn").value.trim(), matiere = el.querySelector("#dm").value;
+      if (p) { Object.assign(p, { nom, cartes, matiere }); if (!matiere) delete p.matiere; } else ctx.decks.unshift({ id: uidJ(), nom, cartes, ...(matiere ? { matiere } : {}) });
       ctx.saveDecks(); liste();
     };
     el.querySelector("#dc").oninput = (e) => e.target.setCustomValidity("");
