@@ -85,7 +85,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer, espionner as numEspionner, remettre as numRemettre } from "./numeriser.js";
 
-export const VERSION = "0.252";
+export const VERSION = "0.253";
 
 // ---------- état ----------
 let state = {};
@@ -2645,6 +2645,14 @@ const ctxAteliers = () => ({ state, save, esc, $, $$, picto, uid, openModal, clo
   eleves: elevesClasse, niveauxDe, niveauxClasse, disciplinesElem, optsNiveau, lundiDe, anneeDeDate, texteSemaine, infoSemaine,
   periodeDe: (d) => semaineDans(lundiDe(d))?.periode ?? "", addDays, copierAteliers, nouvelleFicheAteliers });
 
+// v0.253 : en-tête de la fiche dans l'ordre des fiches officielles : domaine d'apprentissage > sous-domaine >
+// objectif d'apprentissage du programme (BO) > objectif spécifique de la séance > critères de réussite.
+// Mêmes champs qu'avant (discipline, domaine, competences, objectif) : seuls les noms changent ; f.criteresReussite
+// (déjà présent dans les fiches d'avant 0.30) redevient un champ de la fiche, les critères par phase restent possibles.
+// En maternelle, le domaine s'affiche avec son nom officiel (« L'acquisition des premiers outils mathématiques »).
+const ficheMat = (f) => niveauxDe(f.niveau).some((n) => NIVEAUX_MAT.includes(n)) || (!f.niveau && aMaternelle() && !aElementaire()) || DISCIPLINES_MAT.includes(f.discipline);
+const libFiche = (mat) => (mat ? { domaine: "Domaine d'apprentissage", sous: "Sous-domaine" } : { domaine: "Discipline", sous: "Domaine" });
+const optsDiscFiche = (sel, niveaux) => { const l = disciplinesPour(niveaux); return `<option value=""></option>` + (sel && !l.includes(sel) ? [sel, ...l] : l).map((d) => `<option value="${esc(d)}" ${d === sel ? "selected" : ""}>${esc(domaineMat(d)?.nom ?? d)}</option>`).join(""); };
 const ficheVierge = (init = {}) => ({ id: uid(), titre: "Nouvelle fiche", discipline: "", domaine: "", niveau: "", date: "", duree: `${pref("duree")} min`, periode: periodeCourante(), annee: anneeScolaire(), sequence: "", numSeance: "", typeSeance: "", objectif: "", competences: [], materiel: "",
     phases: [{ type: "Découverte", titre: "", duree: "10 min", modalite: "Collectif", forme: "", deroulement: "" }], traceEcrite: "", bilan: "", ...init });
 function newFiche(init = {}) { const f = ficheVierge(init); state.fiches.unshift(f); save("fiches"); return f; }
@@ -2734,7 +2742,7 @@ function periodeCourante() {
   try { const c = calendrierCourant(); const t = isoLocal(new Date()); const p = c?.periodes.find((x) => t <= x.fin); return p ? `P${p.n}` : ""; } catch { return ""; }
 }
 function domainesPour(disc, niveaux = []) {
-  return [...new Set([...(DOMAINES_BASE[disc] ?? []), ...domainesRef(ALL_COMP, disc, niveaux)])];
+  return [...new Set([...(DOMAINES_BASE[disc] ?? []), ...(domaineMat(disc)?.parties.map(([t]) => t) ?? []), ...domainesRef(ALL_COMP, disc, niveaux)])];
 }
 // Niveaux proposés dans une fiche : ceux de la classe d'abord (et leur combinaison), puis les autres.
 function optsNiveau(v) {
@@ -2841,7 +2849,7 @@ function propositionsFiche(f, X = contexteFiche(f)) {
 function detailRemplissage(f) {
   const v = (t) => !!String(t ?? "").trim();
   return {
-    fiche: [["Objectif", v(f.objectif)], ["Compétences", !!f.competences?.length], ["Matériel", v(f.materiel)], ["Trace écrite", v(f.traceEcrite)], ["Un outil à ouvrir", f.phases.some((ph) => ph.outil)]],
+    fiche: [["Objectif du programme", !!f.competences?.length], ["Objectif spécifique", v(f.objectif)], ["Critères de réussite", v(f.criteresReussite)], ["Matériel", v(f.materiel)], ["Trace écrite", v(f.traceEcrite)], ["Un outil à ouvrir", f.phases.some((ph) => ph.outil)]],
     phases: f.phases.map((ph, k) => ({ nom: `${k + 1}. ${ph.type || "Phase"}`, cases: [["déroulé", v(ph.deroulement)], ["critère", v(ph.criteresReussite)], ["aide", v(ph.differenciation)]] })),
   };
 }
@@ -2945,8 +2953,8 @@ function viewFiche(id) {
     </section>`;
   };
   const draw = () => {
-    const tot = totalPhases(f), an = ficheAnnee(f);
-    const ancien = ["criteresReussite", "criteresRealisation", "differenciation"].filter((c) => f[c]?.trim());
+    const tot = totalPhases(f), an = ficheAnnee(f), mat = ficheMat(f), lab = libFiche(mat);
+    const ancien = ["criteresRealisation", "differenciation"].filter((c) => f[c]?.trim());
     app.innerHTML = `
       <div class="toolbar no-print"><a href="#/fiches" class="ghost btn ico-tel">${picto("arrow-left")} ${modele ? "Modèles" : "Fiches"}</a><span class="grow hint">${modele ? `${picto("star")} Modèle` : ""}</span>
         ${modele ? `<button class="primary" id="use">Utiliser ce modèle</button>` : `<button class="${faOuvert ? "primary" : "ghost fa-attire"} ico-tel" id="faOuvrir" aria-pressed="${faOuvert}" title="Assistant de fiche : critères, aides, différenciation">${picto("lightbulb")} Assistant</button>`}<span class="colle">${modele ? "" : `<button class="ghost ico-tel" id="dup">${picto("copy")} Dupliquer</button><button class="ghost ico-tel" id="mod" title="Enregistrer comme modèle">${picto("star")} Enregistrer comme modèle</button>`}<button class="ghost ico-tel" id="imp">${picto("printer")} Imprimer<span class="pc-seul"> ou PDF</span></button></span><button class="danger" id="del" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}<span class="pc-seul"> Supprimer</span></button></div>
@@ -2954,8 +2962,8 @@ function viewFiche(id) {
       <form class="sheet fiche no-print" id="f" autocomplete="off" style="--dc:${discCoul(f.discipline)}">
         <input class="title-input" name="titre" value="${esc(f.titre)}" aria-label="Titre de la séance" placeholder="Titre de la séance">
         <div class="grid4">
-          <label>${niveauxDe(f.niveau).some((n) => NIVEAUX_MAT.includes(n)) || (!f.niveau && aMaternelle()) ? "Domaine du programme" : "Discipline"}<select name="discipline">${optsDisc(f.discipline, "", nivFiche())}</select></label>
-          <label>Domaine<input name="domaine" list="doms" value="${esc(f.domaine ?? "")}" placeholder="ex. Calcul mental"></label>
+          <label>${lab.domaine}<select name="discipline">${optsDiscFiche(f.discipline, nivFiche())}</select></label>
+          <label>${lab.sous}<input name="domaine" list="doms" value="${esc(f.domaine ?? "")}" placeholder="${mat ? "ex. Découvrir les nombres" : "ex. Calcul mental"}"></label>
           <label>Niveau<select name="niveau">${optsNiveau(f.niveau)}</select></label>
           ${modele ? "" : `<label>Période<select name="periode">${opts(["P1", "P2", "P3", "P4", "P5"], f.periode ?? "")}</select></label>`}
         </div>
@@ -2967,10 +2975,11 @@ function viewFiche(id) {
           ${modele ? "" : `<label>Date<input type="date" name="date" value="${esc(f.date)}"></label>`}
           <label>Durée<input name="duree" value="${esc(f.duree)}"></label>
         </div>
-        <label>${picto("target")} Objectif de la séance<textarea name="objectif" rows="2" placeholder="Ce que les élèves vont apprendre">${esc(f.objectif)}</textarea></label>
-        <div class="label-row"><span>Compétences des programmes officiels</span><button type="button" class="ghost small" id="addc">+ Insérer</button></div>
-        <div class="chips">${compChips(f.competences, true) || `<span class="hint">Aucune.</span>`}</div>
+        <div class="label-row"><span>${picto("graduation-cap")} Objectif d'apprentissage du programme (BO)</span><button type="button" class="ghost small" id="addc">+ Insérer</button></div>
+        <div class="chips">${compChips(f.competences, true) || `<span class="hint">Aucun.</span>`}</div>
         ${suggFiche()}
+        <label>${picto("target")} Objectif spécifique de la séance<textarea name="objectif" rows="2" placeholder="L'élève doit être capable de…">${esc(f.objectif)}</textarea></label>
+        <label class="fx-criteresReussite">${picto("circle-check")} Critères de réussite<textarea name="criteresReussite" rows="2" placeholder="« J'ai réussi si… »">${esc(f.criteresReussite ?? "")}</textarea></label>
         <label>${picto("shopping-basket")} Matériel<textarea name="materiel" rows="2" placeholder="Pour l'enseignant·e, pour les élèves">${esc(f.materiel)}</textarea></label>
         <div class="label-row"><span>Déroulement${tot ? ` · <span id="tot">${minutesTxt(tot)}</span> au total` : ""}</span></div>
         <div class="fphases">${f.phases.map(phaseHTML).join("")}</div>
@@ -3043,7 +3052,7 @@ function imprimerFiche(f) {
   ouvrirImpression({
     kind: "fiche", titre: "Imprimer la fiche", nom: () => f.titre || "Fiche de préparation",
     defauts: DEF_FICHE,
-    champs: [{ t: "bascules", label: "Afficher", items: [["comp", "Compétences"], ["boites", "Critères et différenciation"], ["outil", "Outils BagaSchool"], ["trace", "Trace écrite"], ["bilan", "Bilan"]] }],
+    champs: [{ t: "bascules", label: "Afficher", items: [["comp", "Objectif du programme"], ["boites", "Critères et différenciation"], ["outil", "Outils BagaSchool"], ["trace", "Trace écrite"], ["bilan", "Bilan"]] }],
     feuille: (c) => ({ classe: `fp fp-${c.o}`, style: `--dc:${discCoul(f.discipline)}`, blocs: ficheBlocs(f, c) }),
   });
 }
@@ -3053,10 +3062,13 @@ function ficheBlocs(f, { o, comp: avecComp = true, boites: avecBoites = true, ou
   const multi = (t) => esc(String(t ?? "").trim()).replace(/\n/g, "<br>");
   const comp = avecComp ? f.competences.map((id) => compById[id]?.texte).filter(Boolean) : [];
   const tot = totalPhases(f);
+  const lab = libFiche(ficheMat(f));
   const infos = [
-    ["Discipline", [f.discipline, f.domaine].filter(Boolean).map(esc).join(" · ")],
-    ["Compétences", comp.length ? `<ul>${comp.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>` : ""],
-    ["Objectif", multi(f.objectif)],
+    [lab.domaine, esc(domaineMat(f.discipline)?.nom ?? f.discipline ?? "")],
+    [lab.sous, esc(f.domaine ?? "")],
+    ["Objectif du programme (BO)", comp.length ? `<ul>${comp.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>` : ""],
+    ["Objectif spécifique", multi(f.objectif)],
+    ["Critères de réussite", avecBoites ? multi(f.criteresReussite) : ""],
     ["Matériel", multi(f.materiel)],
   ].filter(([, v]) => v);
   const meta = [["" + picto("timer") + " Durée", f.duree || (tot ? minutesTxt(tot) : "")], ["" + picto("puzzle") + " Phases", f.phases.length || ""], ["" + picto("backpack") + " Niveau", f.niveau], ["" + picto("calendar") + " Date", f.date ? fmtDate(f.date) : ""], ["" + picto("folder-kanban") + " Période", f.periode]].filter(([, v]) => v);
@@ -3073,7 +3085,7 @@ function ficheBlocs(f, { o, comp: avecComp = true, boites: avecBoites = true, ou
         <td>${avecBoites ? multi(ph.differenciation) : ""}</td></tr>`).join("")}</tbody></table>`
     : f.phases.map((ph, k) => `<section class="fp-ph" style="${couleurs(ph)}"><header><h3>${titrePh(ph, k)}</h3><span class="fp-tags">${tags(ph)}</span></header>
         ${ph.deroulement?.trim() ? `<div class="fp-der">${multi(ph.deroulement)}</div>` : ""}${boites(ph)}${outil(ph)}</section>`);
-  const ancien = CHAMPS_PHASE.filter(([c]) => avecBoites && f[c]?.trim()).map(([c, ico, lab]) => `<div class="fp-box fp-${c}"><b>${ico} ${lab} (toute la séance)</b><div>${multi(f[c])}</div></div>`).join("");
+  const ancien = CHAMPS_PHASE.filter(([c]) => c !== "criteresReussite" && avecBoites && f[c]?.trim()).map(([c, ico, lab]) => `<div class="fp-box fp-${c}"><b>${ico} ${lab} (toute la séance)</b><div>${multi(f[c])}</div></div>`).join("");
   return [
     `<header class="fp-head"><div class="fp-titre">${f.sequence ? `<p class="fp-seq">Séquence : ${esc(f.sequence)}${f.numSeance ? ` · séance ${esc(f.numSeance)}` : ""}${f.typeSeance ? ` · ${esc(f.typeSeance)}` : ""}</p>` : f.typeSeance ? `<p class="fp-seq">${esc(f.typeSeance)}</p>` : ""}<h1>${esc(f.titre)}</h1></div>
       <dl class="fp-meta">${meta.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></header>`,
@@ -8589,7 +8601,7 @@ function creneauxIA(lundis = semainesIA()) {
   }
   return out;
 }
-const ficheIA = (f) => ({ titre: f.titre, discipline: f.discipline, domaine: f.domaine, niveau: f.niveau, sequence: f.sequence, numSeance: f.numSeance, duree: f.duree, objectif: f.objectif, materiel: f.materiel,
+const ficheIA = (f) => ({ titre: f.titre, discipline: f.discipline, domaine: f.domaine, niveau: f.niveau, sequence: f.sequence, numSeance: f.numSeance, duree: f.duree, objectif: f.objectif, ...(f.criteresReussite?.trim() ? { criteresReussite: f.criteresReussite } : {}), materiel: f.materiel,
   phases: (f.phases ?? []).map((p) => ({ type: p.type, titre: p.titre, duree: p.duree, modalite: p.modalite, deroulement: p.deroulement, criteresReussite: p.criteresReussite, differenciation: p.differenciation })),
   traceEcrite: f.traceEcrite });
 // v0.178 : les programmations de l'année pour l'assistant. Identifiants « programmation:période:notion » (et « :objectif »),
@@ -8737,7 +8749,7 @@ function infoFicheIA(a, creneauDe, ref) {
 const txtIA = (v, max = 4000) => String(v ?? "").trim().slice(0, max);
 function ficheDepuisIA(a, partiel = false) {
   const o = {};
-  for (const k of ["titre", "discipline", "domaine", "niveau", "sequence", "numSeance", "duree", "objectif", "materiel", "traceEcrite"]) if (txtIA(a[k])) o[k] = txtIA(a[k]);
+  for (const k of ["titre", "discipline", "domaine", "niveau", "sequence", "numSeance", "duree", "objectif", "criteresReussite", "materiel", "traceEcrite"]) if (txtIA(a[k])) o[k] = txtIA(a[k]);
   if (Array.isArray(a.phases) && a.phases.length) o.phases = a.phases.slice(0, 15).map((p) => ({
     type: PHASES_NOMS.includes(p?.type) ? p.type : "Découverte", titre: txtIA(p?.titre, 200).toLowerCase() === String(p?.type ?? "").trim().toLowerCase() ? "" : txtIA(p?.titre, 200), // v0.244 : pas « Recherche Recherche » duree: txtIA(p?.duree, 20) || "10 min",
     modalite: MODALITES.includes(p?.modalite) ? p.modalite : "Collectif", forme: "", deroulement: txtIA(p?.deroulement),
