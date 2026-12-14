@@ -367,7 +367,7 @@ export function monterAssistant(ctx, opts) {
       // v0.228 : fiche lisible sur téléphone. Ce qui la relie au programme d'abord (vérifié par l'app), une barre du temps,
       // puis une ligne par phase qui s'ouvre au toucher (ouvertes d'office sur grand écran).
       const F = (!c.fiche && ctx.infoFiche?.(a, c.ref)) || null, large = window.innerWidth >= 760, tot = F?.total || 0;
-      const liens = F ? [F.prevu && ["check", "Prévu", F.prevu], F.creneau && !F.pris && ["check", c.ref ? "Placée" : "Sera placée", F.creneau], F.competences.length && ["check", F.competences.length > 1 ? "Compétences" : "Compétence", F.competences.join(" ; ")],
+      const liens = F ? [F.prevu && ["check", "Prévu", F.prevu], F.creneau && !F.pris && ["check", c.ref ? "Placée" : "Sera placée", F.creneau], F.competences.length && ["check", F.competences.length > 1 ? "Objectifs du programme" : "Objectif du programme", F.competences.join(" ; ")],
         ...F.att.map((x) => ["triangle-alert", "", x])].filter(Boolean) : [];
       return `<div class="ia-carte ia-fp ${fait ? "fait" : ""}">
         <div class="ia-c-h">${ico("fiches")} <span>${c.fiche ? "Pour cette fiche" : "Fiche de prép"}${a.titre ? ` · ${esc(a.titre)}` : ""}</span><span class="sp"></span><small>${esc(det)}</small></div>
