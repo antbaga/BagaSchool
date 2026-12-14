@@ -7,7 +7,7 @@
 import { picto } from "./pictos.js";
 import { aide } from "./aide.js";
 import { FX, fete } from "./anim.js";
-import { EXEMPLES } from "./jeux.js";
+import { EXEMPLES, matierePaquet, MATIERES_PAQ, DOMAINES_PAQ } from "./jeux.js";
 
 const CLE = "bagaschool-revisions";
 const INTERVALLES = [0, 1, 3, 7, 14, 30]; // jours avant de revoir une question de la boîte 1 à 5
@@ -68,12 +68,16 @@ function revisions(el, ctx) {
     const carte = (p) => {
       const on = S.paquets.includes(p.id), s = statsPaquet(p);
       return `<div class="rv-paq${on ? " on" : ""}"><button type="button" class="rv-paq-b" data-paq="${esc(p.id)}" aria-pressed="${on}">
-        <span class="rv-coche">${on ? picto("check") : ""}</span><b>${esc(p.nom)}</b>
+        <span class="rv-coche">${on ? picto("check") : ""}</span><b>${esc(p.nom)}${p.exemple ? "" : ` <span class="rv-moi" title="Mon paquet">${picto("square-pen")}</span>`}</b>
         <span class="rv-jauge" title="${s.appris} sur ${s.n} bien retenues"><i class="a" style="--w:${(s.appris / s.n) * 100}%"></i><i class="c" style="--w:${(s.cours / s.n) * 100}%"></i></span>
         <small>${on ? `${s.appris} / ${s.n} bien retenues` : `${s.n} cartes`}</small></button>
         ${on && s.nouv < s.n ? `<button type="button" class="rv-raz${confirme === p.id ? " confirme" : ""}" data-raz="${esc(p.id)}" aria-label="Repartir de zéro pour ce paquet">${confirme === p.id ? "Repartir de zéro ?" : picto("rotate-ccw")}</button>` : ""}</div>`;
     };
-    const perso = ps.filter((p) => !p.exemple), prets = ps.filter((p) => p.exemple);
+    // v0.253 : rangés par matière (élémentaire) ou par domaine (maternelle) ; les paquets de la prof d'abord dans chaque groupe.
+    const ordre = ctx.maternelle ? DOMAINES_PAQ : MATIERES_PAQ, groupes = new Map();
+    for (const p of [...ps.filter((x) => !x.exemple), ...ps.filter((x) => x.exemple)]) { const m = matierePaquet(p, ctx.maternelle) || ""; if (!groupes.has(m)) groupes.set(m, []); groupes.get(m).push(p); }
+    const rang = (m) => (m ? (ordre.indexOf(m) + 1 || 90) : 99);
+    const blocs = [...groupes.entries()].sort(([a], [b]) => rang(a) - rang(b) || a.localeCompare(b, "fr"));
     return `<div class="tool-top wrap">
         <span class="rv-lab">Questions par séance</span><span class="colle">${NB_SEANCE.map((n) => `<button type="button" class="pill${n === S.n ? " on" : ""}" data-n="${n}">${n}</button>`).join("")}</span>
         <span class="colle"><button type="button" class="pill${S.sens === "recto" ? " on" : ""}" data-sens="recto">Recto ${picto("arrow-right")} verso</button><button type="button" class="pill${S.sens === "verso" ? " on" : ""}" data-sens="verso">Verso ${picto("arrow-right")} recto</button><button type="button" class="pill${S.sens === "melange" ? " on" : ""}" data-sens="melange">${picto("shuffle")} Mélangé</button></span>
@@ -87,8 +91,7 @@ function revisions(el, ctx) {
             : `<p class="rv-jour-n">Choisis les paquets à réviser avec la classe.</p>`}
         </div>
         <div class="rv-listes">
-          ${perso.length ? `<h4>${picto("square-pen")} Mes paquets</h4><div class="rv-paqs">${perso.map(carte).join("")}</div>` : ""}
-          <h4>${picto("library")} Paquets tout prêts</h4><div class="rv-paqs">${prets.map(carte).join("")}</div>
+          ${blocs.map(([m, l]) => `<h4>${picto(m ? "library" : "folder")} ${esc(m || "Autres paquets")}</h4><div class="rv-paqs">${l.map(carte).join("")}</div>`).join("")}
           <a class="pill rv-lien" href="#/outils/flashcards">${picto("plus")} Créer ou modifier un paquet (Flashcards)</a>
         </div>
       </div>`;

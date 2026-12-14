@@ -50,6 +50,7 @@ import { aide, installerAides, introsEnAide } from "./aide.js";
 import { initAnimations, animReduites, setAnimReduites, entree, FX, vague, fete, moinsAnim, cascade, calme } from "./anim.js";
 import { ecritureActive, setEcritureActive } from "./ecriture.js";
 import * as res from "./ressources.js";
+import { SUPPORTS_DV, COULEURS_DV, supportSVG, nomSupport } from "./cahiers.js";
 import { viewPartager, viewVoir } from "./partage.js";
 import { grilleHoraire, fusionQLM, SOURCE_HORAIRES, LIEN_HORAIRES, TOTAL_HEBDO } from "./data/horaires.js";
 import { proposerEmploiDuTemps, matieresDepuisGrille, tempsDisponible, blocs, cout } from "./edt-auto.js";
@@ -4000,7 +4001,7 @@ function viewAccueil() {
   app.innerHTML = `
     ${rappelSauvegarde()}
     ${carteDemarrage()}
-    <section class="hello"><h2>Bonjour !</h2><p>Nous sommes ${esc(dateTxt)}.${(() => { const st = statutJour(localISO(now)); if (st && st.type !== "weekend") return ` ${esc(st.nom)} ${picto("palmtree")}`; const v = prochainesVacances(localISO(now)); return v ? ` Vacances ${v.nom} dans ${v.jours} jour${v.jours > 1 ? "s" : ""}.` : ""; })()}</p></section>
+    <section class="hello"><div class="hello-tete"><h2>Bonjour !</h2>${classes().length > 1 ? `<div class="colle tb-classes" role="group" aria-label="Classe">${classes().map((c) => `<button type="button" class="pill${c.id === classeActive().id ? " on" : ""}" data-tbcl="${esc(c.id)}" aria-pressed="${c.id === classeActive().id}">${esc(c.nom)}</button>`).join("")}</div>` : ""}</div><p>Nous sommes ${esc(dateTxt)}.${(() => { const st = statutJour(localISO(now)); if (st && st.type !== "weekend") return ` ${esc(st.nom)} ${picto("palmtree")}`; const v = prochainesVacances(localISO(now)); return v ? ` Vacances ${v.nom} dans ${v.jours} jour${v.jours > 1 ? "s" : ""}.` : ""; })()}</p></section>
     ${carteRemarques()}
     <div class="home-grid">
       <section class="panel">
@@ -4013,6 +4014,7 @@ function viewAccueil() {
         ${(() => { const t = localISO(now), L = evenements().filter((e) => e.date >= t && e.date <= addDays(t, 14)).slice(0, 4);
           return L.length ? `<h4>Bientôt</h4>${L.map((e) => `<a class="item" href="#/calendrier">${evtPuce(e, e.date !== t)}${e.date === t ? ` <span class="badge">aujourd'hui</span>` : ""}</a>`).join("")}` : ""; })()}
         ${fiches.length ? `<h4>Fiches prévues aujourd'hui</h4>${fiches.map((f) => `<a class="item" href="#/fiches/${f.id}">${picto("square-pen")} ${esc(f.titre)}</a>`).join("")}` : ""}
+        <div id="tbDocs"></div>
       </section>
       <section class="panel">
         <div class="panel-head"><h3>Au tableau</h3><a href="#/outils" class="link">${favOutils().length ? "Tous les outils" : "Choisir mes outils"}</a></div>
@@ -4031,12 +4033,29 @@ function viewAccueil() {
       </section>
     </div>`;
   brancherDemarrage();
+  $(".tb-classes", app)?.addEventListener("click", (e) => { const b = e.target.closest("[data-tbcl]"); if (b && b.dataset.tbcl !== classeActive().id) choisirClasse(b.dataset.tbcl); });
+  documentsDuJour(localISO(now), slots);
   $("#bsOuvrir")?.addEventListener("click", () => bilanSoir(localISO(now)));
   $("#ritLancer")?.addEventListener("click", () => sessionStorage.setItem("bagaschool-rituels-lancer", "1"));
   $(".ia-remarque", app)?.addEventListener("click", (e) => {
     if (e.target.closest("[data-rq-x]")) { localStorage.setItem(CLE_REMARQUES, isoLocal(new Date())); e.currentTarget.remove(); return; }
     const b = e.target.closest("[data-rq]"); if (b) { const r = remarquesIA()[+b.dataset.rq]; if (r?.local) r.local(); else demanderATuring(r?.demande); }
   });
+}
+// v0.253 (retours de la sœur de Kiara, 2026-12-14) : les documents de la journée sur le tableau de bord.
+// D'abord les supports rangés dans les séances du jour (cahier journal) ; sinon les derniers documents à projeter.
+async function documentsDuJour(date, slots) {
+  const box = $("#tbDocs", app); if (!box) return;
+  const C = state.journal[date]?.creneaux ?? {}, vus = new Set();
+  const sup = slots.flatMap((s) => (C[s.id]?.supports ?? []).map((x) => ({ ...x, quand: s.debut, mat: s.discipline }))).filter((x) => { const k = x.resId || x.url; if (!k || vus.has(k)) return false; vus.add(k); return true; });
+  const lien = (x) => (x.type === "lien"
+    ? `<a class="item tb-doc" href="${esc(x.url)}" target="_blank" rel="noopener">${picto("link")} <span>${esc(x.titre || nomLien(x.url))}</span>${x.mat ? `<span class="hint">${esc(x.quand)} · ${esc(x.mat)}</span>` : ""}</a>`
+    : `<a class="item tb-doc" href="#/ressources/${esc(x.resId)}">${res.ICONES[x.genre] ?? picto("file-text")} <span>${esc(x.nom)}</span>${x.mat ? `<span class="hint">${esc(x.quand)} · ${esc(x.mat)}</span>` : ""}</a>`);
+  if (sup.length) { box.innerHTML = `<h4>Documents du jour</h4>${sup.map(lien).join("")}`; return; }
+  let L = [];
+  try { L = (await res.lister()).filter((f) => res.dans(f, "projeter")).slice(0, 4); } catch { /* base indisponible */ }
+  if (!box.isConnected) return;
+  box.innerHTML = L.length ? `<div class="panel-head tb-docs-tete"><h4>Documents à projeter</h4><a class="link" href="#/ressources">Mes documents</a></div>${L.map((f) => lien({ type: "fichier", resId: f.id, nom: f.nom, genre: res.genre(f) })).join("")}` : "";
 }
 // v0.222 (Kiara 2026-12-10) : dans le pas à pas, une version très simplifiée de ce que l'étape change (emploi du temps,
 // journées, programmation, calendrier). lireVueIA lit les données telles qu'elles sont ; elle est appelée deux fois
@@ -4104,7 +4123,7 @@ function remplacementsIA() {
   if (!r.ecoles.length && !jours.length) return {};
   return { remplacements: { ecoles: r.ecoles.map((e) => ({ nom: e.nom, ...(e.commune ? { commune: e.commune } : {}), ...(+e.km > 0 ? { kmAllerRetour: +e.km } : {}) })), jours } };
 }
-// v0.221 : « Turing a remarqué » sur Aujourd'hui. Tout est calculé sur l'appareil, sans appel à l'IA ni crédit :
+// v0.221 : « Turing a remarqué » sur le tableau de bord. Tout est calculé sur l'appareil, sans appel à l'IA ni crédit :
 // Turing n'est appelé que quand la prof touche un bouton (la demande part alors dans la fenêtre Turing).
 const CLE_REMARQUES = "bagaschool-remarques-masquees";
 function remarquesIA() {
@@ -4355,7 +4374,15 @@ function ctxBarre() {
   return { presents: () => pres.map((e) => e.prenom), absents: elevesClasse().length - pres.length };
 }
 // Ce que reçoit un outil quand on le monte (page d'outil ou zone de Mon tableau).
-const ctxMontage = (imprimer) => ({ imprimer, outils: OUTILS, eleves: elevesClasse(), esc, decks: state.decks, saveDecks: () => save("decks"), cahier: state.cahier, saveCahier: () => save("cahier"), fluence: state.fluence, saveFluence: () => save("fluence"), imprimerDocument });
+// v0.253 : pour l'outil Groupes, un score par élève tiré des évaluations (dernier résultat de chaque compétence,
+// D = 3, A = 2, PA = 1, NA = 0, ramené sur 100) et les matières qui ont des résultats. Calculé sur l'appareil.
+function scoresEleves(disc) {
+  const t = {};
+  for (const c of resultatsParCompetence(disc || null)) for (const [id, r] of Object.entries(c.res)) (t[id] ??= vide4())[r.code]++;
+  return Object.fromEntries(Object.entries(t).filter(([, c]) => nb4(c)).map(([id, c]) => [id, Math.round(((3 * c.D + 2 * c.A + c.PA) / (3 * nb4(c))) * 100)]));
+}
+const matieresEval = () => { const ids = new Set(elevesClasse().map((e) => e.id)); return [...new Set(state.evaluations.filter((ev) => ev.items.length && ev.discipline && Object.keys(ev.resultats ?? {}).some((id) => ids.has(id))).map((ev) => ev.discipline))].sort((a, b) => a.localeCompare(b, "fr")); };
+const ctxMontage = (imprimer) => ({ imprimer, outils: OUTILS, eleves: elevesClasse(), esc, scoresEleves, matieresEval, maternelle: aMaternelle() && !aElementaire(), decks: state.decks, saveDecks: () => save("decks"), cahier: state.cahier, saveCahier: () => save("cahier"), fluence: state.fluence, saveFluence: () => save("fluence"), imprimerDocument });
 // v0.227 : outils du tableau réglés par Turing. Chaque outil déclare ses réglages (o.reglages) ; decrireReglage en fait la
 // ligne envoyée au modèle (contexte.outilsReglables), reglerOutilIA valide ce qu'il renvoie et en tire le résumé de la carte.
 let departOutil = null;
@@ -6894,7 +6921,7 @@ async function viewBienvenue(codePre) {
     salut: () => `<div class="bv-hero">${ico("bienvenue")}</div><h2>Bienvenue dans BagaSchool !</h2>
       <p class="bv-lead">Tu fais partie des tout premiers profs à tester l'app. Merci ${picto("heart")}</p>
       <ul class="bv-liste">
-        <li><span>${ico("sec-aujourdhui")}</span><div><b>Aujourd'hui</b> : ta journée, le cahier journal, l'appel, les devoirs.</div></li>
+        <li><span>${ico("sec-aujourdhui")}</span><div><b>Tableau de bord</b> : ta journée, le cahier journal, l'appel, les devoirs.</div></li>
         <li><span>${ico("sec-tableau")}</span><div><b>Au tableau</b> : des outils à projeter (minuteur, rituels, calcul posé, jeux…).</div></li>
         <li><span>${ico("sec-preparer")}</span><div><b>Préparer</b> : programmations, emploi du temps, fiches, exercices à imprimer.</div></li>
         <li><span>${ico("sec-eleves")}</span><div><b>Mes élèves</b> : évaluations, résultats, APC.</div></li>
@@ -6961,7 +6988,7 @@ async function viewBienvenue(codePre) {
     tour: () => `<div class="bv-hero">${ico("fete")}</div><h2>C'est prêt !</h2>
       <p class="bv-lead">Par où commencer :</p>
       <div class="bv-tour">
-        <a href="#/edt" data-bv="go"><span>${ico("edt")}</span><b>Remplir mon emploi du temps</b><small>La page Aujourd'hui affiche ensuite ta journée.</small></a>
+        <a href="#/edt" data-bv="go"><span>${ico("edt")}</span><b>Remplir mon emploi du temps</b><small>Le tableau de bord affiche ensuite ta journée.</small></a>
         <a href="#/outils" data-bv="go"><span>${ico("sec-tableau")}</span><b>Essayer un outil au tableau</b><small>Bouton ${picto("maximize")} pour le plein écran.</small></a>
         <a href="#/imprimer" data-bv="go"><span>${ico("imprimer")}</span><b>Imprimer une fiche</b><small>Calcul, lecture, écriture…</small></a>
         <a href="#/aide" data-bv="go"><span>${ico("aide")}</span><b>Projeter au tableau</b><small>Brancher le vidéoprojecteur, pas à pas.</small></a>
@@ -7272,15 +7299,16 @@ function prochainJourClasse(date) {
   for (let i = 1; i <= 21; i++) { const d = addDays(date, i); if (jours.includes(JOURS_JS[new Date(d + "T12:00").getDay()]) && !statutJour(d)) return d; }
   return addDays(date, 1);
 }
-// Un devoir : { id, discipline, texte, type?, niveau? }. Rangé par jour où il est à faire (state.devoirs[date]).
+// Un devoir : { id, discipline, texte, type?, niveau?, support?, couleur? } (support : js/cahiers.js, v0.253). Rangé par jour où il est à faire (state.devoirs[date]).
 const DV_TYPES = [["faire", "À faire", "notebook-pen"], ["apprendre", "À apprendre", "brain"], ["lire", "À lire", "book-open"], ["apporter", "À apporter", "backpack"], ["signer", "À faire signer", "pen-line"]];
 const dvType = (k) => DV_TYPES.find((t) => t[0] === k);
 const DV_IDEES = [["apprendre", "Apprendre la leçon "], ["lire", "Relire le texte "], ["apprendre", "Revoir les mots de la dictée"], ["apprendre", "Réciter la poésie"], ["apprendre", "Apprendre la table de "], ["apporter", "Apporter "], ["signer", "Faire signer le cahier de liaison"]];
 const fmtJourDv = (s) => capit(new Date(s + "T12:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }));
 const nbDevoirs = (n) => (n ? `${n} devoir${n > 1 ? "s" : ""}` : "");
 // Étiquettes d'un devoir : type, matière, niveau (écran) ; même chose en petites étiquettes pour l'impression.
-const dvMeta = (d) => { const t = dvType(d.type); return [t && `<span class="dv-type t-${t[0]}">${picto(t[2])}${t[1]}</span>`, d.discipline && `<span class="dv-disc">${esc(d.discipline)}</span>`, d.niveau && `<span class="dv-niv">${esc(d.niveau)}</span>`].filter(Boolean).join(""); };
-const dvLigneEp = (d) => `${dvType(d.type) ? `<span class="ep-tag">${dvType(d.type)[1]}</span>` : ""}${d.discipline ? `<span class="ep-tag">${esc(d.discipline)}</span>` : ""}${d.niveau ? `<span class="ep-tag">${esc(d.niveau)}</span>` : ""}${esc(d.texte)}`;
+const dvSup = (d) => (d.support ? `<span class="dv-sup" title="${esc(nomSupport(d.support, d.couleur))}">${supportSVG(d.support, d.couleur)}<span class="dv-sup-t">${esc(nomSupport(d.support, d.couleur))}</span></span>` : "");
+const dvMeta = (d) => { const t = dvType(d.type); return [dvSup(d), t && `<span class="dv-type t-${t[0]}">${picto(t[2])}${t[1]}</span>`, d.discipline && `<span class="dv-disc">${esc(d.discipline)}</span>`, d.niveau && `<span class="dv-niv">${esc(d.niveau)}</span>`].filter(Boolean).join(""); };
+const dvLigneEp = (d) => `${d.support ? `<span class="ep-tag ep-sup">${supportSVG(d.support, d.couleur)}${esc(nomSupport(d.support, d.couleur))}</span>` : ""}${dvType(d.type) ? `<span class="ep-tag">${dvType(d.type)[1]}</span>` : ""}${d.discipline ? `<span class="ep-tag">${esc(d.discipline)}</span>` : ""}${d.niveau ? `<span class="ep-tag">${esc(d.niveau)}</span>` : ""}${esc(d.texte)}`;
 function devoirsEditeur(date) {
   const L = (state.devoirs[date] ?? []).filter((d) => d.texte?.trim());
   return `<ul class="dv-list">${L.map((d) => `<li class="dv-item" data-dvedit="${date}" data-dvid="${d.id}" tabindex="0" role="button" title="Modifier"><span class="dv-meta">${dvMeta(d)}</span><span class="dv-txt">${esc(d.texte)}</span></li>`).join("")}</ul>
@@ -7300,12 +7328,18 @@ function ouvrirDevoir(date, id, redraw) {
   const d = id ? (state.devoirs[date] ?? []).find((x) => x.id === id) : null;
   if (id && !d) return;
   let type = d ? d.type ?? "" : "";
+  // Support (cahier, classeur…) et couleur : pour un nouveau devoir, ceux de la dernière fois dans la même matière.
+  const memo = (() => { try { return JSON.parse(localStorage.getItem("bagaschool-dv-supports") || "{}"); } catch { return {}; } })();
+  let sup = d ? d.support ?? "" : memo[ouvrirDevoir.disc ?? ""]?.s ?? "", coul = d ? d.couleur ?? "" : memo[ouvrirDevoir.disc ?? ""]?.c ?? "", supTouche = !!d;
+  const segSup = () => `${SUPPORTS_DV.map(([k, l]) => `<button type="button" data-dvs="${k}" class="${sup === k ? "on" : ""}" aria-pressed="${sup === k}">${supportSVG(k, sup === k ? coul : "")}${l}</button>`).join("")}`;
+  const couleurs = () => (sup ? COULEURS_DV.map(([k, l, h]) => `<button type="button" class="dv-coul${coul === k ? " on" : ""}" data-dvc="${k}" style="--c:${h}" title="${l}" aria-label="${l}" aria-pressed="${coul === k}"></button>`).join("") : "");
   const nivs = niveauxClasse(), jours = joursClasseDv(date);
   const segType = () => DV_TYPES.map(([k, l, ic]) => `<button type="button" data-dvt="${k}" class="${type === k ? "on" : ""}" aria-pressed="${type === k}">${picto(ic)}${l}</button>`).join("");
   openModal(`<form id="fdv" class="dv-form"><h2>${picto("library")} ${d ? "Modifier le devoir" : "Nouveau devoir"}</h2>
     <label>Consigne<textarea name="texte" rows="4" required placeholder="Ce que les élèves notent dans leur cahier de textes">${esc(d?.texte ?? "")}</textarea></label>
     ${d ? "" : `<div class="dv-idees"><span class="hint">Idées</span>${DV_IDEES.map(([t, x], i) => `<button type="button" class="pill" data-idee="${i}">${esc(x.trim())}</button>`).join("")}</div>`}
     <div class="field"><span class="field-label">Type <span class="hint">(facultatif)</span></span><div class="seg wrap dv-types" id="dvTypes">${segType()}</div></div>
+    <div class="field"><span class="field-label">Où ? <span class="hint">(facultatif)</span></span><div class="seg wrap dv-sups" id="dvSups">${segSup()}</div><div class="dv-couls" id="dvCouls">${couleurs()}</div></div>
     <div class="dv-champs">
       <label>Pour le<select name="pour">${jours.map((x) => `<option value="${x}" ${x === date ? "selected" : ""}>${capit(new Date(x + "T12:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "short" }))}</option>`).join("")}</select></label>
       <label>Matière<select name="disc">${optsDisc(d ? d.discipline : ouvrirDevoir.disc ?? "", "Sans matière")}</select></label>
@@ -7314,6 +7348,10 @@ function ouvrirDevoir(date, id, redraw) {
     ${d ? "" : `<label class="check dv-rep"><input type="checkbox" name="rep"> Le donner aussi pour les jours suivants de la semaine</label>`}
     <div class="actions">${d ? `<button type="button" class="danger" id="dvSup" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}<span class="pc-seul"> Supprimer</span></button>` : ""}<button type="button" class="ghost" data-close>Annuler</button><button class="primary">${d ? "Enregistrer" : "Ajouter"}</button></div></form>`, (m) => {
     const f = $("#fdv", m), ta = f.texte;
+    const majSup = () => { $("#dvSups", m).innerHTML = segSup(); $("#dvCouls", m).innerHTML = couleurs(); };
+    $("#dvSups", m).onclick = (e) => { const b = e.target.closest("[data-dvs]"); if (!b) return; supTouche = true; sup = sup === b.dataset.dvs ? "" : b.dataset.dvs; majSup(); };
+    $("#dvCouls", m).onclick = (e) => { const b = e.target.closest("[data-dvc]"); if (!b) return; supTouche = true; coul = coul === b.dataset.dvc ? "" : b.dataset.dvc; majSup(); };
+    f.disc.addEventListener("change", () => { if (supTouche) return; const x = memo[f.disc.value]; sup = x?.s ?? ""; coul = x?.c ?? ""; majSup(); });
     $("#dvTypes", m).onclick = (e) => { const b = e.target.closest("[data-dvt]"); if (!b) return; type = type === b.dataset.dvt ? "" : b.dataset.dvt; $("#dvTypes", m).innerHTML = segType(); };
     $(".dv-idees", m)?.addEventListener("click", (e) => {
       const b = e.target.closest("[data-idee]"); if (!b) return;
@@ -7330,10 +7368,11 @@ function ouvrirDevoir(date, id, redraw) {
     f.onsubmit = (e) => {
       e.preventDefault();
       const texte = ta.value.trim(); if (!texte) return ta.focus();
-      const champs = { texte, discipline: f.disc.value, type: type || undefined, niveau: f.niv?.value || undefined }, pour = f.pour.value;
+      const champs = { texte, discipline: f.disc.value, type: type || undefined, niveau: f.niv?.value || undefined, support: sup || undefined, couleur: (sup && coul) || undefined }, pour = f.pour.value;
       ouvrirDevoir.disc = f.disc.value;
+      if (sup) { memo[f.disc.value] = { s: sup, ...(coul ? { c: coul } : {}) }; try { localStorage.setItem("bagaschool-dv-supports", JSON.stringify(memo)); } catch { /* stockage plein */ } }
       if (d) {
-        Object.assign(d, champs); if (!d.type) delete d.type; if (!d.niveau) delete d.niveau;
+        Object.assign(d, champs); for (const k of ["type", "niveau", "support", "couleur"]) if (!d[k]) delete d[k];
         if (pour !== date) { state.devoirs[date] = state.devoirs[date].filter((x) => x !== d); if (!state.devoirs[date].length) delete state.devoirs[date]; (state.devoirs[pour] ??= []).push(d); }
       } else {
         const propre = () => Object.fromEntries(Object.entries({ id: uid(), ...champs }).filter(([, v]) => v !== undefined));
@@ -7450,7 +7489,7 @@ function projeterDevoirs(date) {
   const L = (state.devoirs[date] ?? []).filter((d) => d.texte?.trim());
   const ov = document.createElement("div");
   ov.className = "projo";
-  ov.innerHTML = `<div class="projo-in"><h1>${picto("library")} Devoirs pour ${fmtJourDv(date).toLowerCase()}</h1>${L.length ? `<ul class="projo-dv">${L.map((d) => `<li>${d.type || d.discipline || d.niveau ? `<span class="dv-meta">${dvMeta(d)}</span>` : ""}<span>${esc(d.texte)}</span></li>`).join("")}</ul>` : `<p>Pas de devoirs ! ${picto("party-popper")}</p>`}<button class="round-btn" aria-label="Fermer">${picto("x")}</button></div>`;
+  ov.innerHTML = `<div class="projo-in"><h1>${picto("library")} Devoirs pour ${fmtJourDv(date).toLowerCase()}</h1>${L.length ? `<ul class="projo-dv">${L.map((d) => `<li>${d.type || d.discipline || d.niveau || d.support ? `<span class="dv-meta">${dvMeta(d)}</span>` : ""}<span>${esc(d.texte)}</span></li>`).join("")}</ul>` : `<p>Pas de devoirs ! ${picto("party-popper")}</p>`}<button class="round-btn" aria-label="Fermer">${picto("x")}</button></div>`;
   document.body.append(ov);
   ov.querySelector("button").onclick = () => { ov.remove(); document.exitFullscreen?.().catch(() => {}); };
   ov.requestFullscreen?.().catch(() => {});
@@ -8526,7 +8565,7 @@ function visiteApp() {
   const ici = (sel) => () => { const el = document.querySelector(sel); if (el && !aLecran(el)) el.scrollIntoView({ block: "center" }); return el; };
   lancerVisite([
     { icone: ico("bienvenue"), titre: "Petit tour de BagaSchool", texte: "L'app est rangée en 6 parties. Voici où trouver chaque chose." },
-    { cible: nav("accueil"), icone: ico("sec-aujourdhui"), titre: "Aujourd'hui", texte: "Ta journée de classe : le cahier journal, l'appel et la cantine, les devoirs. C'est la page qui s'ouvre au lancement." },
+    { cible: nav("accueil"), icone: ico("sec-aujourdhui"), titre: "Tableau de bord", texte: "Ta journée de classe : le cahier journal, l'appel et la cantine, les devoirs. C'est la page qui s'ouvre au lancement." },
     { cible: ici(".home-grid .panel"), icone: picto("calendar-days"), titre: "Ta journée", texte: "Les créneaux du jour s'affichent ici, d'après ton emploi du temps. Celui en cours est mis en avant." },
     { cible: nav("outils"), icone: ico("sec-tableau"), titre: "Au tableau", texte: "Les outils à projeter (minuteur, rituels, calcul posé, jeux…) et Mon tableau, pour composer ton écran avec plusieurs outils." },
     { cible: nav("ressources"), icone: ico("documents"), titre: "Mes documents", texte: "Tes PDF, images et vidéos de classe, rangés en dossiers. Ajoute un fichier ou numérise une feuille ; les logos sur chaque document disent s'il s'ouvre au tableau." },
@@ -8538,7 +8577,7 @@ function visiteApp() {
 }
 
 const SECTIONS = [
-  { id: "aujourdhui", ico: ico("sec-aujourdhui"), nom: "Aujourd'hui", accueil: "accueil", pages: [["accueil", "Ma journée"], ["journal", "Cahier journal"], ["appel", "Appel"], ["devoirs", "Devoirs"]], aussi: ["partager"] },
+  { id: "aujourdhui", ico: ico("sec-aujourdhui"), nom: "Tableau de bord", court: "Accueil", accueil: "accueil", pages: [["accueil", "Ma journée"], ["journal", "Cahier journal"], ["appel", "Appel"], ["devoirs", "Devoirs"]], aussi: ["partager"] },
   { id: "tableau", ico: ico("sec-tableau"), nom: "Au tableau", accueil: "outils", pages: [["montableau", "Mon tableau"], ["outils", "Outils"], ["telecommande", "Télécommande"]] },
   { id: "documents", ico: ico("documents"), nom: "Mes documents", court: "Documents", accueil: "ressources", aussi: ["rediger"], pages: [["ressources", "Mes documents"], ["editer", "Éditer"], ["numeriser", "Numériser"]] },
   { id: "preparer", ico: ico("sec-preparer"), nom: "Préparer", accueil: "preparer", pages: [["programmations", "Programmation"], ["progression", "Progression"], ["edt", "Emploi du temps"], ["fiches", "Fiches de prép"], ["imprimer", "À imprimer"]] },
@@ -8624,7 +8663,8 @@ function majNavigation(page, id) {
   } else { sn.hidden = true; sn.innerHTML = ""; }
 }
 // Choix de la classe dans la barre du haut, seulement quand il y en a plusieurs et sur les pages qui en dépendent.
-const PAGES_SANS_CLASSE = new Set(["classe", "bienvenue", "connexion", "inscription", "lier", "admin", "voir", "montableau", "preparer", "programmations", "progressions", "edt", "fiches", "moi", "remplacements", "calendrier", "competences", "reglages", "aide", "credits", "ressources", "telecommande", "numeriser", "editer", "rediger", "messages", "inviter"]);
+// accueil : le tableau de bord a son propre choix de classe (v0.253).
+const PAGES_SANS_CLASSE = new Set(["accueil", "classe", "bienvenue", "connexion", "inscription", "lier", "admin", "voir", "montableau", "preparer", "programmations", "progressions", "edt", "fiches", "moi", "remplacements", "calendrier", "competences", "reglages", "aide", "credits", "ressources", "telecommande", "numeriser", "editer", "rediger", "messages", "inviter"]);
 function majClasseSel(page) {
   const box = $("#classeSel"), l = classes();
   box.hidden = l.length < 2 || PAGES_SANS_CLASSE.has(page);
@@ -9416,7 +9456,7 @@ function verifierTableauSeance() {
   if (auto) setTimeout(() => { if (propoTableau?.el === el) fermerPropoTableau(); }, 30000);
 }
 // ---------- routeur ----------
-const TITLES = { assistant: "Turing", plan: "Plan de classe", accueil: "Aujourd'hui", outils: "Au tableau", montableau: "Mon tableau", imprimer: "À imprimer", edt: "Emploi du temps", programmations: "Programmation", progression: "Progression", fiches: "Fiches de préparation", evaluations: "Évaluations", classe: "Mes élèves", competences: "Compétences", preferences: "Mes préférences", reglages: "Mon compte", journal: "Cahier journal", appel: "Appel et cantine", calendrier: "Calendrier", telecommande: "Télécommande", lier: "Lier un appareil", devoirs: "Devoirs", suivi: "Résultats de la classe", comportement: "Comportement", carnet: "Carnet de suivi", preparer: "Préparer", moi: "Moi", apc: "APC", aide: "Installer et projeter", credits: "Crédits et sources", remplacements: "Mes remplacements", ressources: "Mes documents", numeriser: "Numériser un document", editer: "Éditer un document", rediger: "Document", partager: "Partager ma journée", voir: "Journée de classe", connexion: "Se connecter", inscription: "Créer mon compte", bienvenue: "Bienvenue", admin: "Administration", messages: "Messages", inviter: "Inviter des collègues" };
+const TITLES = { assistant: "Turing", plan: "Plan de classe", accueil: "Tableau de bord", outils: "Au tableau", montableau: "Mon tableau", imprimer: "À imprimer", edt: "Emploi du temps", programmations: "Programmation", progression: "Progression", fiches: "Fiches de préparation", evaluations: "Évaluations", classe: "Mes élèves", competences: "Compétences", preferences: "Mes préférences", reglages: "Mon compte", journal: "Cahier journal", appel: "Appel et cantine", calendrier: "Calendrier", telecommande: "Télécommande", lier: "Lier un appareil", devoirs: "Devoirs", suivi: "Résultats de la classe", comportement: "Comportement", carnet: "Carnet de suivi", preparer: "Préparer", moi: "Moi", apc: "APC", aide: "Installer et projeter", credits: "Crédits et sources", remplacements: "Mes remplacements", ressources: "Mes documents", numeriser: "Numériser un document", editer: "Éditer un document", rediger: "Document", partager: "Partager ma journée", voir: "Journée de classe", connexion: "Se connecter", inscription: "Créer mon compte", bienvenue: "Bienvenue", admin: "Administration", messages: "Messages", inviter: "Inviter des collègues" };
 function setTitle(t) { $("#viewTitle").textContent = t; document.title = `${t} · BagaSchool`; }
 function notFound() { app.innerHTML = `<p>Élément introuvable. <a href="#/accueil">Retour</a></p>`; }
 function route(doux = false) {
