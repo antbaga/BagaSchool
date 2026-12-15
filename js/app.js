@@ -27,8 +27,10 @@ import { projeterDocument, pauseActive, visionneuse, vignettePdf, chargerPdfjs, 
 import { pauseMusicale } from "./pause-musicale.js";
 // Projeter un document de Mes documents (icône img/ico/documents.webp, comme la page Mes documents).
 // v0.257 : Pause active (vidéos de Mes documents, fichiers ou YouTube) et Pause musicale active (formes à suivre en musique).
-const DOCUMENTS = [{ id: "documents", nom: "Projeter un document", couleur: "#e8e3ff", desc: "Tes PDF, images, vidéos et liens, on écrit par-dessus", mount: projeterDocument, encre: true },
-  { id: "pause-active", nom: "Pause active", couleur: "#ffe2d4", desc: "Une vidéo pour bouger, YouTube ou fichier", mount: pauseActive },
+const DOCUMENTS = [{ id: "documents", nom: "Projeter un document", couleur: "#e8e3ff", desc: "Tes PDF, images, vidéos et liens, on écrit par-dessus", mount: projeterDocument, encre: true,
+  reglages: [{ cle: "document", nom: "document de Mes documents à afficher", doc: true }] },
+  { id: "pause-active", nom: "Pause active", couleur: "#ffe2d4", desc: "Une vidéo pour bouger, YouTube ou fichier", mount: pauseActive,
+  reglages: [{ cle: "document", nom: "vidéo de Mes documents à lancer", doc: "video" }] },
   { id: "pause-musicale", nom: "Pause musicale active", couleur: "#dcefff", desc: "Reproduire les formes en musique", mount: pauseMusicale }];
 const OUTILS = [...OUTILS_CLASSE, ...DOCUMENTS, ...OUTILS2, REVISIONS, ...FRANCAIS, PHRASE_JOUR, ...FLUENCE, ...MESURES, PROBLEME_JOUR, NOMBRE_CIBLE, AVENT, ...PROBLEMES, ...NUMERATION, ...GEO, ...ANGLAIS, ...ESPAGNOL, ...DECOUVRIR, ...DECOUVRIR_PLUS, ...JEUX];
 import { GENERATEURS, seeded } from "./imprimer.js";
@@ -90,7 +92,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer, espionner as numEspionner, remettre as numRemettre } from "./numeriser.js";
 
-export const VERSION = "0.261";
+export const VERSION = "0.262";
 
 // ---------- état ----------
 let state = {};
@@ -4326,6 +4328,7 @@ function dossierInspection(date) { ouvrirInspection(depsInspection(), date); }
 // { v: "0.xxx", ico: nom d'un picto, texte, lien? }. La plus récente en haut.
 // La version vue est gardée par appareil (localStorage). Première installation : rien n'est montré.
 const NOUVEAUTES = [
+  { v: "0.262", ico: "sparkles", lien: "#/montableau", texte: "Turing retrouve tes documents par leur nom (vidéo, lien, PDF, image) et les affiche sur Mon tableau ou dans Projeter un document." },
   { v: "0.260", ico: "wand-sparkles", lien: "#/ressources", texte: "Un site trop chargé ? Ouvre-le depuis Mes documents et touche « Version tableau » : Turing le refait pour la projection, en gros et sans menus." },
   { v: "0.259", ico: "link", lien: "#/ressources", texte: "Mes documents : ajoute un lien (vidéo YouTube, site). Il s'ouvre au tableau comme un document." },
   { v: "0.259", ico: "monitor-play", lien: "#/outils/pause-active", texte: "Nouvel outil Pause active : une vidéo pour bouger, YouTube ou fichier, en grand au tableau." },
@@ -4614,7 +4617,28 @@ const ctxMontage = (imprimer) => ({ imprimer, outils: OUTILS, eleves: elevesClas
 // v0.227 : outils du tableau réglés par Turing. Chaque outil déclare ses réglages (o.reglages) ; decrireReglage en fait la
 // ligne envoyée au modèle (contexte.outilsReglables), reglerOutilIA valide ce qu'il renvoie et en tire le résumé de la carte.
 let departOutil = null;
-const decrireReglage = (r) => `${r.cle} = ${r.nom} (${r.choix ? `${r.plusieurs ? "un ou plusieurs parmi " : ""}${r.choix.map(([v, l]) => (String(v) === l ? l : `${v} : ${l}`)).join(", ")}` : r.texte ? "texte" : r.oui ? "oui ou non" : `${r.liste ? "liste de nombres " : ""}de ${r.min} à ${r.max}`})`;
+// v0.262 (Kiara 2026-12-15, « ajoute le doc vidéo … » sur Mon tableau) : Turing voit la liste de Mes documents (noms, genre,
+// dossier ; jamais le contenu) et peut en afficher un dans « Projeter un document » ou « Pause active », sur une page d'outil
+// ou dans une zone de Mon tableau. La liste est relue avant chaque demande (lecture IndexedDB, asynchrone).
+let docsCacheIA = [];
+async function majDocsIA() {
+  try { docsCacheIA = [...(await res.lister()).filter(res.projetable), ...(await listerNums()).filter(res.projetable)].sort((a, b) => (b.ajoute || "").localeCompare(a.ajoute || "")); } catch { docsCacheIA = []; }
+}
+const VIDEOS_IA = new Set(["video", "youtube"]);
+// identifiant exact, sinon nom (sans accents ni casse) qui contient la demande ou l'inverse
+function docIA(x, video = false) {
+  const plat = (t) => String(t ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  const L = docsCacheIA.filter((f) => !video || VIDEOS_IA.has(res.genre(f))), q = plat(x);
+  if (!q) return null;
+  return L.find((f) => f.id === String(x).trim()) ?? L.find((f) => plat(f.nom) === q) ?? L.find((f) => plat(f.nom).includes(q) || (q.length > 5 && q.includes(plat(f.nom))));
+}
+const GENRES_IA = { pdf: "PDF", image: "image", video: "vidéo", audio: "son", youtube: "vidéo YouTube", site: "site web", lien: "lien" };
+function documentsIA() {
+  if (!docsCacheIA.length) return null;
+  return { commentAfficher: "Ces documents sont déjà sur l'appareil de la prof : rien à importer. Quand elle en cite un (même par un nom approché, « la vidéo sur… »), trouve-le ici et affiche-le. Sur Mon tableau : un changement type tableau, action modifier, id du tableau affiché, zones = ses zones actuelles + « documents » (ou « pause-active » pour une vidéo à faire bouger les élèves), reglages = [{ cle: « documents.document » (ou « pause-active.document »), valeur: identifiant du document }]. Ailleurs : proposer_ouverture, adresse #/outils/documents, reglages = [{ cle: « document », valeur: identifiant }]. Plusieurs documents proches du nom : demande lequel (choix).",
+    liste: docsCacheIA.slice(0, 150).map((f) => `${f.id}|${f.nom}|${f._num ? "document" : GENRES_IA[res.genre(f)] ?? res.genre(f)}${f.dossier ? `|${f.dossier}` : ""}`) };
+}
+const decrireReglage = (r) => r.doc ? `${r.cle} = ${r.nom} (identifiant copié de « documents »${r.doc === "video" ? ", une vidéo ou un lien YouTube" : ""})` : `${r.cle} = ${r.nom} (${r.choix ? `${r.plusieurs ? "un ou plusieurs parmi " : ""}${r.choix.map(([v, l]) => (String(v) === l ? l : `${v} : ${l}`)).join(", ")}` : r.texte ? "texte" : r.oui ? "oui ou non" : `${r.liste ? "liste de nombres " : ""}de ${r.min} à ${r.max}`})`;
 function reglerOutilIA(adresse, reglages) {
   const o = OUTILS.find((x) => `#/outils/${x.id}` === adresse); if (!o?.reglages || !Array.isArray(reglages)) return null;
   const v = {}, dit = [], norm = (t) => String(t ?? "").trim().toLowerCase();
@@ -4622,6 +4646,7 @@ function reglerOutilIA(adresse, reglages) {
   for (const { cle, valeur } of reglages) {
     const r = o.reglages.find((x) => norm(x.cle) === norm(cle)); if (!r || valeur == null || valeur === "") continue;
     const brut = String(valeur).trim(), nb = (x) => { const n = parseFloat(String(x).replace(",", ".")); return Number.isFinite(n) ? Math.max(r.min, Math.min(r.max, Math.round(n))) : null; };
+    if (r.doc) { const f = docIA(brut, r.doc === "video"); if (f) { v[r.cle] = f.id; dit.push(`« ${f.nom} »`); } continue; }
     if (r.choix && r.plusieurs) { const L = [...new Set(brut.split(/[,;]|\bet\b/).map((x) => trouver(r, x.trim().replace(/^-$/, "−").replace(/^[x*]$/i, "×").replace(/^[/:]$/, "÷"))).filter(Boolean))]; if (L.length) { v[r.cle] = L.map((c) => c[0]); dit.push(L.map((c) => c[1]).join(", ")); } }
     else if (r.choix) { const c = trouver(r, brut); if (c) { v[r.cle] = c[0]; dit.push(c[1]); } }
     else if (r.texte) { v[r.cle] = brut.slice(0, r.texte); if (!r.secret) dit.push(v[r.cle]); else if (r.cle === "mot") dit.push("mot secret choisi"); }
@@ -9138,6 +9163,7 @@ function contexteIA(ficheId, avecPage = false) {
     // v0.177 : ce que l'assistant peut ouvrir (identifiant:nom)
     outils: OUTILS.map((o) => `${o.id}:${o.nom}`).join("|"),
     ...(niveauxMat().length ? { ateliers: [...new Set([...semainesIA(), lundiAPreparer()])].sort().map((l) => { const f = ateliersDe(l); return f ? { id: f.id, semaine: l, moments: f.temps.map((t) => ({ moment: t.moment, ateliers: t.ateliers.map((x) => ({ type: x.type, titre: x.titre, ...(x.domaine ? { domaine: x.domaine } : {}) })) })) } : { semaine: l, vide: true }; }) } : {}),
+    ...(documentsIA() ? { documents: documentsIA() } : {}),
     outilsReglables: Object.fromEntries(OUTILS.filter((o) => o.reglages).map((o) => [o.id, o.reglages.map(decrireReglage).join(" ; ")])), modeles: GENERATEURS.map((g) => `${g.id}:${g.nom}`).join("|"),
     // v0.178 : les programmations (notions par période), détaillées sur la page Programmation
     ...(avecPage ? { programmations: programmationsIA(["programmations", "progression"].includes(location.hash.split("/")[1] || "")) } : {}),
@@ -9187,6 +9213,7 @@ function ctxAssistant(extra = {}) {
     // v0.218 : une testeuse (non admin) envoie sa conversation à l'équipe par la messagerie
     signaler: (texte) => compte.messagerie.envoyer({ texte, page: location.hash, version: VERSION }),
     admin: () => adminConnu, version: VERSION, // v0.194 : l'administratrice peut copier une conversation pour signaler un bug
+    avantContexte: majDocsIA,
     contexte: (ficheId) => { const c = contexteIA(ficheId, !!extra.page); derniers = new Map(creneauxIA().map((x) => [x.id, x])); return c; },
     creneau: (id) => derniers.get(id) ?? creneauxIA().find((x) => x.id === id),
     jourCourt: (d) => new Date(d + "T12:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" }),
