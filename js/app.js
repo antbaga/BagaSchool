@@ -93,7 +93,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer, espionner as numEspionner, remettre as numRemettre } from "./numeriser.js";
 
-export const VERSION = "0.264";
+export const VERSION = "0.265";
 
 // ---------- état ----------
 let state = {};
@@ -4332,7 +4332,8 @@ function dossierInspection(date) { ouvrirInspection(depsInspection(), date); }
 // { v: "0.xxx", ico: nom d'un picto, texte, lien? }. La plus récente en haut.
 // La version vue est gardée par appareil (localStorage). Première installation : rien n'est montré.
 const NOUVEAUTES = [
-  { v: "0.264", ico: "archive", lien: "#/ressources", texte: "Un site ajouté à Mes documents est gardé sur l'appareil : il s'affiche même sans internet (bouton « Copie hors ligne »). Réglable dans Mes préférences." },
+  { v: "0.265", ico: "archive", lien: "#/ressources", texte: "Un site ajouté à Mes documents est gardé sur l'appareil : il s'affiche même sans internet (bouton « Copie hors ligne »). Réglable dans Mes préférences." },
+  { v: "0.264", ico: "layout-dashboard", lien: "#/montableau", texte: "Mon tableau garde les documents ouverts dans chaque zone : quand tu rouvres le tableau, ils sont déjà affichés." },
   { v: "0.263", ico: "presentation", lien: "#/ressources", texte: "Un site dans Mes documents ? « Présenter aux élèves » : choisis le niveau, et Turing en fait une présentation pour le tableau, une fiche élève à imprimer, ou les deux." },
   { v: "0.262", ico: "sparkles", lien: "#/montableau", texte: "Turing retrouve tes documents par leur nom (vidéo, lien, PDF, image) et les affiche sur Mon tableau ou dans Projeter un document." },
   { v: "0.259", ico: "link", lien: "#/ressources", texte: "Mes documents : ajoute un lien (vidéo YouTube, site). Il s'ouvre au tableau comme un document." },
@@ -8549,7 +8550,7 @@ async function viewRessources() {
     try { await res.enregistrer(nf); }
     catch (e) { alert(`Le lien n'a pas pu être enregistré (${e?.message || e}).`); return; }
     viewRessources();
-    // v0.264 : un site est copié tout de suite pour s'afficher sans internet (préférence « Sites disponibles hors ligne »).
+    // v0.265 : un site est copié tout de suite pour s'afficher sans internet (préférence « Sites disponibles hors ligne »).
     if (res.genre(nf) === "site") copierSite(nf);
   };
   $("#rsLien").onclick = () => openModal(`<h2>Ajouter un lien${aide(`Une vidéo YouTube ou un site s'ouvre au tableau comme un document.${VERSION_TABLEAU ? " Pour un site, « Présenter aux élèves » demande à Turing une présentation pour le tableau et une fiche élève, au niveau de ta classe." : ""}`, "Les liens")}</h2><form id="rsLienForm" class="rs-lien">${champsLien()}
@@ -8806,7 +8807,7 @@ async function lancerPreparation(f, bouton, ouvrir, niveau, sortie) {
   toast(xp && xf ? `Présentation et fiche élève prêtes${cout}. La fiche est dans Mes documents, à côté du lien.` : xp ? `Présentation prête${cout}. Tu peux la modifier dans Mes documents.` : `Fiche élève prête${cout}.`);
   const montrer = xp ?? xf; ouvrir(montrer.id, montrer);
 }
-// v0.264 : copie hors ligne d'un site (Kiara, 2026-12-15 : « rendre le truc dispo hors ligne, activé par défaut, peut se
+// v0.265 : copie hors ligne d'un site (Kiara, 2026-12-15 : « rendre le truc dispo hors ligne, activé par défaut, peut se
 // changer dans les préférences »). La fonction preparer-site (mode "copie", sans IA ni crédit) renvoie le texte de la page
 // et ses images ; la copie (HTML propre, images réduites en JPEG) est rangée dans le lien (f.copie) et s'affiche sans
 // internet. forcer = vrai : demandée par le bouton (sinon seulement si la préférence est active, sans message d'erreur).
@@ -9909,7 +9910,7 @@ function route(doux = false) {
       const finMT = viewMonTableau(app, {
         turing: iaVisible() ? () => (panneauIA ? fermerPanneauIA() : ouvrirPanneauIA()) : null,
         outils: OUTILS, reglages: () => state.reglages, save: () => save("reglages"), esc, openModal, closeModal, catOutil, cats: CATS_OUTILS,
-        monter: (el, o, depart) => { const fin = o.mount(el, { ...ctxMontage((gen, reglages) => { state.reglages.imprimer ??= {}; state.reglages.imprimer[gen] = { ...state.reglages.imprimer[gen], ...reglages }; save("reglages"); location.hash = `#/imprimer/${gen}`; }), ...(depart ? { depart } : {}) }); lancerApresVoix(el, o.id); return fin; },
+        monter: (el, o, depart, retenir) => { const fin = o.mount(el, { ...ctxMontage((gen, reglages) => { state.reglages.imprimer ??= {}; state.reglages.imprimer[gen] = { ...state.reglages.imprimer[gen], ...reglages }; save("reglages"); location.hash = `#/imprimer/${gen}`; }), ...(depart ? { depart } : {}), ...(retenir ? { retenir } : {}) }); lancerApresVoix(el, o.id); return fin; },
         boutonVoix,
         installerBarre, installerAnnotation, tapFiable, ctxBarre, quitter: () => { location.hash = "#/outils"; }, matieres: matieresEdt, aide,
       });
