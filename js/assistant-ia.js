@@ -671,7 +671,8 @@ export function monterAssistant(ctx, opts) {
   }
   // rev (v0.244) : { mi, e, demande } quand la prof demande, depuis la fenêtre pas à pas, de refaire une étape.
   // Le même chemin sert (consulter, corrections, enchaînement) ; la réponse remplace l'étape au lieu de s'ajouter à la conversation.
-  async function envoyer(texte, rev = null) {
+  // v0.257 : affiche = ce que la prof voit de sa demande quand l'app envoie à Turing une demande plus détaillée (bouton de page).
+  async function envoyer(texte, rev = null, affiche = "") {
     arreterDictee(); infoMic = false; erreurMic = "";
     texte = String(texte ?? "").trim();
     if ((!texte && !pieces.length) || enCours) return;
@@ -696,8 +697,9 @@ export function monterAssistant(ctx, opts) {
     const jointes = rev ? [] : pieces; if (!rev) pieces = [];
     if (!texte) texte = jointes.length > 1 ? "Voici des documents." : "Voici un document.";
     if (rev) { rev.retour = preparerRevision(rev); conv.messages.push({ role: "user", texte, rev: true, affiche: `Étape ${rev.e + 1} : ${rev.demande}` }); }
-    else conv.messages.push(jointes.length ? { role: "user", texte, pieces: jointes } : { role: "user", texte });
-    if (!conv.titre) conv.titre = texte.length > 48 ? texte.slice(0, 46).trim() + "…" : texte;
+    else conv.messages.push({ role: "user", texte, ...(jointes.length ? { pieces: jointes } : {}), ...(affiche ? { affiche } : {}) });
+    const titre = affiche || texte;
+    if (!conv.titre) conv.titre = titre.length > 48 ? titre.slice(0, 46).trim() + "…" : titre;
     const nomPage = page().nom, photos = jointes.filter((p) => p.lu).length;
     suivi = [photos ? `Je lis ${photos > 1 ? "tes photos" : "ta photo"}…` : "Je lis ce que tu as devant toi…"]; let stop = false; const coupe = new AbortController();
     const arrete = new Promise((_, non) => { arret = () => { stop = true; coupe.abort(); non({ code: "arrete" }); }; }); arrete.catch(() => {});
@@ -726,10 +728,15 @@ export function monterAssistant(ctx, opts) {
     const consulte = { modeles: [] }; let pointPeriode = null;
     const LUS = { journal: "ton cahier journal", fiches: "tes fiches", programmations: "tes programmations", evaluations: "tes évaluations", tableaux: "tes tableaux", competences: "les compétences des programmes", finDePeriode: "le point de la période", inspection: "ton dossier d'inspection" };
     // v0.215 : préparer, organiser, répartir, emploi du temps… : le serveur demande au modèle de réfléchir davantage
-    const lourd = /pr[ée]par|organis|emploi du temps|r[ée]parti|[ée]quilibr|programmation|progression|ma semaine|p[ée]riode|rattrap|planifi/i.test(conv.messages.filter((m) => m.role === "user").slice(-3).map((m) => m.texte).join(" "))
+    // v0.257 (Kiara 2026-12-15, « on permet plus de réflexion à Turing ») : réflexion haute pour toute vraie demande ;
+    // seuls les petits mots (bonjour, merci…) gardent la réflexion moyenne, plus rapide.
+    const dernier = String(conv.messages.filter((m) => m.role === "user").at(-1)?.texte ?? "").trim();
+    const bavardage = dernier.length < 40 && /^(salut|bonjour|bonsoir|coucou|hello|merci|ça va|ca va|qui es[- ]tu|tu es qui)\b/i.test(dernier);
+    const long = /pr[ée]par|organis|emploi du temps|r[ée]parti|[ée]quilibr|programmation|progression|ma semaine|p[ée]riode|rattrap|planifi/i.test(conv.messages.filter((m) => m.role === "user").slice(-3).map((m) => m.texte).join(" "))
       || ["edt", "programmations", "progression"].includes((location.hash.split("/")[1] || ""));
+    const lourd = !bavardage;
     const avecConsulte = () => ({ ...JSON.parse(masquer(JSON.stringify(cx.donnees))), ...(consulte.modeles.length || Object.keys(consulte).length > 1 ? { consulte: JSON.parse(masquer(JSON.stringify(consulte))) } : {}) });
-    suivre(`Lu : ${[nomPage ? `la page ${nomPage}` : "", "ta classe", "ta semaine", photos ? (photos > 1 ? "tes photos" : "ta photo") : ""].filter(Boolean).join(", ")}`, lourd ? "Je prépare une proposition, ça peut prendre un moment…" : "Je réfléchis à ta demande…");
+    suivre(`Lu : ${[nomPage ? `la page ${nomPage}` : "", "ta classe", "ta semaine", photos ? (photos > 1 ? "tes photos" : "ta photo") : ""].filter(Boolean).join(", ")}`, long ? "Je prépare une proposition, ça peut prendre un moment…" : "Je réfléchis à ta demande…");
     for (let tour = 0; tour < 3; tour++) {
       try { r = await appeler({ messages, contexte: avecConsulte(), ...(lourd ? { effort: "haut" } : {}) }); }
       catch (e) { r = { erreur: e?.code || "reseau" }; }
@@ -1343,6 +1350,8 @@ export function monterAssistant(ctx, opts) {
   const fin = () => { arreterDictee(); document.removeEventListener("keydown", echap); removeEventListener("ia-etats-lies", etatsLies); removeEventListener("historique-change", majDefaire); pas?.box.remove(); pas = null; };
   // La page a changé (panneau de la bulle) : l'accueil vide se redessine, une conversation en cours ne bouge pas.
   fin.conv = () => (conv.messages.length ? conv.id : null);
+  // v0.257 : une page envoie une demande toute prête (texte détaillé pour Turing, phrase courte affichée), dans une nouvelle conversation.
+  fin.demander = (texte, affiche = "") => { if (enCours) return; ctx.refuserTout?.(); conv = nouvelleConv(); pop = null; erreur = ""; annulations.clear(); envoyer(texte, null, affiche); };
   fin.majPage = () => { if (!conv.messages.length && !enCours && !pieces.length && !el.querySelector("textarea")?.value) dessiner(); };
   return fin;
 }

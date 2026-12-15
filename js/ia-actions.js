@@ -438,7 +438,7 @@ export function creerActionsIA(d) {
       modifier(R, { id, champs: c }) {
         const { date, sid, s } = creneau(id), J = jourJ(R, date), bouts = [];
         // des horaires seuls qui changent : la ligne montre l'ancien horaire, pas le contenu (qui reste)
-        const avant = !a(c, "contenu") && ((a(c, "debut") && c.debut !== s.debut) || (a(c, "fin") && c.fin !== s.fin)) ? `${s.debut}-${s.fin}` : a(c, "competences") && !a(c, "contenu") ? "" : contenuDe(date, sid);
+        const avant = !a(c, "contenu") && ((a(c, "debut") && c.debut !== s.debut) || (a(c, "fin") && c.fin !== s.fin)) ? `${s.debut}-${s.fin}` : a(c, "objectif") && !a(c, "contenu") ? txt(J.creneaux?.[sid]?.objectif) : a(c, "competences") && !a(c, "contenu") ? "" : contenuDe(date, sid);
         if (["discipline", "libelle", "debut", "fin"].some((k) => a(c, k) && txt(c[k]) !== txt(s[k]))) {
           const sp = slotsDuJour(R, J, date).find((x) => x.id === sid) ?? refus("Créneau inconnu");
           const deb = a(c, "debut") ? c.debut : sp.debut, fin = a(c, "fin") ? c.fin : sp.fin; horaire({ debut: deb, fin });
@@ -452,7 +452,7 @@ export function creerActionsIA(d) {
           if (!J.creneaux[sid]) R.set(J.creneaux, sid, {});
           const cr = J.creneaux[sid];
           if (a(c, "contenu")) { R.set(cr, "notes", txt(c.contenu, 500)); R.del(cr, "ficheId"); R.del(cr, "seance"); bouts.push(txt(c.contenu, 500)); }
-          if (a(c, "objectif")) R.set(cr, "objectif", txt(c.objectif, 500));
+          if (a(c, "objectif")) { R.set(cr, "objectif", txt(c.objectif, 500)); if (txt(c.objectif)) bouts.push(`Objectif : ${txt(c.objectif, 500)}`); } // v0.257 : la ligne dit l'objectif écrit
           if (a(c, "differenciation")) R.set(cr, "differenciation", txt(c.differenciation, 500));
           if (a(c, "competences")) { const ids = competences(c); R.set(cr, "competences", ids); bouts.push(ditComp(ids)); }
         }
