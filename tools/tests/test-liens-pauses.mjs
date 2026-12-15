@@ -80,6 +80,7 @@ try {
     assert.match(src, /^https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ\?/);
     const r = await p.$eval(".dc-page.dc-yt", (n) => n.getBoundingClientRect());
     assert.ok(Math.abs(r.width / r.height - 16 / 9) < 0.02, `${r.width}x${r.height}`);
+    assert.ok(r.width > 900, "le lecteur occupe la largeur : " + r.width);
     await p.screenshot({ path: `${S}/lien-youtube.png` });
   });
   await t("ouvrir le site : cadre + Ouvrir le site + Version tableau (Turing simulé) → document paysage avec photo", async () => {
