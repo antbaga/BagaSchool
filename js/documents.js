@@ -6,6 +6,9 @@
 // - L'encre est posée sur la page elle-même (unités de page) : elle reste à sa place si la zone change de taille.
 //   Une encre par page, gardée sur l'appareil avec le fichier (ressources.js, store annotations).
 // - Pages : boutons ‹ ›, flèches du clavier, Page précédente / suivante (télécommandes de présentation).
+// v0.257 : les liens de Mes documents s'ouvrent aussi : vidéo YouTube (lecteur youtube-nocookie, au format 16/9)
+// et site web (dans un cadre ; beaucoup de sites refusent d'y être affichés : boutons « Ouvrir le site » et « Version tableau »,
+// une copie refaite par Turing pour la projection, enregistrée comme document). Outil « Pause active » : même liste, vidéos seulement.
 import * as res from "./ressources.js";
 import { creerEncre, barreEncre } from "./encre.js";
 import { picto } from "./pictos.js";
@@ -13,7 +16,60 @@ import { picto } from "./pictos.js";
 const escD = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uidD = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const CLE_DERNIER = "bagaschool-doc-dernier"; // { id, page } : « Reprendre » à la réouverture de l'outil
-const AFFICHABLES = new Set(["pdf", "image", "video", "audio"]);
+const AFFICHABLES = new Set(["pdf", "image", "video", "audio", "youtube", "site"]);
+
+// Lecteur YouTube : domaine youtube-nocookie (pas de cookie avant la lecture). api : pilotable par postMessage
+// (commandeYoutube), pour lancer la musique avec la Pause musicale.
+export function lecteurYoutube(f, { api = false } = {}) {
+  const id = res.idYoutube(f.lien), t = res.debutYoutube(f.lien);
+  const q = new URLSearchParams({ rel: "0", playsinline: "1" });
+  if (t) q.set("start", String(t));
+  if (api) { q.set("enablejsapi", "1"); q.set("origin", location.origin); }
+  return `<iframe class="dc-yt-cadre" src="https://www.youtube-nocookie.com/embed/${id}?${q}" title="${escD(f.nom)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+}
+export const commandeYoutube = (iframe, func, args = []) => { try { iframe?.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args }), "*"); } catch { /* cadre pas prêt */ } };
+// Nom d'une vidéo YouTube (oEmbed), au mieux : sans réseau ou si YouTube refuse, on garde le nom par défaut.
+export async function titreYoutube(url) {
+  try {
+    const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(url)}`, { signal: AbortSignal.timeout?.(4000) });
+    if (!r.ok) return "";
+    return String((await r.json())?.title ?? "").trim().slice(0, 120);
+  } catch { return ""; }
+}
+// Petite fenêtre dans l'outil pour coller un lien. youtube : refuse ce qui n'est pas une vidéo YouTube.
+export function demanderLien(hote, { youtube = false, ok }) {
+  hote.querySelector(".dc-lien-pop")?.remove();
+  const pop = document.createElement("form");
+  pop.className = "dc-lien-pop";
+  pop.innerHTML = `<b>${youtube ? "Ajouter une vidéo YouTube" : "Ajouter un lien"}</b>${champsLien(youtube)}
+    <span class="dc-lien-act"><button type="button" class="ghost" data-x>Annuler</button><button class="primary">Ajouter</button></span>`;
+  hote.appendChild(pop);
+  pop.querySelector("[name=url]").focus();
+  pop.querySelector("[data-x]").onclick = () => pop.remove();
+  pop.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); pop.remove(); } };
+  brancherLien(pop, { youtube, ok: (l) => { pop.remove(); ok(l); } });
+}
+export const champsLien = (youtube = false) => `
+    <input name="url" type="text" inputmode="url" autocomplete="off" placeholder="${youtube ? "Colle le lien de la vidéo" : "Colle l'adresse : vidéo YouTube, site…"}" required>
+    <input name="nom" type="text" maxlength="120" placeholder="Nom (facultatif)">
+    <p class="err" hidden></p>`;
+// Vérifie l'adresse du formulaire (champs champsLien) et donne { url, nom } à ok.
+export function brancherLien(form, { youtube = false, ok }) {
+  const u = form.querySelector("[name=url]"), err = form.querySelector(".err");
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const url = res.adresseWeb(u.value);
+    const dire = (t) => { err.textContent = t; err.hidden = false; u.focus(); };
+    if (!url) return dire("Ce n'est pas une adresse web.");
+    if (youtube && !res.idYoutube(url)) return dire("Ce n'est pas un lien de vidéo YouTube.");
+    let nom = form.querySelector("[name=nom]").value.trim();
+    const b = form.querySelector("button.primary"); if (b) b.disabled = true;
+    if (!nom) nom = res.idYoutube(url) ? (await titreYoutube(url)) || "Vidéo YouTube" : res.nomDuSite(url);
+    ok({ url, nom });
+  };
+}
+// Document « lien » prêt à enregistrer.
+export const nouveauLien = ({ url, nom }, champs = {}) => ({ id: uidD(), nom, lien: url, type: "lien", taille: 0, dossier: "", cats: ["projeter"], ajoute: new Date().toISOString(), ...champs });
 
 let pdfjsP = null;
 export const chargerPdfjs = () => (pdfjsP ??= import("./vendor/pdfjs/pdf.min.mjs").then((m) => {
@@ -42,7 +98,8 @@ export async function vignettePdf(f) {
 // ---------- la visionneuse : un document, page par page, avec l'encre ----------
 // hote : élément vide qui reçoit tout. opts.retour : bouton « Documents » (outil) ; opts.page : page de départ.
 // Renvoie une fonction de nettoyage.
-export function visionneuse(hote, f, { retour = null, page: page0 = 1, surPage = null } = {}) {
+// opts.preparer(f) (site web) : « Version tableau », la copie du site refaite par Turing pour la projection.
+export function visionneuse(hote, f, { retour = null, page: page0 = 1, surPage = null, preparer = null } = {}) {
   const g = res.genre(f), encrable = g === "pdf" || g === "image";
   let fini = false, pdf = null, nb = 1, page = page0, url = null, encre = null, barre = null, ecrire = true;
   let annot = {}, minuterieSauve = 0, minuterieRendu = 0, rendu = null, natW = 0, natH = 0;
@@ -52,6 +109,8 @@ export function visionneuse(hote, f, { retour = null, page: page0 = 1, surPage =
         ${retour ? `<button class="dc-btn" data-a="liste" title="Choisir un autre document">${picto("folder-open")}<span>Documents</span></button>` : ""}
         <b class="dc-nom" title="${escD(f.nom)}">${escD(f.nom)}</b>
         <span class="dc-pages" hidden><button class="dc-btn" data-a="prec" aria-label="Page précédente" title="Page précédente">${picto("chevron-left")}</button><span class="dc-num"></span><button class="dc-btn" data-a="suiv" aria-label="Page suivante" title="Page suivante">${picto("chevron-right")}</button></span>
+        ${g === "site" ? `<a class="dc-btn" href="${escD(f.lien)}" target="_blank" rel="noopener noreferrer" title="Ouvrir le site dans un nouvel onglet">${picto("external-link")}<span>Ouvrir le site</span></a>` : ""}
+        ${g === "site" && preparer ? `<button class="dc-btn dc-preparer" data-a="preparer" title="${f.prepare ? "Ouvrir la version refaite pour le tableau" : "Turing refait la page pour la projeter : gros texte, l'essentiel, sans menus ni publicités"}">${picto("wand-sparkles")}<span>Version tableau</span></button>` : ""}
         ${encrable ? `<button class="dc-btn dc-ecrire on" data-a="ecrire" aria-label="Écrire sur le document" title="Écrire et dessiner sur le document">${picto("pencil")}<span>Écrire</span></button>` : ""}
       </div>
       <div class="dc-outils"></div>
@@ -147,6 +206,7 @@ export function visionneuse(hote, f, { retour = null, page: page0 = 1, surPage =
     if (a === "suiv") allerA(page + 1);
     if (a === "ecrire") { ecrire = !ecrire; majEcrire(); }
     if (a === "liste") retour?.();
+    if (a === "preparer") preparer?.(f, e.target.closest("button"));
   });
 
   (async () => {
@@ -182,6 +242,16 @@ export function visionneuse(hote, f, { retour = null, page: page0 = 1, surPage =
       url = URL.createObjectURL(f.blob);
       feuille.remove(); message("");
       scene.insertAdjacentHTML("afterbegin", g === "video" ? `<video class="dc-video" src="${url}" controls playsinline></video>` : `<div class="dc-audio"><span class="rs-ico big">${picto("music")}</span><audio src="${url}" controls></audio></div>`);
+    } else if (g === "youtube") {
+      natW = 1600; natH = 900; feuille.classList.add("dc-yt");
+      feuille.innerHTML = lecteurYoutube(f);
+      message(navigator.onLine ? "" : "Pas de connexion internet : la vidéo ne peut pas se charger.");
+      placer();
+    } else if (g === "site") {
+      feuille.remove();
+      message(navigator.onLine ? "" : "Pas de connexion internet : le site ne peut pas se charger.");
+      // Bac à sable : le site ne peut pas toucher à BagaSchool (autre origine) ni naviguer la page de l'app.
+      scene.insertAdjacentHTML("afterbegin", `<iframe class="dc-site" src="${escD(f.lien)}" title="${escD(f.nom)}" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation" referrerpolicy="no-referrer" allow="fullscreen; autoplay"></iframe>`);
     } else message("Ce type de fichier ne s'affiche pas au tableau. Enregistre-le en PDF pour le projeter.");
   })();
 
@@ -195,9 +265,17 @@ export function visionneuse(hote, f, { retour = null, page: page0 = 1, surPage =
 }
 
 // ---------- l'outil : choisir un document, puis le projeter ----------
-export function projeterDocument(el) {
+// opts.mode "pause" (outil Pause active, v0.257) : seulement les vidéos (fichiers et liens YouTube), toutes catégories
+// sauf Privé ; ce qu'on ajoute d'ici va dans le dossier « Pauses actives » de Mes documents.
+// ctx.preparerSite (app.js) : « Version tableau » d'un site.
+export const projeterDocument = (el, ctx) => monterDocuments(el, ctx, {});
+export const pauseActive = (el, ctx) => monterDocuments(el, ctx, { mode: "pause" });
+const VIDEOS = new Set(["video", "youtube"]);
+function monterDocuments(el, ctx = {}, { mode = "" } = {}) {
+  const pause = mode === "pause", cleDernier = pause ? CLE_DERNIER + "-pause" : CLE_DERNIER;
   let fin = null, onglet = "projeter", urls = [], fini = false;
   const liberer = () => { fin?.(); fin = null; urls.forEach((u) => URL.revokeObjectURL(u)); urls = []; };
+  const garde = (f) => res.projetable(f) && (pause ? VIDEOS.has(res.genre(f)) : AFFICHABLES.has(res.genre(f)));
 
   // v0.84 : une numérisation (document refait) s'affiche en lecture, comme une feuille.
   const ouvrirNum = async (id) => {
@@ -212,48 +290,56 @@ export function projeterDocument(el) {
   };
   const ouvrir = async (id, page = 1) => {
     const f = await res.lire(id).catch(() => null);
-    if (!f && !fini) return ouvrirNum(id);
+    if (!f && !fini && !pause) return ouvrirNum(id);
     if (fini) return;
-    if (!f || !res.projetable(f)) { localStorage.removeItem(CLE_DERNIER); return liste(); }
+    if (!f || !garde(f)) { localStorage.removeItem(cleDernier); return liste(); }
     liberer();
-    localStorage.setItem(CLE_DERNIER, JSON.stringify({ id, page }));
-    fin = visionneuse(el, f, { retour: liste, page, surPage: (p) => localStorage.setItem(CLE_DERNIER, JSON.stringify({ id, page: p })) });
+    localStorage.setItem(cleDernier, JSON.stringify({ id, page }));
+    fin = visionneuse(el, f, { retour: liste, page, surPage: (p) => localStorage.setItem(cleDernier, JSON.stringify({ id, page: p })),
+      preparer: ctx?.preparerSite ? (doc, bouton) => ctx.preparerSite(doc, bouton, (idNum) => ouvrirNum(idNum)) : null });
   };
 
   const liste = async () => {
     liberer();
     let tous = [];
     try {
-      tous = (await res.lister()).filter((f) => res.projetable(f) && AFFICHABLES.has(res.genre(f)));
-      const nums = await (await import("./numeriser.js")).lister().catch(() => []);
-      tous = [...tous, ...nums.filter(res.projetable).map((n) => ({ ...n, _num: true, nom: n.titre || "Sans titre" }))];
+      tous = (await res.lister()).filter(garde);
+      if (!pause) {
+        const nums = await (await import("./numeriser.js")).lister().catch(() => []);
+        tous = [...tous, ...nums.filter(res.projetable).map((n) => ({ ...n, _num: true, nom: n.titre || "Sans titre" }))];
+      }
     }
     catch (e) { el.innerHTML = `<p class="err">Impossible d'ouvrir le stockage des fichiers sur ce navigateur (${escD(e?.message || e)}).</p>`; return; }
     if (fini) return;
     const par = (k) => tous.filter((f) => res.dans(f, k));
-    if (!par(onglet).length && par(onglet === "projeter" ? "cours" : "projeter").length) onglet = onglet === "projeter" ? "cours" : "projeter";
-    const vus = par(onglet);
+    if (!pause && !par(onglet).length && par(onglet === "projeter" ? "cours" : "projeter").length) onglet = onglet === "projeter" ? "cours" : "projeter";
+    const vus = pause ? tous : par(onglet);
     let dernier = null;
-    try { dernier = JSON.parse(localStorage.getItem(CLE_DERNIER) || "null"); } catch {}
+    try { dernier = JSON.parse(localStorage.getItem(cleDernier) || "null"); } catch {}
     const reprendre = dernier && tous.find((f) => f.id === dernier.id);
     const vignette = (f) => {
       const g = res.genre(f);
       if (g === "image") { const u = URL.createObjectURL(f.blob); urls.push(u); return `<img src="${u}" alt="" loading="lazy" draggable="false">`; }
+      if (g === "youtube") return `<img src="${res.vignetteYoutube(f)}" alt="" loading="lazy" draggable="false">`;
       if (f._num) return f.vignette ? `<img src="${f.vignette}" alt="" draggable="false">` : `<span class="rs-ico">${picto("scan-text")}</span>`;
       if (g === "pdf" && vignettesPdf.has(f.id)) return `<img src="${vignettesPdf.get(f.id)}" alt="" draggable="false">`;
       return `<span class="rs-ico">${res.ICONES[g]}</span>`;
     };
+    const ajout = pause
+      ? `<span class="colle"><button type="button" class="btn primary" data-lien title="Ajouter une vidéo YouTube">${picto("monitor-play")} Lien YouTube</button><label class="btn primary dc-import" title="Ajouter une vidéo de cet appareil">${picto("upload")} Vidéo<input type="file" multiple hidden accept="video/*"></label></span>`
+      : `<span class="colle"><label class="btn primary dc-import">${picto("upload")} Importer<input type="file" multiple hidden accept=".pdf,image/*,video/*,audio/*"></label><button type="button" class="btn primary" data-lien title="Ajouter un lien : vidéo YouTube, site web">${picto("link")} Lien</button></span>`;
     el.innerHTML = `
-      <div class="dc-liste">
+      <div class="dc-liste${pause ? " dc-pause" : ""}">
         <div class="dc-tete">
-          <div class="seg">${res.RANGEMENTS.filter(([k]) => k !== "prive").map(([k, nom, ic]) => `<button data-onglet="${k}" class="${onglet === k ? "on" : ""}">${ic} ${nom}</button>`).join("")}</div>
+          ${pause ? "" : `<div class="seg">${res.RANGEMENTS.filter(([k]) => k !== "prive").map(([k, nom, ic]) => `<button data-onglet="${k}" class="${onglet === k ? "on" : ""}">${ic} ${nom}</button>`).join("")}</div>`}
           <span class="grow"></span>
           ${reprendre ? `<button class="ghost" data-reprendre title="Reprendre « ${escD(reprendre.nom)} »">${picto("rotate-ccw")} Reprendre</button>` : ""}
-          <label class="btn primary dc-import">${picto("upload")} Importer<input type="file" multiple hidden accept=".pdf,image/*,video/*,audio/*"></label>
+          ${pause && vus.length > 1 ? `<button class="ghost" data-hasard title="Une vidéo au hasard">${picto("shuffle")} Au hasard</button>` : ""}
+          ${ajout}
         </div>
         ${vus.length ? `<div class="dc-grille">${vus.map((f) => `
           <button class="dc-carte" data-id="${f.id}" title="${escD(f.nom)}"><span class="dc-vig" data-genre="${res.genre(f)}">${vignette(f)}</span><span class="dc-titre">${escD(f.nom)}</span></button>`).join("")}</div>`
-        : `<div class="empty"><span>${picto("presentation")}</span><p>Aucun document à afficher</p></div>`}
+        : `<div class="empty"><span>${picto(pause ? "monitor-play" : "presentation")}</span><p>${pause ? "Ajoute une vidéo de pause active : un lien YouTube ou une vidéo de cet appareil." : "Aucun document à afficher"}</p></div>`}
       </div>`;
     // Vignettes des PDF, une par une, sans bloquer l'affichage.
     (async () => {
@@ -267,19 +353,26 @@ export function projeterDocument(el) {
       }
     })();
   };
+  const dest = () => (pause ? { dossier: "Pauses actives", cats: ["projeter"] } : { cats: [onglet] });
 
   el.addEventListener("click", (e) => {
     if (!el.querySelector(".dc-liste")) return;
-    const t = e.target.closest("button"); if (!t) return;
+    const t = e.target.closest("button"); if (!t || t.closest(".dc-lien-pop")) return;
     if (t.dataset.onglet) { onglet = t.dataset.onglet; liste(); }
     if (t.dataset.id) ouvrir(t.dataset.id);
-    if (t.hasAttribute("data-reprendre")) { try { const d = JSON.parse(localStorage.getItem(CLE_DERNIER)); ouvrir(d.id, d.page || 1); } catch {} }
+    if (t.hasAttribute("data-reprendre")) { try { const d = JSON.parse(localStorage.getItem(cleDernier)); ouvrir(d.id, d.page || 1); } catch {} }
+    if (t.hasAttribute("data-hasard")) { const c = [...el.querySelectorAll(".dc-carte")]; if (c.length) ouvrir(c[Math.floor(Math.random() * c.length)].dataset.id); }
+    if (t.hasAttribute("data-lien")) demanderLien(el.querySelector(".dc-liste"), { youtube: pause, ok: async (l) => {
+      const f = nouveauLien(l, dest());
+      try { await res.enregistrer(f); } catch (err) { alert(`Le lien n'a pas pu être enregistré (${err?.message || err}).`); return; }
+      if (!fini) ouvrir(f.id);
+    } });
   });
   el.addEventListener("change", async (e) => {
     const input = e.target.closest(".dc-import input"); if (!input) return;
     const files = [...input.files]; let premier = null;
     for (const file of files) {
-      const f = { id: uidD(), nom: file.name, type: file.type, taille: file.size, dossier: "", cats: [onglet], ajoute: new Date().toISOString(), blob: file };
+      const f = { id: uidD(), nom: file.name, type: file.type, taille: file.size, dossier: "", ajoute: new Date().toISOString(), blob: file, ...dest() };
       try { await res.enregistrer(f); premier ??= f.id; }
       catch (err) { alert(`« ${file.name} » n'a pas pu être enregistré (${/quota/i.test(err?.name + err?.message) ? "plus assez de place sur l'appareil" : err?.message || err}).`); }
     }

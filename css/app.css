@@ -1544,6 +1544,7 @@ body[data-view=bienvenue] main{margin-left:0!important}
 .dc-btn.on{background:var(--primary-soft);box-shadow:inset 0 0 0 2px var(--primary)}
 .dc-btn:disabled{opacity:.35}
 .dc-pages{display:inline-flex;align-items:center;gap:4px}
+.dc-pages[hidden]{display:none}
 .dc-num{font-weight:900;min-width:4.2em;text-align:center;font-variant-numeric:tabular-nums}
 .dc-outils{display:flex;justify-content:center}
 .dc-outils[hidden]{display:none}
@@ -1567,6 +1568,55 @@ body[data-view=bienvenue] main{margin-left:0!important}
 .dc-pied{margin:0}
 .dc-pied .pi{width:1em;height:1em;vertical-align:-.12em}
 .board:fullscreen .dc-scene,body.projection .dc-scene{min-height:0}
+/* v0.257 : liens (YouTube, site), Pause active, Pause musicale active */
+.dc-page.dc-yt{background:#000;box-shadow:none}
+.dc-yt-cadre{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+.dc-site{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+.dc-preparer .pi{color:var(--primary)}
+.dc-attente{opacity:.75;cursor:progress}
+.dc-attente .pi{animation:dc-tourne 1.6s linear infinite}
+@keyframes dc-tourne{to{transform:rotate(360deg)}}
+.dc-liste{position:relative}
+.dc-vig[data-genre=youtube]{background:#000}
+.dc-vig[data-genre=youtube] img{object-fit:cover;background:#000}
+.dc-lien-pop{position:absolute;z-index:20;top:54px;right:0;width:min(420px,100%);display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:16px;background:var(--panel);box-shadow:0 10px 30px #2a234a33}
+.dc-lien-pop input{width:100%}
+.dc-lien-pop .err{margin:0}
+.dc-lien-act{display:flex;justify-content:flex-end;gap:8px}
+.rs-lien{display:flex;flex-direction:column;gap:8px}
+.rs-lien .err{margin:0}
+.rs-vig img.rs-vig-yt{object-fit:cover;background:#000}
+
+.pm{flex:1;display:flex;flex-direction:column;gap:8px;min-height:0;height:100%;--pm-c:#7a6cf0}
+.pm-scene{flex:1 1 auto;min-height:260px;position:relative;display:grid;place-items:center;border-radius:18px;background:var(--doux)}
+.pm-svg{width:100%;height:100%;max-height:72cqh;min-height:240px;display:block}
+.pm-fond{stroke:color-mix(in srgb,var(--pm-c) 22%,transparent);stroke-width:34;stroke-linecap:round;stroke-linejoin:round}
+.pm-trace{stroke:var(--pm-c);stroke-width:14;stroke-linecap:round;stroke-linejoin:round;opacity:.85}
+.pm-point{fill:var(--pm-c);stroke:#fff;stroke-width:8;filter:drop-shadow(0 0 14px var(--pm-c))}
+.pm-joue .pm-point{animation:pm-bat .6s ease-in-out infinite alternate}
+@keyframes pm-bat{to{r:32}}
+.pm-entre{animation:pm-entre .5s ease-out}
+@keyframes pm-entre{from{opacity:0;transform:scale(.92)}}
+.pm-bas{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:center}
+.pm-nom{font-size:1.6em;font-weight:900;color:var(--pm-c);min-width:7em;text-align:center}
+.pm-commandes .big-btn{display:inline-flex;align-items:center;gap:8px}
+.pm-temps{flex:0 1 220px;height:10px;border-radius:99px;background:var(--doux);overflow:hidden}
+.pm-temps i{display:block;height:100%;width:0;background:var(--pm-c);transition:width .2s linear}
+.pm-lecteur{position:absolute;right:10px;bottom:10px;width:356px;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000;box-shadow:0 4px 14px #0003}
+.pm-lecteur[hidden]{display:none}
+.pm-lecteur iframe,.pm-lecteur video{width:100%;height:100%;border:0;display:block}
+.pm-lecteur:has(audio){width:300px;aspect-ratio:auto;background:transparent;box-shadow:none}
+.pm-lecteur audio{width:100%;display:block}
+.pm-musique-btn{max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pm-hasard.on{background:var(--primary-soft);box-shadow:inset 0 0 0 2px var(--primary)}
+.pm-choix{position:absolute;z-index:20;top:8px;right:8px;width:min(380px,calc(100% - 16px));max-height:calc(100% - 16px);display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:16px;background:var(--panel);box-shadow:0 10px 30px #2a234a33}
+.pm-choix-liste{display:flex;flex-direction:column;gap:4px;overflow:auto;min-height:0}
+.pm-choix-liste button{display:flex;align-items:center;gap:8px;text-align:left;padding:8px 10px;border-radius:10px;background:transparent;font-weight:700}
+.pm-choix-liste button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pm-choix-liste button.on{background:var(--primary-soft)}
+.pm-choix .pi{width:1.1em;height:1.1em;flex:none}
+/* Lecteur YouTube : 200 px de haut au moins (règle de YouTube) ; sur téléphone, sous les formes. */
+@media (max-width:700px){.pm-scene{display:flex;flex-direction:column;justify-content:center}.pm-lecteur{position:static;width:100%;max-width:356px;margin:0 auto 8px}}
 
 /* ===== v0.10 : sciences en 3D, pensées pour le TBI ===== */
 .space-main{background:#0b0d26}

@@ -23,9 +23,13 @@ import { ESPAGNOL as ES_CONJUGAISON, NIVEAUX_ES, CLE_NIV_ES } from "./espagnol.j
 import { GRAMATICA } from "./espagnol-gramatica.js";
 const ESPAGNOL = [...ES_CONJUGAISON, ...GRAMATICA];
 import { choisirNiveau, niveauJeux } from "./niveau.js";
-import { projeterDocument, visionneuse, vignettePdf, chargerPdfjs } from "./documents.js";
+import { projeterDocument, pauseActive, visionneuse, vignettePdf, chargerPdfjs, champsLien, brancherLien, nouveauLien } from "./documents.js";
+import { pauseMusicale } from "./pause-musicale.js";
 // Projeter un document de Mes documents (icône img/ico/documents.webp, comme la page Mes documents).
-const DOCUMENTS = [{ id: "documents", nom: "Projeter un document", couleur: "#e8e3ff", desc: "Tes PDF et images, on écrit par-dessus", mount: projeterDocument, encre: true }];
+// v0.257 : Pause active (vidéos de Mes documents, fichiers ou YouTube) et Pause musicale active (formes à suivre en musique).
+const DOCUMENTS = [{ id: "documents", nom: "Projeter un document", couleur: "#e8e3ff", desc: "Tes PDF, images, vidéos et liens, on écrit par-dessus", mount: projeterDocument, encre: true },
+  { id: "pause-active", nom: "Pause active", couleur: "#ffe2d4", desc: "Une vidéo pour bouger, YouTube ou fichier", mount: pauseActive },
+  { id: "pause-musicale", nom: "Pause musicale active", couleur: "#dcefff", desc: "Reproduire les formes en musique", mount: pauseMusicale }];
 const OUTILS = [...OUTILS_CLASSE, ...DOCUMENTS, ...OUTILS2, REVISIONS, ...FRANCAIS, PHRASE_JOUR, ...FLUENCE, ...MESURES, PROBLEME_JOUR, NOMBRE_CIBLE, AVENT, ...PROBLEMES, ...NUMERATION, ...GEO, ...ANGLAIS, ...ESPAGNOL, ...DECOUVRIR, ...DECOUVRIR_PLUS, ...JEUX];
 import { GENERATEURS, seeded } from "./imprimer.js";
 import { ico, appliquerIcones } from "./icones.js";
@@ -76,7 +80,7 @@ import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.j
 import { viewCarnetEleve, viewCarnetClasse, imprimerCarnet } from "./carnet-mat.js";
 import { viewAteliers, viewAteliersVide, nouveauxAteliers, ateliersDuCreneau, continuerRotation, texteLigne, fairTourner, colonnes as colonnesAteliers } from "./ateliers.js";
 import { viewEditer } from "./editer.js";
-import { viewRediger, nouveauDoc, estRedaction, blocsImpression, styleFeuille, miseDe, documentDepuisIA, apercuFeuille, monterEditeur, texteDe } from "./redaction.js";
+import { viewRediger, nouveauDoc, estRedaction, blocsImpression, styleFeuille, miseDe, documentDepuisIA, documentDepuisSite, apercuFeuille, monterEditeur, texteDe } from "./redaction.js";
 import { viewMessages, viewInviter, boiteReception } from "./messagerie.js";
 import { exempleComplet, DOCUMENTS_EXEMPLE } from "./demo.js";
 import { monterAssistant, demanderAccord } from "./assistant-ia.js";
@@ -86,7 +90,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer, espionner as numEspionner, remettre as numRemettre } from "./numeriser.js";
 
-export const VERSION = "0.258";
+export const VERSION = "0.259";
 
 // ---------- état ----------
 let state = {};
@@ -4322,6 +4326,9 @@ function dossierInspection(date) { ouvrirInspection(depsInspection(), date); }
 // { v: "0.xxx", ico: nom d'un picto, texte, lien? }. La plus récente en haut.
 // La version vue est gardée par appareil (localStorage). Première installation : rien n'est montré.
 const NOUVEAUTES = [
+  { v: "0.259", ico: "link", lien: "#/ressources", texte: "Mes documents : ajoute un lien (vidéo YouTube, site). Il s'ouvre au tableau comme un document." },
+  { v: "0.259", ico: "monitor-play", lien: "#/outils/pause-active", texte: "Nouvel outil Pause active : une vidéo pour bouger, YouTube ou fichier, en grand au tableau." },
+  { v: "0.259", ico: "music", lien: "#/outils/pause-musicale", texte: "Nouvel outil Pause musicale active : les élèves reproduisent en musique la forme qui se dessine au tableau." },
   { v: "0.258", ico: "users", lien: "#/fiches/ateliers", texte: "Ateliers de la semaine : un groupe ne refait jamais la même activité dans la semaine. S'il y a plus de passages que d'ateliers, les passages en trop restent libres." },
   { v: "0.258", ico: "calendar-range", lien: "#/edt", texte: "Emploi du temps : un créneau qu'on glisse ne reste plus collé à la souris." },
   { v: "0.257", ico: "target", lien: "#/journal", texte: "Cahier journal : Turing écrit l'objectif d'une séance et trouve ses compétences du programme d'après ce que tu as écrit, pour une séance ou toute la journée." },
@@ -4426,7 +4433,7 @@ const CATS_OUTILS = [
   ["anglais", ico("cat-anglais"), "Anglais"], ["espagnol", ico("cat-espagnol"), "Espagnol"], ["decouvrir", ico("cat-decouvrir"), "Découvrir le monde"], ["jeux", ico("cat-jeux"), "Jeux"], ["autres", ico("cat-autres"), "Autres"],
 ];
 const CAT_PAR_ID = {
-  minuteur: "gestion", tirage: "gestion", groupes: "gestion", voix: "gestion", feu: "gestion",
+  minuteur: "gestion", tirage: "gestion", groupes: "gestion", voix: "gestion", feu: "gestion", "pause-active": "gestion", "pause-musicale": "gestion",
   date: "rituels", rituels: "rituels", cahier: "rituels", ardoise: "rituels", documents: "rituels",
   pendu: "francais", des: "maths", calcul: "maths", horloge: "maths", cadre: "maths", droite: "maths", fractions: "maths",
   pose: "maths", "fractions-img": "maths", geometrie: "maths", "phrase-jour": "francais", "probleme-jour": "maths", "nombre-cible": "maths", revisions: "rituels", avent: "rituels",
@@ -4602,7 +4609,7 @@ function scoresEleves(disc) {
   return Object.fromEntries(Object.entries(t).filter(([, c]) => nb4(c)).map(([id, c]) => [id, Math.round(((3 * c.D + 2 * c.A + c.PA) / (3 * nb4(c))) * 100)]));
 }
 const matieresEval = () => { const ids = new Set(elevesClasse().map((e) => e.id)); return [...new Set(state.evaluations.filter((ev) => ev.items.length && ev.discipline && Object.keys(ev.resultats ?? {}).some((id) => ids.has(id))).map((ev) => ev.discipline))].sort((a, b) => a.localeCompare(b, "fr")); };
-const ctxMontage = (imprimer) => ({ imprimer, outils: OUTILS, eleves: elevesClasse(), esc, scoresEleves, matieresEval, maternelle: aMaternelle() && !aElementaire(), decks: state.decks, saveDecks: () => save("decks"), cahier: state.cahier, saveCahier: () => save("cahier"), fluence: state.fluence, saveFluence: () => save("fluence"), imprimerDocument });
+const ctxMontage = (imprimer) => ({ imprimer, outils: OUTILS, eleves: elevesClasse(), esc, scoresEleves, matieresEval, maternelle: aMaternelle() && !aElementaire(), decks: state.decks, saveDecks: () => save("decks"), cahier: state.cahier, saveCahier: () => save("cahier"), fluence: state.fluence, saveFluence: () => save("fluence"), imprimerDocument, ...(VERSION_TABLEAU ? { preparerSite } : {}) });
 // v0.227 : outils du tableau réglés par Turing. Chaque outil déclare ses réglages (o.reglages) ; decrireReglage en fait la
 // ligne envoyée au modèle (contexte.outilsReglables), reglerOutilIA valide ce qu'il renvoie et en tire le résumé de la carte.
 let departOutil = null;
@@ -8459,7 +8466,7 @@ async function viewRessources() {
   const nomChemin = (id) => res.chemin(dossiers, id).map((d) => d.nom).join(" › ");
   const pl = await res.place();
   const urls = [];
-  const vignette = (f) => { if (f._num && estRedaction(f)) return apercuFeuille(f, 0.24); if (f._num) return f.vignette ? `<img src="${f.vignette}" alt="" class="rs-vig-pdf" draggable="false">` : `<span class="rs-ico">${picto("scan-text")}</span>`; const g = res.genre(f); if (g === "image") { const u = URL.createObjectURL(f.blob); urls.push(u); return `<img src="${u}" alt="" loading="lazy" draggable="false">`; } return `<span class="rs-ico">${res.ICONES[g]}</span>`; };
+  const vignette = (f) => { if (f._num && estRedaction(f)) return apercuFeuille(f, 0.24); if (f._num) return f.vignette ? `<img src="${f.vignette}" alt="" class="rs-vig-pdf" draggable="false">` : `<span class="rs-ico">${picto("scan-text")}</span>`; const g = res.genre(f); if (g === "image") { const u = URL.createObjectURL(f.blob); urls.push(u); return `<img src="${u}" alt="" loading="lazy" draggable="false">`; } if (g === "youtube") return `<img src="${esc(res.vignetteYoutube(f))}" alt="" loading="lazy" draggable="false" class="rs-vig-yt">`; return `<span class="rs-ico">${res.ICONES[g]}</span>`; };
   const fil = res.chemin(dossiers, dossierCourant);
   const carteDossier = (d) => { const c = contenu(d.id); return `
       <div class="rs-carte rs-dos" data-dos="${d.id}">
@@ -8470,7 +8477,7 @@ async function viewRessources() {
   const carteFichier = (f) => `
       <div class="rs-carte ${rsSel.has(f.id) ? "sel" : ""}" data-id="${f.id}" ${tactile ? "" : 'draggable="true"'}><span class="rs-coche" aria-hidden="true">${picto("check")}</span>
         <div class="rs-vig-box"><a class="rs-vig" href="${lienDoc(f)}" draggable="false">${vignette(f)}</a>${rsCats(f)}</div>
-        <div class="rs-info-l"><div class="rs-info"><a href="${lienDoc(f)}" class="rs-nom" draggable="false">${esc(f.nom)}</a><span class="hint">${filtreRang && f.dossierId ? `${picto("folder")} ${esc(nomChemin(f.dossierId))} · ` : ""}${f._num && estRedaction(f) ? `${picto("file-pen")} Document · ${new Date(f.modifie || f.cree || Date.now()).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}` : f._num ? `${picto("scan-text")} Numérisé · ${f.pages?.length || 1} page${(f.pages?.length || 1) > 1 ? "s" : ""}` : res.taille(f.taille || f.blob?.size || 0)}</span></div>
+        <div class="rs-info-l"><div class="rs-info"><a href="${lienDoc(f)}" class="rs-nom" draggable="false">${esc(f.nom)}</a><span class="hint">${filtreRang && f.dossierId ? `${picto("folder")} ${esc(nomChemin(f.dossierId))} · ` : ""}${f._num && estRedaction(f) ? `${picto("file-pen")} Document · ${new Date(f.modifie || f.cree || Date.now()).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}` : f._num ? `${picto("scan-text")} Numérisé · ${f.pages?.length || 1} page${(f.pages?.length || 1) > 1 ? "s" : ""}` : f.lien ? `${res.ICONES[res.genre(f)]} ${res.genre(f) === "youtube" ? "YouTube" : esc(res.nomDuSite(f.lien))}` : res.taille(f.taille || f.blob?.size || 0)}</span></div>
         <button type="button" class="rs-menu-btn" data-menu="${f.id}" aria-label="Plus d'actions sur ce document" title="Renommer, déplacer, supprimer">${picto("ellipsis-vertical")}</button></div>
       </div>`;
   const vide = !vus.length && !sousDossiers.length;
@@ -8480,6 +8487,7 @@ async function viewRessources() {
       <span class="colle rs-actions">
         <button type="button" class="primary ico-tel" id="rsRediger" title="Nouveau document : écrire et mettre en page un texte à imprimer (paroles, poème, affiche, questionnaire…)">${picto("file-pen")} <span class="pc-seul">Nouveau document</span><span class="tel-seul">Écrire</span></button>
         <label class="btn primary rs-ajout" title="Ajouter des PDF, images, vidéos, sons…">${picto("upload")} <span class="pc-seul">Ajouter des fichiers</span><span class="tel-seul">Ajouter</span><input type="file" id="rsFile" multiple hidden accept=".pdf,image/*,video/*,audio/*,.ppt,.pptx,.odp,.key,.doc,.docx,.odt,.xls,.xlsx,.ods"></label>
+        <button type="button" class="primary ico-tel" id="rsLien" title="Ajouter un lien : vidéo YouTube, site web. Il s'ouvre au tableau comme un document.">${picto("link")} <span class="pc-seul">Ajouter un lien</span><span class="tel-seul">Lien</span></button>
         ${tactile ? `<label class="btn primary ico-tel" title="Photographier une feuille et la refaire en document modifiable">${picto("camera")} Numériser<input type="file" id="rsPhoto" accept="image/*" capture="environment" hidden></label>`
           : `<a class="btn primary ico-tel" href="#/numeriser" id="rsNum" title="Photographier une feuille et la refaire en document modifiable">${picto("scan-text")} Numériser<span class="pc-seul"> une feuille</span></a>`}
       </span>
@@ -8490,7 +8498,7 @@ async function viewRessources() {
     <div class="rs-selbar" id="rsSel" hidden></div>
     ${sousDossiers.length ? `<div class="rs-grille rs-dossiers">${sousDossiers.map(carteDossier).join("")}</div>` : ""}
     <div class="rs-grille" id="rsDrop">${vus.map(carteFichier).join("")}
-      ${vide ? `<div class="empty"><span>${ico("documents")}</span><p>${filtreRang ? `Aucun document dans « ${res.RANGEMENTS.find(([k]) => k === filtreRang)[1]} ».` : dossierCourant ? "Ce dossier est vide. Ajoute des fichiers ou glisse des documents ici." : "Aucun document pour l'instant. Ajoute tes PDF, images ou vidéos de classe."}</p></div>` : ""}</div>
+      ${vide ? `<div class="empty"><span>${ico("documents")}</span><p>${filtreRang ? `Aucun document dans « ${res.RANGEMENTS.find(([k]) => k === filtreRang)[1]} ».` : dossierCourant ? "Ce dossier est vide. Ajoute des fichiers ou glisse des documents ici." : "Aucun document pour l'instant. Ajoute tes PDF, images, vidéos ou liens de classe."}</p></div>` : ""}</div>
     <p class="hint rs-pied">Les fichiers restent sur cet appareil${pl?.dispo ? ` (${res.taille(pl.utilise)})` : ""}.${liste.length ? aide(`${picto("presentation")} À projeter et ${picto("book-open")} Cours s'ouvrent au tableau, ${picto("lock")} Privé jamais.`, "Les rangements") : ""}</p>`;
   // Un fichier ajouté va dans le dossier ouvert, et dans la catégorie choisie (sinon « À projeter »).
   const ajouter = async (files) => {
@@ -8503,6 +8511,24 @@ async function viewRessources() {
     if (n) viewRessources();
   };
   $("#rsFile").onchange = (e) => ajouter([...e.target.files]);
+  // v0.257 : un lien (YouTube, site) est un document : même dossier et même catégorie qu'un fichier ajouté d'ici.
+  const ajouterLien = async (l) => {
+    const dos = dossiers.find((d) => d.id === dossierCourant);
+    try { await res.enregistrer(nouveauLien(l, { dossierId: dos?.id || "", dossier: dos?.nom || "", cats: filtreRang ? [filtreRang] : ["projeter"] })); }
+    catch (e) { alert(`Le lien n'a pas pu être enregistré (${e?.message || e}).`); return; }
+    viewRessources();
+  };
+  $("#rsLien").onclick = () => openModal(`<h2>Ajouter un lien${aide(`Une vidéo YouTube ou un site s'ouvre au tableau comme un document.${VERSION_TABLEAU ? " Pour un site, « Version tableau » demande à Turing de le refaire pour la projection." : ""}`, "Les liens")}</h2><form id="rsLienForm" class="rs-lien">${champsLien()}
+      <div class="actions"><button type="button" data-close class="ghost">Annuler</button><button class="primary">Ajouter</button></div></form>`,
+    (m) => brancherLien(m.querySelector("#rsLienForm"), { ok: (l) => { closeModal(true); ajouterLien(l); } }));
+  // Coller une adresse sur la page (Ctrl+V) l'ajoute aussi.
+  app.onpaste = (e) => {
+    if (e.target.closest?.("input, textarea, [contenteditable=true]")) return;
+    const t = e.clipboardData?.getData("text") ?? "", u = /^\s*https?:\/\/\S+\s*$/i.test(t) ? res.adresseWeb(t) : "";
+    if (!u) return;
+    e.preventDefault();
+    (res.idYoutube(u) ? import("./documents.js").then((m) => m.titreYoutube(u)) : Promise.resolve("")).then((nom) => ajouterLien({ url: u, nom: nom || (res.idYoutube(u) ? "Vidéo YouTube" : res.nomDuSite(u)) }));
+  };
   // Une numérisation lancée d'ici arrive dans le dossier ouvert (et la catégorie choisie, sinon « Cours »).
   const destNum = () => { const dos = dossiers.find((d) => d.id === dossierCourant); return { dossierId: dos?.id || "", dossier: dos?.nom || "", cats: [filtreRang || "cours"] }; };
   const lienNum = $("#rsNum"); if (lienNum) lienNum.onclick = () => viserDossier(destNum());
@@ -8636,7 +8662,7 @@ async function viewRessources() {
   // Échap annule la sélection, où que soit le focus (sauf dans une fenêtre ouverte).
   const echap = (e) => { if (e.key === "Escape" && modal.hidden && rsSel.size) viderSel(); };
   document.addEventListener("keydown", echap);
-  toolCleanup = () => { urls.forEach((u) => URL.revokeObjectURL(u)); app.ondragstart = app.ondragend = app.onkeydown = app.onpointerdown = app.onpointermove = app.onpointerup = app.onpointercancel = app.oncontextmenu = null; document.removeEventListener("keydown", echap); document.body.classList.remove("rs-selection"); };
+  toolCleanup = () => { urls.forEach((u) => URL.revokeObjectURL(u)); app.onpaste = null; app.ondragstart = app.ondragend = app.onkeydown = app.onpointerdown = app.onpointermove = app.onpointerup = app.onpointercancel = app.oncontextmenu = null; document.removeEventListener("keydown", echap); document.body.classList.remove("rs-selection"); };
 }
 // Petite fenêtre pour nommer un dossier (création, renommage).
 function nomDossier(titre, valeur, ok) {
@@ -8663,13 +8689,59 @@ function deplacerRessource(docs, dossiers, apres) {
     };
   });
 }
+// ---------- v0.257 : « Version tableau » d'un site (fonction Supabase preparer-site) ----------
+// Turing refait la page pour la projection ; le résultat est un document (éditeur de documents) rangé à côté du lien,
+// en « À projeter ». Un second clic ouvre ce document tant qu'il existe. ouvrir(id) : où l'afficher (outil ou page).
+const ERREURS_SITE = { adresse: "Cette adresse ne peut pas être lue.", site_injoignable: "Le site ne répond pas.", site_refuse: "Le site refuse d'être lu par Turing.",
+  site_vide: "Turing n'a pas trouvé de contenu à reprendre sur cette page (page vide, connexion demandée, ou contenu affiché par programme).", pas_une_page: "Cette adresse n'est pas une page web.",
+  trop_lourd: "La page est trop lourde.", credits: "Tu n'as plus de crédits Turing ce mois-ci.", acces: "Turing n'est pas encore ouvert sur ton compte.", session: "Connecte-toi à ton compte pour utiliser Turing.", reseau: "Pas de connexion internet." };
+async function reduireImage(type, data) {
+  try {
+    const bin = atob(data), oct = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) oct[i] = bin.charCodeAt(i);
+    const bmp = await createImageBitmap(new Blob([oct], { type }));
+    const k = Math.min(1, 1400 / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
+    return c.toDataURL("image/jpeg", 0.85);
+  } catch { return ""; }
+}
+// Bouton « Version tableau » montré seulement quand la fonction preparer-site est en ligne.
+const VERSION_TABLEAU = false;
+async function preparerSite(f, bouton, ouvrir = (id) => { location.hash = `#/rediger/${id}`; }) {
+  if (f.prepare && (await numLire(f.prepare).catch(() => null))) return ouvrir(f.prepare);
+  if (!iaVisible()) return toast(compte.configure() ? ERREURS_SITE.acces : "Turing n'est pas disponible sur cette installation.");
+  if (!navigator.onLine) return toast(ERREURS_SITE.reseau);
+  if (!(await compte.session().catch(() => null))) return toast(ERREURS_SITE.session);
+  if (!(await demanderAccord(openModal, closeModal))) return;
+  const avant = bouton?.innerHTML;
+  if (bouton) { bouton.disabled = true; bouton.classList.add("dc-attente"); bouton.innerHTML = `${picto("wand-sparkles")}<span>Turing refait la page…</span>`; }
+  const finir = () => { if (bouton?.isConnected) { bouton.disabled = false; bouton.classList.remove("dc-attente"); bouton.innerHTML = avant; } };
+  let data = null;
+  try {
+    const c = await compte.client();
+    const r = await c.functions.invoke("preparer-site", { body: { url: f.lien } });
+    data = r.error ? await r.error.context?.json?.().catch(() => null) ?? { erreur: "ia_erreur" } : r.data;
+  } catch { data = { erreur: navigator.onLine ? "ia_erreur" : "reseau" }; }
+  if (!data?.contenu) { finir(); return toast(ERREURS_SITE[data?.erreur] ?? "Turing n'a pas pu préparer la page. Réessaie dans un moment."); }
+  const photos = {};
+  for (const p of data.photos ?? []) { const u = await reduireImage(p.type, p.data); if (u) photos[p.n] = u; }
+  const d = documentDepuisSite(data, photos);
+  const x = nouveauDoc({ titre: d.titre, html: d.html, mise: d.mise, cats: ["projeter"], dossierId: f.dossierId || "", dossier: f.dossier || "" });
+  x.source = f.lien; x.lienId = f.id;
+  await numEnregistrer(x);
+  const g = await res.lire(f.id).catch(() => null);
+  if (g) { g.prepare = x.id; await res.enregistrer(g); }
+  f.prepare = x.id; finir();
+  toast(`Version tableau prête${data.cout ? ` (${data.cout} crédit${data.cout > 1 ? "s" : ""})` : ""}. Tu peux la modifier comme un document.`);
+  ouvrir(x.id);
+}
 async function viewRessource(id) {
   const f = await res.lire(id).catch(() => null);
   if (!f) return notFound();
   setTitle(f.nom);
-  const g = res.genre(f), url = URL.createObjectURL(f.blob);
-  // PDF et images : la visionneuse de l'outil Projeter un document (pages, encre attachée à chaque page).
-  const visio = g === "pdf" || g === "image";
+  const g = res.genre(f), url = f.blob ? URL.createObjectURL(f.blob) : "";
+  // PDF et images : la visionneuse de l'outil Projeter un document (pages, encre attachée à chaque page). v0.257 : liens aussi.
+  const visio = g === "pdf" || g === "image" || g === "youtube" || g === "site";
   const ouvrirAilleurs = `<a class="btn ghost" href="${url}" download="${esc(f.nom)}" target="_blank" rel="noopener">Ouvrir avec une autre application</a>`;
   const contenu = visio ? ""
     : g === "video" ? `<video class="rs-img" src="${url}" controls playsinline></video>`
@@ -8681,12 +8753,13 @@ async function viewRessource(id) {
         <a href="#/ressources" class="round-btn" aria-label="Retour à mes ressources">←</a>
         <h2><span>${res.ICONES[g]}</span> ${esc(f.nom)}</h2>
         ${rsCats(f, "rs-cats-tete")}
-        ${visio ? `<a class="round-btn" href="${url}" download="${esc(f.nom)}" target="_blank" rel="noopener" aria-label="Ouvrir avec une autre application" title="Ouvrir avec une autre application">${picto("download")}</a>` : ""}
+        ${visio && url ? `<a class="round-btn" href="${url}" download="${esc(f.nom)}" target="_blank" rel="noopener" aria-label="Ouvrir avec une autre application" title="Ouvrir avec une autre application">${picto("download")}</a>` : ""}
+        ${g === "youtube" ? `<a class="round-btn" href="${esc(f.lien)}" target="_blank" rel="noopener noreferrer" aria-label="Ouvrir sur YouTube" title="Ouvrir sur YouTube">${picto("external-link")}</a>` : ""}
         <button class="round-btn" id="fs" aria-label="Plein écran" title="Plein écran">${picto("maximize")}</button>
       </header>
       <div class="board-body rs-corps ${visio ? "rs-visio" : ""}" id="tool">${contenu}</div>
     </section>`;
-  const finVisio = visio ? visionneuse($("#tool"), f) : null;
+  const finVisio = visio ? visionneuse($("#tool"), f, VERSION_TABLEAU ? { preparer: (doc, b) => preparerSite(doc, b) } : {}) : null;
   const finAnnot = visio ? null : installerAnnotation($("#board"));
   const finTap = tapFiable($("#board")), finBarre = installerBarre($("#board"), ctxBarre);
   // Catégories du document ouvert : mêmes logos que sur sa miniature.
@@ -8695,7 +8768,7 @@ async function viewRessource(id) {
     const box = t.closest("[data-cats]"), g2 = await basculerCat(f.id, t.dataset.cat); if (g2) box.outerHTML = rsCats(g2, "rs-cats-tete");
   });
   $("#fs").onclick = () => { const b = $("#board"); if (document.fullscreenElement) document.exitFullscreen?.(); else { try { (b.requestFullscreen || b.webkitRequestFullscreen)?.call(b)?.catch?.(() => {}); } catch {} } };
-  toolCleanup = () => { finBarre(); finAnnot?.(); finVisio?.(); finTap(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+  toolCleanup = () => { finBarre(); finAnnot?.(); finVisio?.(); finTap(); if (url) setTimeout(() => URL.revokeObjectURL(url), 1000); };
 }
 
 // ---------- partager ma journée (js/partage.js) ----------

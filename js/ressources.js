@@ -108,7 +108,38 @@ export async function migrer(liste) {
   return n;
 }
 
+// v0.257 : un lien (vidéo YouTube, site web) est un document comme un autre : f.lien = adresse, pas de blob.
+// Il a un dossier et des catégories, s'ouvre au tableau (Projeter un document, Pause active) et ne quitte pas l'appareil.
+export function idYoutube(u) {
+  let x; try { x = new URL(String(u ?? "").trim()); } catch { return ""; }
+  const h = x.hostname.replace(/^(www\.|m\.|music\.)/, "");
+  let id = "";
+  if (h === "youtu.be") id = x.pathname.slice(1).split("/")[0];
+  else if (h === "youtube.com" || h === "youtube-nocookie.com") {
+    id = x.searchParams.get("v") || (/^\/(embed|shorts|live|v)\/([^/?#]+)/.exec(x.pathname) || [])[2] || "";
+  }
+  return /^[\w-]{6,20}$/.test(id) ? id : "";
+}
+// Début de la vidéo (« ?t=90 », « t=1m30s », « start=90 »), en secondes.
+export function debutYoutube(u) {
+  let x; try { x = new URL(String(u ?? "").trim()); } catch { return 0; }
+  const t = x.searchParams.get("t") || x.searchParams.get("start") || (/[#&]t=([^&]+)/.exec(x.hash) || [])[1] || "";
+  const m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/.exec(t);
+  return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0;
+}
+// Adresse tapée ou collée : « youtube.com/… » ou « www.site.fr » sans https:// sont acceptés. "" si ce n'est pas une adresse web.
+export function adresseWeb(t) {
+  let s = String(t ?? "").trim();
+  const m = /https?:\/\/[^\s"'<>]+/i.exec(s); if (m) s = m[0];
+  else if (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(s)) s = "https://" + s;
+  try { const u = new URL(s); return /^https?:$/.test(u.protocol) && u.hostname.includes(".") ? u.href : ""; } catch { return ""; }
+}
+export const vignetteYoutube = (f) => { const id = idYoutube(f?.lien); return id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : ""; };
+export const nomDuSite = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return String(u ?? ""); } };
+export const estLien = (f) => !!f?.lien;
+
 export function genre(f) {
+  if (f?.lien) return idYoutube(f.lien) ? "youtube" : "site";
   const t = f.type || "", n = (f.nom || "").toLowerCase();
   if (t === "application/pdf" || n.endsWith(".pdf")) return "pdf";
   if (t.startsWith("image/")) return "image";
@@ -118,7 +149,7 @@ export function genre(f) {
   if (/\.(docx?|odt|xlsx?|ods|rtf)$/.test(n)) return "bureautique";
   return "autre";
 }
-export const ICONES = { pdf: picto("file-text"), image: picto("image"), video: picto("film"), audio: picto("music"), diapo: picto("chart-column"), bureautique: picto("square-pen"), autre: picto("folder") };
+export const ICONES = { youtube: picto("monitor-play"), site: picto("globe"), pdf: picto("file-text"), image: picto("image"), video: picto("film"), audio: picto("music"), diapo: picto("chart-column"), bureautique: picto("square-pen"), autre: picto("folder") };
 export const taille = (o) => o < 1e6 ? `${Math.max(1, Math.round(o / 1e3))} Ko` : `${(o / 1e6).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mo`;
 export async function place() {
   try { const e = await navigator.storage?.estimate?.(); return e ? { utilise: e.usage || 0, dispo: e.quota || 0 } : null; } catch { return null; }
