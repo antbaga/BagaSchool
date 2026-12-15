@@ -1,4 +1,4 @@
-// v0.257 : jamais deux fois la même activité dans la semaine (ateliers), bulle qui ne reste plus collée à la souris. Serveur local sur :8765.
+// v0.258 : jamais deux fois la même activité dans la semaine (ateliers), bulle qui ne reste plus collée à la souris. Serveur local sur :8765.
 import { createRequire } from "node:module";
 const { chromium } = createRequire("/home/user/bagaschool/")("playwright");
 import assert from "node:assert/strict";

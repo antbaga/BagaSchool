@@ -53,7 +53,7 @@ export function dejaFaites(f, sauf = null) {
   return d;
 }
 // Rotation classique : le groupe g fait l'atelier (g + c) à la c-ième colonne (jour ou passage).
-// v0.257 (sœur de Kiara) : jamais deux fois la même activité dans la semaine pour un groupe. Quand il y a plus de passages
+// v0.258 (sœur de Kiara) : jamais deux fois la même activité dans la semaine pour un groupe. Quand il y a plus de passages
 // que d'ateliers, les passages en trop restent libres. deja : activités déjà faites dans les autres moments (complété ici).
 export function fairTourner(t, groupes, cles, deja = {}) {
   t.rotation = {};

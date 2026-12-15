@@ -86,7 +86,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer, espionner as numEspionner, remettre as numRemettre } from "./numeriser.js";
 
-export const VERSION = "0.257";
+export const VERSION = "0.258";
 
 // ---------- état ----------
 let state = {};
@@ -4322,8 +4322,9 @@ function dossierInspection(date) { ouvrirInspection(depsInspection(), date); }
 // { v: "0.xxx", ico: nom d'un picto, texte, lien? }. La plus récente en haut.
 // La version vue est gardée par appareil (localStorage). Première installation : rien n'est montré.
 const NOUVEAUTES = [
-  { v: "0.257", ico: "users", lien: "#/fiches/ateliers", texte: "Ateliers de la semaine : un groupe ne refait jamais la même activité dans la semaine. S'il y a plus de passages que d'ateliers, les passages en trop restent libres." },
-  { v: "0.257", ico: "calendar-range", lien: "#/edt", texte: "Emploi du temps : un créneau qu'on glisse ne reste plus collé à la souris." },
+  { v: "0.258", ico: "users", lien: "#/fiches/ateliers", texte: "Ateliers de la semaine : un groupe ne refait jamais la même activité dans la semaine. S'il y a plus de passages que d'ateliers, les passages en trop restent libres." },
+  { v: "0.258", ico: "calendar-range", lien: "#/edt", texte: "Emploi du temps : un créneau qu'on glisse ne reste plus collé à la souris." },
+  { v: "0.257", ico: "target", lien: "#/journal", texte: "Cahier journal : Turing écrit l'objectif d'une séance et trouve ses compétences du programme d'après ce que tu as écrit, pour une séance ou toute la journée." },
   { v: "0.255", ico: "notebook", lien: "#/outils/cahier", texte: "Cahier au tableau : touche la page pour écrire, zoom, taille en points, et dans Insérer une calculatrice, une règle, une équerre, un rapporteur et un compas." },
   { v: "0.254", ico: "calendar-range", lien: "#/edt", texte: "Emploi du temps : un changement de l'emploi du temps type vaut aussi pour les semaines à venir. La vue Détaillé se modifie directement." },
   { v: "0.254", ico: "users", lien: "#/edt", texte: "Ateliers : un seul passage par créneau." },
@@ -4380,13 +4381,42 @@ function carteRemarques() {
 }
 // Ouvre la fenêtre Turing sur une nouvelle conversation et envoie la demande.
 const etatsLiesIA = (L) => { if (L?.length) setTimeout(() => dispatchEvent(new CustomEvent("ia-etats-lies", { detail: L })), 0); };
-function demanderATuring(texte) {
+function demanderATuring(texte, affiche = "") {
   if (!texte) return;
   if (!panneauIA) ouvrirPanneauIA();
+  // v0.257 : demande détaillée envoyée telle quelle, la prof voit la phrase courte (affiche)
+  if (affiche) return setTimeout(() => finPanneauIA?.demander?.(texte, affiche), 150);
   setTimeout(() => {
     $('[data-act="nouvelle"]', panneauIA)?.click();
     setTimeout(() => { const ta = $("textarea", panneauIA); if (!ta) return; ta.value = texte; ta.closest("form")?.requestSubmit(); }, 150);
   }, 150);
+}
+// v0.257 (Kiara 2026-12-15) : depuis le cahier journal, Turing trouve l'objectif et les compétences des programmes d'une
+// séance (ou de toutes les séances écrites du jour) d'après ce que la prof a écrit. L'app joint pour chaque créneau les
+// compétences du référentiel les plus proches (calculées ici) : Turing choisit parmi elles, il n'écrit pas d'intitulé de mémoire.
+function demandeObjectifsIA(date, L) {
+  const court = (t, n) => { t = String(t ?? "").replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
+  const blocs = L.map(({ s, c }) => {
+    const f = c.ficheId && state.fiches.find((x) => x.id === c.ficheId), d = disciplineDe(s), niv = s.niveau ? [s.niveau] : niveauxClasse();
+    const ecrit = [c.notes, f?.titre, f?.objectif, s.libelle].filter((x) => String(x ?? "").trim()).join(" ");
+    const proches = suggerer(ALL_COMP, { discipline: d, niveaux: niv, domaine: [s.discipline !== d ? s.discipline : "", s.libelle].join(" "), texte: ecrit, exclus: [], annee: anneeDeDate(date) }, 8);
+    const base = ALL_COMP.filter((x) => x.discipline === d && (!niv.length || niv.includes(x.niveau)));
+    const cand = (proches.length ? proches : base.slice(0, 20)).filter((x) => !(c.competences ?? []).includes(x.id));
+    return [`- Créneau ${date}|${s.id} : ${s.discipline}${s.niveau ? ` (${s.niveau})` : ""}, ${s.debut}-${s.fin}${s.libelle ? `, « ${court(s.libelle, 80)} »` : ""}`,
+      c.notes?.trim() ? `  Ce qu'elle a écrit : « ${court(c.notes, 1200)} »` : "",
+      f ? `  Fiche liée : « ${court(f.titre, 120)} »${f.objectif?.trim() ? `, objectif de la fiche : « ${court(f.objectif, 200)} »` : ""}` : "",
+      c.objectif?.trim() ? `  Objectif déjà écrit : « ${court(c.objectif, 300)} »` : "",
+      c.competences?.length ? `  Compétences déjà rattachées (à garder) : ${c.competences.map((id) => `${id} = « ${court(compById[id]?.texte, 140)} »`).join(" ; ")}` : "",
+      cand.length ? `  Compétences des programmes proposées par l'app (${proches.length ? "les plus proches" : "début de la liste, rien de proche"}) :\n${cand.map((x) => `    ${x.id} = ${x.niveau} · « ${court(x.texte, 150)} »`).join("\n")}`
+        : `  L'app n'a pas de compétence des programmes pour ${d || s.discipline}${niv.length ? ` en ${niv.join(", ")}` : ""}.`].filter(Boolean).join("\n");
+  });
+  const J = state.journal[date];
+  return `Demande faite depuis le cahier journal du ${fmtLong(date)} (bouton « Objectif et compétences »). Pour ${L.length > 1 ? "chacun des créneaux" : "le créneau"} ci-dessous, à partir de ce que j'ai écrit :
+1) écris l'objectif de la séance : une phrase qui commence par un verbe d'action, ce que l'élève saura faire à la fin, précis et tiré de ce que j'ai écrit, sans inventer une activité que je n'ai pas prévue. S'il y a déjà un objectif clair, garde-le ; s'il est vague, propose mieux.
+2) rattache une à trois compétences des programmes qui correspondent vraiment, en choisissant UNIQUEMENT parmi les identifiants donnés ci-dessous pour ce créneau (jamais un intitulé de mémoire). Garde celles déjà rattachées : donne la liste complète. Si aucune ne convient, ou si l'app n'en a pas, n'en mets pas et dis-le.
+3) propose tout dans un seul proposer_changements : type journal, action modifier, l'id du créneau, objectif et competences, un changement par créneau. Ne touche ni au contenu, ni à la fiche, ni aux horaires.
+Ta phrase dit, pour chaque créneau, l'objectif et l'intitulé exact des compétences retenues, en une ligne chacun.
+${blocs.join("\n")}${J?.notes?.trim() ? `\nRemarques du jour : « ${court(J.notes, 600)} »` : ""}`;
 }
 // ---------- AU TABLEAU (outils) ----------
 let toolCleanup = null;
@@ -5241,7 +5271,7 @@ function viewJournal(dateISO) {
     const sg = c.competences?.length ? [] : suggestionsPour(ctxCreneau(s, c), 3);
     return `<details class="jt-peda${rempli ? "" : " vide"}" ${rempli ? "open" : ""}><summary>${picto("target")} Objectif, compétences, différenciation${!rempli && sg.length ? ` <span class="sugg-n">${picto("sparkles")} ${sg.length} proposée${sg.length > 1 ? "s" : ""}</span>` : ""}</summary>
       <label>Objectif<textarea data-p="objectif" rows="1" placeholder="À la fin de la séance, les élèves sauront…">${esc(c.objectif ?? "")}</textarea></label>
-      <div class="label-row"><span>Compétences</span><button type="button" class="ghost small no-print" data-addc>+ Insérer</button></div>
+      <div class="label-row"><span>Compétences</span><span class="colle no-print">${iaVisible() && !contenuVide(c) ? `<button type="button" class="ghost small ico-tel jt-turing" data-objia title="Turing écrit l'objectif et trouve les compétences d'après ce que tu as écrit">${picto("sparkles")} Avec Turing</button>` : ""}<button type="button" class="ghost small" data-addc>+ Insérer</button></span></div>
       <div class="chips">${compChips(c.competences ?? [], true) || `<span class="hint no-print">Aucune.</span>`}</div>
       ${suggHTML(sg)}
       <label>Différenciation<textarea data-p="differenciation" rows="1" placeholder="Aides, groupes, adaptations…">${esc(c.differenciation ?? "")}</textarea></label></details>`;
@@ -5260,6 +5290,7 @@ function viewJournal(dateISO) {
       ${choixVueJournal(date, false)}
       <span class="colle jt-nav"><a class="btn ghost" href="#/journal/${addDays(date, -1)}" aria-label="Jour précédent">${picto("chevron-left")}</a><input type="date" id="dp" value="${date}"><a class="btn ghost" href="#/journal/${addDays(date, 1)}" aria-label="Jour suivant">${picto("chevron-right")}</a><a class="btn ghost" href="#/journal/${isoLocal(new Date())}">Aujourd'hui</a></span>
       <span class="grow"></span>
+      ${iaVisible() && slots.some((s) => !contenuVide(J.creneaux[s.id])) ? `<button class="ghost ico-tel" id="jtObjIA" title="Turing écrit l'objectif et trouve les compétences de chaque séance écrite ce jour">${picto("target")} Objectifs et compétences</button>` : ""}
       <button class="primary" id="jtRemplir">${picto("sparkles")} Remplir<span class="pc-seul"> ma semaine</span></button>
       <span class="colle jt-actions"><a class="btn ghost ico-tel" href="#/partager/${date}" title="Partager la journée">${picto("share")} Partager la journée</a><button class="ghost ico-tel" id="imprevu" title="Imprévu">${picto("zap")} Imprévu</button><button class="ghost ico-tel" id="dup" title="Dupliquer">${picto("copy")} Dupliquer</button><button class="ghost ico-tel" id="pmenu" title="Imprimer ou PDF">${picto("printer")} Imprimer ou PDF</button></span>
     </div>
@@ -5375,6 +5406,10 @@ function viewJournal(dateISO) {
     if (t.dataset.utiliser) { utiliser(t.dataset.utiliser); persist(); redraw(); }
     if (t.id === "toutRemplir") { Object.keys(sugg).forEach(utiliser); persist(); redraw(); }
     if (t.id === "jtRemplir" || t.id === "jtRemplir2") remplirMaSemaine(date, redraw);
+    if (t.dataset.objia !== undefined && sid) { const s = slots.find((x) => x.id === sid);
+      return demanderATuring(demandeObjectifsIA(date, [{ s, c: C(sid) }]), `Objectif et compétences de la séance de ${s.discipline} (${s.debut}-${s.fin})`); }
+    if (t.id === "jtObjIA") { const L = slots.filter((s) => !contenuVide(J.creneaux[s.id])).map((s) => ({ s, c: J.creneaux[s.id] }));
+      return demanderATuring(demandeObjectifsIA(date, L), `Objectifs et compétences de mes séances du ${fmtLong(date)}`); }
     if (t.id === "rsAnnuler" && rsAnnul) {
       for (const [d, sid, avant] of rsAnnul.snap) { const J2 = (state.journal[d] ??= { creneaux: {}, notes: "" }); if (avant) J2.creneaux[sid] = avant; else delete J2.creneaux[sid]; }
       oublierFichesAssistant(rsAnnul);
@@ -8908,6 +8943,7 @@ function creneauxIA(lundis = semainesIA()) {
       const fiche = c?.ficheId && state.fiches.find((f) => f.id === c.ficheId);
       const contenu = (fiche?.titre || c?.notes || "").trim();
       out.push({ id: `${d}|${s.id}`, date: d, debut: s.debut, fin: s.fin, discipline: s.discipline, ...(s.libelle ? { libelle: s.libelle } : {}), ...(s.niveau ? { niveau: s.niveau } : {}), ...(contenu ? { contenu: contenu.slice(0, 120) } : {}),
+        ...(c?.objectif?.trim() ? { objectif: c.objectif.trim().slice(0, 160) } : {}), ...(c?.competences?.length ? { competences: c.competences.slice(0, 8) } : {}),
         ...(fiche ? { fiche: fiche.id } : {}), ...(c?.seance ? { seance: c.seance } : {}), ...(c?.statut || c?.fait ? { statut: c.statut ?? "fait" } : {}), ...(c?.reporteVers ? { reporteeAu: c.reporteVers } : {}) });
     }
   }

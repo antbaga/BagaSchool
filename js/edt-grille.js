@@ -292,7 +292,7 @@ export function brancherGrille(root, o) {
   };
   const bouge = (e) => {
     if (!g || e.pointerId !== g.id) return;
-    // v0.257 : le bouton a été relâché sans que la page le voie (hors de la fenêtre, Alt qui ouvre le menu du navigateur…) :
+    // v0.258 : le bouton a été relâché sans que la page le voie (hors de la fenêtre, Alt qui ouvre le menu du navigateur…) :
     // la bulle se pose là où elle était, au lieu de suivre la souris jusqu'au clic suivant.
     if (e.pointerType === "mouse" && !(e.buttons & 1)) return g.lance ? lache(e) : finir();
     g.x = e.clientX; g.y = e.clientY;
