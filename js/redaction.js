@@ -21,7 +21,7 @@ import { IMAGIER, sansDeterminant } from "./data/imagier.js";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const MM = 96 / 25.4;
-// v0.265 : modes d'affichage de l'éditeur ; diapositive = scène 1600 × 900 du diaporama (js/presenter.js), texte 52 → 18 px.
+// v0.267 : modes d'affichage de l'éditeur ; diapositive = scène 1600 × 900 du diaporama (js/presenter.js), texte 52 → 18 px.
 const VUES = [["impression", "file", "Impression", "Pages A4, comme à l'impression"], ["libre", "align-left", "Libre", "Une seule page continue, sans coupure de page"], ["presentation", "presentation", "Présentation", "Une diapositive à la fois, comme au tableau"]];
 const DIA_W = 1600, DIA_H = 900, DIA_T = [52, 18];
 
@@ -257,7 +257,7 @@ const TAILLE_FICHE = { PS: 18, MS: 18, GS: 18, CP: 16, CE1: 16, CE2: 14, CM1: 14
 export function documentDepuisSite(a = {}, photos = {}, { cle = "contenu", niveau = "" } = {}) {
   const fiche = cle !== "contenu"; // fiche élève ou corrigé : A4 portrait
   const titre = String(a.titre ?? "").trim().slice(0, 120) || "Site";
-  // v0.265 : un repère [photo N] mis dans une liste (« - [photo 5] ») ou avec sa légende devient un bloc à part ;
+  // v0.267 : un repère [photo N] mis dans une liste (« - [photo 5] ») ou avec sa légende devient un bloc à part ;
   // un repère resté au milieu d'une phrase, ou dont la photo n'a pas pu être récupérée, disparaît.
   const md = String(a[cle] ?? "").slice(0, 40000)
     .replace(/^[ \t]*(?:[-*+•][ \t]+|\d+[.)][ \t]+)?\[photo (\d+)[^\]\n]*\][ \t]*$/gm, "\n@@PHOTO$1@@\n")
@@ -267,7 +267,7 @@ export function documentDepuisSite(a = {}, photos = {}, { cle = "contenu", nivea
   if (!/<h[12]/.test(html)) html = `<h1 style="text-align:center">${esc(titre)}</h1>` + html;
   html = html.replace(/<p>@@PHOTO(\d+)@@<\/p>/g, (_, n) => (/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(photos[n] ?? "") ? `<figure style="width:${fiche ? 45 : 35}%"><img src="${photos[n]}" alt=""></figure>` : ""))
     .replace(/@@PHOTO\d+@@/g, "");
-  // v0.265 : titre seul sur la première diapositive et photo en tête de la suivante : la photo rejoint le titre
+  // v0.267 : titre seul sur la première diapositive et photo en tête de la suivante : la photo rejoint le titre
   // (couverture), au lieu d'une première page presque vide.
   if (!fiche) {
     const d = document.createElement("div"); d.innerHTML = html;
@@ -410,7 +410,7 @@ export function monterEditeur(el, doc, opts) {
       <div class="rd-pop" hidden></div>
     </div>`;
   const $ = (s) => el.querySelector(s), ed = $(".rd-texte"), feuille = $(".rd-feuille"), zone = $(".rd-zone"), popEl = $(".rd-pop"), rail = $(".rd-diapos");
-  // v0.265 : affichage Impression (pages A4), Libre (une page continue) ou Présentation (une diapositive à la fois).
+  // v0.267 : affichage Impression (pages A4), Libre (une page continue) ou Présentation (une diapositive à la fois).
   let vue = VUES.some(([k]) => k === doc.vue) ? doc.vue : doc.presentation ? "presentation" : "impression";
   try { document.execCommand("defaultParagraphSeparator", false, "p"); } catch {}
   normaliser(ed);
@@ -457,7 +457,7 @@ export function monterEditeur(el, doc, opts) {
   };
   // Après un changement : document propre, historique, enregistrement, état de la barre, repères de page.
   const apresChangement = (memoriser = true) => { normaliser(ed); if (memoriser) memo(); sauver(); majBarre(); majSautsPlusTard(); majCompte(); majDiapoPlusTard(); };
-  // v0.265 : en Présentation, la taille du texte et les vignettes suivent ce qu'on écrit.
+  // v0.267 : en Présentation, la taille du texte et les vignettes suivent ce qu'on écrit.
   const majDiapoPlusTard = () => { if (vue !== "presentation") return; clearTimeout(minTexte); minTexte = setTimeout(ajusterTexte, 150); clearTimeout(minRail); minRail = setTimeout(majRail, 500); };
 
   // ----- sélection gardée (les listes déroulantes prennent le focus) -----
@@ -601,7 +601,7 @@ export function monterEditeur(el, doc, opts) {
     feuille.style.zoom = String(Math.min(1, dispo / W));
     majSautsPlusTard();
   };
-  // ----- v0.265 : diapositives (affichage Présentation) -----
+  // ----- v0.267 : diapositives (affichage Présentation) -----
   // Le document reste un seul texte : une diapositive = les blocs entre deux sauts de page (sans saut : une par titre
   // « ## », comme le diaporama). Seuls les blocs de la diapositive en cours sont affichés (règle CSS par position,
   // rien n'est écrit dans le document) ; les vignettes à gauche (en bas sur téléphone) permettent d'en changer.

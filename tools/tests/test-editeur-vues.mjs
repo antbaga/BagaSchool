@@ -1,4 +1,4 @@
-// v0.265 : modes d'affichage de l'éditeur (Impression, Libre, Présentation) et repères [photo N] de Présenter aux élèves.
+// v0.267 : modes d'affichage de l'éditeur (Impression, Libre, Présentation) et repères [photo N] de Présenter aux élèves.
 // Serveur statique sur localhost:8765 à la racine du dépôt. Captures dans /tmp/shots.
 import { createRequire } from "node:module";
 const { chromium } = createRequire("/home/user/bagaschool/")("playwright");

@@ -162,7 +162,7 @@ a.dc-btn{text-decoration:none}
 .pe-roue{flex:none;width:36px;height:36px;border-radius:50%;border:4px solid var(--primary-soft);border-top-color:var(--primary);animation:pe-tour 1s linear infinite}
 @keyframes pe-tour{to{transform:rotate(360deg)}}
 
-/* ---------- v0.265 : modes d'affichage de l'éditeur (Impression, Libre, Présentation) ---------- */
+/* ---------- v0.267 : modes d'affichage de l'éditeur (Impression, Libre, Présentation) ---------- */
 .rd-vues{flex-wrap:nowrap;padding:3px}
 .rd-vues button{min-height:32px;min-width:38px;padding:4px 8px}
 /* Libre : une page continue à la largeur de l'écran, sans repères de page */

@@ -157,7 +157,7 @@ try {
     await p.click(`.pe-deja [data-ouvrir="${fi.id}"]`);
     await p.waitForFunction((id) => location.hash === `#/rediger/${id}`, fi.id);
     await p.waitForSelector(".rd-texte"); await p.waitForTimeout(500);
-    assert.ok(await p.isHidden(".rd-presenter"), "pas de bouton Présenter sur une fiche"); // v0.265 : bouton caché hors Présentation
+    assert.ok(await p.isHidden(".rd-presenter"), "pas de bouton Présenter sur une fiche"); // v0.267 : bouton caché hors Présentation
     await p.screenshot({ path: `${S}/presenter-fiche.png` });
     // L'éditeur de la présentation a « Présenter » : diaporama plein écran, Échap le ferme.
     await p.goto(`http://localhost:8765/index.html#/rediger/${pr.id}`); await p.waitForSelector(".rd-presenter");
