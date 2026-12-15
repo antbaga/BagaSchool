@@ -126,33 +126,79 @@ function noPupils(el) {
 }
 
 // ---------- Groupes ----------
+// v0.253 (retours de la sœur de Kiara, 2026-12-14) : au hasard, hétérogènes ou homogènes d'après les évaluations
+// (ctx.scoresEleves, score 0-100 par élève), ou par niveau de classe (CE1, CE2…) quand la classe en a plusieurs.
+// Fonctions pures exportées pour les tests : el = [{ id, prenom, niveau? }], sc = { id: score }.
+const scoreOu = (sc, med) => (e) => sc[e.id] ?? med;
+const mediane = (sc, el) => { const v = el.map((e) => sc[e.id]).filter((x) => x != null).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : 50; };
+// Tri par score (décroissant), à égalité au hasard.
+const trier = (el, sc) => { const f = scoreOu(sc, mediane(sc, el)); return shuffle(el).sort((a, b) => f(b) - f(a)); };
+export function groupesHeterogenes(el, k, sc) {
+  const g = Array.from({ length: k }, () => []);
+  trier(el, sc).forEach((e, i) => { const r = Math.floor(i / k), j = i % k; g[r % 2 ? k - 1 - j : j].push(e); }); // en serpentin
+  return g;
+}
+export function groupesHomogenes(el, k, sc) {
+  const t = trier(el, sc).reverse(), g = [], base = Math.floor(t.length / k), reste = t.length % k; // du plus fragile au plus solide
+  let i = 0; for (let j = 0; j < k; j++) { const n = base + (j < reste ? 1 : 0); g.push(t.slice(i, i + n)); i += n; }
+  return g.filter((x) => x.length);
+}
+export function groupesParNiveau(el) {
+  const m = new Map(); for (const e of el) { const n = e.niveau || "Sans niveau"; if (!m.has(n)) m.set(n, []); m.get(n).push(e); }
+  return [...m.entries()].sort(([a], [b]) => a.localeCompare(b, "fr")).map(([nom, l]) => Object.assign(l, { nom }));
+}
+const TITRES_G = { hasard: "Groupes tirés au hasard", hetero: "Chaque groupe mélange des élèves aux résultats différents (d'après les évaluations)", homo: "Les élèves aux résultats proches ensemble (d'après les évaluations) ; le groupe 1 a les résultats les plus fragiles", niveau: "Un groupe par niveau de classe" };
+const SORTES_G = [["hasard", "Au hasard", "shuffle"], ["hetero", "Hétérogènes", "users"], ["homo", "Homogènes", "layers"], ["niveau", "Par niveau", "graduation-cap"]];
 function groupes(el, ctx) {
   const pool = namesFrom(ctx);
   if (!pool) return noPupils(el);
+  const els = ctx.eleves;
   let mode = "nb", n = Math.min(4, Math.max(2, Math.ceil(pool.length / 4)));
-  { const D = ctx.depart ?? {}; if (D.mode === "nb" || D.mode === "taille") mode = D.mode; if (+D.nombre >= 1) n = Math.min(pool.length, Math.round(+D.nombre)); }
+  let sorte = ["hetero", "homo", "niveau"].includes(localStorage.getItem("bagaschool-groupes-sorte")) ? localStorage.getItem("bagaschool-groupes-sorte") : "hasard", mat = "";
+  { const D = ctx.depart ?? {}; if (D.mode === "nb" || D.mode === "taille") mode = D.mode; if (+D.nombre >= 1) n = Math.min(pool.length, Math.round(+D.nombre)); if (SORTES_G.some(([k]) => k === D.sorte)) sorte = D.sorte; }
+  const plusieursNiv = new Set(els.map((e) => e.niveau).filter(Boolean)).size > 1;
+  const matieres = ctx.matieresEval?.() ?? [];
+  if (sorte === "niveau" && !plusieursNiv) sorte = "hasard";
+  let note = "";
   const render = (groups = []) => {
+    const parRes = sorte === "hetero" || sorte === "homo";
     el.innerHTML = `
+      <div class="tool-top wrap">
+        <div class="seg">${SORTES_G.filter(([k]) => k !== "niveau" || plusieursNiv).map(([k, l, ic]) => `<button data-sorte="${k}" class="${sorte === k ? "on" : ""}" title="${TITRES_G[k]}">${picto(ic)} ${l}</button>`).join("")}</div>
+        ${parRes ? `<select id="grMat" aria-label="Matière des évaluations"><option value="">Toutes les matières</option>${matieres.map((m) => `<option ${m === mat ? "selected" : ""}>${ctx.esc(m)}</option>`).join("")}</select>` : ""}
+      </div>
       <div class="tool-top">
-        <div class="seg"><button class="${mode === "nb" ? "on" : ""}" data-mode="nb">Nombre de groupes</button><button class="${mode === "taille" ? "on" : ""}" data-mode="taille">Élèves par groupe</button></div>
-        <div class="stepper"><button data-d="-1">−</button><span>${n}</span><button data-d="1">+</button></div>
+        ${sorte === "niveau" ? "" : `<div class="seg"><button class="${mode === "nb" ? "on" : ""}" data-mode="nb">Nombre de groupes</button><button class="${mode === "taille" ? "on" : ""}" data-mode="taille">Élèves par groupe</button></div>
+        <div class="stepper"><button data-d="-1">−</button><span>${n}</span><button data-d="1">+</button></div>`}
         <button class="big-btn" id="go">${picto("shuffle")} Former les groupes</button>
       </div>
-      <div class="groups">${groups.map((g, i) => `<div class="group g${i % 6}"><h3>Groupe ${i + 1}</h3>${g.map((p) => `<div>${ctx.esc(p)}</div>`).join("")}</div>`).join("")}</div>`;
+      ${note ? `<p class="notice gr-note">${note}</p>` : ""}
+      <div class="groups">${groups.map((g, i) => `<div class="group g${i % 6}"><h3>${g.nom ? ctx.esc(g.nom) : `Groupe ${i + 1}`}</h3>${g.map((p) => `<div>${ctx.esc(p.prenom)}</div>`).join("")}</div>`).join("")}</div>`;
   };
   const make = () => {
-    const s = shuffle(pool);
-    const k = mode === "nb" ? n : Math.max(1, Math.ceil(s.length / n));
-    const g = Array.from({ length: k }, () => []);
+    note = "";
+    if (sorte === "niveau") return groupesParNiveau(els);
+    const k = Math.max(1, Math.min(els.length, mode === "nb" ? n : Math.ceil(els.length / n)));
+    if (sorte === "hetero" || sorte === "homo") {
+      const sc = ctx.scoresEleves?.(mat) ?? {}, avec = els.filter((e) => sc[e.id] != null).length;
+      if (!avec) { note = `Pas encore de résultats d'évaluation${mat ? ` en ${ctx.esc(mat)}` : ""} pour cette classe : les groupes sont faits au hasard. Les résultats se saisissent dans Mes élèves, Évaluations.`; }
+      else {
+        if (avec < els.length) note = `${els.length - avec} élève${els.length - avec > 1 ? "s" : ""} sans résultat : placé${els.length - avec > 1 ? "s" : ""} au milieu.`;
+        return sorte === "hetero" ? groupesHeterogenes(els, k, sc) : groupesHomogenes(els, k, sc);
+      }
+    }
+    const s = shuffle(els), g = Array.from({ length: k }, () => []);
     s.forEach((p, i) => g[i % k].push(p));
     return g;
   };
   let last = make(); render(last);
+  el.onchange = (e) => { if (e.target.id === "grMat") { mat = e.target.value; last = make(); render(last); } };
   el.onclick = (e) => {
     const t = e.target.closest("button"); if (!t) return;
+    if (t.dataset.sorte) { sorte = t.dataset.sorte; localStorage.setItem("bagaschool-groupes-sorte", sorte); }
     if (t.dataset.mode) { mode = t.dataset.mode; }
     if (t.dataset.d) n = Math.max(1, Math.min(pool.length, n + +t.dataset.d));
-    if (t.id === "go" || t.dataset.mode || t.dataset.d) last = make();
+    if (t.id === "go" || t.dataset.mode || t.dataset.d || t.dataset.sorte) last = make();
     render(last);
   };
 }
@@ -165,18 +211,42 @@ export const VOIX = [
   { n: 3, t: "Je parle à la classe", e: "🗣️", c: "#f7a96b" },
   { n: 4, t: "Je peux parler fort", e: "📣", c: "#f08585" },
 ];
+// v0.253 (retours de la sœur de Kiara, 2026-12-14) : vue « Jauge », une aiguille qui va du bleu-vert (silence) au rouge (parler fort).
+// La vue « Niveaux » d'avant reste ; le choix est gardé sur l'appareil (localStorage bagaschool-voix-vue).
+const JAUGE_C = ["#1fa3a3", "#4cbf6a", "#f2c33d", "#f28c38", "#e2463f"];
+const pt = (r, deg) => { const a = (deg * Math.PI) / 180; return `${(100 + r * Math.cos(a)).toFixed(2)} ${(108 - r * Math.sin(a)).toFixed(2)}`; };
+const arc = (r0, r1, d0, d1) => `M${pt(r1, d0)} A${r1} ${r1} 0 0 1 ${pt(r1, d1)} L${pt(r0, d1)} A${r0} ${r0} 0 0 0 ${pt(r0, d0)}Z`;
+export const angleJauge = (i, n = VOIX.length) => (180 / n) * (i + 0.5); // rotation de l'aiguille (0 = pointe à gauche)
+function jaugeSVG(cur) {
+  const n = VOIX.length, pas = 180 / n;
+  return `<svg class="jauge" viewBox="0 0 200 118" role="img" aria-label="Niveau ${VOIX[cur].n} : ${VOIX[cur].t}">
+    ${VOIX.map((x, i) => `<path class="jauge-s${i === cur ? " on" : ""}" data-i="${i}" d="${arc(52, 94, 180 - pas * i - 0.6, 180 - pas * (i + 1) + 0.6)}" fill="${JAUGE_C[i]}"><title>${x.n} · ${x.t}</title></path>
+      <text x="${pt(73, 180 - pas * (i + 0.5)).split(" ")[0]}" y="${+pt(73, 180 - pas * (i + 0.5)).split(" ")[1] + 6}" class="jauge-n">${x.n}</text>`).join("")}
+    <g class="jauge-aig" style="transform:rotate(${angleJauge(cur)}deg)"><path d="M100 103 L46 108 L100 113 Z" fill="currentColor"/></g>
+    <circle cx="100" cy="108" r="10" fill="currentColor"/></svg>`;
+}
 function voix(el, ctx) {
   let cur = Number.isInteger(ctx?.depart?.niveau) ? Math.max(0, Math.min(VOIX.length - 1, ctx.depart.niveau)) : 0;
+  let vue = localStorage.getItem("bagaschool-voix-vue") === "jauge" ? "jauge" : "niveaux";
   const render = () => {
     const v = VOIX[cur];
     el.innerHTML = `
+      <div class="tool-top"><div class="seg"><button data-vue="niveaux" class="${vue === "niveaux" ? "on" : ""}">${picto("list")} Niveaux</button><button data-vue="jauge" class="${vue === "jauge" ? "on" : ""}">${picto("gauge")} Jauge</button></div></div>
       <div class="voice-wrap">
-        <div class="voice-big" style="background:${v.c}"><div class="voice-emoji">${illu(v.e)}</div><div class="voice-n">${v.n}</div><div class="voice-t">${v.t}</div></div>
-        <div class="voice-list">${VOIX.map((x, i) => `<button class="voice-item ${i === cur ? "on" : ""}" data-i="${i}" style="--c:${x.c}"><b>${x.n}</b> ${x.t}</button>`).join("")}</div>
+        ${vue === "jauge" ? `<div class="voice-jauge">${jaugeSVG(cur)}<div class="voice-jt"><span class="voice-emoji">${illu(v.e)}</span><b style="--c:${JAUGE_C[cur]}">${v.n}</b> ${v.t}</div></div>`
+          : `<div class="voice-big" style="background:${v.c}"><div class="voice-emoji">${illu(v.e)}</div><div class="voice-n">${v.n}</div><div class="voice-t">${v.t}</div></div>`}
+        <div class="voice-list">${VOIX.map((x, i) => `<button class="voice-item ${i === cur ? "on" : ""}" data-i="${i}" style="--c:${vue === "jauge" ? JAUGE_C[i] : x.c}"><b>${x.n}</b> ${x.t}</button>`).join("")}</div>
       </div>`;
   };
   render();
-  el.onclick = (e) => { const t = e.target.closest("[data-i]"); if (t) { cur = +t.dataset.i; render(); } };
+  el.onclick = (e) => {
+    const m = e.target.closest("[data-vue]"); if (m) { vue = m.dataset.vue; localStorage.setItem("bagaschool-voix-vue", vue); render(); return; }
+    const t = e.target.closest("[data-i]"); if (!t) return;
+    const avant = angleJauge(cur); cur = +t.dataset.i; render();
+    const g = el.querySelector(".jauge-aig"); if (!g) return;
+    g.style.transition = "none"; g.style.transform = `rotate(${avant}deg)`; g.getBoundingClientRect();
+    g.style.transition = ""; g.style.transform = `rotate(${angleJauge(cur)}deg)`;
+  };
 }
 
 // ---------- Feu tricolore ----------
@@ -527,8 +597,8 @@ export const OUTILS = [
     reglages: [{ cle: "minutes", nom: "durée en minutes", min: 0, max: 120 }, { cle: "secondes", nom: "secondes en plus", min: 0, max: 59 }] },
   { id: "tirage", nom: "Tirage au sort", icone: picto("target"), couleur: "#ffd0dc", desc: "Désigne un élève au hasard", mount: tirage,
     reglages: [{ cle: "sansRemise", nom: "ne pas tirer deux fois le même élève", oui: "sans tirer deux fois le même", non: "le même élève peut sortir deux fois" }] },
-  { id: "groupes", nom: "Groupes", icone: picto("puzzle"), couleur: "#d7ccff", desc: "Forme des groupes au hasard", mount: groupes,
-    reglages: [{ cle: "mode", nom: "ce que compte « nombre »", choix: [["nb", "nombre de groupes"], ["taille", "élèves par groupe"]] }, { cle: "nombre", nom: "nombre de groupes, ou d'élèves par groupe", min: 1, max: 15 }] },
+  { id: "groupes", nom: "Groupes", icone: picto("puzzle"), couleur: "#d7ccff", desc: "Forme des groupes au hasard, hétérogènes ou homogènes", motsCles: "groupes hétérogènes homogènes niveau besoin évaluations équipes", mount: groupes,
+    reglages: [{ cle: "sorte", nom: "façon de former les groupes", choix: [["hasard", "au hasard"], ["hetero", "hétérogènes (d'après les évaluations)"], ["homo", "homogènes (d'après les évaluations)"], ["niveau", "par niveau de classe"]] }, { cle: "mode", nom: "ce que compte « nombre »", choix: [["nb", "nombre de groupes"], ["taille", "élèves par groupe"]] }, { cle: "nombre", nom: "nombre de groupes, ou d'élèves par groupe", min: 1, max: 15 }] },
   { id: "voix", nom: "Niveaux de voix", icone: picto("volume-2"), couleur: "#c9ecd4", desc: "Affiche le niveau sonore attendu", mount: voix,
     reglages: [{ cle: "niveau", nom: "niveau de voix", choix: VOIX.map((v, i) => [i, v.t]) }] },
   { id: "feu", nom: "Feu tricolore", icone: picto("traffic-cone"), couleur: "#ffd7bf", desc: "Rouge, orange, vert", mount: feu,

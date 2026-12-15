@@ -1,5 +1,5 @@
 // Rituels du matin (v0.10) : date du jour (FR / EN), nombre du jour (activités au choix),
-// mot du jour, horloge (lire, placer, durées), enquête grammaticale, phrases à transformer.
+// mot du jour, horloge (lire, placer, durées), enquête grammaticale, phrases à transposer.
 // Contenus d'exemple rédigés pour l'outil (pas des textes officiels).
 // Même format que outils.js : mount(el, ctx) -> cleanup.
 import { enLettres } from "./imprimer.js";
@@ -163,6 +163,37 @@ const NATURES = { N: ["Nom", "#2f7d32"], D: ["Déterminant", "#8a6d00"], V: ["Ve
 const NAT_NIV = { CP: ["N", "V"], CE1: ["N", "V", "D", "A"], CE2: ["N", "V", "D", "A", "P"], CM1: Object.keys(NATURES), CM2: Object.keys(NATURES) };
 const FONCTIONS = { S: ["Sujet", "#2448b8"], V: ["Verbe", "#d0342c"], CV: ["Complément du verbe", "#1f8a4c"], CP: ["Complément de phrase", "#8e44ad"] };
 const FCT_NIV = { CP: ["V"], CE1: ["V", "S"], CE2: ["V", "S", "CV", "CP"], CM1: ["V", "S", "CV", "CP"], CM2: ["V", "S", "CV", "CP"] };
+// v0.253 (retours de la sœur de Kiara, 2026-12-14) : une consigne au-dessus de la phrase, choisie par la prof ou écrite par elle.
+// [id, consigne, niveau à partir duquel elle est proposée]. Choix gardé par niveau : localStorage bagaschool-rit-consignes
+// = { CE1: { ids: [...] } | { texte: "une consigne par ligne" } }.
+export const CONSIGNES_G = [
+  ["verbe", "Souligne le verbe.", "CP"],
+  ["noms", "Écris N sous les noms.", "CP"],
+  ["sujet", "Entoure le sujet.", "CE1"],
+  ["infinitif", "Écris l'infinitif du verbe.", "CE1"],
+  ["det", "Écris D sous les déterminants.", "CE1"],
+  ["adj", "Écris A sous les adjectifs.", "CE1"],
+  ["pronom", "Écris P sous les pronoms.", "CE2"],
+  ["temps", "Indique le temps du verbe.", "CE2"],
+  ["cv", "Mets le complément du verbe entre crochets.", "CE2"],
+  ["cp", "Mets le complément de phrase entre parenthèses.", "CE2"],
+  ["codcoi", "Indique si le complément du verbe est un COD ou un COI.", "CM1"],
+  ["nature", "Donne la nature de chaque mot.", "CM1"],
+];
+const CONSIGNES_DEF = { CP: ["verbe"], CE1: ["verbe", "sujet"], CE2: ["verbe", "sujet", "cv"], CM1: ["verbe", "sujet", "cv", "cp"], CM2: ["verbe", "sujet", "cv", "cp"] };
+const CLE_CONS = "bagaschool-rit-consignes";
+const lireCons = () => { try { return JSON.parse(localStorage.getItem(CLE_CONS) || "null") ?? {}; } catch { return {}; } };
+export const consignesProposees = (niv) => CONSIGNES_G.filter(([, , n]) => NIVEAUX_R.indexOf(n) <= NIVEAUX_R.indexOf(niv));
+// Les lignes de consigne affichées pour un niveau.
+export function consignesNiveau(niv, tout = lireCons()) {
+  const c = tout[niv];
+  if (c?.texte != null) return c.texte.split("\n").map((x) => x.trim()).filter(Boolean);
+  const ids = c?.ids ?? CONSIGNES_DEF[niv] ?? ["verbe"];
+  return CONSIGNES_G.filter(([id]) => ids.includes(id)).map(([, t]) => t);
+}
+const ecrireCons = (niv, v) => { const t = lireCons(); if (v) t[niv] = v; else delete t[niv]; try { localStorage.setItem(CLE_CONS, JSON.stringify(t)); } catch { /* stockage plein */ } };
+const idsCons = (niv) => { const c = lireCons()[niv]; return c?.texte != null ? [] : c?.ids ?? CONSIGNES_DEF[niv] ?? ["verbe"]; };
+
 const parsePhrase = ([txt, grp]) => {
   const toks = txt.split(" ").map((t) => { const [m, n] = t.split("/"); return { m, n: n || "" }; });
   let w = 0; toks.forEach((t) => { if (t.n) t.w = w++; });
@@ -170,7 +201,7 @@ const parsePhrase = ([txt, grp]) => {
   return { toks, groupes };
 };
 
-// Phrases à transformer : [phrase, [[consigne, réponse], …]] ; c2 = CE1-CE2, c3 = CM1-CM2.
+// Phrases à transposer : [phrase, [[consigne, réponse], …]] ; c2 = CE1-CE2, c3 = CM1-CM2.
 const TRANSFOS = {
   c2: [
     ["Le chat dort sur le canapé.", [["Mets à la forme négative.", "Le chat ne dort pas sur le canapé."], ["Remplace « Le chat » par « Les chats ».", "Les chats dorment sur le canapé."], ["Écris la phrase au futur.", "Le chat dormira sur le canapé."]]],
@@ -669,7 +700,7 @@ export function motDuJour(el, { niv }) {
 
 // =====================================================================
 // Rituels du matin : date, nombre du jour, mot du jour, horloge,
-// enquête grammaticale, phrases à transformer.
+// enquête grammaticale, phrases à transposer.
 // =====================================================================
 // ---------- Mes rituels (v0.251) : la liste de la prof pour chaque jour, lancée d'un clic et enchaînée avec « Suivant » ----------
 // localStorage bagaschool-mes-rituels = { meme: bool, tous: [étape], jours: { 1: [étape] … 5 } } (1 = lundi).
@@ -684,7 +715,7 @@ export const listeMes = (cfg, j) => (cfg.meme ? cfg.tous : cfg.jours?.[j]) ?? []
 export const etapesDuJour = (cfg = lireMesRituels(), d = new Date()) => listeMes(cfg, d.getDay()).filter((e) => !(e.t === "o" && e.id === "avent" && d.getMonth() !== 11));
 const jourDefaut = () => { const j = new Date().getDay(); return j >= 1 && j <= 5 ? j : 1; };
 
-const ONGLETS_R = [["mes", "" + picto("list-checks") + " Mes rituels"], ["date", "" + picto("calendar") + " Date"], ["nombre", "" + picto("hash") + " Nombre du jour"], ["mot", "" + picto("message-circle") + " Mot du jour"], ["horloge", "" + picto("clock-3") + " Horloge"], ["grammaire", "" + picto("search") + " Enquête grammaticale"], ["transfo", "" + picto("repeat") + " Phrases à transformer"]];
+const ONGLETS_R = [["mes", "" + picto("list-checks") + " Mes rituels"], ["date", "" + picto("calendar") + " Date"], ["nombre", "" + picto("hash") + " Nombre du jour"], ["mot", "" + picto("message-circle") + " Mot du jour"], ["horloge", "" + picto("clock-3") + " Horloge"], ["grammaire", "" + picto("search") + " Enquête grammaticale"], ["transfo", "" + picto("repeat") + " Phrases à transposer"]];
 
 export function rituels(el, ctx = {}) {
   const outils = ctx.outils ?? [];
@@ -699,7 +730,7 @@ export function rituels(el, ctx = {}) {
   if (!ONGLETS_R.some(([k]) => k === onglet)) onglet = "date";
   let n = 0, vus = new Set(), cacheNb = false, reglerNb = false;
   let off = new Set(JSON.parse(localStorage.getItem(CARTES_NB_OFF) || "[]"));
-  let gi = 0, montreF = new Set(), montreN = new Set(), marques = {}, phrasePerso = "";
+  let gi = 0, montreF = new Set(), montreN = new Set(), marques = {}, phrasePerso = "", reglerCons = false;
   let ti = 0, montreT = new Set();
   const tirerNb = () => { const m = MAX_NB[niv]; n = entre(niv === "CP" ? 1 : Math.ceil(m / 20), m); vus.clear(); };
   const phrasesNiv = () => melange(PHRASES_G.map((_, k) => k).filter((k) => NIVEAUX_R.indexOf(PHRASES_G[k][2] || "CP") <= NIVEAUX_R.indexOf(niv)));
@@ -748,6 +779,13 @@ export function rituels(el, ctx = {}) {
         <div class="seg">${fctOk.map((f) => `<button data-fct="${f}" class="${montreF.has(f) ? "on" : ""}" ${perso ? "disabled" : ""}><span class="dot" style="background:${FONCTIONS[f][1]}"></span>${FONCTIONS[f][0]}</button>`).join("")}</div>
         <div class="seg">${natOk.map((x) => `<button data-nat="${x}" class="${montreN.has(x) ? "on" : ""}" ${perso ? "disabled" : ""}>${NATURES[x][0]}</button>`).join("")}</div>
         <button class="pill" id="gefface">Tout cacher</button></div>
+      ${(() => { const L = consignesNiveau(niv), ids = idsCons(niv), perso = lireCons()[niv]?.texte != null;
+        return `<div class="rit-consigne${L.length ? "" : " vide"}">${L.length ? `<ol>${L.map((x) => `<li>${escO(x)}</li>`).join("")}</ol>` : `<span class="muted">Pas de consigne</span>`}
+          <button type="button" class="pill${reglerCons ? " on" : ""}" id="gcons" title="Choisir ou écrire la consigne" aria-label="Choisir ou écrire la consigne">${picto("pencil")}</button></div>
+        ${reglerCons ? `<div class="rit-choix rit-cons-choix"><p class="muted">Touche une consigne pour l'ajouter ou l'enlever (gardé pour le ${niv}, sur cet appareil).</p>
+          <div class="tables">${consignesProposees(niv).map(([id, t]) => `<button type="button" class="mini ${ids.includes(id) ? "on" : ""}" data-gc="${id}">${escO(t)}</button>`).join("")}</div>
+          <label class="rit-cons-perso">Ou écris ta consigne (une par ligne)<textarea id="gconsTxt" rows="3" placeholder="Souligne le verbe en rouge.">${escO(L.join("\n"))}</textarea></label>
+          <div class="pills colle">${perso || lireCons()[niv] ? `<button type="button" class="pill" id="gconsDef">${picto("rotate-ccw")} Consigne proposée</button>` : ""}<button type="button" class="pill" id="gconsOk">${picto("check")} Fermer</button></div></div>` : ""}`; })()}
       <div class="rit-phrase rc-board">${html}</div>
       <div class="tool-top wrap center-row"><label class="inline grow">Ou écris ta phrase <input id="gperso" value="${escO(phrasePerso)}" placeholder="Ta phrase (on souligne à la main)"></label>${perso ? `<button class="pill" id="gcorpus">Revenir aux phrases prêtes</button>` : ""}</div>
       <p class="muted center aide-outil">Touche un mot pour le colorier (rouge, bleu, vert, puis rien). Les boutons montrent la correction.</p>`;
@@ -866,6 +904,10 @@ export function rituels(el, ctx = {}) {
     if (t.dataset.nat) montreN.has(t.dataset.nat) ? montreN.delete(t.dataset.nat) : montreN.add(t.dataset.nat);
     if (t.id === "gefface") { montreF.clear(); montreN.clear(); marques = {}; }
     if (t.id === "gcorpus") { phrasePerso = ""; marques = {}; }
+    if (t.id === "gcons") reglerCons = !reglerCons;
+    if (t.id === "gconsOk") reglerCons = false;
+    if (t.id === "gconsDef") ecrireCons(niv, null);
+    if (t.dataset.gc) { const ids = idsCons(niv), k = t.dataset.gc; ecrireCons(niv, { ids: ids.includes(k) ? ids.filter((x) => x !== k) : CONSIGNES_G.map(([id]) => id).filter((id) => id === k || ids.includes(id)) }); }
     if (t.id === "tsuiv") { ti++; montreT.clear(); }
     if (t.dataset.tr != null) { const k = +t.dataset.tr; montreT.has(k) ? montreT.delete(k) : montreT.add(k); }
     if (t.id === "ttout") { const nc = listeT()[ti % listeT().length][1].length; montreT = montreT.size === nc ? new Set() : new Set(Array.from({ length: nc }, (_, k) => k)); }
@@ -873,6 +915,7 @@ export function rituels(el, ctx = {}) {
   };
   const changeClassique = (e) => {
     if (e.target.id === "nb") { n = Math.max(0, Math.min(MAX_NB[niv], Math.floor(+e.target.value || 0))); vus.clear(); dessinerClassique(); }
+    if (e.target.id === "gconsTxt") { const v = e.target.value.replace(/\r/g, ""); const prop = consignesNiveau(niv, {}); ecrireCons(niv, v.trim() === prop.join("\n") ? null : { texte: v }); dessinerClassique(); }
     if (e.target.id === "gperso") { phrasePerso = e.target.value; marques = {}; dessinerClassique(); }
   };
   monter();

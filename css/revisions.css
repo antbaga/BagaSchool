@@ -40,3 +40,5 @@
 .rv-actions .big-btn{display:inline-flex;align-items:center;gap:8px}
 .big-btn.rv-ok{background:#2f9e5b;box-shadow:0 4px 0 #1f7a45}
 .big-btn.rv-ko{background:#f29a12;box-shadow:0 4px 0 #c27406}
+
+.rv-moi{display:inline-flex;vertical-align:-2px;opacity:.6}.rv-moi svg{width:15px;height:15px}

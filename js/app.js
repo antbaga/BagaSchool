@@ -50,6 +50,7 @@ import { aide, installerAides, introsEnAide } from "./aide.js";
 import { initAnimations, animReduites, setAnimReduites, entree, FX, vague, fete, moinsAnim, cascade, calme } from "./anim.js";
 import { ecritureActive, setEcritureActive } from "./ecriture.js";
 import * as res from "./ressources.js";
+import { SUPPORTS_DV, COULEURS_DV, supportSVG, nomSupport } from "./cahiers.js";
 import { viewPartager, viewVoir } from "./partage.js";
 import { grilleHoraire, fusionQLM, SOURCE_HORAIRES, LIEN_HORAIRES, TOTAL_HEBDO } from "./data/horaires.js";
 import { proposerEmploiDuTemps, matieresDepuisGrille, tempsDisponible, blocs, cout } from "./edt-auto.js";
@@ -58,7 +59,7 @@ import { ouvrirBilanSoir } from "./bilan-soir.js";
 import { ouvrirInspection, etatInspection, inspectionPourIA } from "./inspection.js";
 import { proposerOutils, modeleProbable } from "./suggestions-outils.js";
 import { critere, aide as aidePhase, phaseDuGroupe, planTrace } from "./assistant-fiche.js";
-import { grilleHTML, brancherGrille, appliquer as appliquerGrille, enMinutes, NOUVEAU as COPIE_GRILLE, PAS as PAS_GRILLE, estAncre } from "./edt-grille.js";
+import { grilleHTML, brancherGrille, appliquer as appliquerGrille, enMinutes, NOUVEAU as COPIE_GRILLE, PAS as PAS_GRILLE, estAncre, ZOOMS } from "./edt-grille.js";
 import { proposerGroupes, dejaEnApc } from "./besoins.js";
 import { SEUILS, tendance, repereLecture, signauxEleve, attention, etatProgression } from "./bilan-classe.js";
 import { repartir, compterCours } from "./progression-auto.js";
@@ -73,7 +74,7 @@ import { panneauLiaison, scanner, viewLier, autreAppareil } from "./liaison.js";
 import { lancerVisite } from "./visite.js";
 import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.js";
 import { viewCarnetEleve, viewCarnetClasse, imprimerCarnet } from "./carnet-mat.js";
-import { viewAteliers, viewAteliersVide, nouveauxAteliers, rotationDuJour, texteLigne, fairTourner, colonnes as colonnesAteliers } from "./ateliers.js";
+import { viewAteliers, viewAteliersVide, nouveauxAteliers, ateliersDuCreneau, continuerRotation, texteLigne, fairTourner, colonnes as colonnesAteliers } from "./ateliers.js";
 import { viewEditer } from "./editer.js";
 import { viewRediger, nouveauDoc, estRedaction, blocsImpression, styleFeuille, miseDe, documentDepuisIA, apercuFeuille, monterEditeur, texteDe } from "./redaction.js";
 import { viewMessages, viewInviter, boiteReception } from "./messagerie.js";
@@ -85,7 +86,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer, espionner as numEspionner, remettre as numRemettre } from "./numeriser.js";
 
-export const VERSION = "0.253";
+export const VERSION = "0.255";
 
 // ---------- état ----------
 let state = {};
@@ -139,6 +140,7 @@ const modal = $("#modal");
 let onModalClose = null;
 function openModal(html, onMount, onClose = null) {
   onModalClose = onClose;
+  document.querySelector(".eg-annul")?.remove(); // le bandeau « Annuler » passait devant les boutons de la fenêtre (téléphone)
   // Chaque fenêtre repart des classes de base : une fenêtre large (modal-large, modal-semaine…) ne doit pas déteindre
   // sur la suivante quand on en ouvre une autre par-dessus sans fermer (ex. une séance depuis l'assistant).
   modal.firstElementChild.className = "modal";
@@ -484,6 +486,15 @@ let edtSel = null, edtDefil = 0, finGrille = null, edtAnnulMinuteur = 0;
 // Le choix reste sur l'appareil : le TBI peut rester en détaillé pendant que le téléphone modifie le type.
 let edtDetail = localStorage.getItem("bagaschool-edt-detail") === "1", edtLundi = null, edtVuDetail = null;
 const choixVueEdt = () => `<div class="seg edt-mode" role="group" aria-label="Affichage"><button type="button" data-edtmode="0" class="${edtDetail ? "" : "on"}" aria-pressed="${!edtDetail}">Simplifié</button><button type="button" data-edtmode="1" class="${edtDetail ? "on" : ""}" aria-pressed="${edtDetail}">Détaillé</button></div>`;
+// Zoom de la grille (v0.253, sœur de Kiara : « augmenter ou réduire l'espacement pour voir tout ce qu'il y a écrit »),
+// un par vue, gardé sur l'appareil.
+const zoomEdt = (v) => { try { const z = JSON.parse(localStorage.getItem("bagaschool-edt-zoom") || "{}")[v]; return ZOOMS.includes(z) ? z : 1; } catch { return 1; } };
+function changerZoomEdt(v, sens) {
+  const L = ZOOMS, k = L.indexOf(zoomEdt(v)), z = L[Math.max(0, Math.min(L.length - 1, k + (sens === "+" ? 1 : -1)))];
+  let o = {}; try { o = JSON.parse(localStorage.getItem("bagaschool-edt-zoom") || "{}"); } catch {}
+  o[v] = z; localStorage.setItem("bagaschool-edt-zoom", JSON.stringify(o));
+}
+const boutonsZoomEdt = (v) => { const z = zoomEdt(v); return `<span class="colle eg-zoom no-print"><button type="button" class="ghost small" data-egzoom="-" title="Resserrer" aria-label="Resserrer la grille" ${z === ZOOMS[0] ? "disabled" : ""}>${picto("zoom-out")}</button><button type="button" class="ghost small" data-egzoom="+" title="Agrandir pour tout lire" aria-label="Agrandir la grille" ${z === ZOOMS.at(-1) ? "disabled" : ""}>${picto("zoom-in")}</button></span>`; };
 // Cahier journal : un jour (le tableau à remplir) ou la semaine (la vue détaillée de l'emploi du temps).
 const choixVueJournal = (date, semaine) => `<div class="seg edt-mode" role="group" aria-label="Affichage"><a class="seg-link ${semaine ? "" : "on"}" href="#/journal/${date}"${semaine ? "" : ' aria-current="page"'}>Jour</a><a class="seg-link ${semaine ? "on" : ""}" href="#/journal/semaine/${date}"${semaine ? ' aria-current="page"' : ""}>Semaine</a></div>`;
 // En changeant de vue, la grille s'étire (ou se resserre) depuis sa hauteur d'avant : --ppm (propriété enregistrée dans css/edt-grille.css) est animé.
@@ -529,12 +540,70 @@ function validerGrille(res, op, opt = {}) {
   const nom = `« ${src?.discipline || "Créneau"} »`;
   const quoi = op.type === "duree" ? `${nom} : ${dureeTxt(src.debut, src.fin)}` : remplace ? `${nom} remplace « ${remplace.discipline || "un créneau"} »` : `${nom} ${op.type === "copier" ? "dupliqué" : "déplacé"}`;
   save("edt");
-  annulerEdt(avant, quoi + (pousses ? ` · ${pousses} cours décalé${pousses > 1 ? "s" : ""}` : ""));
+  const suivi = propagerEdt(avant);
+  annulerEdt(avant, quoi + (pousses ? ` · ${pousses} cours décalé${pousses > 1 ? "s" : ""}` : "") + (suivi.n ? " · semaines à venir aussi" : ""), suivi.defaire);
   viewEdt();
   if (opt.focus) $(`.eg-b[data-id="${CSS.escape(opt.focus)}"]`, app)?.focus();
 }
-function annulerEdt(avant, texte) {
-  toastAnnuler(texte, () => { state.edt = avant; save("edt"); if (document.body.dataset.view === "edt") viewEdt(); });
+function annulerEdt(avant, texte, defaire = null) {
+  toastAnnuler(texte, () => { state.edt = avant; save("edt"); defaire?.(); if (document.body.dataset.view === "edt") viewEdt(); });
+}
+// v0.253 (sœur de Kiara : « ce que je modifie dans mon emploi du temps général ne se modifie pas » dans les semaines à venir).
+// Un jour adapté du cahier journal (J.slots, copie avec les mêmes ids) ou une semaine modifiée (variante, s.src) est une copie
+// de l'emploi du temps type : un changement du type la suit aussi, à partir d'aujourd'hui, pour tout ce que la copie n'a pas
+// changé de son côté (un horaire adapté pour un jour reste). Un créneau qui a du contenu ce jour-là n'est jamais retiré.
+const CHAMPS_SLOT = ["jour", "debut", "fin", "discipline", "libelle", "couleur", "niveau", "organisation", "atsem"];
+const pareilSlot = (x, a, champs = CHAMPS_SLOT) => champs.every((k) => (x[k] ?? "") === (a[k] ?? ""));
+function diffSlots(avant, apres) {
+  const A = new Map(avant.map((s) => [s.id, s])), B = new Map(apres.map((s) => [s.id, s])), ch = [];
+  for (const [id, b] of B) { const a = A.get(id); if (!a) ch.push({ id, b, neuf: true }); else { const champs = CHAMPS_SLOT.filter((k) => (a[k] ?? "") !== (b[k] ?? "")); if (champs.length) ch.push({ id, a, b, champs }); } }
+  for (const [id, a] of A) if (!B.has(id)) ch.push({ id, a, parti: true });
+  return ch;
+}
+// Applique les changements ch à la copie L. cle(x) : id d'origine de x ; jour : la copie ne couvre que ce jour (J.slots).
+function appliquerDiff(L, ch, { cle, jour = null, creer, garder }) {
+  let n = 0;
+  const retirer = (x) => { if (!garder(x)) { L.splice(L.indexOf(x), 1); n++; } };
+  for (const c of ch) {
+    const x = L.find((y) => cle(y) === c.id);
+    if (c.neuf) { if (!x && (!jour || c.b.jour === jour)) { L.push(creer(c.b)); n++; } continue; }
+    if (c.parti) { if (x && pareilSlot(x, c.a)) retirer(x); continue; }
+    if (!x) { if (jour && c.b.jour === jour && c.a.jour !== jour) { L.push(creer(c.b)); n++; } continue; }
+    if (jour && c.b.jour !== jour) { if (pareilSlot(x, c.a)) retirer(x); continue; }
+    for (const k of c.champs) if ((x[k] ?? "") === (c.a[k] ?? "")) { if (c.b[k] === undefined) delete x[k]; else x[k] = c.b[k]; n++; }
+  }
+  return n;
+}
+// avant : copie de state.edt avant la modification. Renvoie { n, defaire } (defaire remet les jours du cahier journal touchés).
+function propagerEdt(avant) {
+  const auj = isoLocal(new Date()), journalAvant = new Map(), avantDe = (id) => avant.filter((s) => edtDe(s) === id);
+  let n = 0;
+  // 1. Le type change : ses semaines modifiées à venir suivent.
+  for (const e of edts().filter((x) => !estVariante(x))) {
+    const ch = diffSlots(avantDe(e.id), slotsEdt(e.id));
+    if (ch.length) for (const v of variantesDe(e.id)) {
+      if (v.au < auj) continue;
+      const W = structuredClone(slotsEdt(v.id)), dates = joursEntre(v.du > auj ? v.du : auj, v.au);
+      const k = appliquerDiff(W, ch, { cle: (x) => x.src, creer: (b) => ({ ...structuredClone(b), id: uid(), edt: v.id, src: b.id }),
+        garder: (x) => dates.some((d) => !contenuVide(state.journal[d]?.creneaux?.[x.id])) });
+      if (k) { n += k; state.edt = [...state.edt.filter((s) => edtDe(s) !== v.id), ...W]; }
+    }
+  }
+  // 2. Les jours adaptés à venir suivent l'emploi du temps (type ou semaine modifiée) dont ils sont la copie.
+  const diffs = new Map(edts().map((e) => [e.id, diffSlots(avantDe(e.id), slotsEdt(e.id))]));
+  for (const [date, J] of Object.entries(state.journal ?? {})) {
+    if (date < auj || !J?.slots?.length) continue;
+    const ed = edtDuJour(date).id, chJ = diffs.get(ed);
+    if (!chJ?.length) continue;
+    // Seulement un jour copié de cet emploi du temps (pas un jour figé d'un autre, choisi avant).
+    const ids = new Set([...avantDe(ed), ...slotsEdt(ed)].map((s) => s.id));
+    if (!J.slots.some((x) => ids.has(x.id))) continue;
+    const av = structuredClone(J.slots);
+    const k = appliquerDiff(J.slots, chJ, { cle: (x) => x.id, jour: jourDe(date), creer: (b) => structuredClone(b), garder: (x) => !contenuVide(J.creneaux?.[x.id]) });
+    if (k) { n += k; journalAvant.set(date, av); J.slots.sort(parDebut); }
+  }
+  if (n) { save("edt"); if (journalAvant.size) save("journal"); }
+  return { n, defaire: journalAvant.size ? () => { for (const [d, L] of journalAvant) if (state.journal[d]) state.journal[d].slots = L; save("journal"); } : null };
 }
 // Bandeau « Annuler » en bas de l'écran pendant 7 s (gestes de la grille, duplication d'un créneau…).
 function toastAnnuler(texte, annuler) {
@@ -564,7 +633,7 @@ function choixEdtHTML(vu, actif) {
   const utiliser = !estVariante(vu) && vu.id !== actif.id ? `<button type="button" class="ghost small" id="edtUse" title="Ta journée et ton cahier journal suivent « ${esc(actif.nom)} »">${picto("circle-check")} Utiliser<span class="pc-seul"> celui-ci</span></button>` : "";
   const reglages = `<button type="button" class="ghost small" id="edtReg" title="Nom, niveaux et horaires" aria-label="Réglages de cet emploi du temps">${picto("settings")}<span class="pc-seul"> Réglages</span></button>`;
   // La bascule Simplifié / Détaillé est sur cette rangée dans les deux vues : elle ne bouge pas quand on change.
-  const vue = `<span class="grow"></span>${choixVueEdt()}`;
+  const vue = `<span class="grow"></span><span class="edt-vue-z">${choixVueEdt()}${boutonsZoomEdt(edtDetail ? "d" : "s")}</span>`;
   if (modeListeEdt() === "cartes") return `<div class="edt-choix"><span class="colle"><a class="btn ghost small" href="#/edt/liste" title="Tous mes emplois du temps">${picto("layout-grid")}<span class="pc-seul"> Mes emplois du temps</span></a><span class="btn ghost small edt-sel-lib">${nom}</span>${reglages}${utiliser}</span>${vue}</div>`;
   return `<div class="edt-choix"><span class="colle edt-sel"><button type="button" class="ghost small edt-sel-btn" id="edtListe" aria-haspopup="true" aria-expanded="false" title="Mes emplois du temps">${nom} ${picto("chevron-down")}</button>${reglages}${utiliser}</span>${vue}</div>`;
 }
@@ -670,7 +739,7 @@ function viewEdt() {
   app.innerHTML = `
     ${choixEdtHTML(vu, actif)}
     ${estVariante(vu) ? `<div class="banner-soft edt-autre">${picto("calendar-range")} Utilisé ${esc(datesVariante(vu))} à la place de « ${esc(edts().find((e) => e.id === vu.base)?.nom ?? "")} ». <button type="button" class="link" id="edtReg2">Changer les dates</button></div>` : ""}
-    <p class="intro">Ton emploi du temps type, valable toute l'année : place chaque moment une seule fois${mat ? " (un créneau peut être créé pour plusieurs jours d'un coup)" : ""}. Il remplit chaque jour du <a href="#/journal">cahier journal</a>. Pour un jour particulier (sortie, piscine…), modifie les horaires directement dans le cahier journal.${multi ? " Classe à plusieurs niveaux : indique le niveau d'un créneau pour faire deux activités en parallèle." : ""}</p>
+    <p class="intro">Ton emploi du temps type, valable toute l'année : place chaque moment une seule fois${mat ? " (un créneau peut être créé pour plusieurs jours d'un coup)" : ""}. Il remplit chaque jour du <a href="#/journal">cahier journal</a> ; ce que tu changes ici vaut aussi pour les semaines à venir. Pour une semaine ou un jour particulier (sortie, piscine…), passe en Détaillé.${multi ? " Classe à plusieurs niveaux : indique le niveau d'un créneau pour faire deux activités en parallèle." : ""}</p>
     <div class="toolbar edt-barre">
       <div class="days-pick colle" role="group" aria-label="Jours de classe">${JOURS.map((d) => `<label title="${d}"><input type="checkbox" value="${d}" ${days.includes(d) ? "checked" : ""}> ${d.slice(0, 3)}</label>`).join("")}</div>
       <span class="no-print">${aide(`<span class="pc-seul">Glisse un créneau : sur un cours, il le remplace ; entre deux cours, il s'insère et pousse la suite. Alt ou Ctrl en lâchant : il est dupliqué. Tire son bas pour changer sa durée.</span><span class="tel-seul">Touche un créneau pour le choisir, garde le doigt appuyé pour le déplacer, tire son bas pour changer sa durée.</span>`, "Comment déplacer les créneaux")}</span>
@@ -679,7 +748,7 @@ function viewEdt() {
     ${!mesSlots.length && !mat ? `<div class="banner-soft edt-modeles">${picto("sparkles")} Pas encore de créneau. Donne tes matières et leur temps par semaine : l'app te propose des emplois du temps. <button type="button" class="primary small" id="edtAuto2">Générer un emploi du temps</button></div>` : ""}
     ${!mesSlots.length && mat ? `<div class="banner-soft edt-modeles">${picto("sparkles")} Pars d'une journée type de maternelle, puis adapte-la : ${NIVEAUX_MAT.map((n) => `<button type="button" class="pill" data-modele="${n}">Modèle ${n}</button>`).join("")}</div>` : ""}
     <div class="banner-soft eg-alerte" ${horsN ? "" : "hidden"}>${picto("triangle-alert")} <span>${horsN > 1 ? `${horsN} créneaux sortent` : "Un créneau sort"} de ta journée (${esc(H.debut)}–${esc(H.fin)}) : en rouge pointillé.</span> <button type="button" class="link" id="edtHor">Changer les horaires</button></div>
-    ${grilleHTML({ jours: days, slots: mesSlots, horaires: H, contenu: contenuBulle, couleur: (s) => s.couleur || COULEURS[0], selection: edtSel, picto, esc })}
+    ${grilleHTML({ jours: days, slots: mesSlots, horaires: H, contenu: contenuBulle, couleur: (s) => s.couleur || COULEURS[0], selection: edtSel, picto, esc, zoom: zoomEdt("s") })}
     ${mat ? reperesMatHTML(days) : ""}
     ${volumesHTML(days)}`;
   $(".days-pick", app).onchange = () => {
@@ -700,12 +769,13 @@ function viewEdt() {
       const s = state.edt.find((x) => x.id === id); if (!s) return;
       const avant = structuredClone(state.edt);
       state.edt = state.edt.filter((x) => x.id !== id); edtSel = null;
-      save("edt"); annulerEdt(avant, `« ${s.discipline || "Créneau"} » supprimé`); viewEdt();
+      save("edt"); const suivi = propagerEdt(avant); annulerEdt(avant, `« ${s.discipline || "Créneau"} » supprimé`, suivi.defaire); viewEdt();
     },
     valider: (res, op, opt) => validerGrille(res, op, opt),
   });
   app.onclick = (e) => {
     const mo = e.target.closest("[data-edtmode]"); if (mo) return changerVueEdt(mo);
+    const zb = e.target.closest("[data-egzoom]"); if (zb) { changerZoomEdt("s", zb.dataset.egzoom); return viewEdt(); }
     const a = e.target.closest("[data-add]"); if (a) return editSlot({ jour: a.dataset.add });
     if (e.target.closest("#edtHor")) return reglerEdt(vu);
     const nv = e.target.closest("[data-volniv]"); if (nv) { volNiveau = nv.dataset.volniv; return viewEdt(); }
@@ -754,11 +824,13 @@ function viewEdtDetail(o = {}) {
   for (const d of jours) {
     const date = dateDe(d), J = state.journal[date], st = statutJour(date);
     if (st && st.type !== "weekend" && !(sertCeJour(date) && J?.slots)) { slots.push({ id: "ferie-" + d, jour: d, ferie: true, discipline: st.nom, couleur: "#ececec" }); continue; }
-    for (const s of sertCeJour(date) ? creneauxDuJour(date) : slotsEdt(edtCeJour(date).id).filter((x) => x.jour === d).sort(parDebut)) {
+    const duJour = sertCeJour(date) ? creneauxDuJour(date) : slotsEdt(edtCeJour(date).id).filter((x) => x.jour === d).sort(parDebut);
+    const atJ = duJour.filter(estAtelier);
+    for (const s of duJour) {
       const id = `${date}|${s.id}`, c = J?.creneaux?.[s.id];
       const sug = contenuVide(c) && !estAncre(s) ? prevues.find((x) => !utilisees.has(x.cle) && !proposees.has(x.cle) && progVaSur(x.p, s)) : null;
       if (sug) proposees.add(sug.cle);
-      const at = fAt && estAtelier(s) ? rotationDuJour(fAt, d, hm2min(s.debut) < 720 ? "matin" : "aprem") : null;
+      const at = fAt && estAtelier(s) ? ateliersDuCreneau(fAt, d, atJ, s) : null;
       const ip = J?.imprevu, touche = ip && (ip.journee || (s.debut < ip.fin && s.fin > ip.debut));
       infos.set(id, { date, s, c, sug, at, touche });
       slots.push({ ...s, id, jour: d });
@@ -771,7 +843,8 @@ function viewEdtDetail(o = {}) {
   const ligne = (cls, html) => `<span class="eg-d ${cls}">${html}</span>`;
   const contenu = (x) => {
     if (x.ferie) return `<strong>${esc(x.discipline)}</strong>`;
-    const { s, c, sug, at, touche } = infos.get(x.id), f = c?.ficheId && state.fiches.find((y) => y.id === c.ficheId);
+    // Une fiche « Ateliers » liée au créneau (copiée d'une autre semaine) n'est pas montrée : les ateliers affichés sont ceux de la semaine.
+    const { s, c, sug, at, touche } = infos.get(x.id), f0 = c?.ficheId && state.fiches.find((y) => y.id === c.ficheId), f = f0?.genre === "ateliers" ? null : f0;
     const statut = c?.statut ?? (c?.fait ? "fait" : "");
     const notes = (c?.notes ?? "").trim(), d = [];
     if (f) d.push(ligne("eg-dt", esc(f.titre)));
@@ -785,28 +858,75 @@ function viewEdtDetail(o = {}) {
   };
   const entete = (d, court) => { const n = new Date(dateDe(d) + "T12:00").getDate(); return `<a class="eg-jlien" href="#/journal/${dateDe(d)}" title="Ouvrir ce jour du cahier journal">${court ? d.slice(0, 3) : d} ${n === 1 ? "1er" : n}</a>${dateDe(d) === auj ? ` <span class="eg-auj">aujourd'hui</span>` : ""}`; };
   const jourOuvert = auj >= lundi && auj <= addDays(lundi, 6) ? auj : lundi;
+  // v0.253 : la semaine se modifie ici comme l'emploi du temps type, mais pour ces jours-là seulement (cahier journal, J.slots).
+  // Seulement si l'emploi du temps affiché est celui qui sert ces jours-là (sinon on regarde la semaine type d'un autre).
+  const editable = jours.every((d) => sertCeJour(dateDe(d)));
   app.innerHTML = `
     ${o.journal ? "" : choixEdtHTML(vu, actif)}
     ${!o.journal && estVariante(vu) ? `<div class="banner-soft edt-autre">${picto("calendar-range")} Utilisé ${esc(datesVariante(vu))} à la place de « ${esc(edts().find((e) => e.id === vu.base)?.nom ?? "")} ». <button type="button" class="link" id="edtReg2">Changer les dates</button></div>` : ""}
     <div class="toolbar edt-barre edt-detail-barre">
       ${o.journal ? choixVueJournal(jourOuvert, true) : ""}
-      <span class="no-print">${aide(`Chaque créneau montre ce que tu as prévu ce jour-là dans le <a href="#/journal/${lundi}">cahier journal</a>. Touche un créneau pour écrire ce que tu vas y faire. « Prévu » : ce que tes progressions placent cette semaine, pas encore repris. « Remplir ma semaine » le place dans les créneaux vides.${liste.length > 1 ? ` Emploi du temps affiché : « ${esc(vu.nom)} ».${vu.id !== actif.id && !estVariante(vu) ? " Il n'est pas en cours : tu vois sa semaine type, sans le contenu du cahier journal." : ""}` : ""}`, "Emploi du temps détaillé")}</span>
+      <span class="no-print">${aide(`Chaque créneau montre ce que tu as prévu ce jour-là dans le <a href="#/journal/${lundi}">cahier journal</a>. Touche un créneau pour écrire ce que tu vas y faire. « Prévu » : ce que tes progressions placent cette semaine, pas encore repris. « Remplir ma semaine » le place dans les créneaux vides.${editable ? " Glisse un créneau sur un autre pour les échanger, entre deux pour le déplacer ; tire son bas pour sa durée ; touche un vide pour en ajouter un. Ces changements ne valent que pour cette semaine : pour toutes les semaines, passe en Simplifié." : ""}${liste.length > 1 ? ` Emploi du temps affiché : « ${esc(vu.nom)} ».${vu.id !== actif.id && !estVariante(vu) ? " Il n'est pas en cours : tu vois sa semaine type, sans le contenu du cahier journal." : ""}` : ""}`, "Emploi du temps détaillé")}</span>
       <span class="edt-sem"><button type="button" class="ghost" data-sem="-7" aria-label="Semaine précédente">${picto("chevron-left")}</button><span class="edt-sem-txt">${esc(datesSemaine({ semaine: lundi, jours }))}</span><button type="button" class="ghost" data-sem="7" aria-label="Semaine suivante">${picto("chevron-right")}</button>${lundi !== lundiDe(auj) ? `<button type="button" class="ghost" data-sem="0">Cette semaine</button>` : ""}</span>
       <span class="grow"></span>
+      ${o.journal ? boutonsZoomEdt("d") : ""}
       <span class="colle plein-tel"><button class="primary" id="edtRemplir">${picto("sparkles")} Remplir<span class="pc-seul"> ma semaine</span></button><button class="ghost" id="edtModif">${picto("calendar-range")} Modifier<span class="pc-seul"> cette semaine</span></button><button class="ghost" id="edtImp">${picto("printer")} Imprimer<span class="pc-seul"> ou PDF</span></button></span>
     </div>
     ${(() => { const V = [...new Set(jours.map((d) => varianteDu(dateDe(d))).filter(Boolean))], adaptes = jours.filter((d) => state.journal[dateDe(d)]?.slots);
       return V.length || adaptes.length ? `<div class="banner-soft edt-semmod">${picto("calendar-range")} ${V.map((v) => `Cette semaine suit <b>${esc(v.nom)}</b> (${esc(datesVariante(v))}). <button type="button" class="link" data-voirvar="${v.id}">Le modifier</button>`).join(" ")}${adaptes.length ? ` ${V.length ? "" : ""}Horaires adaptés le ${adaptes.map((d) => `<a href="#/journal/${dateDe(d)}">${d.toLowerCase()}</a>`).join(", ")}.` : ""}</div>` : ""; })()}
     ${!vrais.length && !slots.length ? `<div class="banner-soft">${picto("info")} Pas encore de créneau dans ton emploi du temps. <button type="button" class="primary small" data-edtmode="0">Faire mon emploi du temps</button></div>` : ""}
-    ${slots.length ? grilleHTML({ jours, slots, horaires: { debut: t0 < H.debut ? t0 : H.debut, fin: t1 > H.fin ? t1 : H.fin }, contenu, couleur: (x) => x.couleur || COULEURS[0], selection: null, picto, esc, lecture: true, entete }) : ""}`;
+    ${slots.length ? grilleHTML({ jours, slots, horaires: { debut: t0 < H.debut ? t0 : H.debut, fin: t1 > H.fin ? t1 : H.fin }, contenu, couleur: (x) => x.couleur || COULEURS[0], selection: null, picto, esc, lecture: true, edition: editable, zoom: zoomEdt("d"), entete }) : ""}`;
   // Les jours fériés ne s'ouvrent pas.
   $$(".eg-b", app).forEach((b) => { if (b.dataset.id.startsWith("ferie-")) { b.classList.add("eg-ferie"); b.removeAttribute("role"); b.removeAttribute("tabindex"); } else b.setAttribute("aria-label", `${b.getAttribute("aria-label")}, ${fmtLong(infos.get(b.dataset.id).date)}`); });
+  if (editable) finGrille = brancherGrille(app, {
+    slots: slots.filter((x) => !x.ferie), echange: true,
+    selection: () => null, choisir: () => {}, barre: () => "",
+    ouvrir: (id) => ouvrir({ dataset: { id } }), modifier: (id) => ouvrir({ dataset: { id } }),
+    ajouter: (jour, t) => { const date = dateDe(jour); if (statutJour(date)) return; editSlot({ jour, debut: min2hm(t), fin: min2hm(t + 45) }, cibleJourDe(date, redessiner)); },
+    valider: (res, op) => validerSemaine(res, op),
+  });
+  // Résultat d'un geste sur la semaine → les créneaux de chaque jour touché (J.slots), le contenu suit son créneau.
+  function validerSemaine(res, op) {
+    const avant = new Map(), garde = (d) => { if (!avant.has(d)) avant.set(d, structuredClone(state.journal[d] ?? null)); };
+    const src = infos.get(op.id), nouvelId = uid(), listes = new Map();
+    for (const d of jours) {
+      const date = dateDe(d), N = res.filter((r) => r.jour === d), O = slots.filter((x) => x.jour === d && !x.ferie);
+      const change = N.length !== O.length || N.some((r) => { const x = O.find((y) => y.id === r.id); return !x || hm2min(x.debut) !== r.debut || hm2min(x.fin) !== r.fin; });
+      if (!change) continue;
+      if (slots.some((x) => x.jour === d && x.ferie)) { toastAnnuler("Pas de classe ce jour-là", () => {}); return redessiner(); }
+      listes.set(date, N);
+    }
+    if (!listes.size) return redessiner();
+    for (const [date, N] of listes) {
+      garde(date);
+      const J = (state.journal[date] ??= { creneaux: {}, notes: "" }), L = [];
+      for (const r of N) {
+        const x = r.id === COPIE_GRILLE ? src : infos.get(r.id); if (!x) continue;
+        let sid = r.id === COPIE_GRILLE ? nouvelId : x.s.id;
+        if (L.some((y) => y.id === sid)) sid = uid(); // le même créneau existe déjà ce jour-là (jour recopié d'un autre)
+        L.push({ ...structuredClone(x.s), id: sid, jour: jourDe(date), debut: min2hm(r.debut), fin: min2hm(r.fin) });
+        // Le contenu du cahier journal suit son créneau d'un jour à l'autre ; une copie emporte une copie du contenu.
+        const C = state.journal[x.date]?.creneaux?.[x.s.id];
+        if (r.id === COPIE_GRILLE) { if (C) { const k = structuredClone(C); delete k.fait; delete k.statut; delete k.reporteVers; delete k.reporteDe; (J.creneaux ??= {})[sid] = k; } }
+        else if (x.date !== date || sid !== x.s.id) { if (C) { garde(x.date); (J.creneaux ??= {})[sid] = C; if (x.date !== date) delete state.journal[x.date].creneaux[x.s.id]; } }
+      }
+      J.slots = L.sort(parDebut);
+    }
+    save("journal");
+    const nom = (x) => `« ${x?.s.discipline || "Créneau"} »`, cible = op.remplace && infos.get(op.remplace);
+    const quoi = op.type === "duree" ? `${nom(src)} : ${dureeTxt(min2hm(res.find((r) => r.id === op.id).debut), min2hm(res.find((r) => r.id === op.id).fin))}`
+      : op.echange ? `${nom(src)} et ${nom(cible)} échangés` : op.type === "copier" ? `${nom(src)} dupliqué` : `${nom(src)} déplacé`;
+    toastAnnuler(`${quoi} · cette semaine seulement`, () => { for (const [d, J] of avant) { if (J) state.journal[d] = J; else delete state.journal[d]; } save("journal"); redessiner(); });
+    redessiner();
+  }
   const defil = $(".eg-defil", app); if (defil) defil.scrollLeft = edtDefil;
   defil?.addEventListener("scroll", () => (edtDefil = defil.scrollLeft), { passive: true });
   const ouvrir = (b) => { const x = infos.get(b?.dataset.id); if (x) creneauDuJour(x.date, x.s, x.sug, x.at, redessiner); };
-  app.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".eg-b[data-id]")) { e.preventDefault(); ouvrir(e.target); } };
+  app.onkeydown = editable ? null : (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".eg-b[data-id]")) { e.preventDefault(); ouvrir(e.target); } };
   app.onclick = (e) => {
     const mo = e.target.closest("[data-edtmode]"); if (mo) return changerVueEdt(mo);
+    const zb = e.target.closest("[data-egzoom]"); if (zb) { changerZoomEdt("d", zb.dataset.egzoom); return redessiner(); }
+    const ad = e.target.closest("[data-add]"); if (ad) { const date = dateDe(ad.dataset.add); if (!statutJour(date)) editSlot({ jour: ad.dataset.add }, cibleJourDe(date, redessiner)); return; }
     if (e.target.closest("#edtListe")) return document.querySelector(".edt-pop-edts") ? finMenuEdt?.() : ouvrirListeEdts(e.target.closest("#edtListe"));
     if (e.target.closest("#edtReg, #edtReg2")) return reglerEdt(vu);
     if (e.target.closest("#edtUse")) { utiliserEdt(vu.id); return viewEdt(); }
@@ -815,8 +935,13 @@ function viewEdtDetail(o = {}) {
     if (e.target.closest("#edtRemplir")) return remplirMaSemaine(lundi, redessiner);
     if (e.target.closest("#edtModif")) return modifierPeriode(lundi, null);
     const vv = e.target.closest("[data-voirvar]"); if (vv) { edtVu = vv.dataset.voirvar; edtDetail = false; localStorage.setItem("bagaschool-edt-detail", "0"); if (o.journal) location.hash = "#/edt"; else viewEdt(); return; }
-    const b = e.target.closest(".eg-b[data-id]"); if (b && !e.target.closest("a")) ouvrir(b);
+    const b = e.target.closest(".eg-b[data-id]"); if (b && !editable && !e.target.closest("a")) ouvrir(b);
   };
+}
+// Modifier les créneaux d'un seul jour (cahier journal) : la première modification copie les créneaux du jour (J.slots).
+function cibleJourDe(date, apres) {
+  const J = (state.journal[date] ??= { creneaux: {}, notes: "" });
+  return { jourFixe: true, liste: () => { if (!J.slots) J.slots = structuredClone(creneauxDuJour(date)); return J.slots; }, apres: () => { J.slots?.sort(parDebut); save("journal"); apres(); } };
 }
 // Dupliquer un créneau du cahier journal (accueil, rituels…) sur d'autres jours : cette semaine ou jusqu'aux vacances.
 // Le contenu va sur le créneau de même matière et même niveau de chaque jour, le plus proche en heure.
@@ -909,8 +1034,12 @@ function creneauDuJour(date, s, sug, at, apres) {
     <label>Objectif<textarea id="cjObj" rows="2" placeholder="À la fin de la séance, les élèves sauront…">${esc(k.objectif ?? "")}</textarea></label>
     <div class="field"><span class="field-label">Fiche de préparation</span><span class="colle cj-fiche"><select id="cjFiche" aria-label="Fiche de préparation"><option value="">Aucune fiche</option>${fiches.map((f) => `<option value="${f.id}" ${f.id === k.ficheId ? "selected" : ""}>${esc(f.titre)}${f.discipline ? ` (${esc(f.discipline)})` : ""}</option>`).join("")}</select><span id="cjOuv">${lienFiche(k.ficheId)}</span></span></div>
     ${at?.lignes.some((l) => l.a) ? `<div class="jt-at"><a href="#/fiches/${esc(ateliersDe(lundiDe(date))?.id ?? "")}" data-close>${picto("layout-grid")} ${esc(at.t.nom)}</a>${at.lignes.map((l) => `<span class="jt-atg" style="--g:${l.g.couleur}"><i></i>${esc(l.g.nom)} : ${texteLigne(l, esc)}</span>`).join("")}</div>` : ""}
-    <div class="actions"><span class="colle"><button type="button" class="ghost" id="cjDup">${picto("copy")} Dupliquer<span class="pc-seul"> sur d'autres jours</span></button><a class="btn ghost" href="#/journal/${date}" data-close>${picto("notebook-pen")} <span class="pc-seul">Tout le </span>cahier journal</a></span><button type="button" class="primary" data-close>OK</button></div>`, (m) => {
+    <div class="actions"><span class="colle">${creneauxDuJour(date).some((y) => y.id === s.id) ? `<button type="button" class="ghost" id="cjHor" title="Horaires et matière de ce créneau, ce jour-là">${picto("clock")}<span class="pc-seul"> Horaires</span></button>` : ""}<button type="button" class="ghost" id="cjDup">${picto("copy")} Dupliquer<span class="pc-seul"> sur d'autres jours</span></button><a class="btn ghost" href="#/journal/${date}" data-close>${picto("notebook-pen")} <span class="pc-seul">Tout le </span>cahier journal</a></span><button type="button" class="primary" data-close>OK</button></div>`, (m) => {
     $("#cjDup", m).onclick = () => dupliquerCreneau(date, s, apres);
+    $("#cjHor", m)?.addEventListener("click", () => {
+      const cj = cibleJourDe(date, apres ?? (() => {})), x = cj.liste().find((y) => y.id === s.id);
+      if (x) editSlot(x, cj); else closeModal(true);
+    });
     m.oninput = (e) => {
       if (e.target.id === "cjNotes") { c().notes = e.target.value; save("journal"); }
       if (e.target.id === "cjObj") { c().objectif = e.target.value; save("journal"); }
@@ -1569,12 +1698,13 @@ const min2hm = (n) => `${String(Math.floor(n / 60) % 24).padStart(2, "0")}:${Str
 const dureeTxt = (a, b) => { const d = hm2min(b) - hm2min(a); return d >= 60 ? `${Math.floor(d / 60)} h${d % 60 ? String(d % 60).padStart(2, "0") : ""}` : `${d} min`; };
 // cible : par défaut l'emploi du temps affiché ; le cahier journal passe la liste des créneaux adaptés d'un jour (jourFixe).
 const CIBLE_EDT = {
-  liste: () => slotsEdt(edtAffiche().id), apres: () => { save("edt"); viewEdt(); },
+  liste: () => slotsEdt(edtAffiche().id),
+  apres: (avant) => { save("edt"); const suivi = avant ? propagerEdt(avant) : { n: 0 }; if (suivi.n) annulerEdt(avant, "Créneau enregistré · semaines à venir aussi", suivi.defaire); viewEdt(); },
   ajouter: (x) => state.edt.push({ ...x, edt: edtAffiche().id }), retirer: (id) => { state.edt = state.edt.filter((x) => x.id !== id); },
   mat: () => edtMaternelle(), niveaux: () => niveauxEdt(),
 };
 function editSlot(s, cible = CIBLE_EDT) {
-  const isNew = !s.id;
+  const isNew = !s.id, avantEdt = cible === CIBLE_EDT ? structuredClone(state.edt) : null;
   if (isNew) { // le nouveau créneau commence à la fin du dernier créneau du jour
     const last = cible.liste().filter((x) => cible.jourFixe || x.jour === s.jour).sort((a, b) => b.fin.localeCompare(a.fin))[0];
     const debut = last ? last.fin : "08:30";
@@ -1637,11 +1767,11 @@ function editSlot(s, cible = CIBLE_EDT) {
         if (mat && !d.organisation) delete x.organisation;
         if (mat && !d.atsem) delete x.atsem;
       }
-      closeModal(); cible.apres();
+      closeModal(); cible.apres(avantEdt);
     };
     $("#del", m)?.addEventListener("click", () => {
       if (cible.retirer) cible.retirer(s.id); else { const L = cible.liste(); L.splice(L.findIndex((x) => x.id === s.id), 1); }
-      closeModal(); cible.apres();
+      closeModal(); cible.apres(avantEdt);
     });
   });
 }
@@ -2639,12 +2769,23 @@ function nouvelleFicheAteliers(lundi = lundiAPreparer(), init = {}) {
 }
 // Recopie une fiche d'ateliers (ateliers, groupes, rotation) sur une autre semaine, ou ouvre celle qui existe déjà.
 function copierAteliers(f, lundi) {
-  return ateliersDe(lundi) ?? nouvelleFicheAteliers(lundi, { ...structuredClone(f), id: uid(), semaine: lundi, date: lundi, notes: "", annee: anneeDeDate(lundi), periode: semaineDans(lundi)?.periode ?? f.periode ?? "" });
+  const deja = ateliersDe(lundi); if (deja) return deja;
+  const c = structuredClone(f), n = Math.round((new Date(lundi + "T12:00") - new Date(f.semaine + "T12:00")) / 6048e5);
+  if (n > 0) for (const t of c.temps ?? []) continuerRotation(t, state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"], n);
+  return nouvelleFicheAteliers(lundi, { ...c, id: uid(), semaine: lundi, date: lundi, notes: "", annee: anneeDeDate(lundi), periode: semaineDans(lundi)?.periode ?? f.periode ?? "" });
 }
 const ctxAteliers = () => ({ state, save, esc, $, $$, picto, uid, openModal, closeModal, pickCompetences, compById, ouvrirImpression,
   eleves: elevesClasse, niveauxDe, niveauxClasse, disciplinesElem, optsNiveau, lundiDe, anneeDeDate, texteSemaine, infoSemaine,
   periodeDe: (d) => semaineDans(lundiDe(d))?.periode ?? "", addDays, copierAteliers, nouvelleFicheAteliers });
 
+// v0.253 : en-tête de la fiche dans l'ordre des fiches officielles : domaine d'apprentissage > sous-domaine >
+// objectif d'apprentissage du programme (BO) > objectif spécifique de la séance > critères de réussite.
+// Mêmes champs qu'avant (discipline, domaine, competences, objectif) : seuls les noms changent ; f.criteresReussite
+// (déjà présent dans les fiches d'avant 0.30) redevient un champ de la fiche, les critères par phase restent possibles.
+// En maternelle, le domaine s'affiche avec son nom officiel (« L'acquisition des premiers outils mathématiques »).
+const ficheMat = (f) => niveauxDe(f.niveau).some((n) => NIVEAUX_MAT.includes(n)) || (!f.niveau && aMaternelle() && !aElementaire()) || DISCIPLINES_MAT.includes(f.discipline);
+const libFiche = (mat) => (mat ? { domaine: "Domaine d'apprentissage", sous: "Sous-domaine" } : { domaine: "Discipline", sous: "Domaine" });
+const optsDiscFiche = (sel, niveaux) => { const l = disciplinesPour(niveaux); return `<option value=""></option>` + (sel && !l.includes(sel) ? [sel, ...l] : l).map((d) => `<option value="${esc(d)}" ${d === sel ? "selected" : ""}>${esc(domaineMat(d)?.nom ?? d)}</option>`).join(""); };
 const ficheVierge = (init = {}) => ({ id: uid(), titre: "Nouvelle fiche", discipline: "", domaine: "", niveau: "", date: "", duree: `${pref("duree")} min`, periode: periodeCourante(), annee: anneeScolaire(), sequence: "", numSeance: "", typeSeance: "", objectif: "", competences: [], materiel: "",
     phases: [{ type: "Découverte", titre: "", duree: "10 min", modalite: "Collectif", forme: "", deroulement: "" }], traceEcrite: "", bilan: "", ...init });
 function newFiche(init = {}) { const f = ficheVierge(init); state.fiches.unshift(f); save("fiches"); return f; }
@@ -2734,7 +2875,7 @@ function periodeCourante() {
   try { const c = calendrierCourant(); const t = isoLocal(new Date()); const p = c?.periodes.find((x) => t <= x.fin); return p ? `P${p.n}` : ""; } catch { return ""; }
 }
 function domainesPour(disc, niveaux = []) {
-  return [...new Set([...(DOMAINES_BASE[disc] ?? []), ...domainesRef(ALL_COMP, disc, niveaux)])];
+  return [...new Set([...(DOMAINES_BASE[disc] ?? []), ...(domaineMat(disc)?.parties.map(([t]) => t) ?? []), ...domainesRef(ALL_COMP, disc, niveaux)])];
 }
 // Niveaux proposés dans une fiche : ceux de la classe d'abord (et leur combinaison), puis les autres.
 function optsNiveau(v) {
@@ -2841,7 +2982,7 @@ function propositionsFiche(f, X = contexteFiche(f)) {
 function detailRemplissage(f) {
   const v = (t) => !!String(t ?? "").trim();
   return {
-    fiche: [["Objectif", v(f.objectif)], ["Compétences", !!f.competences?.length], ["Matériel", v(f.materiel)], ["Trace écrite", v(f.traceEcrite)], ["Un outil à ouvrir", f.phases.some((ph) => ph.outil)]],
+    fiche: [["Objectif du programme", !!f.competences?.length], ["Objectif spécifique", v(f.objectif)], ["Critères de réussite", v(f.criteresReussite)], ["Matériel", v(f.materiel)], ["Trace écrite", v(f.traceEcrite)], ["Un outil à ouvrir", f.phases.some((ph) => ph.outil)]],
     phases: f.phases.map((ph, k) => ({ nom: `${k + 1}. ${ph.type || "Phase"}`, cases: [["déroulé", v(ph.deroulement)], ["critère", v(ph.criteresReussite)], ["aide", v(ph.differenciation)]] })),
   };
 }
@@ -2945,8 +3086,8 @@ function viewFiche(id) {
     </section>`;
   };
   const draw = () => {
-    const tot = totalPhases(f), an = ficheAnnee(f);
-    const ancien = ["criteresReussite", "criteresRealisation", "differenciation"].filter((c) => f[c]?.trim());
+    const tot = totalPhases(f), an = ficheAnnee(f), mat = ficheMat(f), lab = libFiche(mat);
+    const ancien = ["criteresRealisation", "differenciation"].filter((c) => f[c]?.trim());
     app.innerHTML = `
       <div class="toolbar no-print"><a href="#/fiches" class="ghost btn ico-tel">${picto("arrow-left")} ${modele ? "Modèles" : "Fiches"}</a><span class="grow hint">${modele ? `${picto("star")} Modèle` : ""}</span>
         ${modele ? `<button class="primary" id="use">Utiliser ce modèle</button>` : `<button class="${faOuvert ? "primary" : "ghost fa-attire"} ico-tel" id="faOuvrir" aria-pressed="${faOuvert}" title="Assistant de fiche : critères, aides, différenciation">${picto("lightbulb")} Assistant</button>`}<span class="colle">${modele ? "" : `<button class="ghost ico-tel" id="dup">${picto("copy")} Dupliquer</button><button class="ghost ico-tel" id="mod" title="Enregistrer comme modèle">${picto("star")} Enregistrer comme modèle</button>`}<button class="ghost ico-tel" id="imp">${picto("printer")} Imprimer<span class="pc-seul"> ou PDF</span></button></span><button class="danger" id="del" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}<span class="pc-seul"> Supprimer</span></button></div>
@@ -2954,8 +3095,8 @@ function viewFiche(id) {
       <form class="sheet fiche no-print" id="f" autocomplete="off" style="--dc:${discCoul(f.discipline)}">
         <input class="title-input" name="titre" value="${esc(f.titre)}" aria-label="Titre de la séance" placeholder="Titre de la séance">
         <div class="grid4">
-          <label>${niveauxDe(f.niveau).some((n) => NIVEAUX_MAT.includes(n)) || (!f.niveau && aMaternelle()) ? "Domaine du programme" : "Discipline"}<select name="discipline">${optsDisc(f.discipline, "", nivFiche())}</select></label>
-          <label>Domaine<input name="domaine" list="doms" value="${esc(f.domaine ?? "")}" placeholder="ex. Calcul mental"></label>
+          <label>${lab.domaine}<select name="discipline">${optsDiscFiche(f.discipline, nivFiche())}</select></label>
+          <label>${lab.sous}<input name="domaine" list="doms" value="${esc(f.domaine ?? "")}" placeholder="${mat ? "ex. Découvrir les nombres" : "ex. Calcul mental"}"></label>
           <label>Niveau<select name="niveau">${optsNiveau(f.niveau)}</select></label>
           ${modele ? "" : `<label>Période<select name="periode">${opts(["P1", "P2", "P3", "P4", "P5"], f.periode ?? "")}</select></label>`}
         </div>
@@ -2967,10 +3108,11 @@ function viewFiche(id) {
           ${modele ? "" : `<label>Date<input type="date" name="date" value="${esc(f.date)}"></label>`}
           <label>Durée<input name="duree" value="${esc(f.duree)}"></label>
         </div>
-        <label>${picto("target")} Objectif de la séance<textarea name="objectif" rows="2" placeholder="Ce que les élèves vont apprendre">${esc(f.objectif)}</textarea></label>
-        <div class="label-row"><span>Compétences des programmes officiels</span><button type="button" class="ghost small" id="addc">+ Insérer</button></div>
-        <div class="chips">${compChips(f.competences, true) || `<span class="hint">Aucune.</span>`}</div>
+        <div class="label-row"><span>${picto("graduation-cap")} Objectif d'apprentissage du programme (BO)</span><button type="button" class="ghost small" id="addc">+ Insérer</button></div>
+        <div class="chips">${compChips(f.competences, true) || `<span class="hint">Aucun.</span>`}</div>
         ${suggFiche()}
+        <label>${picto("target")} Objectif spécifique de la séance<textarea name="objectif" rows="2" placeholder="L'élève doit être capable de…">${esc(f.objectif)}</textarea></label>
+        <label class="fx-criteresReussite">${picto("circle-check")} Critères de réussite<textarea name="criteresReussite" rows="2" placeholder="« J'ai réussi si… »">${esc(f.criteresReussite ?? "")}</textarea></label>
         <label>${picto("shopping-basket")} Matériel<textarea name="materiel" rows="2" placeholder="Pour l'enseignant·e, pour les élèves">${esc(f.materiel)}</textarea></label>
         <div class="label-row"><span>Déroulement${tot ? ` · <span id="tot">${minutesTxt(tot)}</span> au total` : ""}</span></div>
         <div class="fphases">${f.phases.map(phaseHTML).join("")}</div>
@@ -3043,7 +3185,7 @@ function imprimerFiche(f) {
   ouvrirImpression({
     kind: "fiche", titre: "Imprimer la fiche", nom: () => f.titre || "Fiche de préparation",
     defauts: DEF_FICHE,
-    champs: [{ t: "bascules", label: "Afficher", items: [["comp", "Compétences"], ["boites", "Critères et différenciation"], ["outil", "Outils BagaSchool"], ["trace", "Trace écrite"], ["bilan", "Bilan"]] }],
+    champs: [{ t: "bascules", label: "Afficher", items: [["comp", "Objectif du programme"], ["boites", "Critères et différenciation"], ["outil", "Outils BagaSchool"], ["trace", "Trace écrite"], ["bilan", "Bilan"]] }],
     feuille: (c) => ({ classe: `fp fp-${c.o}`, style: `--dc:${discCoul(f.discipline)}`, blocs: ficheBlocs(f, c) }),
   });
 }
@@ -3053,10 +3195,13 @@ function ficheBlocs(f, { o, comp: avecComp = true, boites: avecBoites = true, ou
   const multi = (t) => esc(String(t ?? "").trim()).replace(/\n/g, "<br>");
   const comp = avecComp ? f.competences.map((id) => compById[id]?.texte).filter(Boolean) : [];
   const tot = totalPhases(f);
+  const lab = libFiche(ficheMat(f));
   const infos = [
-    ["Discipline", [f.discipline, f.domaine].filter(Boolean).map(esc).join(" · ")],
-    ["Compétences", comp.length ? `<ul>${comp.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>` : ""],
-    ["Objectif", multi(f.objectif)],
+    [lab.domaine, esc(domaineMat(f.discipline)?.nom ?? f.discipline ?? "")],
+    [lab.sous, esc(f.domaine ?? "")],
+    ["Objectif du programme (BO)", comp.length ? `<ul>${comp.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>` : ""],
+    ["Objectif spécifique", multi(f.objectif)],
+    ["Critères de réussite", avecBoites ? multi(f.criteresReussite) : ""],
     ["Matériel", multi(f.materiel)],
   ].filter(([, v]) => v);
   const meta = [["" + picto("timer") + " Durée", f.duree || (tot ? minutesTxt(tot) : "")], ["" + picto("puzzle") + " Phases", f.phases.length || ""], ["" + picto("backpack") + " Niveau", f.niveau], ["" + picto("calendar") + " Date", f.date ? fmtDate(f.date) : ""], ["" + picto("folder-kanban") + " Période", f.periode]].filter(([, v]) => v);
@@ -3073,7 +3218,7 @@ function ficheBlocs(f, { o, comp: avecComp = true, boites: avecBoites = true, ou
         <td>${avecBoites ? multi(ph.differenciation) : ""}</td></tr>`).join("")}</tbody></table>`
     : f.phases.map((ph, k) => `<section class="fp-ph" style="${couleurs(ph)}"><header><h3>${titrePh(ph, k)}</h3><span class="fp-tags">${tags(ph)}</span></header>
         ${ph.deroulement?.trim() ? `<div class="fp-der">${multi(ph.deroulement)}</div>` : ""}${boites(ph)}${outil(ph)}</section>`);
-  const ancien = CHAMPS_PHASE.filter(([c]) => avecBoites && f[c]?.trim()).map(([c, ico, lab]) => `<div class="fp-box fp-${c}"><b>${ico} ${lab} (toute la séance)</b><div>${multi(f[c])}</div></div>`).join("");
+  const ancien = CHAMPS_PHASE.filter(([c]) => c !== "criteresReussite" && avecBoites && f[c]?.trim()).map(([c, ico, lab]) => `<div class="fp-box fp-${c}"><b>${ico} ${lab} (toute la séance)</b><div>${multi(f[c])}</div></div>`).join("");
   return [
     `<header class="fp-head"><div class="fp-titre">${f.sequence ? `<p class="fp-seq">Séquence : ${esc(f.sequence)}${f.numSeance ? ` · séance ${esc(f.numSeance)}` : ""}${f.typeSeance ? ` · ${esc(f.typeSeance)}` : ""}</p>` : f.typeSeance ? `<p class="fp-seq">${esc(f.typeSeance)}</p>` : ""}<h1>${esc(f.titre)}</h1></div>
       <dl class="fp-meta">${meta.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></header>`,
@@ -3988,7 +4133,7 @@ function viewAccueil() {
   app.innerHTML = `
     ${rappelSauvegarde()}
     ${carteDemarrage()}
-    <section class="hello"><h2>Bonjour !</h2><p>Nous sommes ${esc(dateTxt)}.${(() => { const st = statutJour(localISO(now)); if (st && st.type !== "weekend") return ` ${esc(st.nom)} ${picto("palmtree")}`; const v = prochainesVacances(localISO(now)); return v ? ` Vacances ${v.nom} dans ${v.jours} jour${v.jours > 1 ? "s" : ""}.` : ""; })()}</p></section>
+    <section class="hello"><div class="hello-tete"><h2>Bonjour !</h2>${classes().length > 1 ? `<div class="colle tb-classes" role="group" aria-label="Classe">${classes().map((c) => `<button type="button" class="pill${c.id === classeActive().id ? " on" : ""}" data-tbcl="${esc(c.id)}" aria-pressed="${c.id === classeActive().id}">${esc(c.nom)}</button>`).join("")}</div>` : ""}</div><p>Nous sommes ${esc(dateTxt)}.${(() => { const st = statutJour(localISO(now)); if (st && st.type !== "weekend") return ` ${esc(st.nom)} ${picto("palmtree")}`; const v = prochainesVacances(localISO(now)); return v ? ` Vacances ${v.nom} dans ${v.jours} jour${v.jours > 1 ? "s" : ""}.` : ""; })()}</p></section>
     ${carteRemarques()}
     <div class="home-grid">
       <section class="panel">
@@ -4001,6 +4146,7 @@ function viewAccueil() {
         ${(() => { const t = localISO(now), L = evenements().filter((e) => e.date >= t && e.date <= addDays(t, 14)).slice(0, 4);
           return L.length ? `<h4>Bientôt</h4>${L.map((e) => `<a class="item" href="#/calendrier">${evtPuce(e, e.date !== t)}${e.date === t ? ` <span class="badge">aujourd'hui</span>` : ""}</a>`).join("")}` : ""; })()}
         ${fiches.length ? `<h4>Fiches prévues aujourd'hui</h4>${fiches.map((f) => `<a class="item" href="#/fiches/${f.id}">${picto("square-pen")} ${esc(f.titre)}</a>`).join("")}` : ""}
+        <div id="tbDocs"></div>
       </section>
       <section class="panel">
         <div class="panel-head"><h3>Au tableau</h3><a href="#/outils" class="link">${favOutils().length ? "Tous les outils" : "Choisir mes outils"}</a></div>
@@ -4019,12 +4165,29 @@ function viewAccueil() {
       </section>
     </div>`;
   brancherDemarrage();
+  $(".tb-classes", app)?.addEventListener("click", (e) => { const b = e.target.closest("[data-tbcl]"); if (b && b.dataset.tbcl !== classeActive().id) choisirClasse(b.dataset.tbcl); });
+  documentsDuJour(localISO(now), slots);
   $("#bsOuvrir")?.addEventListener("click", () => bilanSoir(localISO(now)));
   $("#ritLancer")?.addEventListener("click", () => sessionStorage.setItem("bagaschool-rituels-lancer", "1"));
   $(".ia-remarque", app)?.addEventListener("click", (e) => {
     if (e.target.closest("[data-rq-x]")) { localStorage.setItem(CLE_REMARQUES, isoLocal(new Date())); e.currentTarget.remove(); return; }
     const b = e.target.closest("[data-rq]"); if (b) { const r = remarquesIA()[+b.dataset.rq]; if (r?.local) r.local(); else demanderATuring(r?.demande); }
   });
+}
+// v0.253 (retours de la sœur de Kiara, 2026-12-14) : les documents de la journée sur le tableau de bord.
+// D'abord les supports rangés dans les séances du jour (cahier journal) ; sinon les derniers documents à projeter.
+async function documentsDuJour(date, slots) {
+  const box = $("#tbDocs", app); if (!box) return;
+  const C = state.journal[date]?.creneaux ?? {}, vus = new Set();
+  const sup = slots.flatMap((s) => (C[s.id]?.supports ?? []).map((x) => ({ ...x, quand: s.debut, mat: s.discipline }))).filter((x) => { const k = x.resId || x.url; if (!k || vus.has(k)) return false; vus.add(k); return true; });
+  const lien = (x) => (x.type === "lien"
+    ? `<a class="item tb-doc" href="${esc(x.url)}" target="_blank" rel="noopener">${picto("link")} <span>${esc(x.titre || nomLien(x.url))}</span>${x.mat ? `<span class="hint">${esc(x.quand)} · ${esc(x.mat)}</span>` : ""}</a>`
+    : `<a class="item tb-doc" href="#/ressources/${esc(x.resId)}">${res.ICONES[x.genre] ?? picto("file-text")} <span>${esc(x.nom)}</span>${x.mat ? `<span class="hint">${esc(x.quand)} · ${esc(x.mat)}</span>` : ""}</a>`);
+  if (sup.length) { box.innerHTML = `<h4>Documents du jour</h4>${sup.map(lien).join("")}`; return; }
+  let L = [];
+  try { L = (await res.lister()).filter((f) => res.dans(f, "projeter")).slice(0, 4); } catch { /* base indisponible */ }
+  if (!box.isConnected) return;
+  box.innerHTML = L.length ? `<div class="panel-head tb-docs-tete"><h4>Documents à projeter</h4><a class="link" href="#/ressources">Mes documents</a></div>${L.map((f) => lien({ type: "fichier", resId: f.id, nom: f.nom, genre: res.genre(f) })).join("")}` : "";
 }
 // v0.222 (Kiara 2026-12-10) : dans le pas à pas, une version très simplifiée de ce que l'étape change (emploi du temps,
 // journées, programmation, calendrier). lireVueIA lit les données telles qu'elles sont ; elle est appelée deux fois
@@ -4092,7 +4255,7 @@ function remplacementsIA() {
   if (!r.ecoles.length && !jours.length) return {};
   return { remplacements: { ecoles: r.ecoles.map((e) => ({ nom: e.nom, ...(e.commune ? { commune: e.commune } : {}), ...(+e.km > 0 ? { kmAllerRetour: +e.km } : {}) })), jours } };
 }
-// v0.221 : « Turing a remarqué » sur Aujourd'hui. Tout est calculé sur l'appareil, sans appel à l'IA ni crédit :
+// v0.221 : « Turing a remarqué » sur le tableau de bord. Tout est calculé sur l'appareil, sans appel à l'IA ni crédit :
 // Turing n'est appelé que quand la prof touche un bouton (la demande part alors dans la fenêtre Turing).
 const CLE_REMARQUES = "bagaschool-remarques-masquees";
 function remarquesIA() {
@@ -4343,7 +4506,15 @@ function ctxBarre() {
   return { presents: () => pres.map((e) => e.prenom), absents: elevesClasse().length - pres.length };
 }
 // Ce que reçoit un outil quand on le monte (page d'outil ou zone de Mon tableau).
-const ctxMontage = (imprimer) => ({ imprimer, outils: OUTILS, eleves: elevesClasse(), esc, decks: state.decks, saveDecks: () => save("decks"), cahier: state.cahier, saveCahier: () => save("cahier"), fluence: state.fluence, saveFluence: () => save("fluence"), imprimerDocument });
+// v0.253 : pour l'outil Groupes, un score par élève tiré des évaluations (dernier résultat de chaque compétence,
+// D = 3, A = 2, PA = 1, NA = 0, ramené sur 100) et les matières qui ont des résultats. Calculé sur l'appareil.
+function scoresEleves(disc) {
+  const t = {};
+  for (const c of resultatsParCompetence(disc || null)) for (const [id, r] of Object.entries(c.res)) (t[id] ??= vide4())[r.code]++;
+  return Object.fromEntries(Object.entries(t).filter(([, c]) => nb4(c)).map(([id, c]) => [id, Math.round(((3 * c.D + 2 * c.A + c.PA) / (3 * nb4(c))) * 100)]));
+}
+const matieresEval = () => { const ids = new Set(elevesClasse().map((e) => e.id)); return [...new Set(state.evaluations.filter((ev) => ev.items.length && ev.discipline && Object.keys(ev.resultats ?? {}).some((id) => ids.has(id))).map((ev) => ev.discipline))].sort((a, b) => a.localeCompare(b, "fr")); };
+const ctxMontage = (imprimer) => ({ imprimer, outils: OUTILS, eleves: elevesClasse(), esc, scoresEleves, matieresEval, maternelle: aMaternelle() && !aElementaire(), decks: state.decks, saveDecks: () => save("decks"), cahier: state.cahier, saveCahier: () => save("cahier"), fluence: state.fluence, saveFluence: () => save("fluence"), imprimerDocument });
 // v0.227 : outils du tableau réglés par Turing. Chaque outil déclare ses réglages (o.reglages) ; decrireReglage en fait la
 // ligne envoyée au modèle (contexte.outilsReglables), reglerOutilIA valide ce qu'il renvoie et en tire le résumé de la carte.
 let departOutil = null;
@@ -4992,13 +5163,14 @@ function viewJournal(dateISO) {
   const ateliersHTML = (s) => {
     if (!estAtelier(s) || !(fAt || aMaternelle())) return "";
     if (!fAt) return `<div class="jt-at no-print">${picto("layout-grid")} <button type="button" class="link" data-atnew>Préparer les ateliers de cette semaine</button></div>`;
-    const r = rotationDuJour(fAt, jour, hm2min(s.debut) < 720 ? "matin" : "aprem");
+    const r = ateliersDuCreneau(fAt, jour, slots.filter(estAtelier), s);
     if (r?.repos) return "";
     if (!r?.lignes.some((l) => l.a)) return `<div class="jt-at no-print">${picto("layout-grid")} <a href="#/fiches/${fAt.id}">Ateliers de la semaine</a> <span class="hint">: rotation à faire</span></div>`;
     return `<div class="jt-at"><a href="#/fiches/${fAt.id}">${picto("layout-grid")} ${esc(r.t.nom)}</a>${r.lignes.map((l) => `<span class="jt-atg" style="--g:${l.g.couleur}"><i></i>${esc(l.g.nom)} : ${texteLigne(l, esc)}</span>`).join("")}</div>`;
   };
   const ficheOpts = (sel, disc) => {
-    const list = [...state.fiches].sort((a, b) => (b.discipline === disc) - (a.discipline === disc));
+    // Les fiches d'ateliers ne se lient pas à un créneau : le créneau d'ateliers montre déjà ceux de sa semaine.
+    const list = [...state.fiches].filter((f) => f.genre !== "ateliers" || f.id === sel).sort((a, b) => (b.discipline === disc) - (a.discipline === disc));
     return `<option value="">— Aucune fiche —</option>` + list.map((f) => `<option value="${f.id}" ${f.id === sel ? "selected" : ""}>${esc(f.titre)}${f.discipline ? ` (${esc(f.discipline)})` : ""}</option>`).join("");
   };
   const recentsJ = competencesRecentes(null, date);
@@ -5750,27 +5922,62 @@ function journalJourBlocs(x, c, avecDate) {
 }
 
 // ---------- APPEL ----------
+// state.appel[date] = { matin: {id: "A"|"R"}, aprem: {...}, cantine: {id: true},
+//   motifs: {id: { motif, note?, justifie? }} (v0.253 : pour la journée, vaut pour les absences et retards du jour),
+//   decharges: [{ id, eleve, heure, par, motif? }] (v0.253 : élève récupéré pendant la journée, la personne signe une décharge) }.
+// Tout reste sur l'appareil. Turing peut écrire l'appel (prénoms remplacés), il ne lit ni les motifs ni les décharges.
+const MOTIFS_ABS = ["Maladie", "Rendez-vous médical", "Raison familiale", "Autre"];
+const appelVide = () => ({ matin: {}, aprem: {}, cantine: {} });
+const etatJour = (x, id) => ({ m: x?.matin?.[id], a: x?.aprem?.[id] });
+function lienAppelTxt(x, id) {
+  const { m, a } = etatJour(x, id), L = { A: "absent", R: "en retard" };
+  if (m && m === a) return `${L[m]} toute la journée`;
+  return [m && `${L[m]} le matin`, a && `${L[a]} l'après-midi`].filter(Boolean).join(", ");
+}
+// Chiffres d'un élève sur une liste de jours : demi-journées d'absence (dont justifiées), retards, décharges, cantine.
+function chiffresAppel(jours, id) {
+  const r = { a: 0, aj: 0, r: 0, d: 0, k: 0, detail: [] };
+  for (const d of jours) {
+    const x = state.appel[d]; if (!x) continue;
+    const mo = x.motifs?.[id], { m, a } = etatJour(x, id);
+    for (const v of [m, a]) { if (v === "A") { r.a++; if (mo?.justifie) r.aj++; } if (v === "R") r.r++; }
+    if (x.cantine?.[id]) r.k++;
+    const dch = (x.decharges ?? []).filter((y) => y.eleve === id); r.d += dch.length;
+    if (m || a || dch.length) r.detail.push({ date: d, etat: lienAppelTxt(x, id), mo: m || a ? mo : null, dch });
+  }
+  return r;
+}
+const motifTxt = (mo) => (mo ? [mo.motif, mo.note?.trim()].filter(Boolean).join(" : ") + (mo.justifie ? " (justifié)" : " (non justifié)") : "motif non noté");
+const dechargeTxt = (y) => [`récupéré(e) à ${y.heure || "?"}`, y.par?.trim() && `par ${y.par.trim()}`, y.motif?.trim() && `(${y.motif.trim()})`].filter(Boolean).join(" ");
 function viewAppel(dateISO) {
   const date = dateISO || isoLocal(new Date());
   if (!dateISO) { location.replace(`#/appel/${date}`); return; }
   if (!elevesClasse().length) { app.innerHTML = `<div class="empty"><span>${ico("sec-eleves")}</span><p>Ajoute d'abord tes élèves.</p><a class="primary btn" href="#/classe">Mes élèves</a></div>`; return; }
   let demi = new Date().getHours() >= 12 && date === isoLocal(new Date()) ? "aprem" : "matin";
-  const A = () => (state.appel[date] ??= { matin: {}, aprem: {}, cantine: {} });
+  const A = () => (state.appel[date] ??= appelVide());
   const draw = () => {
-    const a = state.appel[date] ?? { matin: {}, aprem: {}, cantine: {} };
-    const abs = elevesClasse().filter((e) => a[demi][e.id] === "A").length, ret = elevesClasse().filter((e) => a[demi][e.id] === "R").length;
-    const cant = elevesClasse().filter((e) => a.cantine[e.id]).length;
+    const a = state.appel[date] ?? appelVide(), E = elevesClasse(), ids = new Set(E.map((e) => e.id));
+    const abs = E.filter((e) => a[demi][e.id] === "A").length, ret = E.filter((e) => a[demi][e.id] === "R").length;
+    const cant = E.filter((e) => a.cantine[e.id]).length;
+    const manquants = E.filter((e) => a.matin[e.id] || a.aprem[e.id]);
+    const dch = (a.decharges ?? []).filter((y) => ids.has(y.eleve)).sort((x, y) => (x.heure || "").localeCompare(y.heure || ""));
+    const prenom = (id) => esc(E.find((e) => e.id === id)?.prenom ?? "?");
     app.innerHTML = `
       <div class="toolbar">
         <a class="round-btn ghost" href="#/appel/${addDays(date, -1)}" aria-label="Jour précédent">‹</a>
         <input type="date" id="dp" value="${date}" style="width:auto">
         <a class="round-btn ghost" href="#/appel/${addDays(date, 1)}" aria-label="Jour suivant">›</a>
         <div class="seg"><button data-demi="matin" class="${demi === "matin" ? "on" : ""}">${picto("sun")} Matin</button><button data-demi="aprem" class="${demi === "aprem" ? "on" : ""}">${picto("cloud-sun")} Après-midi</button></div>
-        <a class="pill" href="#/appel/bilan">Bilan du mois</a>${state.reglages.plans?.[classeActive().id] && date === isoLocal(new Date()) ? `<a class="pill" href="#/plan/appel">${picto("layout-dashboard")} Sur le plan</a>` : ""}
+        <span class="colle"><button class="pill ico-tel" data-dch="" title="Noter une décharge : un élève récupéré pendant la journée">${picto("file-pen")} Décharge</button><a class="pill" href="#/appel/bilan">Bilan du mois</a>${state.reglages.plans?.[classeActive().id] && date === isoLocal(new Date()) ? `<a class="pill" href="#/plan/appel">${picto("layout-dashboard")} Sur le plan</a>` : ""}</span>
       </div>
-      <div class="appel-sum"><span class="ok">${picto("circle-check")} ${elevesClasse().length - abs} présent(s)</span><span class="ko">${picto("circle-x")} ${abs} absent(s)</span>${ret ? `<span class="late">${picto("alarm-clock")} ${ret} retard(s)</span>` : ""}<span class="cant">${picto("utensils")} ${cant} à la cantine</span>${aide(`Touche un prénom pour passer de présent à absent, puis en retard. Touche ${picto("utensils")} pour la cantine.`, "Comment faire l'appel")}</div>
-      <div class="appel-grid">${elevesClasse().map((e) => { const v = a[demi][e.id] ?? "P";
-        return `<div class="appel-card s-${v}"><button class="appel-name" data-e="${e.id}"><span class="appel-ico">${v === "A" ? picto("circle-x") : v === "R" ? picto("alarm-clock") : picto("circle-check")}</span>${esc(e.prenom)}</button><button class="appel-cant ${a.cantine[e.id] ? "on" : ""}" data-c="${e.id}" aria-label="Cantine ${esc(e.prenom)}">${picto("utensils")}</button></div>`; }).join("")}</div>`;
+      <div class="appel-sum"><span class="ok">${picto("circle-check")} ${E.length - abs} présent(s)</span><span class="ko">${picto("circle-x")} ${abs} absent(s)</span>${ret ? `<span class="late">${picto("alarm-clock")} ${ret} retard(s)</span>` : ""}<span class="cant">${picto("utensils")} ${cant} à la cantine</span>${aide(`<p>Touche un prénom pour passer de présent à absent, puis en retard. L'appel du matin et celui de l'après-midi sont séparés : choisis le moment en haut.</p><p>Touche ${picto("utensils")} pour la cantine.</p><p>Sous la liste, note le motif de chaque absence et si elle est justifiée. Le bouton Décharge sert quand un parent vient chercher un élève pendant la journée.</p>`, "Comment faire l'appel")}</div>
+      <div class="appel-grid">${E.map((e) => { const v = a[demi][e.id] ?? "P";
+        return `<div class="appel-card s-${v}"><button class="appel-name" data-e="${e.id}"><span class="appel-ico">${v === "A" ? picto("circle-x") : v === "R" ? picto("alarm-clock") : picto("circle-check")}</span>${esc(e.prenom)}</button><button class="appel-cant ${a.cantine[e.id] ? "on" : ""}" data-c="${e.id}" aria-label="Cantine ${esc(e.prenom)}">${picto("utensils")}</button></div>`; }).join("")}</div>
+      ${manquants.length ? `<section class="panel appel-motifs"><div class="panel-head"><h3>Absences et retards du jour</h3></div>
+        <ul class="appel-liste">${manquants.map((e) => { const mo = a.motifs?.[e.id];
+          return `<li><button class="appel-ligne" data-mo="${e.id}"><b>${esc(e.prenom)}</b><span class="hint">${esc(lienAppelTxt(a, e.id))}</span><span class="grow"></span>${mo ? `<span class="appel-motif ${mo.justifie ? "j" : "nj"}">${mo.justifie ? picto("circle-check") : picto("circle-help")} ${esc(mo.motif || "Motif")}${mo.justifie ? " · justifiée" : " · non justifiée"}</span>` : `<span class="appel-motif vide">${picto("pencil")} Motif</span>`}</button></li>`; }).join("")}</ul></section>` : ""}
+      ${dch.length ? `<section class="panel appel-motifs"><div class="panel-head"><h3>Décharges</h3></div>
+        <ul class="appel-liste">${dch.map((y) => `<li><button class="appel-ligne" data-dch="${y.id}"><b>${prenom(y.eleve)}</b><span class="hint">${esc(dechargeTxt(y))}</span></button></li>`).join("")}</ul></section>` : ""}`;
     $("#dp").onchange = (ev) => { if (ev.target.value) location.hash = `#/appel/${ev.target.value}`; };
   };
   app.onclick = (e) => {
@@ -5778,9 +5985,58 @@ function viewAppel(dateISO) {
     if (t.dataset.demi) demi = t.dataset.demi;
     if (t.dataset.e) { const a = A(), cur = a[demi][t.dataset.e] ?? "P"; const next = { P: "A", A: "R", R: "P" }[cur]; if (next === "P") delete a[demi][t.dataset.e]; else a[demi][t.dataset.e] = next; save("appel"); }
     if (t.dataset.c) { const a = A(); a.cantine[t.dataset.c] = !a.cantine[t.dataset.c]; save("appel"); }
+    if (t.dataset.mo) return ouvrirMotif(date, t.dataset.mo, draw);
+    if (t.dataset.dch !== undefined) return ouvrirDecharge(date, t.dataset.dch, draw);
     draw();
   };
   draw();
+}
+function ouvrirMotif(date, id, redraw) {
+  const el = state.eleves.find((e) => e.id === id); if (!el) return;
+  const mo = state.appel[date]?.motifs?.[id] ?? {};
+  let motif = mo.motif ?? "", just = !!mo.justifie;
+  const seg = () => MOTIFS_ABS.map((m) => `<button type="button" data-m="${esc(m)}" class="${motif === m ? "on" : ""}" aria-pressed="${motif === m}">${esc(m)}</button>`).join("");
+  const segJ = () => `<button type="button" data-j="1" class="${just ? "on" : ""}" aria-pressed="${just}">${picto("circle-check")} Oui</button><button type="button" data-j="0" class="${just ? "" : "on"}" aria-pressed="${!just}">Non</button>`;
+  openModal(`<form id="fmo" class="dv-form"><h2>${esc(el.prenom)}</h2><p class="hint">${capit(fmtLong(date))} · ${esc(lienAppelTxt(state.appel[date], id) || "présent")}</p>
+    <div class="field"><span class="field-label">Motif</span><div class="seg wrap" id="moSeg">${seg()}</div></div>
+    <label>Précision <span class="hint">(facultatif)</span><input name="note" value="${esc(mo.note ?? "")}" placeholder="Ex. : certificat médical, mot des parents"></label>
+    <div class="field"><span class="field-label">Justifiée${aide("Oui quand la famille a donné un motif valable (mot, appel, certificat). Le bilan du mois sépare les demi-journées justifiées des autres.")}</span><div class="seg" id="moJ">${segJ()}</div></div>
+    <div class="actions">${state.appel[date]?.motifs?.[id] ? `<button type="button" class="danger" id="moSup" title="Effacer le motif" aria-label="Effacer le motif">${picto("trash-2")}<span class="pc-seul"> Effacer</span></button>` : ""}<button type="button" class="ghost" data-close>Annuler</button><button class="primary">Enregistrer</button></div></form>`, (m) => {
+    const f = $("#fmo", m);
+    $("#moSeg", m).onclick = (e) => { const b = e.target.closest("[data-m]"); if (!b) return; motif = motif === b.dataset.m ? "" : b.dataset.m; $("#moSeg", m).innerHTML = seg(); };
+    $("#moJ", m).onclick = (e) => { const b = e.target.closest("[data-j]"); if (!b) return; just = b.dataset.j === "1"; $("#moJ", m).innerHTML = segJ(); };
+    $("#moSup", m)?.addEventListener("click", () => { const x = state.appel[date]; delete x.motifs[id]; if (!Object.keys(x.motifs).length) delete x.motifs; save("appel"); closeModal(true); redraw(); });
+    f.onsubmit = (e) => {
+      e.preventDefault();
+      const x = (state.appel[date] ??= appelVide()), note = f.note.value.trim();
+      (x.motifs ??= {})[id] = Object.fromEntries(Object.entries({ motif: motif || undefined, note: note || undefined, justifie: just || undefined }).filter(([, v]) => v !== undefined));
+      save("appel"); closeModal(true); redraw();
+    };
+  });
+}
+function ouvrirDecharge(date, did, redraw) {
+  const x0 = state.appel[date], d = did ? x0?.decharges?.find((y) => y.id === did) : null;
+  if (did && !d) return;
+  const E = elevesClasse(), now = new Date(), heure = d?.heure ?? `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  openModal(`<form id="fdch" class="dv-form"><h2>${picto("file-pen")} ${d ? "Modifier la décharge" : "Décharge"}</h2><p class="hint">${capit(fmtLong(date))}</p>
+    <div class="dv-champs">
+      <label>Élève<select name="eleve" required>${d ? "" : `<option value="">Choisir</option>`}${E.map((e) => `<option value="${e.id}" ${d?.eleve === e.id ? "selected" : ""}>${esc(e.prenom)}</option>`).join("")}</select></label>
+      <label>Heure<input type="time" name="heure" value="${heure}" required></label>
+    </div>
+    <label>Récupéré(e) par<input name="par" value="${esc(d?.par ?? "")}" placeholder="Nom et lien : sa mère, son grand-père…" required></label>
+    <label>Motif <span class="hint">(facultatif)</span><input name="motif" value="${esc(d?.motif ?? "")}" placeholder="Ex. : rendez-vous chez l'orthophoniste"></label>
+    <div class="actions">${d ? `<button type="button" class="danger" id="dchSup" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}<span class="pc-seul"> Supprimer</span></button>` : ""}<button type="button" class="ghost" data-close>Annuler</button><button class="primary">${d ? "Enregistrer" : "Ajouter"}</button></div></form>`, (m) => {
+    const f = $("#fdch", m);
+    $("#dchSup", m)?.addEventListener("click", () => { x0.decharges = x0.decharges.filter((y) => y !== d); if (!x0.decharges.length) delete x0.decharges; save("appel"); closeModal(true); redraw(); });
+    f.onsubmit = (e) => {
+      e.preventDefault();
+      if (!f.eleve.value) return f.eleve.focus();
+      const champs = { eleve: f.eleve.value, heure: f.heure.value, par: f.par.value.trim(), motif: f.motif.value.trim() || undefined };
+      if (d) { Object.assign(d, champs); if (!d.motif) delete d.motif; }
+      else { const x = (state.appel[date] ??= appelVide()); (x.decharges ??= []).push(Object.fromEntries(Object.entries({ id: uid(), ...champs }).filter(([, v]) => v !== undefined))); }
+      save("appel"); closeModal(true); redraw();
+    };
+  });
 }
 // ---------- PLAN DE CLASSE (v0.249, js/plan-classe.js) ----------
 // Un plan par classe dans reglages.plans. L'appel fait sur le plan est celui du jour (matin ou après-midi selon l'heure).
@@ -5810,23 +6066,21 @@ function imprimerAppelBilan(ym) {
   imprimerDocument({
     kind: "appelBilan", titre: "Imprimer le bilan de l'appel", doc: `Absences et retards : ${mois}`,
     sous: nomClasseImp(),
-    defauts: { o: "portrait", abs: true, ret: true, cantine: true, seulement: false },
-    champs: [{ t: "bascules", label: "Colonnes", items: [["abs", "Demi-journées d'absence"], ["ret", "Retards"], ["cantine", "Repas à la cantine"], ["seulement", "Seulement les élèves absents ou en retard"]] }],
+    defauts: { o: "portrait", abs: true, just: true, ret: true, dch: true, detail: true, cantine: false, seulement: false },
+    champs: [{ t: "bascules", label: "Afficher", items: [["abs", "Demi-journées d'absence"], ["just", "Dont justifiées"], ["ret", "Retards"], ["dch", "Décharges"], ["cantine", "Repas à la cantine"], ["detail", "Détail : dates, motifs, décharges"], ["seulement", "Seulement les élèves absents ou en retard"]] }],
     blocs: (c) => {
       const jours = Object.keys(state.appel).filter((d) => d.startsWith(ym)).sort();
-      let rows = elevesClasse().map((e) => {
-        let a = 0, r = 0, k = 0;
-        for (const d of jours) { const x = state.appel[d]; for (const m of ["matin", "aprem"]) { if (x[m]?.[e.id] === "A") a++; if (x[m]?.[e.id] === "R") r++; } if (x.cantine?.[e.id]) k++; }
-        return { e, a, r, k };
-      });
-      if (c.seulement) rows = rows.filter((x) => x.a || x.r);
-      const cols = [["abs", "Demi-journées d'absence", "a"], ["ret", "Retards", "r"], ["cantine", "Repas à la cantine", "k"]].filter(([k]) => c[k]);
+      let rows = elevesClasse().map((e) => ({ e, ...chiffresAppel(jours, e.id) }));
+      if (c.seulement) rows = rows.filter((x) => x.a || x.r || x.d);
+      const cols = [["abs", "Demi-journées d'absence", "a"], ["just", "Dont justifiées", "aj"], ["ret", "Retards", "r"], ["dch", "Décharges", "d"], ["cantine", "Repas à la cantine", "k"]].filter(([k]) => c[k]);
       const tot = (f) => rows.reduce((t, x) => t + x[f], 0);
+      const det = rows.filter((x) => x.detail.length);
       return [
         `<p class="ep-leg">${jours.length} jour(s) d'appel enregistré(s). Les absences sont comptées en demi-journées.</p>`,
         rows.length ? `<table class="ep-tab ep-centre"><thead><tr><th>Élève</th>${cols.map(([, l]) => `<th>${l}</th>`).join("")}</tr></thead>
           <tbody>${rows.map((x) => `<tr><th>${esc(x.e.prenom)}</th>${cols.map(([, , f]) => `<td>${x[f] || ""}</td>`).join("")}</tr>`).join("")}</tbody>
           ${cols.length ? `<tfoot><tr><th>Total</th>${cols.map(([, , f]) => `<td>${tot(f)}</td>`).join("")}</tr></tfoot>` : ""}</table>` : `<p class="ep-vide">Aucune absence ni aucun retard ce mois-ci.</p>`,
+        c.detail && det.length && epSection("Détail", `<ul class="ep-puces">${det.map((x) => `<li><b>${esc(x.e.prenom)}</b> : ${x.detail.map((y) => [y.etat && `${fmtCourt(y.date)}, ${esc(y.etat)}, ${esc(motifTxt(y.mo))}`, ...y.dch.map((z) => `${fmtCourt(y.date)}, décharge, ${esc(dechargeTxt(z))}`)].filter(Boolean).join(" ; ")).join(" ; ")}</li>`).join("")}</ul>`),
       ];
     },
   });
@@ -5870,17 +6124,15 @@ function viewAppelBilan() {
   let ym = state.reglages._bilanMois ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   const draw = () => {
     const jours = Object.keys(state.appel).filter((d) => d.startsWith(ym)).sort();
-    const rows = elevesClasse().map((e) => {
-      let a = 0, r = 0, c = 0;
-      for (const d of jours) { const x = state.appel[d]; for (const k of ["matin", "aprem"]) { if (x[k]?.[e.id] === "A") a++; if (x[k]?.[e.id] === "R") r++; } if (x.cantine?.[e.id]) c++; }
-      return { e, a, r, c };
-    });
+    const rows = elevesClasse().map((e) => ({ e, ...chiffresAppel(jours, e.id) }));
+    const avecDetail = rows.filter((x) => x.detail.length);
     app.innerHTML = `
       <div class="toolbar"><a class="pill ico-tel" href="#/appel">${picto("arrow-left")} Appel</a><input type="month" id="mo" value="${ym}" style="width:auto"><span class="grow"></span>${boutonImprimer("appelBilan", ym)}</div>
       <div class="sheet"><h2>Bilan ${new Date(ym + "-15").toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}</h2>
       <p class="hint">${jours.length} jour(s) d'appel enregistrés. Les absences sont comptées en demi-journées.</p>
-      <table><thead><tr><th>Élève</th><th>Demi-journées d'absence</th><th>Retards</th><th>Repas à la cantine</th></tr></thead>
-      <tbody>${rows.map(({ e, a, r, c }) => `<tr><td><a href="#/classe/${e.id}">${esc(e.prenom)}</a></td><td>${a}</td><td>${r}</td><td>${c}</td></tr>`).join("")}</tbody></table></div>`;
+      <table><thead><tr><th>Élève</th><th>Demi-journées d'absence</th><th>Dont justifiées</th><th>Retards</th><th>Décharges</th></tr></thead>
+      <tbody>${rows.map(({ e, a, aj, r, d }) => `<tr><td><a href="#/classe/${e.id}">${esc(e.prenom)}</a></td><td>${a}</td><td>${a ? aj : ""}</td><td>${r}</td><td>${d || ""}</td></tr>`).join("")}</tbody></table>
+      ${avecDetail.length ? `<h3>Détail</h3><div class="appel-detail">${avecDetail.map(({ e, detail }) => `<div><b>${esc(e.prenom)}</b><ul>${detail.map((x) => `<li><a href="#/appel/${x.date}">${fmtCourt(x.date)}</a> : ${[x.etat && `${esc(x.etat)}, ${esc(motifTxt(x.mo))}`, ...x.dch.map((y) => `décharge, ${esc(dechargeTxt(y))}`)].filter(Boolean).join(" ; ")}</li>`).join("")}</ul></div>`).join("")}</div>` : ""}</div>`;
     $("#mo").onchange = (ev) => { ym = ev.target.value; draw(); };
   };
   draw();
@@ -6802,7 +7054,7 @@ async function viewBienvenue(codePre) {
     salut: () => `<div class="bv-hero">${ico("bienvenue")}</div><h2>Bienvenue dans BagaSchool !</h2>
       <p class="bv-lead">Tu fais partie des tout premiers profs à tester l'app. Merci ${picto("heart")}</p>
       <ul class="bv-liste">
-        <li><span>${ico("sec-aujourdhui")}</span><div><b>Aujourd'hui</b> : ta journée, le cahier journal, l'appel, les devoirs.</div></li>
+        <li><span>${ico("sec-aujourdhui")}</span><div><b>Tableau de bord</b> : ta journée, le cahier journal, l'appel, les devoirs.</div></li>
         <li><span>${ico("sec-tableau")}</span><div><b>Au tableau</b> : des outils à projeter (minuteur, rituels, calcul posé, jeux…).</div></li>
         <li><span>${ico("sec-preparer")}</span><div><b>Préparer</b> : programmations, emploi du temps, fiches, exercices à imprimer.</div></li>
         <li><span>${ico("sec-eleves")}</span><div><b>Mes élèves</b> : évaluations, résultats, APC.</div></li>
@@ -6869,7 +7121,7 @@ async function viewBienvenue(codePre) {
     tour: () => `<div class="bv-hero">${ico("fete")}</div><h2>C'est prêt !</h2>
       <p class="bv-lead">Par où commencer :</p>
       <div class="bv-tour">
-        <a href="#/edt" data-bv="go"><span>${ico("edt")}</span><b>Remplir mon emploi du temps</b><small>La page Aujourd'hui affiche ensuite ta journée.</small></a>
+        <a href="#/edt" data-bv="go"><span>${ico("edt")}</span><b>Remplir mon emploi du temps</b><small>Le tableau de bord affiche ensuite ta journée.</small></a>
         <a href="#/outils" data-bv="go"><span>${ico("sec-tableau")}</span><b>Essayer un outil au tableau</b><small>Bouton ${picto("maximize")} pour le plein écran.</small></a>
         <a href="#/imprimer" data-bv="go"><span>${ico("imprimer")}</span><b>Imprimer une fiche</b><small>Calcul, lecture, écriture…</small></a>
         <a href="#/aide" data-bv="go"><span>${ico("aide")}</span><b>Projeter au tableau</b><small>Brancher le vidéoprojecteur, pas à pas.</small></a>
@@ -7180,15 +7432,16 @@ function prochainJourClasse(date) {
   for (let i = 1; i <= 21; i++) { const d = addDays(date, i); if (jours.includes(JOURS_JS[new Date(d + "T12:00").getDay()]) && !statutJour(d)) return d; }
   return addDays(date, 1);
 }
-// Un devoir : { id, discipline, texte, type?, niveau? }. Rangé par jour où il est à faire (state.devoirs[date]).
+// Un devoir : { id, discipline, texte, type?, niveau?, support?, couleur? } (support : js/cahiers.js, v0.253). Rangé par jour où il est à faire (state.devoirs[date]).
 const DV_TYPES = [["faire", "À faire", "notebook-pen"], ["apprendre", "À apprendre", "brain"], ["lire", "À lire", "book-open"], ["apporter", "À apporter", "backpack"], ["signer", "À faire signer", "pen-line"]];
 const dvType = (k) => DV_TYPES.find((t) => t[0] === k);
 const DV_IDEES = [["apprendre", "Apprendre la leçon "], ["lire", "Relire le texte "], ["apprendre", "Revoir les mots de la dictée"], ["apprendre", "Réciter la poésie"], ["apprendre", "Apprendre la table de "], ["apporter", "Apporter "], ["signer", "Faire signer le cahier de liaison"]];
 const fmtJourDv = (s) => capit(new Date(s + "T12:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }));
 const nbDevoirs = (n) => (n ? `${n} devoir${n > 1 ? "s" : ""}` : "");
 // Étiquettes d'un devoir : type, matière, niveau (écran) ; même chose en petites étiquettes pour l'impression.
-const dvMeta = (d) => { const t = dvType(d.type); return [t && `<span class="dv-type t-${t[0]}">${picto(t[2])}${t[1]}</span>`, d.discipline && `<span class="dv-disc">${esc(d.discipline)}</span>`, d.niveau && `<span class="dv-niv">${esc(d.niveau)}</span>`].filter(Boolean).join(""); };
-const dvLigneEp = (d) => `${dvType(d.type) ? `<span class="ep-tag">${dvType(d.type)[1]}</span>` : ""}${d.discipline ? `<span class="ep-tag">${esc(d.discipline)}</span>` : ""}${d.niveau ? `<span class="ep-tag">${esc(d.niveau)}</span>` : ""}${esc(d.texte)}`;
+const dvSup = (d) => (d.support ? `<span class="dv-sup" title="${esc(nomSupport(d.support, d.couleur))}">${supportSVG(d.support, d.couleur)}<span class="dv-sup-t">${esc(nomSupport(d.support, d.couleur))}</span></span>` : "");
+const dvMeta = (d) => { const t = dvType(d.type); return [dvSup(d), t && `<span class="dv-type t-${t[0]}">${picto(t[2])}${t[1]}</span>`, d.discipline && `<span class="dv-disc">${esc(d.discipline)}</span>`, d.niveau && `<span class="dv-niv">${esc(d.niveau)}</span>`].filter(Boolean).join(""); };
+const dvLigneEp = (d) => `${d.support ? `<span class="ep-tag ep-sup">${supportSVG(d.support, d.couleur)}${esc(nomSupport(d.support, d.couleur))}</span>` : ""}${dvType(d.type) ? `<span class="ep-tag">${dvType(d.type)[1]}</span>` : ""}${d.discipline ? `<span class="ep-tag">${esc(d.discipline)}</span>` : ""}${d.niveau ? `<span class="ep-tag">${esc(d.niveau)}</span>` : ""}${esc(d.texte)}`;
 function devoirsEditeur(date) {
   const L = (state.devoirs[date] ?? []).filter((d) => d.texte?.trim());
   return `<ul class="dv-list">${L.map((d) => `<li class="dv-item" data-dvedit="${date}" data-dvid="${d.id}" tabindex="0" role="button" title="Modifier"><span class="dv-meta">${dvMeta(d)}</span><span class="dv-txt">${esc(d.texte)}</span></li>`).join("")}</ul>
@@ -7208,12 +7461,18 @@ function ouvrirDevoir(date, id, redraw) {
   const d = id ? (state.devoirs[date] ?? []).find((x) => x.id === id) : null;
   if (id && !d) return;
   let type = d ? d.type ?? "" : "";
+  // Support (cahier, classeur…) et couleur : pour un nouveau devoir, ceux de la dernière fois dans la même matière.
+  const memo = (() => { try { return JSON.parse(localStorage.getItem("bagaschool-dv-supports") || "{}"); } catch { return {}; } })();
+  let sup = d ? d.support ?? "" : memo[ouvrirDevoir.disc ?? ""]?.s ?? "", coul = d ? d.couleur ?? "" : memo[ouvrirDevoir.disc ?? ""]?.c ?? "", supTouche = !!d;
+  const segSup = () => `${SUPPORTS_DV.map(([k, l]) => `<button type="button" data-dvs="${k}" class="${sup === k ? "on" : ""}" aria-pressed="${sup === k}">${supportSVG(k, sup === k ? coul : "")}${l}</button>`).join("")}`;
+  const couleurs = () => (sup ? COULEURS_DV.map(([k, l, h]) => `<button type="button" class="dv-coul${coul === k ? " on" : ""}" data-dvc="${k}" style="--c:${h}" title="${l}" aria-label="${l}" aria-pressed="${coul === k}"></button>`).join("") : "");
   const nivs = niveauxClasse(), jours = joursClasseDv(date);
   const segType = () => DV_TYPES.map(([k, l, ic]) => `<button type="button" data-dvt="${k}" class="${type === k ? "on" : ""}" aria-pressed="${type === k}">${picto(ic)}${l}</button>`).join("");
   openModal(`<form id="fdv" class="dv-form"><h2>${picto("library")} ${d ? "Modifier le devoir" : "Nouveau devoir"}</h2>
     <label>Consigne<textarea name="texte" rows="4" required placeholder="Ce que les élèves notent dans leur cahier de textes">${esc(d?.texte ?? "")}</textarea></label>
     ${d ? "" : `<div class="dv-idees"><span class="hint">Idées</span>${DV_IDEES.map(([t, x], i) => `<button type="button" class="pill" data-idee="${i}">${esc(x.trim())}</button>`).join("")}</div>`}
     <div class="field"><span class="field-label">Type <span class="hint">(facultatif)</span></span><div class="seg wrap dv-types" id="dvTypes">${segType()}</div></div>
+    <div class="field"><span class="field-label">Où ? <span class="hint">(facultatif)</span></span><div class="seg wrap dv-sups" id="dvSups">${segSup()}</div><div class="dv-couls" id="dvCouls">${couleurs()}</div></div>
     <div class="dv-champs">
       <label>Pour le<select name="pour">${jours.map((x) => `<option value="${x}" ${x === date ? "selected" : ""}>${capit(new Date(x + "T12:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "short" }))}</option>`).join("")}</select></label>
       <label>Matière<select name="disc">${optsDisc(d ? d.discipline : ouvrirDevoir.disc ?? "", "Sans matière")}</select></label>
@@ -7222,6 +7481,10 @@ function ouvrirDevoir(date, id, redraw) {
     ${d ? "" : `<label class="check dv-rep"><input type="checkbox" name="rep"> Le donner aussi pour les jours suivants de la semaine</label>`}
     <div class="actions">${d ? `<button type="button" class="danger" id="dvSup" title="Supprimer" aria-label="Supprimer">${picto("trash-2")}<span class="pc-seul"> Supprimer</span></button>` : ""}<button type="button" class="ghost" data-close>Annuler</button><button class="primary">${d ? "Enregistrer" : "Ajouter"}</button></div></form>`, (m) => {
     const f = $("#fdv", m), ta = f.texte;
+    const majSup = () => { $("#dvSups", m).innerHTML = segSup(); $("#dvCouls", m).innerHTML = couleurs(); };
+    $("#dvSups", m).onclick = (e) => { const b = e.target.closest("[data-dvs]"); if (!b) return; supTouche = true; sup = sup === b.dataset.dvs ? "" : b.dataset.dvs; majSup(); };
+    $("#dvCouls", m).onclick = (e) => { const b = e.target.closest("[data-dvc]"); if (!b) return; supTouche = true; coul = coul === b.dataset.dvc ? "" : b.dataset.dvc; majSup(); };
+    f.disc.addEventListener("change", () => { if (supTouche) return; const x = memo[f.disc.value]; sup = x?.s ?? ""; coul = x?.c ?? ""; majSup(); });
     $("#dvTypes", m).onclick = (e) => { const b = e.target.closest("[data-dvt]"); if (!b) return; type = type === b.dataset.dvt ? "" : b.dataset.dvt; $("#dvTypes", m).innerHTML = segType(); };
     $(".dv-idees", m)?.addEventListener("click", (e) => {
       const b = e.target.closest("[data-idee]"); if (!b) return;
@@ -7238,10 +7501,11 @@ function ouvrirDevoir(date, id, redraw) {
     f.onsubmit = (e) => {
       e.preventDefault();
       const texte = ta.value.trim(); if (!texte) return ta.focus();
-      const champs = { texte, discipline: f.disc.value, type: type || undefined, niveau: f.niv?.value || undefined }, pour = f.pour.value;
+      const champs = { texte, discipline: f.disc.value, type: type || undefined, niveau: f.niv?.value || undefined, support: sup || undefined, couleur: (sup && coul) || undefined }, pour = f.pour.value;
       ouvrirDevoir.disc = f.disc.value;
+      if (sup) { memo[f.disc.value] = { s: sup, ...(coul ? { c: coul } : {}) }; try { localStorage.setItem("bagaschool-dv-supports", JSON.stringify(memo)); } catch { /* stockage plein */ } }
       if (d) {
-        Object.assign(d, champs); if (!d.type) delete d.type; if (!d.niveau) delete d.niveau;
+        Object.assign(d, champs); for (const k of ["type", "niveau", "support", "couleur"]) if (!d[k]) delete d[k];
         if (pour !== date) { state.devoirs[date] = state.devoirs[date].filter((x) => x !== d); if (!state.devoirs[date].length) delete state.devoirs[date]; (state.devoirs[pour] ??= []).push(d); }
       } else {
         const propre = () => Object.fromEntries(Object.entries({ id: uid(), ...champs }).filter(([, v]) => v !== undefined));
@@ -7358,7 +7622,7 @@ function projeterDevoirs(date) {
   const L = (state.devoirs[date] ?? []).filter((d) => d.texte?.trim());
   const ov = document.createElement("div");
   ov.className = "projo";
-  ov.innerHTML = `<div class="projo-in"><h1>${picto("library")} Devoirs pour ${fmtJourDv(date).toLowerCase()}</h1>${L.length ? `<ul class="projo-dv">${L.map((d) => `<li>${d.type || d.discipline || d.niveau ? `<span class="dv-meta">${dvMeta(d)}</span>` : ""}<span>${esc(d.texte)}</span></li>`).join("")}</ul>` : `<p>Pas de devoirs ! ${picto("party-popper")}</p>`}<button class="round-btn" aria-label="Fermer">${picto("x")}</button></div>`;
+  ov.innerHTML = `<div class="projo-in"><h1>${picto("library")} Devoirs pour ${fmtJourDv(date).toLowerCase()}</h1>${L.length ? `<ul class="projo-dv">${L.map((d) => `<li>${d.type || d.discipline || d.niveau || d.support ? `<span class="dv-meta">${dvMeta(d)}</span>` : ""}<span>${esc(d.texte)}</span></li>`).join("")}</ul>` : `<p>Pas de devoirs ! ${picto("party-popper")}</p>`}<button class="round-btn" aria-label="Fermer">${picto("x")}</button></div>`;
   document.body.append(ov);
   ov.querySelector("button").onclick = () => { ov.remove(); document.exitFullscreen?.().catch(() => {}); };
   ov.requestFullscreen?.().catch(() => {});
@@ -8434,7 +8698,7 @@ function visiteApp() {
   const ici = (sel) => () => { const el = document.querySelector(sel); if (el && !aLecran(el)) el.scrollIntoView({ block: "center" }); return el; };
   lancerVisite([
     { icone: ico("bienvenue"), titre: "Petit tour de BagaSchool", texte: "L'app est rangée en 6 parties. Voici où trouver chaque chose." },
-    { cible: nav("accueil"), icone: ico("sec-aujourdhui"), titre: "Aujourd'hui", texte: "Ta journée de classe : le cahier journal, l'appel et la cantine, les devoirs. C'est la page qui s'ouvre au lancement." },
+    { cible: nav("accueil"), icone: ico("sec-aujourdhui"), titre: "Tableau de bord", texte: "Ta journée de classe : le cahier journal, l'appel et la cantine, les devoirs. C'est la page qui s'ouvre au lancement." },
     { cible: ici(".home-grid .panel"), icone: picto("calendar-days"), titre: "Ta journée", texte: "Les créneaux du jour s'affichent ici, d'après ton emploi du temps. Celui en cours est mis en avant." },
     { cible: nav("outils"), icone: ico("sec-tableau"), titre: "Au tableau", texte: "Les outils à projeter (minuteur, rituels, calcul posé, jeux…) et Mon tableau, pour composer ton écran avec plusieurs outils." },
     { cible: nav("ressources"), icone: ico("documents"), titre: "Mes documents", texte: "Tes PDF, images et vidéos de classe, rangés en dossiers. Ajoute un fichier ou numérise une feuille ; les logos sur chaque document disent s'il s'ouvre au tableau." },
@@ -8446,7 +8710,7 @@ function visiteApp() {
 }
 
 const SECTIONS = [
-  { id: "aujourdhui", ico: ico("sec-aujourdhui"), nom: "Aujourd'hui", accueil: "accueil", pages: [["accueil", "Ma journée"], ["journal", "Cahier journal"], ["appel", "Appel"], ["devoirs", "Devoirs"]], aussi: ["partager"] },
+  { id: "aujourdhui", ico: ico("sec-aujourdhui"), nom: "Tableau de bord", court: "Accueil", accueil: "accueil", pages: [["accueil", "Ma journée"], ["journal", "Cahier journal"], ["appel", "Appel"], ["devoirs", "Devoirs"]], aussi: ["partager"] },
   { id: "tableau", ico: ico("sec-tableau"), nom: "Au tableau", accueil: "outils", pages: [["montableau", "Mon tableau"], ["outils", "Outils"], ["telecommande", "Télécommande"]] },
   { id: "documents", ico: ico("documents"), nom: "Mes documents", court: "Documents", accueil: "ressources", aussi: ["rediger"], pages: [["ressources", "Mes documents"], ["editer", "Éditer"], ["numeriser", "Numériser"]] },
   { id: "preparer", ico: ico("sec-preparer"), nom: "Préparer", accueil: "preparer", pages: [["programmations", "Programmation"], ["progression", "Progression"], ["edt", "Emploi du temps"], ["fiches", "Fiches de prép"], ["imprimer", "À imprimer"]] },
@@ -8532,7 +8796,8 @@ function majNavigation(page, id) {
   } else { sn.hidden = true; sn.innerHTML = ""; }
 }
 // Choix de la classe dans la barre du haut, seulement quand il y en a plusieurs et sur les pages qui en dépendent.
-const PAGES_SANS_CLASSE = new Set(["classe", "bienvenue", "connexion", "inscription", "lier", "admin", "voir", "montableau", "preparer", "programmations", "progressions", "edt", "fiches", "moi", "remplacements", "calendrier", "competences", "reglages", "aide", "credits", "ressources", "telecommande", "numeriser", "editer", "rediger", "messages", "inviter"]);
+// accueil : le tableau de bord a son propre choix de classe (v0.253).
+const PAGES_SANS_CLASSE = new Set(["accueil", "classe", "bienvenue", "connexion", "inscription", "lier", "admin", "voir", "montableau", "preparer", "programmations", "progressions", "edt", "fiches", "moi", "remplacements", "calendrier", "competences", "reglages", "aide", "credits", "ressources", "telecommande", "numeriser", "editer", "rediger", "messages", "inviter"]);
 function majClasseSel(page) {
   const box = $("#classeSel"), l = classes();
   box.hidden = l.length < 2 || PAGES_SANS_CLASSE.has(page);
@@ -8589,7 +8854,7 @@ function creneauxIA(lundis = semainesIA()) {
   }
   return out;
 }
-const ficheIA = (f) => ({ titre: f.titre, discipline: f.discipline, domaine: f.domaine, niveau: f.niveau, sequence: f.sequence, numSeance: f.numSeance, duree: f.duree, objectif: f.objectif, materiel: f.materiel,
+const ficheIA = (f) => ({ titre: f.titre, discipline: f.discipline, domaine: f.domaine, niveau: f.niveau, sequence: f.sequence, numSeance: f.numSeance, duree: f.duree, objectif: f.objectif, ...(f.criteresReussite?.trim() ? { criteresReussite: f.criteresReussite } : {}), materiel: f.materiel,
   phases: (f.phases ?? []).map((p) => ({ type: p.type, titre: p.titre, duree: p.duree, modalite: p.modalite, deroulement: p.deroulement, criteresReussite: p.criteresReussite, differenciation: p.differenciation })),
   traceEcrite: f.traceEcrite });
 // v0.178 : les programmations de l'année pour l'assistant. Identifiants « programmation:période:notion » (et « :objectif »),
@@ -8737,7 +9002,7 @@ function infoFicheIA(a, creneauDe, ref) {
 const txtIA = (v, max = 4000) => String(v ?? "").trim().slice(0, max);
 function ficheDepuisIA(a, partiel = false) {
   const o = {};
-  for (const k of ["titre", "discipline", "domaine", "niveau", "sequence", "numSeance", "duree", "objectif", "materiel", "traceEcrite"]) if (txtIA(a[k])) o[k] = txtIA(a[k]);
+  for (const k of ["titre", "discipline", "domaine", "niveau", "sequence", "numSeance", "duree", "objectif", "criteresReussite", "materiel", "traceEcrite"]) if (txtIA(a[k])) o[k] = txtIA(a[k]);
   if (Array.isArray(a.phases) && a.phases.length) o.phases = a.phases.slice(0, 15).map((p) => ({
     type: PHASES_NOMS.includes(p?.type) ? p.type : "Découverte", titre: txtIA(p?.titre, 200).toLowerCase() === String(p?.type ?? "").trim().toLowerCase() ? "" : txtIA(p?.titre, 200), // v0.244 : pas « Recherche Recherche » duree: txtIA(p?.duree, 20) || "10 min",
     modalite: MODALITES.includes(p?.modalite) ? p.modalite : "Collectif", forme: "", deroulement: txtIA(p?.deroulement),
@@ -9324,7 +9589,7 @@ function verifierTableauSeance() {
   if (auto) setTimeout(() => { if (propoTableau?.el === el) fermerPropoTableau(); }, 30000);
 }
 // ---------- routeur ----------
-const TITLES = { assistant: "Turing", plan: "Plan de classe", accueil: "Aujourd'hui", outils: "Au tableau", montableau: "Mon tableau", imprimer: "À imprimer", edt: "Emploi du temps", programmations: "Programmation", progression: "Progression", fiches: "Fiches de préparation", evaluations: "Évaluations", classe: "Mes élèves", competences: "Compétences", preferences: "Mes préférences", reglages: "Mon compte", journal: "Cahier journal", appel: "Appel et cantine", calendrier: "Calendrier", telecommande: "Télécommande", lier: "Lier un appareil", devoirs: "Devoirs", suivi: "Résultats de la classe", comportement: "Comportement", carnet: "Carnet de suivi", preparer: "Préparer", moi: "Moi", apc: "APC", aide: "Installer et projeter", credits: "Crédits et sources", remplacements: "Mes remplacements", ressources: "Mes documents", numeriser: "Numériser un document", editer: "Éditer un document", rediger: "Document", partager: "Partager ma journée", voir: "Journée de classe", connexion: "Se connecter", inscription: "Créer mon compte", bienvenue: "Bienvenue", admin: "Administration", messages: "Messages", inviter: "Inviter des collègues" };
+const TITLES = { assistant: "Turing", plan: "Plan de classe", accueil: "Tableau de bord", outils: "Au tableau", montableau: "Mon tableau", imprimer: "À imprimer", edt: "Emploi du temps", programmations: "Programmation", progression: "Progression", fiches: "Fiches de préparation", evaluations: "Évaluations", classe: "Mes élèves", competences: "Compétences", preferences: "Mes préférences", reglages: "Mon compte", journal: "Cahier journal", appel: "Appel et cantine", calendrier: "Calendrier", telecommande: "Télécommande", lier: "Lier un appareil", devoirs: "Devoirs", suivi: "Résultats de la classe", comportement: "Comportement", carnet: "Carnet de suivi", preparer: "Préparer", moi: "Moi", apc: "APC", aide: "Installer et projeter", credits: "Crédits et sources", remplacements: "Mes remplacements", ressources: "Mes documents", numeriser: "Numériser un document", editer: "Éditer un document", rediger: "Document", partager: "Partager ma journée", voir: "Journée de classe", connexion: "Se connecter", inscription: "Créer mon compte", bienvenue: "Bienvenue", admin: "Administration", messages: "Messages", inviter: "Inviter des collègues" };
 function setTitle(t) { $("#viewTitle").textContent = t; document.title = `${t} · BagaSchool`; }
 function notFound() { app.innerHTML = `<p>Élément introuvable. <a href="#/accueil">Retour</a></p>`; }
 function route(doux = false) {

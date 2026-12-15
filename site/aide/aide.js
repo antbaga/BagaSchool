@@ -9,7 +9,7 @@ export const GUIDES = [
     ["premiers-pas", "Premiers pas", "bienvenue", "Installer, l'exemple, se repérer"],
     ["turing", "Turing, l'assistant IA", "img/turing.svg", "Demander, vérifier, valider"],
   ] },
-  { groupe: "Aujourd'hui", ico: "sec-aujourdhui", pages: [
+  { groupe: "Tableau de bord", ico: "sec-aujourdhui", pages: [
     ["cahier-journal", "Ma journée et le cahier journal", "journal", "La journée prête, le bilan, les imprévus"],
     ["appel-devoirs", "Appel, devoirs et partage", "appel", "L'appel, la cantine, les devoirs, un lien pour le remplaçant"],
   ] },

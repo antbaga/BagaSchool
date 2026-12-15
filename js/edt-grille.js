@@ -46,6 +46,7 @@ export const enMinutes = (slots) => slots.map((s) => ({ ...s, debut: hm2min(s.de
 
 // op = { type: "deplacer" | "copier", id, jour, debut } (insertion, pousse les suivants)
 //    | { type: "deplacer" | "copier", id, remplace }    (prend l'horaire du cours visé, qui disparaît)
+//    | { type: "deplacer", id, remplace, echange: true } (vue détaillée : les deux cours échangent leurs places)
 //    | { type: "duree", id, fin }
 export function appliquer(L0, op) {
   const L = L0.map((s) => ({ ...s }));
@@ -66,6 +67,7 @@ export function appliquer(L0, op) {
     const i = L.findIndex((s) => s.id === op.remplace);
     if (i < 0) return L;
     const t = L[i];
+    if (op.echange && d === src) { const ici = { jour: src.jour, debut: src.debut, fin: src.fin }; Object.assign(d, { jour: t.jour, debut: t.debut, fin: t.fin }); Object.assign(t, ici); return L; }
     Object.assign(d, { jour: t.jour, debut: t.debut, fin: t.fin });
     L.splice(i, 1);
     return L;
@@ -79,13 +81,13 @@ export function appliquer(L0, op) {
 // Où va la bulle lâchée au temps t (pointeur) d'un jour ? haut = temps du haut de la bulle qu'on tient.
 // Milieu d'un cours = le remplacer ; son tiers haut ou bas = s'insérer avant ou après ; un vide = à l'heure du haut,
 // calée sur 5 min, aimantée à la fin du cours d'avant, jamais par-dessus lui.
-export function cibleDepot(L, { id, jour, t, haut, copie = false, sous = null }) {
+export function cibleDepot(L, { id, jour, t, haut, copie = false, sous = null, echange = false }) {
   const src = L.find((s) => s.id === id), duree = src.fin - src.debut;
   const autres = L.filter((s) => s.jour === jour && s.id !== id);
   const vise = sous ? autres.find((s) => s.id === sous) : autres.find((s) => s.debut <= t && t < s.fin);
   if (vise) {
     const r = (t - vise.debut) / Math.max(1, vise.fin - vise.debut);
-    if (r > 0.3 && r < 0.7) return { type: copie ? "copier" : "deplacer", id, remplace: vise.id };
+    if (r > 0.3 && r < 0.7) return { type: copie ? "copier" : "deplacer", id, remplace: vise.id, ...(echange && !copie && !estAncre(vise) ? { echange: true } : {}) };
     return { type: copie ? "copier" : "deplacer", id, jour, debut: r <= 0.3 ? vise.debut : vise.fin, insere: true };
   }
   let debut = cale(haut);
@@ -114,7 +116,10 @@ export function disposer(L) {
 
 // ---------- affichage ----------
 // o = { jours, slots, horaires {debut, fin} (en "hh:mm"), contenu(s) → HTML du corps de la bulle, couleur(s), selection,
-//       lecture (vue détaillée : pas d'ajout ni de poignée), entete(jour) → texte de l'en-tête de colonne }
+//       lecture (vue détaillée : grille plus haute), edition (vue détaillée modifiable : ajout et poignée quand même),
+//       zoom (1 = normal : hauteur et largeur des colonnes), entete(jour) → texte de l'en-tête de colonne }
+export const ZOOMS = [0.7, 0.85, 1, 1.25, 1.5, 1.8, 2.2];
+const outils = (o) => !o.lecture || o.edition;
 export function grilleHTML(o) {
   const L = enMinutes(o.slots), h = { debut: hm2min(o.horaires.debut), fin: hm2min(o.horaires.fin) };
   const t0 = Math.floor(Math.min(h.debut, ...L.map((s) => s.debut)) / 30) * 30;
@@ -127,27 +132,29 @@ export function grilleHTML(o) {
       <div class="eg-limite" style="--d:${h.fin}"><span>${o.horaires.fin}</span></div>
       ${L.filter((s) => s.jour === j).map((s) => bulle(s, pos.get(s.id), h, o)).join("")}
     </div>`).join("");
-  return `<div class="eg${moinsAnim() ? " eg-calme" : ""}${o.lecture ? " eg-lecture" : ""}" style="--t0:${t0};--t1:${t1};--n:${o.jours.length}" data-hdebut="${h.debut}" data-hfin="${h.fin}">
+  const z = o.zoom || 1;
+  return `<div class="eg${moinsAnim() ? " eg-calme" : ""}${o.lecture ? " eg-lecture" : ""}${o.edition ? " eg-edition" : ""}${z > 1 ? " eg-grand" : ""}" style="--t0:${t0};--t1:${t1};--n:${o.jours.length};--zoom:${z}" data-hdebut="${h.debut}" data-hfin="${h.fin}" data-zoom="${z}">
     <div class="eg-defil"><div class="eg-int">
-      <div class="eg-tete"><span class="eg-coin"></span>${o.jours.map((j) => `<div class="eg-jt"><b><span class="pc-seul">${o.entete ? o.entete(j) : j}</span><span class="tel-seul">${o.entete ? o.entete(j, true) : j.slice(0, 3)}</span></b>${o.lecture ? "" : `<button type="button" class="ghost small eg-plus" data-add="${j}" title="Ajouter un créneau le ${j.toLowerCase()}" aria-label="Ajouter un créneau le ${j.toLowerCase()}">${o.picto("plus")}</button>`}</div>`).join("")}</div>
+      <div class="eg-tete"><span class="eg-coin"></span>${o.jours.map((j) => `<div class="eg-jt"><b><span class="pc-seul">${o.entete ? o.entete(j) : j}</span><span class="tel-seul">${o.entete ? o.entete(j, true) : j.slice(0, 3)}</span></b>${!outils(o) ? "" : `<button type="button" class="ghost small eg-plus" data-add="${j}" title="Ajouter un créneau le ${j.toLowerCase()}" aria-label="Ajouter un créneau le ${j.toLowerCase()}">${o.picto("plus")}</button>`}</div>`).join("")}</div>
       <div class="eg-corps"><div class="eg-axe">${axe.join("")}</div>${cols}</div>
     </div></div>
   </div>`;
 }
 function bulle(s, p = { k: 0, n: 1 }, h, o) {
-  const d = s.fin - s.debut;
+  const d = (s.fin - s.debut) * (o.zoom || 1); // agrandie, une bulle courte a la place d'une plus longue
   // Vue détaillée : la grille est plus haute, une bulle de 15 min a déjà la place de deux lignes.
   const taille = o.lecture ? (d < 15 ? " eg-mini" : d < 25 ? " eg-court" : "") : d < 20 ? " eg-mini" : d < 35 ? " eg-court" : "";
   return `<div class="eg-b${taille}${!o.lecture && horsJournee(s, h) ? " hors" : ""}${estAncre(s) ? " ancre" : ""}${o.selection === s.id ? " sel" : ""}" role="button" tabindex="0" data-id="${s.id}"
     style="--d:${s.debut};--f:${s.fin};--k:${p.k};--n:${p.n};--c:${o.couleur(s)}" aria-label="${o.esc(`${s.discipline || "Créneau"} ${min2hm(s.debut)} à ${min2hm(s.fin)}`)}">
-    <span class="eg-h">${min2hm(s.debut)}–${min2hm(s.fin)} · ${dureeTxt(d)}</span>${o.contenu({ ...s, debut: min2hm(s.debut), fin: min2hm(s.fin) })}
-    ${o.lecture ? "" : `<span class="eg-poignee" title="Glisser pour changer la durée"></span>`}
+    <span class="eg-h">${min2hm(s.debut)}–${min2hm(s.fin)} · ${dureeTxt(s.fin - s.debut)}</span>${o.contenu({ ...s, debut: min2hm(s.debut), fin: min2hm(s.fin) })}
+    ${outils(o) && !s.ferie ? `<span class="eg-poignee" title="Glisser pour changer la durée"></span>` : ""}
   </div>`;
 }
 
 // ---------- gestes ----------
 // o = { slots (format app), modifier(id), dupliquer(id), supprimer(id), ajouter(jour, debut), valider(liste en minutes, op),
-//       selection: () => id, choisir(id|null), barre(id) → HTML de la barre d'actions }
+//       selection: () => id, choisir(id|null), barre(id) → HTML de la barre d'actions,
+//       ouvrir(id) (facultatif : un toucher ouvre au lieu de choisir), echange (lâcher sur un cours = échanger les places) }
 export function brancherGrille(root, o) {
   const eg = root.querySelector(".eg");
   if (!eg) return () => {};
@@ -190,9 +197,9 @@ export function brancherGrille(root, o) {
   const majBulle = (el, s, p = { k: 0, n: 1 }) => {
     el.style.setProperty("--d", s.debut); el.style.setProperty("--f", s.fin);
     el.style.setProperty("--k", p.k); el.style.setProperty("--n", p.n);
-    const d = s.fin - s.debut;
-    el.classList.toggle("eg-mini", d < 20); el.classList.toggle("eg-court", d >= 20 && d < 35);
-    el.classList.toggle("hors", horsJournee(s, H));
+    const d = s.fin - s.debut, dz = d * (+eg.dataset.zoom || 1), lect = eg.classList.contains("eg-lecture");
+    el.classList.toggle("eg-mini", lect ? dz < 15 : dz < 20); el.classList.toggle("eg-court", lect ? dz >= 15 && dz < 25 : dz >= 20 && dz < 35);
+    if (!lect) el.classList.toggle("hors", horsJournee(s, H));
     const t = el.querySelector(".eg-h"); if (t) t.textContent = `${min2hm(s.debut)}–${min2hm(s.fin)} · ${dureeTxt(d)}`;
   };
 
@@ -262,7 +269,7 @@ export function brancherGrille(root, o) {
         const sousS = base.filter((s) => s.jour === col.dataset.jour && s.id !== g.s.id && s.debut <= t && t < s.fin)
           .find((s) => { const p = posBase.get(s.id) ?? { k: 0, n: 1 }; return fx >= p.k / p.n && fx < (p.k + 1) / p.n; });
         const sous = sousS?.id ?? null;
-        g.op = cibleDepot(base, { id: g.s.id, jour: col.dataset.jour, t, haut, copie: g.copie, sous });
+        g.op = cibleDepot(base, { id: g.s.id, jour: col.dataset.jour, t, haut, copie: g.copie, sous, echange: !!o.echange });
         g.res = appliquer(base, g.op);
       }
     }
@@ -307,6 +314,7 @@ export function brancherGrille(root, o) {
       const { s, mode } = g; finir();
       if (mode === "duree") return;
       // simple toucher : choisir la bulle ; une bulle déjà choisie s'ouvre
+      if (o.ouvrir) return o.ouvrir(s.id);
       if (o.selection() === s.id) return o.modifier(s.id);
       return choisir(s.id);
     }
@@ -328,7 +336,7 @@ export function brancherGrille(root, o) {
     if (g || !e.isPrimary || e.button > 0) return;
     if (e.target.closest(".eg-barre")) return;
     const el = e.target.closest(".eg-b");
-    if (!el || el.classList.contains("eg-copie")) return;
+    if (!el || el.classList.contains("eg-copie") || el.classList.contains("eg-ferie")) return;
     const s = base.find((x) => x.id === el.dataset.id); if (!s) return;
     const mode = e.target.closest(".eg-poignee") ? "duree" : "deplacer";
     g = { id: e.pointerId, el, s, mode, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, lance: false, attente: false };
@@ -355,13 +363,13 @@ export function brancherGrille(root, o) {
     if (o.selection()) return choisir(null);
     if (col) o.ajouter(col.dataset.jour, Math.max(0, Math.floor(tempsA(col, e.clientY) / 15) * 15));
   };
-  const dbl = (e) => { const b = e.target.closest(".eg-b"); if (b && !b.classList.contains("eg-copie")) o.modifier(b.dataset.id); };
+  const dbl = (e) => { const b = e.target.closest(".eg-b"); if (b && !o.ouvrir && !b.classList.contains("eg-copie")) o.modifier(b.dataset.id); };
   // Clavier : Entrée choisit puis ouvre, flèches haut/bas décalent de 5 min (en poussant), Suppr supprime.
   const clavier = (e) => {
-    const b = e.target.closest?.(".eg-b"); if (!b || e.target.closest(".eg-barre")) return;
+    const b = e.target.closest?.(".eg-b"); if (!b || e.target.closest(".eg-barre") || b.classList.contains("eg-ferie")) return;
     const id = b.dataset.id, s = base.find((x) => x.id === id); if (!s) return;
-    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); return o.selection() === id ? o.modifier(id) : choisir(id); }
-    if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); return o.supprimer(id); }
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); return o.ouvrir ? o.ouvrir(id) : o.selection() === id ? o.modifier(id) : choisir(id); }
+    if (e.key === "Delete" || e.key === "Backspace") { if (!o.supprimer) return; e.preventDefault(); return o.supprimer(id); }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       const op = e.shiftKey ? { type: "duree", id, fin: s.fin + (e.key === "ArrowDown" ? PAS : -PAS) } : { type: "deplacer", id, jour: s.jour, debut: Math.max(0, s.debut + (e.key === "ArrowDown" ? PAS : -PAS)) };
