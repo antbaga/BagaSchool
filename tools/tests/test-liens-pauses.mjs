@@ -21,7 +21,8 @@ const prep = async (vp, mobile = false) => {
     if (corps.mode === "copie") return r.fulfill({ json: { titre: "Les volcans", texte: "# Les volcans\n\nUn volcan est une montagne.\n\n[photo 1 : Coupe d'un volcan]\n\n## Les parties\n\n- le cratère\n- la cheminée", photos: [{ n: 1, type: "image/png", alt: "Coupe", data: PNG.toString("base64") }], source: corps.url } });
     const contenu = corps.sortie === "fiche" ? "" : "# Les volcans\n\n[photo 2]\n\n[saut]\n\n## Qu'est-ce qu'un volcan ?\n\nUn volcan est une **montagne** qui crache de la lave.\n\n[saut]\n\n## Les parties\n\n- le cratère\n- la cheminée\n- la chambre magmatique\n\n[saut]\n\n## À retenir\n\n- La lave sort par le cratère.";
     const fiche = corps.sortie === "tableau" ? "" : "[prenom]\n\n# Les volcans\n\n## Qu'est-ce qu'un volcan ?\n\n**Complète.**\n\nUn volcan est une ………… qui crache de la …………\n\n## Les parties\n\n**Vrai ou faux ?**\n\n[ ] Vrai [ ] Faux : la lave sort par le cratère.\n\n**Pourquoi un volcan est-il dangereux ?**\n\n[lignes 2]";
-    await r.fulfill({ json: { titre: "Les volcans", contenu, fiche, niveau: corps.niveau, sortie: corps.sortie, photos: [{ n: 2, type: "image/png", alt: "volcan", data: PNG.toString("base64") }], source: corps.url, cout: 2, credits: { restant: 98 } } });
+    const corrige = corps.options?.corrige ? "# Les volcans (corrigé)\n\nUn volcan est une **montagne** qui crache de la **lave**.\n\n[x] Vrai [ ] Faux : la lave sort par le cratère." : "";
+    await r.fulfill({ json: { titre: "Les volcans", contenu, fiche, corrige, niveau: corps.niveau, sortie: corps.sortie, photos: [{ n: 2, type: "image/png", alt: "volcan", data: PNG.toString("base64") }], source: corps.url, cout: 2, credits: { restant: 98 } } });
   });
   await ctx.route(/youtube-nocookie\.com\/embed\//, (r) => r.fulfill({ contentType: "text/html", body: `<html><body style="margin:0;background:#200;color:#fff;font:20px sans-serif;display:grid;place-items:center;height:100vh">LECTEUR ${new URL(r.request().url()).pathname.split("/").pop()}<script>addEventListener("message",(e)=>{parent.postMessage(JSON.stringify({echo:e.data}),"*")})</script></body></html>` }));
   await ctx.route(/i\.ytimg\.com/, (r) => r.fulfill({ contentType: "image/png", body: PNG }));
@@ -101,9 +102,29 @@ try {
     await p.click("[data-a=preparer]"); await p.waitForSelector(".pe-form");
     await p.click(".pe-niv [data-niv=CE1]"); await p.click(".pe-sortie [data-sortie=deux]");
     await p.screenshot({ path: `${S}/presenter-fenetre.png` });
+    // Étape 2 : réglages de la présentation, de la fiche et du rangement.
+    await p.click("[data-suivant]"); await p.waitForSelector(".pe-bloc");
+    await p.click('[data-o="ecrans"] [data-v="5"]');
+    await p.click('[data-exo="choix"]');
+    await p.click('label:has(input[data-o="corrige"])');
+    assert.ok(await p.isChecked('input[data-o="corrige"]'));
+    assert.ok(await p.isVisible("[data-nom]"));
+    await p.fill("[data-nom]", "Volcans CE1");
+    await p.screenshot({ path: `${S}/presenter-reglages.png` });
     await p.click("[data-preparer]");
-    await p.waitForSelector(".pr-diapo", { timeout: 8000 }).catch(async () => assert.fail(await p.evaluate(() => document.querySelector(".sc-toast")?.textContent)));
-    assert.deepEqual({ niveau: corpsRecus.at(-1).niveau, sortie: corpsRecus.at(-1).sortie }, { niveau: "CE1", sortie: "deux" });
+    await p.waitForSelector(".pe-doc", { timeout: 8000 }).catch(async () => assert.fail(await p.evaluate(() => document.querySelector(".pe-err:not([hidden])")?.textContent ?? document.querySelector(".sc-toast")?.textContent)));
+    const env = corpsRecus.at(-1);
+    assert.deepEqual({ niveau: env.niveau, sortie: env.sortie }, { niveau: "CE1", sortie: "deux" });
+    assert.equal(env.options.ecrans, 5); assert.equal(env.options.corrige, true); assert.ok(env.options.exercices.includes("choix"));
+    assert.equal(env.options.dossier, undefined, "le dossier reste dans l'app"); assert.equal(env.options.nomDossier, undefined);
+    assert.equal(await p.locator(".pe-doc").count(), 3);
+    assert.match(await p.textContent(".pe-doc .pe-ou"), /Mes documents › Volcans CE1/);
+    await p.waitForTimeout(300); await p.screenshot({ path: `${S}/presenter-pret.png` });
+    const dossiers = await p.evaluate(async () => (await import("./js/ressources.js")).listerDossiers());
+    const dos = dossiers.find((d) => d.nom === "Volcans CE1"); assert.ok(dos, "dossier créé");
+    // Présenter depuis l'écran « C'est prêt ».
+    await p.click("[data-presenter]");
+    await p.waitForSelector(".pr-diapo", { timeout: 8000 });
     await p.waitForTimeout(600);
     // Diaporama en place : 4 diapositives, la première = titre + photo, flèches, le texte tient dans la diapositive.
     assert.equal(await p.textContent(".dc-num"), "1 / 4");
@@ -118,22 +139,25 @@ try {
     assert.ok(deb <= 1, "la diapositive déborde de " + deb);
     await p.screenshot({ path: `${S}/presenter-diapo2.png` });
     const docs = await p.evaluate(async () => { const n = await import("./js/numeriser.js"); return (await n.lister()).filter((x) => x.type === "redaction"); });
-    const pr = docs.find((x) => x.presentation), fi = docs.find((x) => !x.presentation);
+    const pr = docs.find((x) => x.presentation), fi = docs.find((x) => / \(fiche élève\)$/.test(x.titre)), co = docs.find((x) => / \(corrigé\)$/.test(x.titre));
     assert.equal(pr.titre, "Les volcans"); assert.equal(pr.mise.o, "paysage"); assert.deepEqual(pr.cats, ["projeter"]); assert.equal(pr.niveau, "CE1");
     assert.match(pr.html, /<img src="data:image\/jpeg;base64,/); assert.match(pr.html, /sc-saut/); assert.match(pr.html, /<b>montagne<\/b>/);
     assert.equal(fi.titre, "Les volcans (fiche élève)"); assert.equal(fi.mise.o, "portrait"); assert.equal(fi.mise.taille, 16); assert.deepEqual(fi.cats, []);
     assert.match(fi.html, /Prénom/); assert.match(fi.html, /☐ Vrai ☐ Faux/); assert.match(fi.html, /sc-ligne/);
+    assert.ok(co, "corrigé créé"); assert.deepEqual(co.cats, ["prive"]); assert.match(co.html, /☒ Vrai|☑ Vrai/);
+    for (const x of [pr, fi, co]) assert.equal(x.dossierId, dos.id, x.titre + " rangé dans le dossier");
     const lien = await p.evaluate(async (id) => (await import("./js/ressources.js")).lire(id), pr.lienId);
-    assert.equal(lien.prepare, pr.id); assert.equal(lien.fiche, fi.id); assert.equal(lien.niveauPrepare, "CE1");
+    assert.equal(lien.prepare, pr.id); assert.equal(lien.fiche, fi.id); assert.equal(lien.corrige, co.id); assert.equal(lien.niveauPrepare, "CE1");
     // « Le site » revient au site ; un second clic propose ce qui est déjà préparé.
     await p.click("[data-a=site]"); await p.waitForSelector("iframe.dc-site");
     await p.click("[data-a=preparer]"); await p.waitForSelector(".pe-deja");
     assert.equal(await p.getAttribute(".pe-niv .on", "data-niv"), "CE1");
+    assert.equal(await p.locator(".pe-deja [data-ouvrir]").count(), 3);
     await p.screenshot({ path: `${S}/presenter-deja.png` });
     await p.click(`.pe-deja [data-ouvrir="${fi.id}"]`);
     await p.waitForFunction((id) => location.hash === `#/rediger/${id}`, fi.id);
     await p.waitForSelector(".rd-texte"); await p.waitForTimeout(500);
-    assert.equal(await p.$(".rd-presenter"), null, "pas de bouton Présenter sur une fiche");
+    assert.ok(await p.isHidden(".rd-presenter"), "pas de bouton Présenter sur une fiche"); // v0.267 : bouton caché hors Présentation
     await p.screenshot({ path: `${S}/presenter-fiche.png` });
     // L'éditeur de la présentation a « Présenter » : diaporama plein écran, Échap le ferme.
     await p.goto(`http://localhost:8765/index.html#/rediger/${pr.id}`); await p.waitForSelector(".rd-presenter");

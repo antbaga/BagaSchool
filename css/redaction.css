@@ -143,3 +143,68 @@ a.dc-btn{text-decoration:none}
 .pr-plein{position:fixed;inset:0;z-index:300;background:#1d1b26;display:flex;flex-direction:column;padding:8px}
 .pr-plein>.dc{flex:1;min-height:0}
 .pr-plein .dc-haut{color:#fff}
+/* v0.266 : « Les deux » guidé : étapes, réglages, attente, écran « C'est prêt » */
+.pe-modal{width:min(720px,100%)}
+.pe-etapes{display:flex;gap:6px;margin:-6px 0 14px;font-size:13px;color:var(--muted);font-weight:700}
+.pe-etapes span{padding:3px 10px;border-radius:12px;background:var(--doux)}.pe-etapes span.on{background:var(--primary);color:#fff}
+.pe-bloc{border:1px solid var(--ligne,#e6e1f3);border-radius:16px;padding:12px 14px;display:grid;gap:8px}
+.pe-bloc h3{display:flex;align-items:center;gap:8px;margin:0;font-size:1rem}.pe-bloc h3 svg{width:20px;height:20px;color:var(--primary)}
+.pe-ligne{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.pe-ligne[hidden]{display:none}.pe-ligne>b{min-width:120px;font-size:14px;color:var(--muted)}
+.pe-ligne input{flex:1;max-width:280px}
+.pe-bloc .switch{margin-top:0;font-weight:600}
+.pe-chips{display:flex;flex-wrap:wrap;gap:6px}.pe-chips button{border-radius:14px;padding:5px 12px;background:var(--doux);font-size:14px}
+.pe-chips button.on{background:var(--primary-soft);color:var(--primary);font-weight:700;box-shadow:inset 0 0 0 2px var(--primary)}
+.pe-lien{display:flex;flex-direction:column;align-items:center;font-size:12px;color:var(--muted);margin:-4px 0}.pe-lien svg{width:16px;height:16px}
+.pe-doc{display:flex;align-items:center;gap:12px;border:1px solid var(--ligne,#e6e1f3);border-radius:16px;padding:12px 14px;flex-wrap:wrap}
+.pe-doc>svg{width:30px;height:30px;color:var(--primary);flex:none}.pe-doc>div{flex:1;min-width:180px}.pe-doc small{display:block;color:var(--muted)}
+.pe-ou{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--muted)}.pe-ou svg{width:14px;height:14px}
+.pe-attente{display:flex!important;align-items:center;gap:16px;padding:18px 4px}
+.pe-roue{flex:none;width:36px;height:36px;border-radius:50%;border:4px solid var(--primary-soft);border-top-color:var(--primary);animation:pe-tour 1s linear infinite}
+@keyframes pe-tour{to{transform:rotate(360deg)}}
+
+/* ---------- v0.267 : modes d'affichage de l'éditeur (Impression, Libre, Présentation) ---------- */
+.rd-vues{flex-wrap:nowrap;padding:3px}
+.rd-vues button{min-height:32px;min-width:38px;padding:4px 8px}
+/* Libre : une page continue à la largeur de l'écran, sans repères de page */
+.rd-feuille.rd-v-libre{max-width:1100px;min-height:60vh}
+.rd-v-libre .rd-sauts{display:none}
+/* Présentation : la diapositive en cours (scène 1600 × 900, mise à l'échelle) et les vignettes à gauche */
+.rd-zone.rd-z-pres{display:flex;gap:14px;align-items:flex-start;overflow:visible}
+.rd-z-pres .rd-feuille{margin:0;flex:none;border-radius:10px;overflow:hidden}
+.rd-feuille.rd-v-presentation .rd-sauts{display:none}
+.rd-v-presentation .rd-texte.rd-doc,.rd-vign-in.rd-doc{box-sizing:border-box;padding:60px 96px;font-size:var(--pr-t,52px);line-height:1.3;display:flex;flex-direction:column;justify-content:safe center}
+.rd-v-presentation .rd-texte.rd-doc{min-height:900px}
+.rd-v-presentation .rd-texte.rd-doc.rd-doc h1,.rd-vign-in.rd-doc.rd-doc h1{font-size:1.6em;text-align:center;margin:0 0 .4em}
+.rd-v-presentation .rd-texte.rd-doc.rd-doc h2,.rd-vign-in.rd-doc.rd-doc h2{font-size:1.25em;margin:0 0 .45em;color:#3b2e86}
+.rd-v-presentation .rd-texte.rd-doc.rd-doc p,.rd-vign-in.rd-doc.rd-doc p{margin:0 0 .45em}
+.rd-v-presentation .rd-texte.rd-doc.rd-doc figure,.rd-vign-in.rd-doc.rd-doc figure{width:auto!important;max-width:100%;margin:.2em auto .4em}
+.rd-v-presentation .rd-texte.rd-doc.rd-doc figure img,.rd-vign-in.rd-doc.rd-doc figure img{width:auto;max-width:100%;height:calc(var(--pr-t,52px) * 8);object-fit:contain;margin:0 auto;border-radius:8px}
+.rd-v-presentation .rd-texte.rd-couverture,.rd-vign-in.rd-couverture{text-align:center}
+.rd-v-presentation .rd-texte.rd-doc.rd-couverture h1,.rd-vign-in.rd-doc.rd-couverture h1{font-size:2em}
+.rd-diapos{flex:none;width:200px;display:flex;flex-direction:column;gap:10px;max-height:calc(100vh - 190px);overflow:auto;position:sticky;top:calc(var(--top, 0px) + 60px);padding:3px}
+.rd-vign{position:relative}
+.rd-vign-b{display:flex;gap:6px;align-items:flex-start;background:none;box-shadow:none;padding:0;min-height:0;border-radius:8px;width:100%}
+.rd-vign-n{width:18px;flex:none;text-align:right;font-size:12px;font-weight:700;color:var(--muted);padding-top:2px}
+.rd-vign-cadre{position:relative;display:block;width:160px;height:90px;flex:none;overflow:hidden;background:#fff;border-radius:6px;box-shadow:0 0 0 1px var(--line)}
+.rd-vign.on .rd-vign-cadre{box-shadow:0 0 0 2.5px var(--primary)}
+.rd-vign-in{position:absolute;left:0;top:0;width:1600px;height:900px;transform:scale(.1);transform-origin:0 0;pointer-events:none;color:#111;text-align:left}
+.rd-vign-act{position:absolute;right:4px;bottom:6px;display:none;background:var(--panel);border-radius:8px;box-shadow:0 1px 5px #0003}
+.rd-vign.on .rd-vign-act,.rd-vign:hover .rd-vign-act{display:inline-flex}
+.rd-vign-act button{min-height:24px;width:26px;padding:0;background:none;box-shadow:none}
+.rd-vign-act button:disabled{opacity:.3}
+.rd-vign-act .pi{width:15px;height:15px}
+.rd-vign-plus{margin-left:24px;width:160px;min-height:40px;border:2px dashed var(--line);box-shadow:none}
+@media (max-width:640px){
+  .rd-zone.rd-z-pres{flex-direction:column}
+  .rd-diapos{order:2;flex-direction:row;width:auto;max-width:100%;max-height:none;position:static;overflow-x:auto;scrollbar-width:none}
+  .rd-vign{flex:none}
+  .rd-vign-cadre{width:120px;height:67.5px}
+  .rd-vign-in{transform:scale(.075)}
+  .rd-vign-plus{margin:0;width:64px;flex:none;min-height:67.5px}
+  .rd-vign-plus span{display:none}
+  .rd-vues{padding:2px}
+  .rd-vues button{min-width:34px;padding:4px 6px}
+}
+/* Libre : un saut de page n'est qu'un trait discret (il compte à l'impression et sépare les diapositives) */
+.rd-v-libre .rd-texte hr.sc-saut{border-top:1px solid #e4e0f0;margin:1em 0}
+.rd-v-libre .rd-texte hr.sc-saut::after{content:none}
