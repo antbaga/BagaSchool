@@ -21,6 +21,9 @@ import { IMAGIER, sansDeterminant } from "./data/imagier.js";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const MM = 96 / 25.4;
+// v0.265 : modes d'affichage de l'éditeur ; diapositive = scène 1600 × 900 du diaporama (js/presenter.js), texte 52 → 18 px.
+const VUES = [["impression", "file", "Impression", "Pages A4, comme à l'impression"], ["libre", "align-left", "Libre", "Une seule page continue, sans coupure de page"], ["presentation", "presentation", "Présentation", "Une diapositive à la fois, comme au tableau"]];
+const DIA_W = 1600, DIA_H = 900, DIA_T = [52, 18];
 
 // ---------- réglages du document ----------
 export { POLICES }; // liste commune (js/preferences.js)
@@ -254,11 +257,27 @@ const TAILLE_FICHE = { PS: 18, MS: 18, GS: 18, CP: 16, CE1: 16, CE2: 14, CM1: 14
 export function documentDepuisSite(a = {}, photos = {}, { cle = "contenu", niveau = "" } = {}) {
   const fiche = cle === "fiche";
   const titre = String(a.titre ?? "").trim().slice(0, 120) || "Site";
-  const md = String(a[cle] ?? "").slice(0, 40000).replace(/^[ \t]*\[photo (\d+)\][ \t]*$/gm, "@@PHOTO$1@@");
+  // v0.265 : un repère [photo N] mis dans une liste (« - [photo 5] ») ou avec sa légende devient un bloc à part ;
+  // un repère resté au milieu d'une phrase, ou dont la photo n'a pas pu être récupérée, disparaît.
+  const md = String(a[cle] ?? "").slice(0, 40000)
+    .replace(/^[ \t]*(?:[-*+•][ \t]+|\d+[.)][ \t]+)?\[photo (\d+)[^\]\n]*\][ \t]*$/gm, "\n@@PHOTO$1@@\n")
+    .replace(/[ \t]*\[photo \d+[^\]\n]*\]/g, "")
+    .replace(/^[ \t]*(?:[-*+•]|\d+[.)])[ \t]*$/gm, "");
   let html = depuisMarkdown(md);
   if (!/<h[12]/.test(html)) html = `<h1 style="text-align:center">${esc(titre)}</h1>` + html;
-  html = html.replace(/<p>@@PHOTO(\d+)@@<\/p>/g, (_, n) => (/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(photos[n] ?? "") ? `<figure style="width:${fiche ? 45 : 60}%"><img src="${photos[n]}" alt=""></figure>` : ""))
+  html = html.replace(/<p>@@PHOTO(\d+)@@<\/p>/g, (_, n) => (/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(photos[n] ?? "") ? `<figure style="width:${fiche ? 45 : 35}%"><img src="${photos[n]}" alt=""></figure>` : ""))
     .replace(/@@PHOTO\d+@@/g, "");
+  // v0.265 : titre seul sur la première diapositive et photo en tête de la suivante : la photo rejoint le titre
+  // (couverture), au lieu d'une première page presque vide.
+  if (!fiche) {
+    const d = document.createElement("div"); d.innerHTML = html;
+    const [t, hr, fig] = d.children;
+    if (t?.matches("h1") && hr?.matches("hr.sc-saut") && fig?.matches("figure")) {
+      hr.remove();
+      if (fig.nextElementSibling && !fig.nextElementSibling.matches("hr.sc-saut")) fig.after(Object.assign(document.createElement("hr"), { className: "sc-saut" }));
+      html = d.innerHTML;
+    }
+  }
   const mise = fiche ? { ...miseNeuve(), o: "portrait", taille: TAILLE_FICHE[niveau] ?? 14, interligne: "1.5" } : { ...miseNeuve(), o: "paysage", taille: 20, interligne: "1.15" };
   return { titre: fiche ? `${titre} (fiche élève)` : titre, html: nettoyer(html), mise, presentation: !fiche };
 }
@@ -320,24 +339,21 @@ export function viewRediger(el, id, ctx) {
     fin = monterEditeur(el, doc, {
       ...ctx,
       retour: `<a class="btn ghost small ico-tel" href="#/ressources" title="Mes documents">${picto("arrow-left")} Mes documents</a>`,
-      // v0.263 : une présentation (Présenter aux élèves) se lance en diaporama par-dessus l'éditeur.
-      fin: doc.presentation ? `<button type="button" class="primary small ico-tel rd-presenter" title="Montrer au tableau, une partie par écran">${picto("presentation")} Présenter</button>` : "",
       sauver: (d) => enregistrer(d),
       supprimer: async (d) => { await supprimer(d.id); location.hash = "#/ressources"; },
     });
-    el.querySelector(".rd-presenter")?.addEventListener("click", () => diaporama(doc));
   })();
   return () => { fini = true; fin?.(); document.querySelector(".pr-plein")?.remove(); };
 }
 // Diaporama plein écran par-dessus la page ; Échap ou la croix le ferme.
-async function diaporama(doc) {
+async function diaporama(doc, page = 1) {
   const { presenter } = await import("./presenter.js");
   document.querySelector(".pr-plein")?.remove();
   const o = document.createElement("div"); o.className = "pr-plein"; document.body.append(o);
   let finP = null;
   const fermer = () => { finP?.(); o.remove(); document.removeEventListener("keydown", esc2); if (document.fullscreenElement) document.exitFullscreen?.().catch?.(() => {}); };
   const esc2 = (e) => { if (e.key === "Escape") fermer(); };
-  finP = presenter(o, doc, { fin: `<button type="button" class="dc-btn" data-a="fermer" aria-label="Fermer" title="Fermer (Échap)">${picto("x")}</button>` });
+  finP = presenter(o, doc, { page, fin: `<button type="button" class="dc-btn" data-a="fermer" aria-label="Fermer" title="Fermer (Échap)">${picto("x")}</button>` });
   o.querySelector('[data-a="fermer"]').onclick = fermer;
   document.addEventListener("keydown", esc2);
   try { await o.requestFullscreen?.(); } catch {}
@@ -356,11 +372,13 @@ export function monterEditeur(el, doc, opts) {
         ${opts.retour ?? ""}
         <input class="title-input rd-titre" value="${esc(doc.titre)}" aria-label="Nom du document" maxlength="120">
         <span class="rd-etat hint pc-seul" aria-live="polite"></span>
+        <div class="seg rd-vues" role="group" aria-label="Affichage du document">${VUES.map(([k, ic, l, t]) => `<button type="button" data-vue="${k}" title="${l} : ${t}" aria-label="${l}">${picto(ic)}</button>`).join("")}</div>
         <span class="colle rd-tete-act">
           <button type="button" class="primary small ico-tel" data-a="imprimer" title="Imprimer ou enregistrer en PDF (Ctrl+P)">${picto("printer")} Imprimer</button>
           <button type="button" class="ghost small ico-tel" data-a="mise" title="Mise en page : sens, marges, police et taille du texte">${picto("file-text")} Mise en page</button>
           <button type="button" class="ghost small" data-a="plus" title="Word, copier, dupliquer, supprimer" aria-label="Plus d'actions" aria-haspopup="menu">${picto("ellipsis-vertical")}</button>
         </span>
+        <button type="button" class="primary small ico-tel rd-presenter" data-a="presenter" title="Montrer au tableau en plein écran, une diapositive par écran" hidden>${picto("presentation")} Présenter</button>
         ${opts.fin ?? ""}
       </div>
       <div class="rd-barre" role="toolbar" aria-label="Mise en forme">
@@ -375,11 +393,14 @@ export function monterEditeur(el, doc, opts) {
         <button type="button" data-a="effacer" title="Effacer la mise en forme de la sélection" aria-label="Effacer la mise en forme">${picto("remove-formatting")}</button>
       </div>
       <div class="rd-ctx" hidden></div>
-      <div class="rd-zone"><div class="rd-feuille" style="${styleFeuille(doc.mise)}"><div class="rd-doc rd-texte" contenteditable="true" spellcheck="true" lang="fr" aria-label="Texte du document">${nettoyer(doc.html)}</div><div class="rd-sauts" aria-hidden="true"></div></div></div>
+      <style class="rd-vue-css"></style>
+      <div class="rd-zone"><div class="rd-diapos" hidden aria-label="Diapositives"></div><div class="rd-feuille" style="${styleFeuille(doc.mise)}"><div class="rd-doc rd-texte" contenteditable="true" spellcheck="true" lang="fr" aria-label="Texte du document">${nettoyer(doc.html)}</div><div class="rd-sauts" aria-hidden="true"></div></div></div>
       <div class="rd-pied"><span class="rd-compte hint"></span></div>
       <div class="rd-pop" hidden></div>
     </div>`;
-  const $ = (s) => el.querySelector(s), ed = $(".rd-texte"), feuille = $(".rd-feuille"), zone = $(".rd-zone"), popEl = $(".rd-pop");
+  const $ = (s) => el.querySelector(s), ed = $(".rd-texte"), feuille = $(".rd-feuille"), zone = $(".rd-zone"), popEl = $(".rd-pop"), rail = $(".rd-diapos");
+  // v0.265 : affichage Impression (pages A4), Libre (une page continue) ou Présentation (une diapositive à la fois).
+  let vue = VUES.some(([k]) => k === doc.vue) ? doc.vue : doc.presentation ? "presentation" : "impression";
   try { document.execCommand("defaultParagraphSeparator", false, "p"); } catch {}
   normaliser(ed);
 
@@ -424,7 +445,9 @@ export function monterEditeur(el, doc, opts) {
     figSel = null; apresChangement(false);
   };
   // Après un changement : document propre, historique, enregistrement, état de la barre, repères de page.
-  const apresChangement = (memoriser = true) => { normaliser(ed); if (memoriser) memo(); sauver(); majBarre(); majSautsPlusTard(); majCompte(); };
+  const apresChangement = (memoriser = true) => { normaliser(ed); if (memoriser) memo(); sauver(); majBarre(); majSautsPlusTard(); majCompte(); majDiapoPlusTard(); };
+  // v0.265 : en Présentation, la taille du texte et les vignettes suivent ce qu'on écrit.
+  const majDiapoPlusTard = () => { if (vue !== "presentation") return; clearTimeout(minTexte); minTexte = setTimeout(ajusterTexte, 150); clearTimeout(minRail); minRail = setTimeout(majRail, 500); };
 
   // ----- sélection gardée (les listes déroulantes prennent le focus) -----
   const garderSel = () => { const s = getSelection(); if (s.rangeCount && ed.contains(s.anchorNode)) plage = s.getRangeAt(0).cloneRange(); };
@@ -520,6 +543,7 @@ export function monterEditeur(el, doc, opts) {
   // listes et cadres, coupés entre leurs lignes ; un bloc seul plus grand qu'une page est réduit à l'impression.
   const majSauts = () => {
     if (fini || !ed.isConnected) return;
+    if (vue !== "impression") { $(".rd-sauts").innerHTML = ""; feuille.style.minHeight = ""; return majCompte(); }
     const m = doc.mise, pays = m.o === "paysage", W = (pays ? 297 : 210) * MM, Hp = (pays ? 210 : 297) * MM, mg = margeMM(m.marges) * MM, H = Hp - 2 * mg;
     const R = ed.getBoundingClientRect(); if (!R.width) return;
     const z = R.width / W, y = (e) => (e.getBoundingClientRect().top - R.top) / z - mg, bas = (e) => (e.getBoundingClientRect().bottom - R.top) / z - mg;
@@ -548,16 +572,143 @@ export function monterEditeur(el, doc, opts) {
   const majCompte = (n = nPages) => {
     nPages = n;
     const mots = (ed.innerText.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? []).length;
-    $(".rd-compte").textContent = `${n} page${n > 1 ? "s" : ""} · ${mots} mot${mots > 1 ? "s" : ""}`;
+    const nd = segs.length;
+    $(".rd-compte").textContent = `${vue === "libre" ? "" : vue === "presentation" ? `${nd} diapositive${nd > 1 ? "s" : ""} · ` : `${n} page${n > 1 ? "s" : ""} · `}${mots} mot${mots > 1 ? "s" : ""}`;
   };
   // Feuille à la largeur de l'écran (téléphone) : zoom, la page garde ses vraies dimensions.
   const ajusterZoom = () => {
     if (fini) return;
+    if (vue === "libre") { feuille.style.width = ""; feuille.style.zoom = ""; return majSautsPlusTard(); }
+    if (vue === "presentation") {
+      const tel = zone.clientWidth < 640, dispo = zone.clientWidth - (tel ? 0 : rail.offsetWidth + 14) - 2;
+      feuille.style.width = `${DIA_W}px`;
+      feuille.style.zoom = String(Math.max(0.1, Math.min(1, dispo / DIA_W, (innerHeight - (tel ? 260 : 190)) / DIA_H)));
+      return majSautsPlusTard();
+    }
     const pays = doc.mise.o === "paysage", W = (pays ? 297 : 210) * MM, dispo = zone.clientWidth - 2;
     feuille.style.width = `${W}px`;
     feuille.style.zoom = String(Math.min(1, dispo / W));
     majSautsPlusTard();
   };
+  // ----- v0.265 : diapositives (affichage Présentation) -----
+  // Le document reste un seul texte : une diapositive = les blocs entre deux sauts de page (sans saut : une par titre
+  // « ## », comme le diaporama). Seuls les blocs de la diapositive en cours sont affichés (règle CSS par position,
+  // rien n'est écrit dans le document) ; les vignettes à gauche (en bas sur téléphone) permettent d'en changer.
+  let segs = [{ a: 0, b: 0 }], cur = 0, minRail = null, minTexte = null;
+  const avecSauts = () => !!ed.querySelector(":scope > hr.sc-saut");
+  const decouper = () => {
+    const k = [...ed.children], out = []; let a = 0;
+    if (avecSauts()) k.forEach((c, i) => { if (c.matches("hr.sc-saut")) { out.push({ a, b: i }); a = i + 1; } });
+    else k.forEach((c, i) => { if (c.matches("h2") && i > a) { out.push({ a, b: i }); a = i; } });
+    out.push({ a, b: k.length });
+    return out;
+  };
+  const videSeg = (sg) => !ed.children[sg.a] || [...ed.children].slice(sg.a, sg.b).every((c) => !c.textContent.trim() && !c.querySelector("img,table") && !c.matches("figure,table"));
+  const haut = (n) => { while (n && n.parentElement !== ed) n = n.parentElement; return n; };
+  const majVue = () => {
+    segs = decouper();
+    if (vue !== "presentation") { $(".rd-vue-css").textContent = ""; return; }
+    const t = haut(ancre());
+    if (t) { const i = [...ed.children].indexOf(t), j = segs.findIndex((x) => i >= x.a && i < x.b); if (j >= 0) cur = j; }
+    cur = Math.max(0, Math.min(cur, segs.length - 1));
+    const { a, b } = segs[cur];
+    $(".rd-vue-css").textContent = `.rd-v-presentation .rd-texte>:nth-child(-n+${a}),.rd-v-presentation .rd-texte>:nth-child(n+${b + 1}){display:none!important}`;
+    ed.classList.toggle("rd-couverture", cur === 0 && !!ed.children[a]?.matches("h1"));
+    rail.querySelectorAll(".rd-vign").forEach((v) => v.classList.toggle("on", +v.dataset.diapo === cur));
+    clearTimeout(minTexte); minTexte = setTimeout(ajusterTexte, 120);
+    clearTimeout(minRail); minRail = setTimeout(majRail, 400);
+  };
+  // Texte le plus grand possible sans dépasser la diapositive (même règle que le diaporama).
+  const retrecir = (x, h = DIA_H) => { let t = DIA_T[0]; x.style.setProperty("--pr-t", `${t}px`); while (t > DIA_T[1] && x.scrollHeight > h + 1) { t -= 2; x.style.setProperty("--pr-t", `${t}px`); } };
+  const ajusterTexte = () => { if (!fini && vue === "presentation") retrecir(ed); };
+  const majRail = () => {
+    if (fini) return;
+    if (vue !== "presentation") { rail.hidden = true; rail.innerHTML = ""; return; }
+    rail.hidden = false;
+    const k = [...ed.children], seul = segs.length < 2;
+    rail.innerHTML = segs.map((sg, i) => `<div class="rd-vign${i === cur ? " on" : ""}" data-diapo="${i}">
+        <button type="button" class="rd-vign-b" data-r="aller" aria-label="Diapositive ${i + 1}"><span class="rd-vign-n">${i + 1}</span><span class="rd-vign-cadre"><span class="rd-vign-in rd-doc${i === 0 && k[sg.a]?.matches("h1") ? " rd-couverture" : ""}" style="${styleFeuille(doc.mise)}">${propre(k.slice(sg.a, sg.b).map((x) => x.outerHTML).join(""))}</span></span></button>
+        <span class="colle rd-vign-act"><button type="button" data-r="haut" title="Monter" aria-label="Monter la diapositive" ${i ? "" : "disabled"}>${picto("chevron-up")}</button><button type="button" data-r="bas" title="Descendre" aria-label="Descendre la diapositive" ${i < segs.length - 1 ? "" : "disabled"}>${picto("chevron-down")}</button><button type="button" data-r="suppr" title="Supprimer la diapositive" aria-label="Supprimer la diapositive" ${seul ? "disabled" : ""}>${picto("trash-2")}</button></span>
+      </div>`).join("") + `<button type="button" class="ghost rd-vign-plus" data-r="plus" title="Nouvelle diapositive après celle-ci">${picto("plus")}<span> Diapositive</span></button>`;
+    rail.querySelectorAll(".rd-vign-in").forEach((x) => retrecir(x));
+    rail.querySelector(".rd-vign.on")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  };
+  const debutDe = (n) => { const r = document.createRange(); r.selectNodeContents(n); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r); garderSel(); };
+  const allerDiapo = (i) => {
+    cur = Math.max(0, Math.min(i, segs.length - 1));
+    let sg = segs[cur];
+    if (sg.a === sg.b) { // diapositive vide : un paragraphe pour pouvoir écrire
+      const p = document.createElement("p"); p.innerHTML = "<br>";
+      const apres = ed.children[sg.a]; apres ? apres.before(p) : ed.append(p);
+      segs = decouper(); sg = segs[cur];
+    }
+    const premier = ed.children[sg.a];
+    ed.focus({ preventScroll: true }); if (premier) debutDe(premier);
+    majVue();
+  };
+  // Réécrit le document à partir de la liste des diapositives (listes de blocs), séparées par des sauts de page.
+  const recomposer = (L, sauts) => {
+    ed.replaceChildren(...L.flatMap((x, i) => (i && sauts ? [Object.assign(document.createElement("hr"), { className: "sc-saut" }), ...x] : x)));
+  };
+  const listes = () => { const k = [...ed.children]; return segs.map((sg) => k.slice(sg.a, sg.b)); };
+  const opDiapo = (op, i) => {
+    memo();
+    const L = listes();
+    if (op === "plus") {
+      const h = document.createElement("h2"); h.textContent = "Nouvelle diapositive";
+      L.splice(i + 1, 0, [h]); recomposer(L, avecSauts() || segs.length < 2);
+      cur = i + 1; segs = decouper();
+      const r = document.createRange(); r.selectNodeContents(h); ed.focus({ preventScroll: true }); const s = getSelection(); s.removeAllRanges(); s.addRange(r); garderSel();
+    } else if (op === "suppr") {
+      if (L.length < 2) return;
+      L.splice(i, 1); recomposer(L, avecSauts()); cur = Math.min(i, L.length - 1); segs = decouper(); allerDiapo(cur);
+    } else {
+      const j = i + (op === "haut" ? -1 : 1); if (j < 0 || j >= L.length) return;
+      [L[i], L[j]] = [L[j], L[i]]; recomposer(L, true); segs = decouper(); allerDiapo(j);
+    }
+    majVue(); apresChangement(); majRail();
+  };
+  rail.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-r]"); if (!b || b.disabled) return;
+    const i = +(b.closest("[data-diapo]")?.dataset.diapo ?? cur);
+    if (b.dataset.r === "aller") return allerDiapo(i);
+    opDiapo(b.dataset.r, i);
+  });
+  new MutationObserver(() => { if (!fini) majVue(); }).observe(ed, { childList: true });
+  const surSelDiapo = () => { if (fini || vue !== "presentation") return; const t = haut(ancre()); if (!t) return; const i = [...ed.children].indexOf(t); if (!(i >= segs[cur].a && i < segs[cur].b)) majVue(); };
+  document.addEventListener("selectionchange", surSelDiapo);
+  nettoyages.push(() => document.removeEventListener("selectionchange", surSelDiapo));
+  // Au bord d'une diapositive, Retour arrière / Suppr ne mangent pas la diapositive voisine (cachée).
+  const auBord = (bloc, debut) => {
+    const s = getSelection(); if (!s.rangeCount || !s.isCollapsed || !bloc.contains(s.anchorNode)) return false;
+    const r = document.createRange(); r.selectNodeContents(bloc);
+    if (debut) r.setEnd(s.anchorNode, s.anchorOffset); else r.setStart(s.anchorNode, s.anchorOffset);
+    return !r.toString() && !r.cloneContents().querySelector("img");
+  };
+  const toucheDiapo = (e) => {
+    if (vue !== "presentation") return false;
+    const k = [...ed.children], { a, b } = segs[cur];
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
+      e.preventDefault(); if (b > a) { const r = document.createRange(); r.setStartBefore(k[a]); r.setEndAfter(k[b - 1]); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+      return true;
+    }
+    if (e.key === "Backspace" && a > 0 && k[a] && auBord(k[a], true)) { e.preventDefault(); return true; }
+    if (e.key === "Delete" && b < k.length && k[b - 1] && auBord(k[b - 1], false)) { e.preventDefault(); return true; }
+    return false;
+  };
+  const poserVue = (v, garder = true) => {
+    vue = v; if (garder) doc.vue = v;
+    feuille.classList.toggle("rd-v-libre", v === "libre"); feuille.classList.toggle("rd-v-presentation", v === "presentation");
+    zone.classList.toggle("rd-z-pres", v === "presentation");
+    el.querySelectorAll("[data-vue]").forEach((b) => { b.classList.toggle("on", b.dataset.vue === v); b.setAttribute("aria-pressed", String(b.dataset.vue === v)); });
+    $(".rd-presenter").hidden = v !== "presentation" && !doc.presentation;
+    if (v !== "presentation") { ed.style.removeProperty("--pr-t"); ed.classList.remove("rd-couverture"); }
+    majVue(); majRail(); ajusterZoom(); majCompte();
+    if (v === "presentation") ajusterTexte();
+    if (garder) sauver();
+  };
+  el.querySelector(".rd-vues").addEventListener("click", (e) => { const b = e.target.closest("[data-vue]"); if (b && b.dataset.vue !== vue) poserVue(b.dataset.vue); });
+
   const ro = new ResizeObserver(ajusterZoom); ro.observe(zone);
   nettoyages.push(() => ro.disconnect());
 
@@ -832,6 +983,7 @@ export function monterEditeur(el, doc, opts) {
     if (a === "annuler") return revenir(-1);
     if (a === "retablir") return revenir(1);
     if (a === "imprimer") return imprimer();
+    if (a === "presenter") { doc.html = propre(ed.innerHTML); const p = segs.slice(0, vue === "presentation" ? cur : 0).filter((x) => !videSeg(x)).length + 1; return diaporama(doc, p); }
     if (a === "mise") return miseEnPage();
     if (a === "plus") return ouvrirPop(b, "plus", `<div class="rd-menu" role="menu">${MENU_PLUS().map(([k, ic, l]) => `<button type="button" role="menuitem" data-plus="${k}">${picto(ic)} ${l}</button>`).join("")}</div>`);
     if (a === "couleur") return ouvrirPop(b, "couleur", nuancier(COULEURS, "Couleur normale"));
@@ -866,6 +1018,7 @@ export function monterEditeur(el, doc, opts) {
     if (mod && !e.altKey && (k === "z" || k === "y")) { e.preventDefault(); return revenir(k === "y" || e.shiftKey ? 1 : -1); }
     if (mod && k === "s") { e.preventDefault(); return sauver(true); }
     if (figSel && (e.key === "Delete" || e.key === "Backspace")) { e.preventDefault(); figSel.remove(); figSel = null; return apresChangement(); }
+    if (toucheDiapo(e)) return;
     if (figSel && !mod && e.key.length === 1) { figSel.classList.remove("rd-sel"); figSel = null; majCtx(ancre()); }
     // Tab : cellule suivante dans un tableau, sinon retrait de liste
     if (e.key === "Tab") {
@@ -878,7 +1031,7 @@ export function monterEditeur(el, doc, opts) {
   document.addEventListener("keydown", surTouche);
   nettoyages.push(() => document.removeEventListener("keydown", surTouche));
   ed.addEventListener("beforeinput", (e) => { if (e.inputType === "historyUndo" || e.inputType === "historyRedo") { e.preventDefault(); revenir(e.inputType === "historyUndo" ? -1 : 1); } });
-  ed.addEventListener("input", () => { normaliser(ed); memoPlusTard(); sauver(); majSautsPlusTard(); majCompte(); });
+  ed.addEventListener("input", () => { normaliser(ed); memoPlusTard(); sauver(); majSautsPlusTard(); majCompte(); majDiapoPlusTard(); });
   // Coller : la mise en forme utile est gardée (titres, gras, listes, tableaux, images incluses), le reste nettoyé.
   ed.addEventListener("paste", async (e) => {
     const cd = e.clipboardData; if (!cd) return;
@@ -905,14 +1058,14 @@ export function monterEditeur(el, doc, opts) {
   document.addEventListener("selectionchange", surSel);
   nettoyages.push(() => document.removeEventListener("selectionchange", surSel));
   $(".rd-titre").addEventListener("input", (e) => { doc.titre = e.target.value.trim() || "Document sans titre"; nomChoisi = doc.nomChoisi = !!e.target.value.trim(); sauver(); });
-  ed.querySelectorAll("img").forEach((i) => i.addEventListener("load", majSautsPlusTard, { once: true }));
-  document.fonts?.ready?.then(majSautsPlusTard);
+  ed.querySelectorAll("img").forEach((i) => i.addEventListener("load", () => { majSautsPlusTard(); ajusterTexte(); }, { once: true }));
+  document.fonts?.ready?.then(() => { majSautsPlusTard(); ajusterTexte(); });
 
-  memo(); ajusterZoom(); majCompte(); majBarre();
+  memo(); poserVue(vue, false); majCompte(); majBarre();
   if (!ed.textContent.trim() && !ed.querySelector("img,table")) { ed.focus(); }
   return () => {
     if (fini) return;
-    fini = true; clearTimeout(minSauts); clearTimeout(attente);
+    fini = true; clearTimeout(minSauts); clearTimeout(attente); clearTimeout(minRail); clearTimeout(minTexte);
     if (minuterie) { clearTimeout(minuterie); doc.html = propre(ed.innerHTML); doc.modifie = new Date().toISOString(); opts.sauver(doc)?.catch?.(() => {}); opts.surChange?.(doc); }
     nettoyages.forEach((f) => f());
   };
