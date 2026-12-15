@@ -42,11 +42,47 @@ const nbPassages = (t) => Math.max(1, Math.min(3, +t.passages || 1));
 const cle = (j, p) => (p > 1 ? `${j}#${p}` : j);
 export const joursDe = (t, js) => { const l = js.filter((j) => !t.jours || t.jours.includes(j)); return l.length ? l : js; };
 export const colonnes = (t, js) => joursDe(t, js).flatMap((j) => Array.from({ length: nbPassages(t) }, (_, k) => ({ j, p: k + 1, cle: cle(j, k + 1) })));
+// Une même activité : même atelier, ou deux ateliers au même titre (un atelier dupliqué, ou repris dans l'autre moment).
+export const cleActivite = (a) => (a.titre ?? "").trim().toLowerCase().replace(/\s+/g, " ") || a.id;
+// Activités déjà faites par chaque groupe dans les autres moments de la fiche : { groupeId: Set(clés) }.
+export function dejaFaites(f, sauf = null) {
+  const d = {};
+  for (const t of f.temps ?? []) if (t !== sauf) for (const r of Object.values(t.rotation ?? {})) for (const [g, aid] of Object.entries(r)) {
+    const a = t.ateliers.find((x) => x.id === aid); if (a) (d[g] ??= new Set()).add(cleActivite(a));
+  }
+  return d;
+}
 // Rotation classique : le groupe g fait l'atelier (g + c) à la c-ième colonne (jour ou passage).
-export function fairTourner(t, groupes, cles) {
+// v0.257 (sœur de Kiara) : jamais deux fois la même activité dans la semaine pour un groupe. Quand il y a plus de passages
+// que d'ateliers, les passages en trop restent libres. deja : activités déjà faites dans les autres moments (complété ici).
+export function fairTourner(t, groupes, cles, deja = {}) {
   t.rotation = {};
-  if (!t.ateliers.length) return;
-  cles.forEach((c, d) => { t.rotation[c] = Object.fromEntries(groupes.map((g, k) => [g.id, t.ateliers[(k + d) % t.ateliers.length].id])); });
+  const n = t.ateliers.length;
+  if (!n) return;
+  cles.forEach((c, d) => {
+    const r = {}, pris = new Set();
+    groupes.forEach((g, k) => {
+      const fait = (deja[g.id] ??= new Set());
+      const libres = Array.from({ length: n }, (_, i) => t.ateliers[(k + d + i) % n]).filter((a) => !fait.has(cleActivite(a)));
+      const a = libres.find((x) => !pris.has(x.id)) ?? libres[0];
+      if (!a) return;
+      r[g.id] = a.id; pris.add(a.id); fait.add(cleActivite(a));
+    });
+    t.rotation[c] = r;
+  });
+}
+// Cases où un groupe refait une activité déjà faite plus tôt dans la semaine : Set("tempsId|clé|groupeId").
+export function doublons(f, js) {
+  const vus = {}, L = [];
+  for (const t of f.temps ?? []) for (const c of colonnes(t, js)) L.push({ t, c, ordre: js.indexOf(c.j) * 10 + (placeDe(t, c.cle) === "aprem" ? 5 : 0) + c.p });
+  L.sort((a, b) => a.ordre - b.ordre);
+  const D = new Set();
+  for (const { t, c } of L) for (const [g, aid] of Object.entries(t.rotation?.[c.cle] ?? {})) {
+    const a = t.ateliers.find((x) => x.id === aid); if (!a) continue;
+    const k = cleActivite(a), s = (vus[g] ??= new Map());
+    if (s.has(k)) D.add(`${t.id}|${c.cle}|${g}`); else s.set(k, c.j);
+  }
+  return D;
 }
 // Pour le cahier journal : ce que fait chaque groupe ce jour-là pendant le moment donné (un atelier par passage).
 // repos : ce moment n'a pas d'ateliers ce jour-là (jour non choisi pour la rotation).
@@ -127,7 +163,14 @@ export function viewAteliers(app, ctx, f) {
     const cs = codes(t), js = jours(), cols = colonnes(t, js), choisis = joursDe(t, js), n = nbPassages(t);
     if (!t.ateliers.length || !f.groupes.length) return "";
     const rempli = cols.some((c) => Object.keys(t.rotation?.[c.cle] ?? {}).length);
-    const manque = t.ateliers.length > cols.length;
+    const manque = t.ateliers.length > cols.length, dbl = doublons(f, js);
+    // Où chaque groupe fait déjà chaque activité dans la semaine (pour l'indiquer dans les listes).
+    const ou = {};
+    for (const t2 of f.temps) for (const c of colonnes(t2, js)) for (const [g, aid] of Object.entries(t2.rotation?.[c.cle] ?? {})) {
+      const a = t2.ateliers.find((x) => x.id === aid); if (a) ((ou[g] ??= {})[cleActivite(a)] ??= []).push({ t: t2.id, cle: c.cle, j: c.j });
+    }
+    const dejaTxt = (g, x, c) => { const l = (ou[g.id]?.[cleActivite(x)] ?? []).filter((o) => !(o.t === t.id && o.cle === c.cle)); return l.length ? ` (déjà ${l[0].j.toLowerCase()})` : ""; };
+    const nDbl = [...dbl].filter((k) => k.startsWith(t.id + "|")).length;
     return `<div class="at-rot">
       <div class="label-row"><span>${picto("refresh-cw")} Qui fait quoi, jour par jour</span>
         <span><button type="button" class="ghost small" data-tourner="${t.id}">${picto("shuffle")} ${rempli ? "Refaire la rotation" : "Faire tourner automatiquement"}</button>${rempli ? ` <button type="button" class="link" data-vider="${t.id}">Vider</button>` : ""}</span></div>
@@ -135,13 +178,16 @@ export function viewAteliers(app, ctx, f) {
         <span class="field-label">Tourne sur${aide("Choisis les jours où ces ateliers ont lieu (un seul jour ou toute la semaine) et combien de fois les groupes changent d'atelier dans la journée. La rotation automatique se refait sur ces jours.")}</span>
         <span class="seg mini">${js.map((j) => `<button type="button" data-tj="${t.id}:${j}" class="${choisis.includes(j) ? "on" : ""}" aria-pressed="${choisis.includes(j)}" title="${j}">${j.slice(0, 3)}.</button>`).join("")}</span>
         <span class="seg mini" title="Passages par jour">${[1, 2, 3].map((k) => `<button type="button" data-tp="${t.id}:${k}" class="${n === k ? "on" : ""}">${k} passage${k > 1 ? "s" : ""}</button>`).join("")}</span>
+        ${nDbl ? `<span class="at-rot-manque">${picto("triangle-alert")} Un groupe refait une activité déjà faite cette semaine (en rouge). Refais la rotation ou change la case.</span>` : ""}
+        ${!manque && f.groupes.length && cols.length > t.ateliers.length ? `<span class="hint">${cols.length} passages pour ${t.ateliers.length} ateliers : chaque groupe fait chaque atelier une fois, les passages en trop restent libres.</span>` : ""}
         ${manque ? `<span class="at-rot-manque">${picto("triangle-alert")} ${cols.length} ${cols.length > 1 ? "passages" : "passage"} pour ${t.ateliers.length} ateliers : chaque groupe n'en fera que ${cols.length}.</span>` : ""}
       </div>
       <div class="at-rot-scroll"><table><thead><tr><th>Groupe</th>${cols.map((c) => { const pl = placeDe(t, c.cle);
           return `<th>${c.j}${n > 1 ? ` <small>${c.p}</small>` : ""}<button type="button" class="at-place" data-tplace="${t.id}|${c.cle}" title="${pl === "aprem" ? "L'après-midi : toucher pour le matin" : "Le matin : toucher pour l'après-midi"}" aria-label="${c.j}${n > 1 ? ` passage ${c.p}` : ""} : ${pl === "aprem" ? "après-midi" : "matin"}">${picto(pl === "aprem" ? "sunset" : "sun")}<span>${pl === "aprem" ? "ap.-midi" : "matin"}</span></button></th>`; }).join("")}</tr></thead><tbody>
         ${f.groupes.map((g) => `<tr><th><span class="at-g" style="--g:${g.couleur}"></span>${esc(g.nom)}</th>${cols.map((c) => {
           const aid = t.rotation?.[c.cle]?.[g.id], a = t.ateliers.find((x) => x.id === aid);
-          return `<td style="${a ? `--t:${typeAt(a.type).fond}` : ""}"><select data-rot="${t.id}|${c.cle}|${g.id}" aria-label="${esc(g.nom)}, ${c.j}${n > 1 ? `, passage ${c.p}` : ""}"><option value="">—</option>${t.ateliers.map((x) => `<option value="${x.id}" ${x.id === aid ? "selected" : ""}>${cs[x.id]}${x.titre ? ` · ${esc(x.titre)}` : ""}</option>`).join("")}</select></td>`;
+          const d2 = dbl.has(`${t.id}|${c.cle}|${g.id}`);
+          return `<td style="${a ? `--t:${typeAt(a.type).fond}` : ""}"${d2 ? ` class="at-double" title="Ce groupe a déjà fait cette activité cette semaine"` : ""}><select data-rot="${t.id}|${c.cle}|${g.id}" aria-label="${esc(g.nom)}, ${c.j}${n > 1 ? `, passage ${c.p}` : ""}"><option value="">—</option>${t.ateliers.map((x) => `<option value="${x.id}" ${x.id === aid ? "selected" : ""}>${cs[x.id]}${x.titre ? ` · ${esc(x.titre)}` : ""}${x.id === aid ? "" : esc(dejaTxt(g, x, c))}</option>`).join("")}</select></td>`;
         }).join("")}</tr>`).join("")}
       </tbody></table></div></div>`;
   };
@@ -194,7 +240,19 @@ export function viewAteliers(app, ctx, f) {
   app.onchange = (e) => {
     const t = e.target;
     if (t.dataset.a && t.tagName === "SELECT") { const [tid, aid] = t.dataset.a.split(":"); A(tid, aid)[t.dataset.f] = t.value; }
-    else if (t.dataset.rot) { const [tid, j, gid] = t.dataset.rot.split("|"); const r = ((T(tid).rotation ??= {})[j] ??= {}); if (t.value) r[gid] = t.value; else delete r[gid]; }
+    else if (t.dataset.rot) {
+      const [tid, j, gid] = t.dataset.rot.split("|"), r = ((T(tid).rotation ??= {})[j] ??= {});
+      if (!t.value) delete r[gid];
+      else {
+        // Jamais deux fois la même activité dans la semaine : elle quitte l'autre case de ce groupe.
+        const k = cleActivite(A(tid, t.value));
+        for (const t2 of f.temps) for (const [c, r2] of Object.entries(t2.rotation ?? {})) {
+          const a = t2.ateliers.find((x) => x.id === r2[gid]);
+          if (a && cleActivite(a) === k && !(t2.id === tid && c === j)) delete r2[gid];
+        }
+        r[gid] = t.value;
+      }
+    }
     else if (t.dataset.g === "semaine") { if (t.value) allerSemaine(ctx, ctx.lundiDe(t.value)); return; }
     else if (t.dataset.g === "niveau") f.niveau = t.value;
     else return;
@@ -214,7 +272,7 @@ export function viewAteliers(app, ctx, f) {
     else if (d.aadd) { const t = T(d.aadd); t.ateliers.push(atelier(uid, t.ateliers.some((a) => a.type === "dirige") ? "autonome" : "dirige")); }
     else if (d.moment) T(tid).moment = x;
     else if (d.trm) { if (!confirm("Supprimer ce moment et ses ateliers ?")) return; f.temps = f.temps.filter((t) => t.id !== d.trm); }
-    else if (d.tourner) fairTourner(T(d.tourner), f.groupes, colonnes(T(d.tourner), jours()).map((c) => c.cle));
+    else if (d.tourner) fairTourner(T(d.tourner), f.groupes, colonnes(T(d.tourner), jours()).map((c) => c.cle), dejaFaites(f, T(d.tourner)));
     else if (d.tj) {
       const [t1, j] = d.tj.split(":"), t = T(t1), js = jours(), l = joursDe(t, js);
       const nv = l.includes(j) ? l.filter((x) => x !== j) : js.filter((x) => x === j || l.includes(x));

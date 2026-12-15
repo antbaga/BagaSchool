@@ -86,7 +86,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer, espionner as numEspionner, remettre as numRemettre } from "./numeriser.js";
 
-export const VERSION = "0.256";
+export const VERSION = "0.257";
 
 // ---------- état ----------
 let state = {};
@@ -4322,6 +4322,8 @@ function dossierInspection(date) { ouvrirInspection(depsInspection(), date); }
 // { v: "0.xxx", ico: nom d'un picto, texte, lien? }. La plus récente en haut.
 // La version vue est gardée par appareil (localStorage). Première installation : rien n'est montré.
 const NOUVEAUTES = [
+  { v: "0.257", ico: "users", lien: "#/fiches/ateliers", texte: "Ateliers de la semaine : un groupe ne refait jamais la même activité dans la semaine. S'il y a plus de passages que d'ateliers, les passages en trop restent libres." },
+  { v: "0.257", ico: "calendar-range", lien: "#/edt", texte: "Emploi du temps : un créneau qu'on glisse ne reste plus collé à la souris." },
   { v: "0.255", ico: "notebook", lien: "#/outils/cahier", texte: "Cahier au tableau : touche la page pour écrire, zoom, taille en points, et dans Insérer une calculatrice, une règle, une équerre, un rapporteur et un compas." },
   { v: "0.254", ico: "calendar-range", lien: "#/edt", texte: "Emploi du temps : un changement de l'emploi du temps type vaut aussi pour les semaines à venir. La vue Détaillé se modifie directement." },
   { v: "0.254", ico: "users", lien: "#/edt", texte: "Ateliers : un seul passage par créneau." },
@@ -5221,7 +5223,8 @@ function viewJournal(dateISO) {
     if (!fAt) return `<div class="jt-at no-print">${picto("layout-grid")} <button type="button" class="link" data-atnew>Préparer les ateliers de cette semaine</button></div>`;
     const r = ateliersDuCreneau(fAt, jour, slots.filter(estAtelier), s);
     if (r?.repos) return "";
-    if (!r?.lignes.some((l) => l.a)) return `<div class="jt-at no-print">${picto("layout-grid")} <a href="#/fiches/${fAt.id}">Ateliers de la semaine</a> <span class="hint">: rotation à faire</span></div>`;
+    if (!r?.lignes.some((l) => l.a)) { const fait = fAt.temps.some((t) => Object.values(t.rotation ?? {}).some((x) => Object.keys(x).length));
+      return `<div class="jt-at no-print">${picto("layout-grid")} <a href="#/fiches/${fAt.id}">Ateliers de la semaine</a> <span class="hint">: ${fait ? "pas d'atelier sur ce passage" : "rotation à faire"}</span></div>`; }
     return `<div class="jt-at"><a href="#/fiches/${fAt.id}">${picto("layout-grid")} ${esc(r.t.nom)}</a>${r.lignes.map((l) => `<span class="jt-atg" style="--g:${l.g.couleur}"><i></i>${esc(l.g.nom)} : ${texteLigne(l, esc)}</span>`).join("")}</div>`;
   };
   const ficheOpts = (sel, disc) => {
@@ -9549,7 +9552,7 @@ actionsIA = creerActionsIA({
   // v0.231 : ateliers de la semaine (maternelle)
   maternelle: () => niveauxMat().length > 0, ateliersDe, lundiDe,
   ficheAteliers: (lundi) => { const nm = niveauxMat(); return nouveauxAteliers(uid, lundi, { annee: anneeDeDate(lundi), periode: semaineDans(lundi)?.periode ?? "", niveau: nm.length === 1 ? nm[0] : nm.join("-") }); },
-  tournerAteliers: (f) => { const js = state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"]; for (const t of f.temps ?? []) fairTourner(t, f.groupes ?? [], colonnesAteliers(t, js).map((c) => c.cle)); },
+  tournerAteliers: (f) => { const js = state.reglages.jours ?? ["Lundi", "Mardi", "Jeudi", "Vendredi"]; const deja = {}; for (const t of f.temps ?? []) fairTourner(t, f.groupes ?? [], colonnesAteliers(t, js).map((c) => c.cle), deja); },
   // v0.231 : emplois du temps modifiés (variantes datées)
   edts, variantesDe, slotsDe: (id) => slotsEdt(id), edtBase: () => { const e = edtAffiche(); return (e.base && edts().find((x) => x.id === e.base)) || e; }, voirEdt: (id) => { edtVu = id; }, rangerDiscipline: (v) => { const x = disciplineDe({ discipline: v }); return x && x !== "pause" ? x : ""; },
   couleurMatiere: (n) => couleurMatiere(n), NIVEAUX, classeActiveId: () => (state.reglages.classes?.length ? classeActive().id : null), nouveauTableau, arbreZones, rondsTableau, resumeTableau, feuillesTableau, reglerOutil: (id, L) => reglerOutilIA(`#/outils/${id}`, L),

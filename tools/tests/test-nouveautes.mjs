@@ -66,7 +66,7 @@ try {
       await p.evaluate(() => localStorage.setItem("bagaschool-version-vue", "0.254"));
       await p.reload(); await p.waitForSelector(".tb-nouveautes");
       const txt = await p.textContent(".tb-nouveautes");
-      assert.match(txt, /Cahier au tableau/); assert.doesNotMatch(txt, /Plan de classe|Ateliers/);
+      assert.match(txt, /Cahier au tableau/); assert.doesNotMatch(txt, /Plan de classe|Ateliers : un seul passage/);
       assert.equal(await p.$("#nvTout"), null);
     });
 

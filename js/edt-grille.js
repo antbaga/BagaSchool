@@ -228,6 +228,7 @@ export function brancherGrille(root, o) {
     window.removeEventListener("pointercancel", annuler);
     window.removeEventListener("keydown", clavierGeste);
     window.removeEventListener("keyup", clavierGeste);
+    window.removeEventListener("blur", annuler);
   };
   const annuler = () => { if (g?.lance) montrer(base); finir(); };
   const avaleClic = () => {
@@ -250,6 +251,7 @@ export function brancherGrille(root, o) {
     f.style.width = r.width + "px"; f.style.height = r.height + "px";
     g.ox = g.x0 - r.left; g.oy = g.y0 - r.top;
     document.body.appendChild(f); g.fant = f;
+    try { eg.setPointerCapture(g.id); } catch {} // le lâcher arrive même hors de la fenêtre
     g.el.classList.add("eg-place");
     if (!moinsAnim() && f.animate) f.animate([{ transform: `translate(${r.left}px,${r.top}px)` }, { transform: `translate(${r.left}px,${r.top}px) rotate(-2deg) scale(1.05)` }], { duration: D.rapide, easing: EASE.ressort });
   };
@@ -290,6 +292,9 @@ export function brancherGrille(root, o) {
   };
   const bouge = (e) => {
     if (!g || e.pointerId !== g.id) return;
+    // v0.257 : le bouton a été relâché sans que la page le voie (hors de la fenêtre, Alt qui ouvre le menu du navigateur…) :
+    // la bulle se pose là où elle était, au lieu de suivre la souris jusqu'au clic suivant.
+    if (e.pointerType === "mouse" && !(e.buttons & 1)) return g.lance ? lache(e) : finir();
     g.x = e.clientX; g.y = e.clientY;
     if (!g.lance) {
       const loin = Math.hypot(g.x - g.x0, g.y - g.y0) > (e.pointerType === "mouse" ? 5 : 9);
@@ -306,7 +311,7 @@ export function brancherGrille(root, o) {
   const clavierGeste = (e) => {
     if (!g) return;
     if (e.key === "Escape") return annuler();
-    if (g.lance && g.mode !== "duree" && ["Alt", "Control", "Meta"].includes(e.key)) { g.copie = e.type === "keydown"; calculer(); }
+    if (g.lance && g.mode !== "duree" && ["Alt", "Control", "Meta"].includes(e.key)) { e.preventDefault(); g.copie = e.type === "keydown"; calculer(); }
   };
   const lache = (e) => {
     if (!g || e.pointerId !== g.id) return;
@@ -350,6 +355,7 @@ export function brancherGrille(root, o) {
     window.addEventListener("pointercancel", annuler);
     window.addEventListener("keydown", clavierGeste);
     window.addEventListener("keyup", clavierGeste);
+    window.addEventListener("blur", annuler);
   };
   const touche = (e) => { if (g && (g.lance || !g.attente)) e.preventDefault(); };
   const menu = (e) => { if (e.target.closest?.(".eg-b")) e.preventDefault(); };
