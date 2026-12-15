@@ -93,7 +93,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer, espionner as numEspionner, remettre as numRemettre } from "./numeriser.js";
 
-export const VERSION = "0.263";
+export const VERSION = "0.264";
 
 // ---------- état ----------
 let state = {};
@@ -4329,6 +4329,7 @@ function dossierInspection(date) { ouvrirInspection(depsInspection(), date); }
 // { v: "0.xxx", ico: nom d'un picto, texte, lien? }. La plus récente en haut.
 // La version vue est gardée par appareil (localStorage). Première installation : rien n'est montré.
 const NOUVEAUTES = [
+  { v: "0.264", ico: "layout-dashboard", lien: "#/montableau", texte: "Mon tableau garde les documents ouverts dans chaque zone : quand tu rouvres le tableau, ils sont déjà affichés." },
   { v: "0.263", ico: "presentation", lien: "#/ressources", texte: "Un site dans Mes documents ? « Présenter aux élèves » : choisis le niveau, et Turing en fait une présentation pour le tableau, une fiche élève à imprimer, ou les deux." },
   { v: "0.262", ico: "sparkles", lien: "#/montableau", texte: "Turing retrouve tes documents par leur nom (vidéo, lien, PDF, image) et les affiche sur Mon tableau ou dans Projeter un document." },
   { v: "0.259", ico: "link", lien: "#/ressources", texte: "Mes documents : ajoute un lien (vidéo YouTube, site). Il s'ouvre au tableau comme un document." },
@@ -9870,7 +9871,7 @@ function route(doux = false) {
       const finMT = viewMonTableau(app, {
         turing: iaVisible() ? () => (panneauIA ? fermerPanneauIA() : ouvrirPanneauIA()) : null,
         outils: OUTILS, reglages: () => state.reglages, save: () => save("reglages"), esc, openModal, closeModal, catOutil, cats: CATS_OUTILS,
-        monter: (el, o, depart) => { const fin = o.mount(el, { ...ctxMontage((gen, reglages) => { state.reglages.imprimer ??= {}; state.reglages.imprimer[gen] = { ...state.reglages.imprimer[gen], ...reglages }; save("reglages"); location.hash = `#/imprimer/${gen}`; }), ...(depart ? { depart } : {}) }); lancerApresVoix(el, o.id); return fin; },
+        monter: (el, o, depart, retenir) => { const fin = o.mount(el, { ...ctxMontage((gen, reglages) => { state.reglages.imprimer ??= {}; state.reglages.imprimer[gen] = { ...state.reglages.imprimer[gen], ...reglages }; save("reglages"); location.hash = `#/imprimer/${gen}`; }), ...(depart ? { depart } : {}), ...(retenir ? { retenir } : {}) }); lancerApresVoix(el, o.id); return fin; },
         boutonVoix,
         installerBarre, installerAnnotation, tapFiable, ctxBarre, quitter: () => { location.hash = "#/outils"; }, matieres: matieresEdt, aide,
       });
