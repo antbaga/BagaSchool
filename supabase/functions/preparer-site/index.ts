@@ -7,6 +7,10 @@
 //     (corps.sortie : "tableau", "fiche" ou "deux"), en Markdown simple (celui de l'éditeur de documents de l'app),
 //     avec [photo N] pour les images à garder. Sans niveau ni sortie (app v0.260-0.262) : présentation seule, comme avant ;
 //  4. télécharge ces images (6 au plus) et les renvoie en base64, avec le document. Rien n'est gardé ici.
+// v0.266 : corps.options (« Les deux » guidé) : ecrans 5|8|12, retenir, exercices [trous, vraifaux, questions, choix,
+// legender], pages 1|2, lien "parties"|"bilan", numeros, corrige (renvoie aussi un corrigé de la fiche).
+// v0.264 : corps.mode = "copie" : copie hors ligne d'un site (texte de la page + 12 images au plus), sans Gemini ni
+// crédit ; il suffit d'être connecté (pas besoin de l'accès à Turing).
 // Secrets : GEMINI_API_KEY, IA_MODELE, IA_OUVERT, IA_QUOTA, IA_PRIX_*, IA_DOLLARS_CREDIT (voir la fonction « assistant »).
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -69,7 +73,7 @@ const ENTITES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"',
 export const entites = (s: string) => s.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (m, e: string) =>
   e[0] === "#" ? (() => { const c = e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : +e.slice(1); return c > 0 && c < 0x110000 ? String.fromCodePoint(c) : ""; })() : ENTITES[e.toLowerCase()] ?? m);
 const attr = (balise: string, nom: string) => { const m = new RegExp(`\\s${nom}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, "i").exec(balise); return m ? entites(m[2] ?? m[3] ?? m[4] ?? "") : ""; };
-export function extraire(html: string, base: URL) {
+export function extraire(html: string, base: URL, max = 30000, maxPhotos = 25) {
   let h = html.replace(/<!--[\s\S]*?-->/g, "");
   const titre = entites((/<meta[^>]+property=["']og:title["'][^>]*>/i.exec(h)?.[0] ?? "").replace(/^[\s\S]*content=["']([^"']*)["'][\s\S]*$/i, "$1")
     || /<title[^>]*>([\s\S]*?)<\/title>/i.exec(h)?.[1] || "").replace(/\s+/g, " ").trim().slice(0, 200);
@@ -84,7 +88,7 @@ export function extraire(html: string, base: URL) {
     const w = +attr(b, "width"), hh = +attr(b, "height");
     if (!src || /^data:/i.test(src) || /\.svg(\?|$)/i.test(src) || (w && w < 120) || (hh && hh < 80) || /(pixel|tracking|logo|icon|avatar|sprite|spacer)/i.test(src)) return " ";
     let abs: string; try { abs = new URL(src, base).href; } catch { return " "; }
-    if (photos.length >= 25 || photos.some((p) => p.src === abs)) return " ";
+    if (photos.length >= maxPhotos || photos.some((p) => p.src === abs)) return " ";
     const n = photos.length + 1; photos.push({ n, src: abs, alt: attr(b, "alt").slice(0, 120) });
     return `\n[photo ${n}${photos[n - 1].alt ? " : " + photos[n - 1].alt.replace(/[\]\n]/g, " ") : ""}]\n`;
   });
@@ -95,7 +99,18 @@ export function extraire(html: string, base: URL) {
     .replace(/<br\s*\/?>/gi, "\n").replace(/<\/?(p|div|section|ul|ol|table|tr|blockquote|figure|figcaption|dd|dt|header)\b[^>]*>/gi, "\n")
     .replace(/<[^>]+>/g, ""))
     .replace(/[ \t\u00a0]+/g, " ").replace(/ *\n */g, "\n").replace(/^[|\s-]*$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
-  return { titre, texte: texte.slice(0, 30000), photos };
+  return { titre, texte: texte.slice(0, max), photos };
+}
+// Images choisies (numéros des repères), en base64 ; 1,5 Mo chacune, environ 5 Mo en tout.
+async function images64(photos: { n: number; src: string; alt: string }[], numeros: number[]) {
+  let total = 0;
+  return (await Promise.all(numeros.map(async (n) => {
+    const p = photos.find((x) => x.n === n)!, u2 = adressePublique(p.src); if (!u2) return null;
+    const im = await telecharger(u2, "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8", 1_500_000);
+    if ("erreur" in im || !/^image\/(jpeg|png|webp|gif)/.test(im.type)) return null;
+    let bin = ""; for (let i = 0; i < im.octets.length; i += 0x8000) bin += String.fromCharCode(...im.octets.subarray(i, i + 0x8000));
+    return { n, type: im.type.split(";")[0], alt: p.alt, data: btoa(bin) };
+  }))).filter((x) => x && (total += x.data.length) <= 6_800_000);
 }
 function decoder(octets: Uint8Array, type: string) {
   const tete = new TextDecoder("latin1").decode(octets.slice(0, 4000));
@@ -123,23 +138,45 @@ Règles générales :
 - Markdown simple : « # » pour le titre, « ## » pour un titre de partie, listes « - », **gras** pour les mots importants. Pas de liens. Pas de tableau de plus de 4 colonnes.
 - Ne reproduis pas les paroles complètes d'une chanson encore protégée : le titre et une ou deux lignes suffisent.`;
 
-const PRESENTATION = `PRÉSENTATION AU TABLEAU (champ "presentation") : des diapositives projetées sur le tableau de la classe, lues de loin.
-- Mets « [saut] » seul sur une ligne entre deux diapositives. La première diapositive : le titre « # » et, si elle est utile, une image.
-- Chaque diapositive commence par « ## » (titre court) et ne traite qu'une idée. Respecte le nombre de lignes du niveau : une diapositive trop longue sera illisible.
-- Images utiles (schéma, carte, photo du sujet) : « [photo N] » seul sur une ligne, avec le numéro du repère, dans la diapositive qu'elle illustre. Six au plus. Pas de logos ni de bannières.
-- 4 à 12 diapositives selon la richesse de la page. Termine par une diapositive « ## À retenir » (2 à 4 points courts).`;
+type Options = { ecrans?: number; retenir?: boolean; exercices?: string[]; pages?: number; lien?: string; numeros?: boolean; corrige?: boolean };
+const EXERCICES: Record<string, string> = {
+  trous: "texte à trous (mots manquants remplacés par « ………… », avec la liste des mots à placer)",
+  vraifaux: "vrai ou faux (une ligne par affirmation commençant par « [ ] Vrai [ ] Faux : »)",
+  questions: "questions avec « [lignes 2] » seul sur une ligne pour écrire la réponse",
+  choix: "questions à choix (une ligne « [ ] » par réponse proposée)",
+  legender: "légender une image (« [photo N] » puis la liste des légendes à placer)",
+};
+export function lireOptions(o: unknown): Options {
+  const x = (o && typeof o === "object" ? o : {}) as Record<string, unknown>;
+  const ex = Array.isArray(x.exercices) ? x.exercices.map(String).filter((k) => EXERCICES[k]) : [];
+  return {
+    ecrans: [5, 8, 12].includes(Number(x.ecrans)) ? Number(x.ecrans) : undefined,
+    retenir: x.retenir === undefined ? true : !!x.retenir,
+    exercices: ex.length ? ex : undefined,
+    pages: [1, 2].includes(Number(x.pages)) ? Number(x.pages) : undefined,
+    lien: x.lien === "bilan" ? "bilan" : "parties",
+    numeros: !!x.numeros, corrige: !!x.corrige,
+  };
+}
 
-const FICHE = (avecPresentation: boolean) => `FICHE ÉLÈVE À IMPRIMER (champ "fiche") : une feuille A4 que chaque élève remplit${avecPresentation ? ", qui accompagne la présentation : mêmes parties dans le même ordre, mêmes mots, les réponses se trouvent dans la présentation" : " d'après la page"}.
+const PRESENTATION = (o: Options) => `PRÉSENTATION AU TABLEAU (champ "presentation") : des diapositives (écrans) projetées sur le tableau de la classe, lues de loin.
+- Mets « [saut] » seul sur une ligne entre deux écrans. Le premier écran : le titre « # » et, si elle est utile, une image.
+- Chaque écran commence par « ## » (titre court) et ne traite qu'une idée. Respecte le nombre de lignes du niveau : un écran trop long sera illisible.
+- Images utiles (schéma, carte, photo du sujet) : « [photo N] » seul sur une ligne, avec le numéro du repère, dans l'écran qu'elle illustre. Six au plus. Pas de logos ni de bannières.
+- ${o.ecrans ? `${o.ecrans} écrans environ (titre compris).` : "4 à 12 écrans selon la richesse de la page."}${o.retenir === false ? " Pas d'écran de résumé à la fin." : " Termine par un écran « ## À retenir » (2 à 4 points courts)."}`;
+
+const FICHE = (avecPresentation: boolean, o: Options) => `FICHE ÉLÈVE À IMPRIMER (champ "fiche") : une feuille A4 que chaque élève remplit${avecPresentation ? ", qui accompagne la présentation : mêmes mots, les réponses se trouvent dans la présentation" : " d'après la page"}.
 - Commence par « [prenom] » seul sur une ligne, puis le titre « # ».
-- Pour chaque partie : « ## » titre, puis des exercices adaptés au niveau : texte à trous (mots manquants remplacés par « ………… », avec une liste des mots à placer), questions avec « [lignes 2] » seul sur une ligne pour écrire la réponse, vrai ou faux (une ligne par affirmation commençant par « [ ] Vrai [ ] Faux : »), questions à choix (une ligne « [ ] » par réponse), légender une image (« [photo N] » puis la liste des légendes à placer).
-- Consigne en gras avant chaque exercice, courte, au niveau des élèves. En maternelle : consignes que la prof lit (« Entoure », « Colorie », « Relie »), presque pas de texte à lire, des images.
-- Une ou deux pages au plus. Pas de corrigé sur la fiche.`;
+${avecPresentation && o.lien === "bilan" ? "- Une fiche bilan, à faire après toute la présentation : quelques exercices qui reprennent l'ensemble, sous des titres « ## »." : `- Pour chaque partie${avecPresentation ? " (dans l'ordre des écrans de la présentation)" : ""} : « ## » titre, puis des exercices.`}
+- Exercices${o.exercices ? " (seulement ceux-ci)" : " adaptés au niveau"} : ${(o.exercices ?? Object.keys(EXERCICES)).map((k) => EXERCICES[k]).join(" ; ")}.
+${avecPresentation && o.numeros ? "- Écris le numéro de l'écran où trouver la réponse au début de la consigne de chaque exercice, ainsi : « (écran 3) ». Le premier écran (titre) est l'écran 1.\n" : ""}- Consigne en gras avant chaque exercice, courte, au niveau des élèves. En maternelle : consignes que la prof lit (« Entoure », « Colorie », « Relie »), presque pas de texte à lire, des images.
+- ${o.pages ? `${o.pages === 1 ? "Une page" : "Deux pages"} au plus.` : "Une ou deux pages au plus."} Pas de corrigé sur la fiche.${o.corrige ? "\n- CORRIGÉ (champ \"corrige\") : la même fiche avec les réponses écrites en **gras** à la place des trous, des lignes et des cases (cocher « [x] » la bonne case). Sans « [prenom] » ; titre « # Corrigé : … »." : ""}`;
 
-function consignes(niveau: string, sortie: string) {
+function consignes(niveau: string, sortie: string, o: Options = lireOptions({})) {
   const n = NIVEAUX[niveau];
   const avecP = sortie !== "fiche", avecF = sortie !== "tableau";
-  const parts = [COMMUN, n ? `Niveau des élèves : ${n} Adapte le vocabulaire, la longueur des phrases et la quantité de texte à ce niveau.` : "", avecP ? PRESENTATION : "", avecF ? FICHE(avecP) : ""];
-  const champs = [avecP ? `"presentation": "le Markdown de la présentation"` : "", avecF ? `"fiche": "le Markdown de la fiche élève"` : ""].filter(Boolean).join(", ");
+  const parts = [COMMUN, n ? `Niveau des élèves : ${n} Adapte le vocabulaire, la longueur des phrases et la quantité de texte à ce niveau.` : "", avecP ? PRESENTATION(o) : "", avecF ? FICHE(avecP, o) : ""];
+  const champs = [avecP ? `"presentation": "le Markdown de la présentation"` : "", avecF ? `"fiche": "le Markdown de la fiche élève"` : "", avecF && o.corrige ? `"corrige": "le Markdown du corrigé"` : ""].filter(Boolean).join(", ");
   parts.push(`Réponds en JSON : {"titre": "titre court", ${champs}, "photos": [numéros gardés, dans l'ordre]}. Si la page n'a pas de contenu utilisable (page vide, connexion demandée, erreur), réponds avec des champs vides.`);
   return parts.filter(Boolean).join("\n\n");
 }
@@ -152,6 +189,21 @@ Deno.serve(async (req) => {
   const { data: u, error: eu } = await admin.auth.getUser(jeton);
   if (eu || !u?.user) return rep({ erreur: "session" }, 401);
   const uid = u.user.id;
+
+  let corps: { url?: string; niveau?: string; sortie?: string; mode?: string; options?: unknown } = {};
+  try { corps = await req.json(); } catch { /* corps vide */ }
+  const adresse = adressePublique(corps.url ?? "");
+  if (!adresse) return rep({ erreur: "adresse" }, 400);
+
+  // Copie hors ligne : la page lisible et ses images, sans IA.
+  if (corps.mode === "copie") {
+    const pg = await telecharger(adresse, "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5", 3_000_000);
+    if ("erreur" in pg) return rep({ erreur: pg.erreur }, 502);
+    if (pg.type && !/html|xml|text\/plain/.test(pg.type)) return rep({ erreur: "pas_une_page" }, 422);
+    const x = extraire(decoder(pg.octets, pg.type), pg.url, 200000, 12);
+    if (x.texte.replace(/\[photo[^\]]*\]/g, "").trim().length < 80) return rep({ erreur: "site_vide" }, 422);
+    return rep({ titre: x.titre, texte: x.texte, photos: await images64(x.photos, x.photos.map((p) => p.n)), source: pg.url.href });
+  }
   const { data: a, error: ea } = await admin.from("admins").select("user_id").eq("user_id", uid).maybeSingle();
   if (ea) { console.error("admins", ea.code, ea.message); return rep({ erreur: "base_non_prete" }, 503); }
   const { data: acces, error: eacc } = await admin.from("ia_acces").select("illimite, quota").eq("user_id", uid).maybeSingle();
@@ -159,13 +211,10 @@ Deno.serve(async (req) => {
   if (!a && !acces && env("IA_OUVERT") !== "1") return rep({ erreur: "acces" }, 403);
   const illimite = !!a || !!acces?.illimite;
 
-  let corps: { url?: string; niveau?: string; sortie?: string } = {};
-  try { corps = await req.json(); } catch { /* corps vide */ }
-  const adresse = adressePublique(corps.url ?? "");
-  if (!adresse) return rep({ erreur: "adresse" }, 400);
   const niveau = NIVEAUX[String(corps.niveau ?? "")] ? String(corps.niveau) : "";
   const voulu = ["tableau", "fiche", "deux"].includes(String(corps.sortie)) ? String(corps.sortie) : "tableau";
   const avecP = voulu !== "fiche", avecF = voulu !== "tableau";
+  const opts = lireOptions(corps.options), avecC = avecF && !!opts.corrige;
 
   const { data: c, error: ec } = await admin.from("ia_credits").select("mois, utilises, quota").eq("user_id", uid).maybeSingle();
   if (ec) { console.error("ia_credits", ec.code, ec.message); return rep({ erreur: "base_non_prete" }, 503); }
@@ -190,10 +239,10 @@ Deno.serve(async (req) => {
     r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modele)}:generateContent`, {
       method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": cle },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: consignes(niveau, voulu) }] },
+        systemInstruction: { parts: [{ text: consignes(niveau, voulu, opts) }] },
         contents: [{ role: "user", parts: [{ text: `Adresse : ${page.url.href}\nTitre de la page : ${titre}\n\nTexte de la page :\n${texte}` }] }],
-        generationConfig: { maxOutputTokens: avecP && avecF ? 20000 : 12000, responseMimeType: "application/json", thinkingConfig: { thinkingLevel: "low" },
-          responseSchema: { type: "object", properties: { titre: { type: "string" }, ...(avecP ? { presentation: { type: "string" } } : {}), ...(avecF ? { fiche: { type: "string" } } : {}), photos: { type: "array", items: { type: "integer" } } },
+        generationConfig: { maxOutputTokens: avecP && avecF ? (avecC ? 28000 : 20000) : 12000, responseMimeType: "application/json", thinkingConfig: { thinkingLevel: "low" },
+          responseSchema: { type: "object", properties: { titre: { type: "string" }, ...(avecP ? { presentation: { type: "string" } } : {}), ...(avecF ? { fiche: { type: "string" } } : {}), ...(avecC ? { corrige: { type: "string" } } : {}), photos: { type: "array", items: { type: "integer" } } },
             required: ["titre", ...(avecP ? ["presentation"] : []), ...(avecF ? ["fiche"] : [])] } },
       }),
     });
@@ -209,25 +258,19 @@ Deno.serve(async (req) => {
   const { error: ej } = await admin.from("ia_journal").insert({ ...ligne, cout_usd: Math.round(dollarsPour(entree, sortie, cache) * 1e6) / 1e6 });
   if (ej) await admin.from("ia_journal").insert(ligne);
 
-  let sortieIA: { titre?: string; presentation?: string; fiche?: string; photos?: number[] } = {};
+  let sortieIA: { titre?: string; presentation?: string; fiche?: string; corrige?: string; photos?: number[] } = {};
   const brut = (g?.candidates?.[0]?.content?.parts ?? []).filter((p: { text?: string; thought?: boolean }) => p.text && !p.thought).map((p: { text: string }) => p.text).join("");
   try { sortieIA = JSON.parse(brut); } catch { console.error("json illisible", brut.slice(0, 200)); }
   const contenu = avecP ? String(sortieIA.presentation ?? "").trim().slice(0, 40000) : "";
   const fiche = avecF ? String(sortieIA.fiche ?? "").trim().slice(0, 40000) : "";
+  const corrige = avecC ? String(sortieIA.corrige ?? "").trim().slice(0, 40000) : "";
   if ((avecP && !contenu) || (avecF && !fiche)) return rep({ erreur: "site_vide", cout, credits: solde() }, 422);
 
   // Images gardées par Turing (celles citées dans le texte), 6 au plus, 1,5 Mo chacune, 5 Mo en tout.
-  const voulues = [...new Set([...(Array.isArray(sortieIA.photos) ? sortieIA.photos : []), ...[...`${contenu}\n${fiche}`.matchAll(/\[photo (\d+)\]/g)].map((m) => +m[1])])]
+  const voulues = [...new Set([...(Array.isArray(sortieIA.photos) ? sortieIA.photos : []), ...[...`${contenu}\n${fiche}\n${corrige}`.matchAll(/\[photo (\d+)\]/g)].map((m) => +m[1])])]
     .filter((n) => photos.some((p) => p.n === n)).slice(0, 6);
-  let total = 0;
-  const images = (await Promise.all(voulues.map(async (n) => {
-    const p = photos.find((x) => x.n === n)!, u2 = adressePublique(p.src); if (!u2) return null;
-    const im = await telecharger(u2, "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8", 1_500_000);
-    if ("erreur" in im || !/^image\/(jpeg|png|webp|gif)/.test(im.type)) return null;
-    let bin = ""; for (let i = 0; i < im.octets.length; i += 0x8000) bin += String.fromCharCode(...im.octets.subarray(i, i + 0x8000));
-    return { n, type: im.type.split(";")[0], alt: p.alt, data: btoa(bin) };
-  }))).filter((x) => x && (total += x.data.length) <= 6_800_000);
+  const images = await images64(photos, voulues);
 
   // contenu = la présentation (nom gardé pour l'app v0.260-0.262), fiche = la fiche élève.
-  return rep({ titre: String(sortieIA.titre ?? "").trim().slice(0, 120) || titre, contenu, fiche, niveau, sortie: voulu, photos: images, source: page.url.href, cout, credits: solde() });
+  return rep({ titre: String(sortieIA.titre ?? "").trim().slice(0, 120) || titre, contenu, fiche, corrige, niveau, sortie: voulu, photos: images, source: page.url.href, cout, credits: solde() });
 });

@@ -143,6 +143,24 @@ a.dc-btn{text-decoration:none}
 .pr-plein{position:fixed;inset:0;z-index:300;background:#1d1b26;display:flex;flex-direction:column;padding:8px}
 .pr-plein>.dc{flex:1;min-height:0}
 .pr-plein .dc-haut{color:#fff}
+/* v0.266 : « Les deux » guidé : étapes, réglages, attente, écran « C'est prêt » */
+.pe-modal{width:min(720px,100%)}
+.pe-etapes{display:flex;gap:6px;margin:-6px 0 14px;font-size:13px;color:var(--muted);font-weight:700}
+.pe-etapes span{padding:3px 10px;border-radius:12px;background:var(--doux)}.pe-etapes span.on{background:var(--primary);color:#fff}
+.pe-bloc{border:1px solid var(--ligne,#e6e1f3);border-radius:16px;padding:12px 14px;display:grid;gap:8px}
+.pe-bloc h3{display:flex;align-items:center;gap:8px;margin:0;font-size:1rem}.pe-bloc h3 svg{width:20px;height:20px;color:var(--primary)}
+.pe-ligne{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.pe-ligne[hidden]{display:none}.pe-ligne>b{min-width:120px;font-size:14px;color:var(--muted)}
+.pe-ligne input{flex:1;max-width:280px}
+.pe-bloc .switch{margin-top:0;font-weight:600}
+.pe-chips{display:flex;flex-wrap:wrap;gap:6px}.pe-chips button{border-radius:14px;padding:5px 12px;background:var(--doux);font-size:14px}
+.pe-chips button.on{background:var(--primary-soft);color:var(--primary);font-weight:700;box-shadow:inset 0 0 0 2px var(--primary)}
+.pe-lien{display:flex;flex-direction:column;align-items:center;font-size:12px;color:var(--muted);margin:-4px 0}.pe-lien svg{width:16px;height:16px}
+.pe-doc{display:flex;align-items:center;gap:12px;border:1px solid var(--ligne,#e6e1f3);border-radius:16px;padding:12px 14px;flex-wrap:wrap}
+.pe-doc>svg{width:30px;height:30px;color:var(--primary);flex:none}.pe-doc>div{flex:1;min-width:180px}.pe-doc small{display:block;color:var(--muted)}
+.pe-ou{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--muted)}.pe-ou svg{width:14px;height:14px}
+.pe-attente{display:flex!important;align-items:center;gap:16px;padding:18px 4px}
+.pe-roue{flex:none;width:36px;height:36px;border-radius:50%;border:4px solid var(--primary-soft);border-top-color:var(--primary);animation:pe-tour 1s linear infinite}
+@keyframes pe-tour{to{transform:rotate(360deg)}}
 
 /* ---------- v0.265 : modes d'affichage de l'éditeur (Impression, Libre, Présentation) ---------- */
 .rd-vues{flex-wrap:nowrap;padding:3px}
