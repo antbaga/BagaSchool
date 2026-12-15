@@ -7,6 +7,8 @@
 //     (corps.sortie : "tableau", "fiche" ou "deux"), en Markdown simple (celui de l'éditeur de documents de l'app),
 //     avec [photo N] pour les images à garder. Sans niveau ni sortie (app v0.260-0.262) : présentation seule, comme avant ;
 //  4. télécharge ces images (6 au plus) et les renvoie en base64, avec le document. Rien n'est gardé ici.
+// v0.264 : corps.mode = "copie" : copie hors ligne d'un site (texte de la page + 12 images au plus), sans Gemini ni
+// crédit ; il suffit d'être connecté (pas besoin de l'accès à Turing).
 // Secrets : GEMINI_API_KEY, IA_MODELE, IA_OUVERT, IA_QUOTA, IA_PRIX_*, IA_DOLLARS_CREDIT (voir la fonction « assistant »).
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -69,7 +71,7 @@ const ENTITES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"',
 export const entites = (s: string) => s.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (m, e: string) =>
   e[0] === "#" ? (() => { const c = e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : +e.slice(1); return c > 0 && c < 0x110000 ? String.fromCodePoint(c) : ""; })() : ENTITES[e.toLowerCase()] ?? m);
 const attr = (balise: string, nom: string) => { const m = new RegExp(`\\s${nom}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, "i").exec(balise); return m ? entites(m[2] ?? m[3] ?? m[4] ?? "") : ""; };
-export function extraire(html: string, base: URL) {
+export function extraire(html: string, base: URL, max = 30000, maxPhotos = 25) {
   let h = html.replace(/<!--[\s\S]*?-->/g, "");
   const titre = entites((/<meta[^>]+property=["']og:title["'][^>]*>/i.exec(h)?.[0] ?? "").replace(/^[\s\S]*content=["']([^"']*)["'][\s\S]*$/i, "$1")
     || /<title[^>]*>([\s\S]*?)<\/title>/i.exec(h)?.[1] || "").replace(/\s+/g, " ").trim().slice(0, 200);
@@ -84,7 +86,7 @@ export function extraire(html: string, base: URL) {
     const w = +attr(b, "width"), hh = +attr(b, "height");
     if (!src || /^data:/i.test(src) || /\.svg(\?|$)/i.test(src) || (w && w < 120) || (hh && hh < 80) || /(pixel|tracking|logo|icon|avatar|sprite|spacer)/i.test(src)) return " ";
     let abs: string; try { abs = new URL(src, base).href; } catch { return " "; }
-    if (photos.length >= 25 || photos.some((p) => p.src === abs)) return " ";
+    if (photos.length >= maxPhotos || photos.some((p) => p.src === abs)) return " ";
     const n = photos.length + 1; photos.push({ n, src: abs, alt: attr(b, "alt").slice(0, 120) });
     return `\n[photo ${n}${photos[n - 1].alt ? " : " + photos[n - 1].alt.replace(/[\]\n]/g, " ") : ""}]\n`;
   });
@@ -95,7 +97,18 @@ export function extraire(html: string, base: URL) {
     .replace(/<br\s*\/?>/gi, "\n").replace(/<\/?(p|div|section|ul|ol|table|tr|blockquote|figure|figcaption|dd|dt|header)\b[^>]*>/gi, "\n")
     .replace(/<[^>]+>/g, ""))
     .replace(/[ \t\u00a0]+/g, " ").replace(/ *\n */g, "\n").replace(/^[|\s-]*$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
-  return { titre, texte: texte.slice(0, 30000), photos };
+  return { titre, texte: texte.slice(0, max), photos };
+}
+// Images choisies (numéros des repères), en base64 ; 1,5 Mo chacune, environ 5 Mo en tout.
+async function images64(photos: { n: number; src: string; alt: string }[], numeros: number[]) {
+  let total = 0;
+  return (await Promise.all(numeros.map(async (n) => {
+    const p = photos.find((x) => x.n === n)!, u2 = adressePublique(p.src); if (!u2) return null;
+    const im = await telecharger(u2, "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8", 1_500_000);
+    if ("erreur" in im || !/^image\/(jpeg|png|webp|gif)/.test(im.type)) return null;
+    let bin = ""; for (let i = 0; i < im.octets.length; i += 0x8000) bin += String.fromCharCode(...im.octets.subarray(i, i + 0x8000));
+    return { n, type: im.type.split(";")[0], alt: p.alt, data: btoa(bin) };
+  }))).filter((x) => x && (total += x.data.length) <= 6_800_000);
 }
 function decoder(octets: Uint8Array, type: string) {
   const tete = new TextDecoder("latin1").decode(octets.slice(0, 4000));
@@ -152,6 +165,21 @@ Deno.serve(async (req) => {
   const { data: u, error: eu } = await admin.auth.getUser(jeton);
   if (eu || !u?.user) return rep({ erreur: "session" }, 401);
   const uid = u.user.id;
+
+  let corps: { url?: string; niveau?: string; sortie?: string; mode?: string } = {};
+  try { corps = await req.json(); } catch { /* corps vide */ }
+  const adresse = adressePublique(corps.url ?? "");
+  if (!adresse) return rep({ erreur: "adresse" }, 400);
+
+  // Copie hors ligne : la page lisible et ses images, sans IA.
+  if (corps.mode === "copie") {
+    const pg = await telecharger(adresse, "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5", 3_000_000);
+    if ("erreur" in pg) return rep({ erreur: pg.erreur }, 502);
+    if (pg.type && !/html|xml|text\/plain/.test(pg.type)) return rep({ erreur: "pas_une_page" }, 422);
+    const x = extraire(decoder(pg.octets, pg.type), pg.url, 200000, 12);
+    if (x.texte.replace(/\[photo[^\]]*\]/g, "").trim().length < 80) return rep({ erreur: "site_vide" }, 422);
+    return rep({ titre: x.titre, texte: x.texte, photos: await images64(x.photos, x.photos.map((p) => p.n)), source: pg.url.href });
+  }
   const { data: a, error: ea } = await admin.from("admins").select("user_id").eq("user_id", uid).maybeSingle();
   if (ea) { console.error("admins", ea.code, ea.message); return rep({ erreur: "base_non_prete" }, 503); }
   const { data: acces, error: eacc } = await admin.from("ia_acces").select("illimite, quota").eq("user_id", uid).maybeSingle();
@@ -159,10 +187,6 @@ Deno.serve(async (req) => {
   if (!a && !acces && env("IA_OUVERT") !== "1") return rep({ erreur: "acces" }, 403);
   const illimite = !!a || !!acces?.illimite;
 
-  let corps: { url?: string; niveau?: string; sortie?: string } = {};
-  try { corps = await req.json(); } catch { /* corps vide */ }
-  const adresse = adressePublique(corps.url ?? "");
-  if (!adresse) return rep({ erreur: "adresse" }, 400);
   const niveau = NIVEAUX[String(corps.niveau ?? "")] ? String(corps.niveau) : "";
   const voulu = ["tableau", "fiche", "deux"].includes(String(corps.sortie)) ? String(corps.sortie) : "tableau";
   const avecP = voulu !== "fiche", avecF = voulu !== "tableau";
@@ -219,14 +243,7 @@ Deno.serve(async (req) => {
   // Images gardées par Turing (celles citées dans le texte), 6 au plus, 1,5 Mo chacune, 5 Mo en tout.
   const voulues = [...new Set([...(Array.isArray(sortieIA.photos) ? sortieIA.photos : []), ...[...`${contenu}\n${fiche}`.matchAll(/\[photo (\d+)\]/g)].map((m) => +m[1])])]
     .filter((n) => photos.some((p) => p.n === n)).slice(0, 6);
-  let total = 0;
-  const images = (await Promise.all(voulues.map(async (n) => {
-    const p = photos.find((x) => x.n === n)!, u2 = adressePublique(p.src); if (!u2) return null;
-    const im = await telecharger(u2, "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8", 1_500_000);
-    if ("erreur" in im || !/^image\/(jpeg|png|webp|gif)/.test(im.type)) return null;
-    let bin = ""; for (let i = 0; i < im.octets.length; i += 0x8000) bin += String.fromCharCode(...im.octets.subarray(i, i + 0x8000));
-    return { n, type: im.type.split(";")[0], alt: p.alt, data: btoa(bin) };
-  }))).filter((x) => x && (total += x.data.length) <= 6_800_000);
+  const images = await images64(photos, voulues);
 
   // contenu = la présentation (nom gardé pour l'app v0.260-0.262), fiche = la fiche élève.
   return rep({ titre: String(sortieIA.titre ?? "").trim().slice(0, 120) || titre, contenu, fiche, niveau, sortie: voulu, photos: images, source: page.url.href, cout, credits: solde() });

@@ -100,10 +100,12 @@ export async function vignettePdf(f) {
 // Renvoie une fonction de nettoyage.
 // opts.preparer(f) (site web) : « Présenter aux élèves » (v0.263, avant « Version tableau ») : Turing reprend le site
 // au niveau des élèves, en présentation pour le tableau et/ou en fiche élève.
-export function visionneuse(hote, f, { retour = null, page: page0 = 1, surPage = null, preparer = null } = {}) {
+// opts.copier(f, forcer) (site web, v0.264) : copie hors ligne de la page (texte et images) → Promise<{ html, titre, le, poids } | null>.
+export function visionneuse(hote, f, { retour = null, page: page0 = 1, surPage = null, preparer = null, copier = null } = {}) {
   const g = res.genre(f), encrable = g === "pdf" || g === "image";
   let fini = false, pdf = null, nb = 1, page = page0, url = null, encre = null, barre = null, ecrire = true;
   let annot = {}, minuterieSauve = 0, minuterieRendu = 0, rendu = null, natW = 0, natH = 0;
+  let surCopie = false, copieEnCours = false; // site : copie hors ligne affichée, copie en cours
   hote.innerHTML = `
     <div class="dc">
       <div class="dc-haut">
@@ -111,6 +113,7 @@ export function visionneuse(hote, f, { retour = null, page: page0 = 1, surPage =
         <b class="dc-nom" title="${escD(f.nom)}">${escD(f.nom)}</b>
         <span class="dc-pages" hidden><button class="dc-btn" data-a="prec" aria-label="Page précédente" title="Page précédente">${picto("chevron-left")}</button><span class="dc-num"></span><button class="dc-btn" data-a="suiv" aria-label="Page suivante" title="Page suivante">${picto("chevron-right")}</button></span>
         ${g === "site" ? `<a class="dc-btn" href="${escD(f.lien)}" target="_blank" rel="noopener noreferrer" title="Ouvrir le site dans un nouvel onglet">${picto("external-link")}<span>Ouvrir le site</span></a>` : ""}
+        ${g === "site" && copier ? `<button class="dc-btn dc-copie-btn" data-a="copie" hidden></button>` : ""}
         ${g === "site" && preparer ? `<button class="dc-btn dc-preparer" data-a="preparer" title="Turing reprend la page au niveau de tes élèves : présentation pour le tableau, fiche à imprimer, ou les deux">${picto("presentation")}<span>Présenter aux élèves</span></button>` : ""}
         ${encrable ? `<button class="dc-btn dc-ecrire on" data-a="ecrire" aria-label="Écrire sur le document" title="Écrire et dessiner sur le document">${picto("pencil")}<span>Écrire</span></button>` : ""}
       </div>
@@ -208,6 +211,7 @@ export function visionneuse(hote, f, { retour = null, page: page0 = 1, surPage =
     if (a === "ecrire") { ecrire = !ecrire; majEcrire(); }
     if (a === "liste") retour?.();
     if (a === "preparer") preparer?.(f, e.target.closest("button"));
+    if (a === "copie") basculerCopie();
   });
 
   (async () => {
@@ -250,11 +254,47 @@ export function visionneuse(hote, f, { retour = null, page: page0 = 1, surPage =
       placer();
     } else if (g === "site") {
       feuille.remove();
-      message(navigator.onLine ? "" : "Pas de connexion internet : le site ne peut pas se charger.");
-      // Bac à sable : le site ne peut pas toucher à BagaSchool (autre origine) ni naviguer la page de l'app.
-      scene.insertAdjacentHTML("afterbegin", `<iframe class="dc-site" src="${escD(f.lien)}" title="${escD(f.nom)}" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation" referrerpolicy="no-referrer" allow="fullscreen; autoplay"></iframe>`);
+      // v0.264 : sans connexion, la copie hors ligne s'affiche à la place du site.
+      if (!navigator.onLine && f.copie?.html) return montrerSite(true);
+      montrerSite(false);
+      if (copier && !f.copie?.html && navigator.onLine) copier(f, false).then((c) => { if (c && !fini) { f.copie = c; majCopie(); } });
     } else message("Ce type de fichier ne s'affiche pas au tableau. Enregistre-le en PDF pour le projeter.");
   })();
+
+  // ----- site : la page en direct (cadre) ou sa copie hors ligne (v0.264) -----
+  function montrerSite(copie) {
+    surCopie = copie;
+    scene.querySelector(".dc-site, .dc-copie")?.remove();
+    if (copie) {
+      message("");
+      scene.insertAdjacentHTML("afterbegin", `<div class="dc-copie"><article class="dc-copie-doc">${f.copie.html}</article></div>`);
+    } else {
+      message(navigator.onLine ? "" : `Pas de connexion internet : le site ne peut pas se charger.${copier ? " Il n'a pas de copie hors ligne sur cet appareil." : ""}`);
+      // Bac à sable : le site ne peut pas toucher à BagaSchool (autre origine) ni naviguer la page de l'app.
+      scene.insertAdjacentHTML("afterbegin", `<iframe class="dc-site" src="${escD(f.lien)}" title="${escD(f.nom)}" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation" referrerpolicy="no-referrer" allow="fullscreen; autoplay"></iframe>`);
+    }
+    majCopie();
+  }
+  function majCopie() {
+    const b = $(".dc-copie-btn"); if (!b) return;
+    const a = f.copie?.html;
+    b.hidden = !a && !navigator.onLine;
+    b.disabled = copieEnCours; b.classList.toggle("dc-attente", copieEnCours);
+    const le = a ? new Date(f.copie.le).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) : "";
+    b.innerHTML = copieEnCours ? `${picto("download")}<span>Copie…</span>`
+      : surCopie ? `${picto("globe")}<span>Site en direct</span>`
+      : a ? `${picto("archive")}<span>Copie hors ligne</span>` : `${picto("download")}<span>Garder hors ligne</span>`;
+    b.title = surCopie ? "Revenir au site en direct" : a ? `Afficher la copie gardée sur l'appareil (${le}), même sans internet` : "Garder une copie de la page (texte et images) sur l'appareil, pour l'afficher sans internet";
+  }
+  async function basculerCopie() {
+    if (surCopie) return montrerSite(false);
+    if (f.copie?.html) return montrerSite(true);
+    copieEnCours = true; majCopie();
+    const c = await copier(f, true).catch(() => null);
+    copieEnCours = false;
+    if (fini) return;
+    if (c) { f.copie = c; montrerSite(true); } else majCopie();
+  }
 
   return () => {
     fini = true;
@@ -305,7 +345,7 @@ function monterDocuments(el, ctx = {}, { mode = "" } = {}) {
     const dit = `Document « ${f.nom} »`;
     retenir({ document: id, ...(page > 1 ? { page } : {}) }, dit);
     fin = visionneuse(el, f, { retour: liste, page, surPage: (p) => { localStorage.setItem(cleDernier, JSON.stringify({ id, page: p })); retenir({ document: id, ...(p > 1 ? { page: p } : {}) }, dit); },
-      preparer: ctx?.preparerSite ? (doc, bouton) => ctx.preparerSite(doc, bouton, (idNum) => ouvrirNum(idNum)) : null });
+      preparer: ctx?.preparerSite ? (doc, bouton) => ctx.preparerSite(doc, bouton, (idNum) => ouvrirNum(idNum)) : null, copier: ctx?.copierSite ?? null });
   };
 
   const liste = async () => {

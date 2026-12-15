@@ -110,4 +110,15 @@ await t("ancienne app (sans niveau ni sortie) : présentation seule, comme avant
   assert.equal(j.contenu, "# Les volcans"); assert.equal(j.sortie, "tableau");
   assert.deepEqual(envoiGemini.generationConfig.responseSchema.required, ["titre", "presentation"]);
 });
+await t("v0.264 copie hors ligne : sans accès Turing ni Gemini ni crédit, texte entier et images", async () => {
+  admin = false; vuParGemini = ""; ecrit.length = 0;
+  const { s, j } = await appel({ url: "https://site-classe.fr/volcans", mode: "copie" });
+  admin = true;
+  assert.equal(s, 200, JSON.stringify(j));
+  assert.match(j.texte, /^# Les volcans/); assert.match(j.texte, /\[photo 1 : Coupe d'un volcan\]/);
+  assert.equal(j.photos.length, 1); assert.equal(j.photos[0].n, 1);
+  assert.equal(vuParGemini, ""); assert.ok(!ecrit.some(([tb]) => tb === "ia_credits" || tb === "ia_journal"));
+  assert.equal((await appel({ url: "https://site-classe.fr/volcans", mode: "copie" }, "faux")).s, 401);
+  assert.equal((await appel({ url: "https://site-classe.fr/vide", mode: "copie" })).j.erreur, "site_vide");
+});
 console.log(`\n${ok} tests ok`);

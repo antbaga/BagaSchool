@@ -83,7 +83,7 @@ import { viewCarnetEleve, viewCarnetClasse, imprimerCarnet } from "./carnet-mat.
 import { viewAteliers, viewAteliersVide, nouveauxAteliers, ateliersDuCreneau, continuerRotation, texteLigne, fairTourner, colonnes as colonnesAteliers } from "./ateliers.js";
 import { viewEditer } from "./editer.js";
 import { presenter } from "./presenter.js";
-import { viewRediger, nouveauDoc, estRedaction, blocsImpression, styleFeuille, miseDe, documentDepuisIA, documentDepuisSite, apercuFeuille, monterEditeur, texteDe } from "./redaction.js";
+import { viewRediger, nouveauDoc, estRedaction, blocsImpression, styleFeuille, miseDe, documentDepuisIA, documentDepuisSite, htmlCopieSite, apercuFeuille, monterEditeur, texteDe } from "./redaction.js";
 import { viewMessages, viewInviter, boiteReception } from "./messagerie.js";
 import { exempleComplet, DOCUMENTS_EXEMPLE } from "./demo.js";
 import { monterAssistant, demanderAccord } from "./assistant-ia.js";
@@ -93,7 +93,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer, espionner as numEspionner, remettre as numRemettre } from "./numeriser.js";
 
-export const VERSION = "0.264";
+export const VERSION = "0.265";
 
 // ---------- état ----------
 let state = {};
@@ -4023,6 +4023,9 @@ function viewPreferences() {
         ${ligne("Garder après fermeture", "Oui : on peut encore annuler après avoir fermé et rouvert l'app. Non : l'historique s'efface à la fermeture.", segP("garderRetours", [["oui", "Oui"], ["non", "Non"]]))}
         <p class="hint" id="histTaille">${tailleHist()}</p>
       </section>
+      <section class="sheet pref-sec"><h2>${picto("folder-open")} Mes documents</h2>
+        ${ligne("Sites disponibles hors ligne", "<p>Oui : quand tu ajoutes un site, l'app garde une copie de la page (texte et images) sur l'appareil. Elle s'affiche quand il n'y a pas internet, ou avec le bouton « Copie hors ligne ».</p><p>Non : la copie se fait seulement quand tu la demandes. Les vidéos YouTube ne peuvent pas être gardées hors ligne.</p>", segP("siteHorsLigne", [["oui", "Oui"], ["non", "Non"]]))}
+      </section>
       <section class="sheet pref-sec"><h2>${picto("monitor-smartphone")} Affichage de cet appareil</h2>
         ${ligne("Thème", "<p>Pour cet appareil seulement. Les logos ne changent pas.</p><p>En mode sombre, les outils de classe restent clairs pour bien se lire au TBI, et tout ce qui s'imprime reste sur fond blanc.</p>", segD("themeMode", [["clair", `${picto("sun")} Clair`], ["sombre", `${picto("moon")} Sombre`], ["auto", `${picto("monitor-smartphone")} <span class="pc-seul">Comme l'appareil</span><span class="tel-seul">Auto</span>`]], th.mode))}
         ${ligne("Teinte", "La couleur de l'interface sur cet appareil.", `<span class="theme-teintes" role="group" aria-label="Teinte">${[["violet", "#7a6cf0", "Violet"], ["bleu", "#3f7fe0", "Bleu"], ["vert", "#2e9a6a", "Vert"], ["rose", "#d9577a", "Rose"]].map(([v, c, n]) => `<button type="button" data-teinte="${v}" class="${th.teinte === v ? "on" : ""}" style="--c:${c}" title="${n}" aria-label="Teinte ${n}"></button>`).join("")}</span>`)}
@@ -4329,6 +4332,7 @@ function dossierInspection(date) { ouvrirInspection(depsInspection(), date); }
 // { v: "0.xxx", ico: nom d'un picto, texte, lien? }. La plus récente en haut.
 // La version vue est gardée par appareil (localStorage). Première installation : rien n'est montré.
 const NOUVEAUTES = [
+  { v: "0.265", ico: "archive", lien: "#/ressources", texte: "Un site ajouté à Mes documents est gardé sur l'appareil : il s'affiche même sans internet (bouton « Copie hors ligne »). Réglable dans Mes préférences." },
   { v: "0.264", ico: "layout-dashboard", lien: "#/montableau", texte: "Mon tableau garde les documents ouverts dans chaque zone : quand tu rouvres le tableau, ils sont déjà affichés." },
   { v: "0.263", ico: "presentation", lien: "#/ressources", texte: "Un site dans Mes documents ? « Présenter aux élèves » : choisis le niveau, et Turing en fait une présentation pour le tableau, une fiche élève à imprimer, ou les deux." },
   { v: "0.262", ico: "sparkles", lien: "#/montableau", texte: "Turing retrouve tes documents par leur nom (vidéo, lien, PDF, image) et les affiche sur Mon tableau ou dans Projeter un document." },
@@ -4615,7 +4619,7 @@ function scoresEleves(disc) {
   return Object.fromEntries(Object.entries(t).filter(([, c]) => nb4(c)).map(([id, c]) => [id, Math.round(((3 * c.D + 2 * c.A + c.PA) / (3 * nb4(c))) * 100)]));
 }
 const matieresEval = () => { const ids = new Set(elevesClasse().map((e) => e.id)); return [...new Set(state.evaluations.filter((ev) => ev.items.length && ev.discipline && Object.keys(ev.resultats ?? {}).some((id) => ids.has(id))).map((ev) => ev.discipline))].sort((a, b) => a.localeCompare(b, "fr")); };
-const ctxMontage = (imprimer) => ({ imprimer, outils: OUTILS, eleves: elevesClasse(), esc, scoresEleves, matieresEval, maternelle: aMaternelle() && !aElementaire(), decks: state.decks, saveDecks: () => save("decks"), cahier: state.cahier, saveCahier: () => save("cahier"), fluence: state.fluence, saveFluence: () => save("fluence"), imprimerDocument, ...(VERSION_TABLEAU ? { preparerSite } : {}) });
+const ctxMontage = (imprimer) => ({ imprimer, outils: OUTILS, eleves: elevesClasse(), esc, scoresEleves, matieresEval, maternelle: aMaternelle() && !aElementaire(), decks: state.decks, saveDecks: () => save("decks"), cahier: state.cahier, saveCahier: () => save("cahier"), fluence: state.fluence, saveFluence: () => save("fluence"), imprimerDocument, copierSite, ...(VERSION_TABLEAU ? { preparerSite } : {}) });
 // v0.227 : outils du tableau réglés par Turing. Chaque outil déclare ses réglages (o.reglages) ; decrireReglage en fait la
 // ligne envoyée au modèle (contexte.outilsReglables), reglerOutilIA valide ce qu'il renvoie et en tire le résumé de la carte.
 let departOutil = null;
@@ -8542,9 +8546,12 @@ async function viewRessources() {
   // v0.257 : un lien (YouTube, site) est un document : même dossier et même catégorie qu'un fichier ajouté d'ici.
   const ajouterLien = async (l) => {
     const dos = dossiers.find((d) => d.id === dossierCourant);
-    try { await res.enregistrer(nouveauLien(l, { dossierId: dos?.id || "", dossier: dos?.nom || "", cats: filtreRang ? [filtreRang] : ["projeter"] })); }
+    const nf = nouveauLien(l, { dossierId: dos?.id || "", dossier: dos?.nom || "", cats: filtreRang ? [filtreRang] : ["projeter"] });
+    try { await res.enregistrer(nf); }
     catch (e) { alert(`Le lien n'a pas pu être enregistré (${e?.message || e}).`); return; }
     viewRessources();
+    // v0.265 : un site est copié tout de suite pour s'afficher sans internet (préférence « Sites disponibles hors ligne »).
+    if (res.genre(nf) === "site") copierSite(nf);
   };
   $("#rsLien").onclick = () => openModal(`<h2>Ajouter un lien${aide(`Une vidéo YouTube ou un site s'ouvre au tableau comme un document.${VERSION_TABLEAU ? " Pour un site, « Présenter aux élèves » demande à Turing une présentation pour le tableau et une fiche élève, au niveau de ta classe." : ""}`, "Les liens")}</h2><form id="rsLienForm" class="rs-lien">${champsLien()}
       <div class="actions"><button type="button" data-close class="ghost">Annuler</button><button class="primary">Ajouter</button></div></form>`,
@@ -8800,6 +8807,38 @@ async function lancerPreparation(f, bouton, ouvrir, niveau, sortie) {
   toast(xp && xf ? `Présentation et fiche élève prêtes${cout}. La fiche est dans Mes documents, à côté du lien.` : xp ? `Présentation prête${cout}. Tu peux la modifier dans Mes documents.` : `Fiche élève prête${cout}.`);
   const montrer = xp ?? xf; ouvrir(montrer.id, montrer);
 }
+// v0.265 : copie hors ligne d'un site (Kiara, 2026-12-15 : « rendre le truc dispo hors ligne, activé par défaut, peut se
+// changer dans les préférences »). La fonction preparer-site (mode "copie", sans IA ni crédit) renvoie le texte de la page
+// et ses images ; la copie (HTML propre, images réduites en JPEG) est rangée dans le lien (f.copie) et s'affiche sans
+// internet. forcer = vrai : demandée par le bouton (sinon seulement si la préférence est active, sans message d'erreur).
+const copiesEnCours = new Map();
+function copierSite(f, forcer = false) {
+  if (!forcer && pref("siteHorsLigne") === "non") return Promise.resolve(null);
+  if (copiesEnCours.has(f.id)) return copiesEnCours.get(f.id);
+  const p = (async () => {
+    const dire = (t) => { if (forcer) toast(t); return null; };
+    if (!navigator.onLine) return dire(ERREURS_SITE.reseau);
+    if (!compte.configure() || !(await compte.session().catch(() => null))) return dire("Connecte-toi à ton compte pour garder des sites hors ligne.");
+    let data = null;
+    try {
+      const c = await compte.client();
+      const r = await c.functions.invoke("preparer-site", { body: { url: f.lien, mode: "copie" } });
+      data = r.error ? await r.error.context?.json?.().catch(() => null) ?? { erreur: "ia_erreur" } : r.data;
+    } catch { data = null; }
+    if (!data?.texte) return dire(ERREURS_SITE[data?.erreur] ?? "La copie du site n'a pas pu être faite. Réessaie dans un moment.");
+    const photos = {};
+    for (const ph of data.photos ?? []) { const u = await reduireImage(ph.type, ph.data); if (u) photos[ph.n] = u; }
+    const html = htmlCopieSite(data, photos);
+    const copie = { titre: data.titre || f.nom, html, le: new Date().toISOString(), poids: html.length };
+    const g = await res.lire(f.id).catch(() => null);
+    if (!g) return null;
+    g.copie = copie; await res.enregistrer(g);
+    if (forcer) toast(`Copie gardée sur l'appareil (${(copie.poids / 1e6).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mo) : le site s'affiche même sans internet.`);
+    return copie;
+  })().finally(() => copiesEnCours.delete(f.id));
+  copiesEnCours.set(f.id, p);
+  return p;
+}
 async function viewRessource(id) {
   const f = await res.lire(id).catch(() => null);
   if (!f) return notFound();
@@ -8826,7 +8865,7 @@ async function viewRessource(id) {
     </section>`;
   // v0.263 : « Présenter aux élèves » montre la présentation créée en diaporama, à la place du site ; « Le site » y revient.
   let finVisio = null;
-  const montrerSite = () => { finVisio?.(); finVisio = visionneuse($("#tool"), f, VERSION_TABLEAU ? { preparer: (doc, b) => preparerSite(doc, b, ouvrirCree) } : {}); };
+  const montrerSite = () => { finVisio?.(); finVisio = visionneuse($("#tool"), f, { copier: copierSite, ...(VERSION_TABLEAU ? { preparer: (doc, b) => preparerSite(doc, b, ouvrirCree) } : {}) }); };
   const ouvrirCree = async (idDoc, d) => {
     d ??= await numLire(idDoc).catch(() => null);
     if (!d?.presentation || !$("#tool")) { location.hash = `#/rediger/${idDoc}`; return; }

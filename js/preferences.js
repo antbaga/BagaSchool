@@ -38,6 +38,7 @@ export const PREFS_DEF = {
   signature: "", adresse: "tu", habitudes: "",
   journees: "journal", rythmePrep: "semaine", jourPrep: "samedi", duree: "45", modeleFiche: "", repartition: "etaler",
   retours: 100, garderRetours: "oui", // v0.248 : retour en arrière (js/historique.js)
+  siteHorsLigne: "oui", // v0.264 : copie hors ligne d'un site ajouté à Mes documents
 };
 
 // v0.220 : ce que Turing peut régler (type « preference ») : clé -> [nom affiché, choix [valeur, nom] ou null = texte libre, longueur max].
@@ -59,6 +60,7 @@ export const PREFS_CHOIX = {
   jourPrep: ["Semaine suivante dès le", [["mercredi", "Mercredi"], ["vendredi", "Vendredi"], ["samedi", "Samedi"]]],
   duree: ["Durée d'une séance", [["30", "30 min"], ["45", "45 min"], ["60", "1 h"]]],
   repartition: ["Répartir les objectifs", [["etaler", "Étaler"], ["suite", "Au fil des cours"]]],
+  siteHorsLigne: ["Sites disponibles hors ligne", [["oui", "Oui"], ["non", "Non"]]],
 };
 
 let lire = () => ({});
