@@ -18,6 +18,7 @@ const prep = async (vp, mobile = false) => {
     const corps = r.request().postDataJSON();
     assert.equal(corps.url, "https://exemple-classe.fr/volcans");
     corpsRecus.push(corps);
+    if (corps.mode === "copie") return r.fulfill({ json: { titre: "Les volcans", texte: "# Les volcans\n\nUn volcan est une montagne.\n\n[photo 1 : Coupe d'un volcan]\n\n## Les parties\n\n- le cratère\n- la cheminée", photos: [{ n: 1, type: "image/png", alt: "Coupe", data: PNG.toString("base64") }], source: corps.url } });
     const contenu = corps.sortie === "fiche" ? "" : "# Les volcans\n\n[photo 2]\n\n[saut]\n\n## Qu'est-ce qu'un volcan ?\n\nUn volcan est une **montagne** qui crache de la lave.\n\n[saut]\n\n## Les parties\n\n- le cratère\n- la cheminée\n- la chambre magmatique\n\n[saut]\n\n## À retenir\n\n- La lave sort par le cratère.";
     const fiche = corps.sortie === "tableau" ? "" : "[prenom]\n\n# Les volcans\n\n## Qu'est-ce qu'un volcan ?\n\n**Complète.**\n\nUn volcan est une ………… qui crache de la …………\n\n## Les parties\n\n**Vrai ou faux ?**\n\n[ ] Vrai [ ] Faux : la lave sort par le cratère.\n\n**Pourquoi un volcan est-il dangereux ?**\n\n[lignes 2]";
     await r.fulfill({ json: { titre: "Les volcans", contenu, fiche, niveau: corps.niveau, sortie: corps.sortie, photos: [{ n: 2, type: "image/png", alt: "volcan", data: PNG.toString("base64") }], source: corps.url, cout: 2, credits: { restant: 98 } } });
@@ -71,6 +72,9 @@ try {
     const cartes = await p.$$eval(".rs-carte[data-id]", (l) => l.map((n) => n.innerText.replace(/\s+/g, " ").trim()));
     assert.ok(cartes.some((c) => c.includes("Danse des animaux") && c.includes("YouTube")), cartes.join(" / "));
     assert.ok(cartes.some((c) => c.includes("exemple-classe.fr")), cartes.join(" / "));
+    // v0.264 : le site est copié tout de suite (préférence « Sites disponibles hors ligne » = oui par défaut).
+    await p.waitForFunction(async () => (await (await import("./js/ressources.js")).lister()).some((f) => f.copie?.html), null, { timeout: 8000 });
+    assert.equal(corpsRecus.filter((c) => c.mode === "copie").length, 1);
     await p.screenshot({ path: `${S}/liens-mes-documents.png` });
   });
   await t("coller une adresse sur la page l'ajoute", async () => {
@@ -136,6 +140,33 @@ try {
     await p.click(".rd-presenter"); await p.waitForSelector(".pr-plein .pr-diapo");
     await p.waitForTimeout(400); await p.screenshot({ path: `${S}/presenter-plein.png` });
     await p.keyboard.press("Escape"); await p.waitForFunction(() => !document.querySelector(".pr-plein"));
+  });
+  await t("v0.264 copie hors ligne : bouton Copie hors ligne / Site en direct, affichée seule sans internet", async () => {
+    await p.goto("http://localhost:8765/index.html#/ressources"); await p.waitForSelector(".rs-carte");
+    await p.click(".rs-carte:has-text('exemple-classe.fr') a.rs-nom"); await p.waitForSelector("iframe.dc-site");
+    await p.waitForSelector(".dc-copie-btn:not([hidden])");
+    assert.match(await p.textContent(".dc-copie-btn"), /Copie hors ligne/);
+    await p.click(".dc-copie-btn"); await p.waitForSelector(".dc-copie-doc h1");
+    assert.equal(await p.$("iframe.dc-site"), null);
+    assert.match(await p.textContent(".dc-copie-doc"), /cheminée/); assert.ok(await p.$(".dc-copie-doc figure img[src^='data:image/jpeg']"));
+    assert.match(await p.textContent(".dc-copie-btn"), /Site en direct/);
+    await p.screenshot({ path: `${S}/site-copie.png` });
+    await p.click(".dc-copie-btn"); await p.waitForSelector("iframe.dc-site");
+    // Sans internet : la copie s'affiche directement.
+    await p.context().setOffline(true);
+    const ici = await p.evaluate(() => location.hash);
+    await p.evaluate(() => { location.hash = "#/ressources"; }); await p.waitForSelector(".rs-carte");
+    await p.evaluate((h) => { location.hash = h; }, ici); await p.waitForSelector(".dc-copie-doc h1", { timeout: 8000 });
+    assert.equal(await p.$("iframe.dc-site"), null);
+    await p.context().setOffline(false);
+    // Préférence « Non » : pas de copie automatique, le bouton propose « Garder hors ligne ».
+    const avant = corpsRecus.filter((c) => c.mode === "copie").length;
+    await p.goto("http://localhost:8765/index.html#/preferences"); await p.waitForSelector('[data-pref="siteHorsLigne"]');
+    await p.click('[data-pref="siteHorsLigne"] [data-v="non"]'); await p.waitForTimeout(400);
+    await p.goto("http://localhost:8765/index.html#/ressources"); await p.waitForSelector("#rsLien");
+    await p.click("#rsLien"); await p.fill("#rsLienForm [name=url]", "https://exemple-classe.fr/volcans?b"); await p.click("#rsLienForm .primary");
+    await p.waitForTimeout(800);
+    assert.equal(corpsRecus.filter((c) => c.mode === "copie").length, avant, "pas de copie automatique");
   });
   await t("Projeter un document : la présentation s'ouvre en diaporama", async () => {
     await p.goto("http://localhost:8765/index.html#/outils/documents"); await p.waitForSelector(".dc-grille");

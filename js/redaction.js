@@ -263,6 +263,17 @@ export function documentDepuisSite(a = {}, photos = {}, { cle = "contenu", nivea
   return { titre: fiche ? `${titre} (fiche élève)` : titre, html: nettoyer(html), mise, presentation: !fiche };
 }
 
+// v0.264 : copie hors ligne d'un site (preparer-site, mode "copie") : texte de la page (titres #, listes -, repères
+// [photo N : légende]) → HTML propre, images en data: (déjà réduites par l'app) avec leur légende.
+export function htmlCopieSite(a = {}, photos = {}) {
+  const leg = {};
+  const md = String(a.texte ?? "").slice(0, 200000).replace(/^[ \t]*\[photo (\d+)(?: : ([^\]]*))?\][ \t]*$/gm, (_, n, l) => { leg[n] = l ?? ""; return `@@PHOTO${n}@@`; });
+  let html = depuisMarkdown(md);
+  html = html.replace(/<p>@@PHOTO(\d+)@@<\/p>/g, (_, n) => (/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(photos[n] ?? "") ? `<figure style="width:50%"><img src="${photos[n]}" alt="${esc(leg[n])}"></figure>${leg[n] ? `<p style="text-align:center"><i>${esc(leg[n])}</i></p>` : ""}` : ""))
+    .replace(/@@PHOTO\d+@@/g, "");
+  return nettoyer(html);
+}
+
 // ---------- impression : blocs pour la fenêtre d'impression commune ----------
 // Chaque bloc de premier niveau devient un bloc de feuille ; listes et cadres peuvent être coupés entre deux feuilles
 // (ep-coupe), les tableaux aussi (gérés par la fenêtre) ; un saut de page fait commencer le bloc suivant sur une feuille neuve.

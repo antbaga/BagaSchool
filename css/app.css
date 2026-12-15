@@ -3138,3 +3138,9 @@ body:has(#mt) .vx{bottom:70px}
 .mr-act .pill{padding:4px 7px;min-height:34px}.mr-et{gap:8px;padding:8px 10px}.mr-ic{width:34px;height:34px}.mr-ic .ico{width:24px;height:24px}.mr-num{width:14px}.mr-meme{font-size:13px}
 .tool-top.mr-run{gap:6px}.mr-run .pill{padding-left:9px;padding-right:9px}.mr-tete .colle .pill{padding:6px 9px;font-size:14px}}
 .mr-meme{white-space:nowrap}
+/* v0.264 : copie hors ligne d'un site (visionneuse) : la page lisible, centrée, gros texte pour le tableau */
+.dc-copie{position:absolute;inset:0;overflow:auto;background:#fff;color:#111;border-radius:14px}
+.dc-copie-doc{max-width:1000px;margin:0 auto;padding:28px 36px 60px;font-size:clamp(17px,1.5vw,24px);line-height:1.45}
+.dc-copie-doc h1{font-size:1.8em;margin:0 0 .5em}.dc-copie-doc h2{font-size:1.35em;margin:1.1em 0 .4em}.dc-copie-doc h3{font-size:1.15em;margin:.9em 0 .3em}
+.dc-copie-doc p{margin:0 0 .6em}.dc-copie-doc figure{margin:.6em auto .2em;max-width:100%}.dc-copie-doc figure img{width:100%;height:auto;display:block;border-radius:8px}
+.dc-copie-doc table{border-collapse:collapse;margin:.4em 0 .8em}.dc-copie-doc :is(td,th){border:1px solid #bbb;padding:.25em .5em;vertical-align:top}
