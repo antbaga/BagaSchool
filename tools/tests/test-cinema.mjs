@@ -1,4 +1,4 @@
-// v0.266 : lecteur vidéo js/cinema.js (fichier et YouTube), plein écran avec barre, Écrire et outils de classe.
+// v0.268 : lecteur vidéo js/cinema.js (fichier et YouTube), plein écran avec barre, Écrire et outils de classe.
 // Serveur statique sur localhost:8765 à la racine du dépôt. Le lecteur YouTube est SIMULÉ (route Playwright) : une page
 // qui répond au protocole de messages de l'API (listening → onReady / infoDelivery, commandes playVideo, seekTo…).
 // La vraie lecture YouTube n'est pas testée ici. Vidéo fichier : /tmp/test.webm (ffmpeg testsrc). Captures dans /tmp/shots.

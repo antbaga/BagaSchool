@@ -21,7 +21,7 @@ const AFFICHABLES = new Set(["pdf", "image", "video", "audio", "youtube", "site"
 
 // Lecteur YouTube : domaine youtube-nocookie (pas de cookie avant la lecture). api : pilotable par postMessage
 // (commandeYoutube), pour lancer la musique avec la Pause musicale.
-// v0.266 : nosControles (lecteur js/cinema.js) : controls=0 (paramètre documenté), nos boutons pilotent le lecteur par l'API.
+// v0.268 : nosControles (lecteur js/cinema.js) : controls=0 (paramètre documenté), nos boutons pilotent le lecteur par l'API.
 export function lecteurYoutube(f, { api = false, nosControles = false } = {}) {
   const id = res.idYoutube(f.lien), t = res.debutYoutube(f.lien);
   const q = new URLSearchParams({ rel: "0", playsinline: "1" });
@@ -248,7 +248,7 @@ export function visionneuse(hote, f, { retour = null, page: page0 = 1, surPage =
       if (fini) return;
       natW = v.width; natH = v.height; majPages(); placer(); dessinerPdf(); installerEncre();
     } else if (g === "video") {
-      // v0.266 : lecteur maison (js/cinema.js) : plein écran avec Écrire et les outils de classe.
+      // v0.268 : lecteur maison (js/cinema.js) : plein écran avec Écrire et les outils de classe.
       url = URL.createObjectURL(f.blob);
       feuille.remove(); message(""); scene.classList.add("dc-cine");
       finLecteur = lecteurVideo(scene, { url, nom: f.nom });

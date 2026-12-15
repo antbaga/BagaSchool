@@ -1,4 +1,4 @@
-/* ===== Lecteur vidéo (js/cinema.js, v0.266) : fichier et YouTube, dans la page et en plein écran ===== */
+/* ===== Lecteur vidéo (js/cinema.js, v0.268) : fichier et YouTube, dans la page et en plein écran ===== */
 .dc-scene.dc-cine{background:#000}
 .dc-cine .dc-msg{z-index:3;color:#fff;pointer-events:none}
 .cn{position:absolute;inset:0;display:flex;flex-direction:column;background:#000;color:#fff}

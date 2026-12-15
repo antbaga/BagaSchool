@@ -237,7 +237,7 @@ export const OUTILS_BARRE = [
 let calque = null, menu = null, ancre = { right: innerWidth - 8, bottom: 70 }, ctxCourant = () => ({ presents: () => [], absents: 0 }), zHaut = 1;
 const fenetres = new Map(); // id -> { win, fin }
 
-// v0.266 : limite(win) -> { l, t, r, b } (zone où les fenêtres doivent rester ; js/cinema.js : à côté d'une vidéo YouTube,
+// v0.268 : limite(win) -> { l, t, r, b } (zone où les fenêtres doivent rester ; js/cinema.js : à côté d'une vidéo YouTube,
 // jamais par-dessus le lecteur). null = tout l'écran.
 let limite = null;
 const borner = (win, x, y) => {

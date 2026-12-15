@@ -1,4 +1,4 @@
-// v0.266 : lecteur vidéo de BagaSchool (Kiara, 2026-12-15 : « quand on présente une vidéo, la mettre en plein écran
+// v0.268 : lecteur vidéo de BagaSchool (Kiara, 2026-12-15 : « quand on présente une vidéo, la mettre en plein écran
 // en gardant une barre flottante avec les outils d'annotation, chronomètre… »).
 // Même lecteur pour un fichier vidéo de Mes documents et pour une vidéo YouTube, dans la page et en plein écran :
 // - nos propres boutons (lecture, reculer / avancer de 10 s, barre de temps, son, Écrire, Outils de classe, Plein écran) ;
