@@ -4327,7 +4327,6 @@ function dossierInspection(date) { ouvrirInspection(depsInspection(), date); }
 // La version vue est gardée par appareil (localStorage). Première installation : rien n'est montré.
 const NOUVEAUTES = [
   { v: "0.259", ico: "link", lien: "#/ressources", texte: "Mes documents : ajoute un lien (vidéo YouTube, site). Il s'ouvre au tableau comme un document." },
-  { v: "0.259", ico: "wand-sparkles", lien: "#/ressources", texte: "Un site trop chargé ? « Version tableau » : Turing le refait pour la projection, en gros et sans menus." },
   { v: "0.259", ico: "monitor-play", lien: "#/outils/pause-active", texte: "Nouvel outil Pause active : une vidéo pour bouger, YouTube ou fichier, en grand au tableau." },
   { v: "0.259", ico: "music", lien: "#/outils/pause-musicale", texte: "Nouvel outil Pause musicale active : les élèves reproduisent en musique la forme qui se dessine au tableau." },
   { v: "0.258", ico: "users", lien: "#/fiches/ateliers", texte: "Ateliers de la semaine : un groupe ne refait jamais la même activité dans la semaine. S'il y a plus de passages que d'ateliers, les passages en trop restent libres." },
@@ -4610,7 +4609,7 @@ function scoresEleves(disc) {
   return Object.fromEntries(Object.entries(t).filter(([, c]) => nb4(c)).map(([id, c]) => [id, Math.round(((3 * c.D + 2 * c.A + c.PA) / (3 * nb4(c))) * 100)]));
 }
 const matieresEval = () => { const ids = new Set(elevesClasse().map((e) => e.id)); return [...new Set(state.evaluations.filter((ev) => ev.items.length && ev.discipline && Object.keys(ev.resultats ?? {}).some((id) => ids.has(id))).map((ev) => ev.discipline))].sort((a, b) => a.localeCompare(b, "fr")); };
-const ctxMontage = (imprimer) => ({ imprimer, outils: OUTILS, eleves: elevesClasse(), esc, scoresEleves, matieresEval, maternelle: aMaternelle() && !aElementaire(), decks: state.decks, saveDecks: () => save("decks"), cahier: state.cahier, saveCahier: () => save("cahier"), fluence: state.fluence, saveFluence: () => save("fluence"), imprimerDocument, preparerSite });
+const ctxMontage = (imprimer) => ({ imprimer, outils: OUTILS, eleves: elevesClasse(), esc, scoresEleves, matieresEval, maternelle: aMaternelle() && !aElementaire(), decks: state.decks, saveDecks: () => save("decks"), cahier: state.cahier, saveCahier: () => save("cahier"), fluence: state.fluence, saveFluence: () => save("fluence"), imprimerDocument, ...(VERSION_TABLEAU ? { preparerSite } : {}) });
 // v0.227 : outils du tableau réglés par Turing. Chaque outil déclare ses réglages (o.reglages) ; decrireReglage en fait la
 // ligne envoyée au modèle (contexte.outilsReglables), reglerOutilIA valide ce qu'il renvoie et en tire le résumé de la carte.
 let departOutil = null;
@@ -8519,7 +8518,7 @@ async function viewRessources() {
     catch (e) { alert(`Le lien n'a pas pu être enregistré (${e?.message || e}).`); return; }
     viewRessources();
   };
-  $("#rsLien").onclick = () => openModal(`<h2>Ajouter un lien${aide("Une vidéo YouTube ou un site s'ouvre au tableau comme un document. Pour un site, « Version tableau » demande à Turing de le refaire pour la projection.", "Les liens")}</h2><form id="rsLienForm" class="rs-lien">${champsLien()}
+  $("#rsLien").onclick = () => openModal(`<h2>Ajouter un lien${aide(`Une vidéo YouTube ou un site s'ouvre au tableau comme un document.${VERSION_TABLEAU ? " Pour un site, « Version tableau » demande à Turing de le refaire pour la projection." : ""}`, "Les liens")}</h2><form id="rsLienForm" class="rs-lien">${champsLien()}
       <div class="actions"><button type="button" data-close class="ghost">Annuler</button><button class="primary">Ajouter</button></div></form>`,
     (m) => brancherLien(m.querySelector("#rsLienForm"), { ok: (l) => { closeModal(true); ajouterLien(l); } }));
   // Coller une adresse sur la page (Ctrl+V) l'ajoute aussi.
@@ -8706,6 +8705,8 @@ async function reduireImage(type, data) {
     return c.toDataURL("image/jpeg", 0.85);
   } catch { return ""; }
 }
+// Bouton « Version tableau » montré seulement quand la fonction preparer-site est en ligne.
+const VERSION_TABLEAU = false;
 async function preparerSite(f, bouton, ouvrir = (id) => { location.hash = `#/rediger/${id}`; }) {
   if (f.prepare && (await numLire(f.prepare).catch(() => null))) return ouvrir(f.prepare);
   if (!iaVisible()) return toast(compte.configure() ? ERREURS_SITE.acces : "Turing n'est pas disponible sur cette installation.");
@@ -8758,7 +8759,7 @@ async function viewRessource(id) {
       </header>
       <div class="board-body rs-corps ${visio ? "rs-visio" : ""}" id="tool">${contenu}</div>
     </section>`;
-  const finVisio = visio ? visionneuse($("#tool"), f, { preparer: (doc, b) => preparerSite(doc, b) }) : null;
+  const finVisio = visio ? visionneuse($("#tool"), f, VERSION_TABLEAU ? { preparer: (doc, b) => preparerSite(doc, b) } : {}) : null;
   const finAnnot = visio ? null : installerAnnotation($("#board"));
   const finTap = tapFiable($("#board")), finBarre = installerBarre($("#board"), ctxBarre);
   // Catégories du document ouvert : mêmes logos que sur sa miniature.

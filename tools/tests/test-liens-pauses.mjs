@@ -88,6 +88,7 @@ try {
     assert.equal(await p.getAttribute("iframe.dc-site", "src"), "https://exemple-classe.fr/volcans");
     assert.equal(await p.frameLocator("iframe.dc-site").locator("h1").textContent(), "Site de classe");
     await p.waitForTimeout(900); await p.screenshot({ path: `${S}/lien-site.png` });
+    if (!(await p.$("[data-a=preparer]"))) { console.log("  (Version tableau désactivée : VERSION_TABLEAU = false)"); return; }
     await p.click("[data-a=preparer]");
     await p.waitForFunction(() => location.hash.startsWith("#/rediger/") || document.querySelector(".sc-toast"), null, { timeout: 8000 });
     assert.ok((await p.evaluate(() => location.hash)).startsWith("#/rediger/"), await p.evaluate(() => document.querySelector(".sc-toast")?.textContent));
@@ -104,7 +105,7 @@ try {
     await p.goto("http://localhost:8765/index.html#/outils/documents"); await p.waitForSelector(".dc-grille");
     const genres = await p.$$eval(".dc-vig", (l) => l.map((n) => n.dataset.genre));
     assert.ok(genres.includes("youtube") && genres.includes("site"), genres.join());
-    assert.ok(await p.$(".dc-carte:has-text('Les volcans')"));
+    if (await p.evaluate(() => import("./js/numeriser.js").then(async (n) => (await n.lister()).length))) assert.ok(await p.$(".dc-carte:has-text('Les volcans')"));
     await p.click("[data-lien]"); await p.waitForSelector(".dc-lien-pop");
     await p.screenshot({ path: `${S}/projeter-lien.png` });
     await p.click(".dc-lien-pop [data-x]");
