@@ -2,8 +2,10 @@
 //
 // - Un menu complet en haut (ou en bas, au choix) : outils, mise en forme, insertion, page.
 // - Texte tapé, comme sur du papier : on touche n'importe où pour poser un bloc de texte ; toucher un bloc
-//   le modifie ; un bloc se déplace (poignée), s'élargit (bord droit) et s'aligne à gauche, au centre ou à droite.
-//   Les blocs se calent sur les lignes du cahier. Toucher n'importe où sur la page pour écrire. L'écriture (cursive, script, capitales,
+//   le modifie. Rien n'entoure le texte (v0.253) : l'outil Déplacer bouge, élargit ou supprime textes et zones ;
+//   Aligner est dans le menu. Les blocs se calent sur les lignes du cahier. Toucher n'importe où sur la page pour écrire.
+// - v0.253 : taille en points, plus d'écritures, surligneur en couleurs, zoom de la page (boutons, Ctrl + molette,
+//   deux doigts), Insérer : date, zone de dessin, calculatrice, règle, équerre, rapporteur, compas (cahier-plus.js). L'écriture (cursive, script, capitales,
 //   arrondie) et la taille s'appliquent à la sélection, sinon à toute la page : plusieurs écritures par page.
 // - Encre du tableau (encre.js) : stylo, surligneur, formes, gomme.
 // - Zones de dessin : des cadres blancs à déplacer et redimensionner, chacun avec son propre dessin.
@@ -12,6 +14,7 @@
 //   de reconnaissance d'écriture de Google (en ligne ; seuls les traits sont envoyés).
 import { creerEncre, nettoyerHTML, POLICES, COULEURS, SURLIGNEURS } from "./encre.js";
 import { zoomDe } from "./anim.js";
+import { creerInstruments, creerCalculatrice } from "./cahier-plus.js";
 
 // Pictos Lucide v1.85 (licence ISC, https://lucide.dev), trait, couleur du texte.
 const ICONES = {
@@ -51,6 +54,14 @@ const ICONES = {
   "a-arrow-up": `<path d="m14 11 4-4 4 4"/><path d="M18 16V7"/><path d="m2 16 4.039-9.69a.5.5 0 0 1 .923 0L11 16"/><path d="M3.304 13h6.392"/>`,
   "a-arrow-down": `<path d="m14 12 4 4 4-4"/><path d="M18 16V7"/><path d="m2 16 4.039-9.69a.5.5 0 0 1 .923 0L11 16"/><path d="M3.304 13h6.392"/>`,
   "shapes": `<path d="M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z"/><rect x="3" y="14" width="7" height="7" rx="1"/><circle cx="17.5" cy="17.5" r="3.5"/>`,
+  "delete": `<path d="M10 5a2 2 0 0 0-1.344.519l-6.328 5.74a1 1 0 0 0 0 1.481l6.328 5.741A2 2 0 0 0 10 19h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z"/><path d="m12 9 6 6"/><path d="m18 9-6 6"/>`,
+  "calculator": `<rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/>`,
+  "drafting-compass": `<path d="m12.99 6.74 1.93 3.44"/><path d="M19.136 12a10 10 0 0 1-14.271 0"/><path d="m21 21-2.16-3.84"/><path d="m3 21 8.02-14.26"/><circle cx="12" cy="5" r="2"/>`,
+  "triangle-right": `<path d="M22 18a2 2 0 0 1-2 2H3c-1.1 0-1.3-.6-.4-1.3L20.4 4.3c.9-.7 1.6-.4 1.6.7Z"/>`,
+  "rapporteur": `<path d="M2 18a10 10 0 0 1 20 0Z"/><path d="M12 18 16 11"/><path d="M6 18a6 6 0 0 1 12 0"/>`,
+  "square-plus": `<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M8 12h8"/><path d="M12 8v8"/>`,
+  "zoom-in": `<circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="11" x2="11" y1="8" y2="14"/><line x1="8" x2="14" y1="11" y2="11"/>`,
+  "zoom-out": `<circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="8" x2="14" y1="11" y2="11"/>`,
   "file-x": `<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="m14.5 12.5-5 5"/><path d="m9.5 12.5 5 5"/>`,
 };
 const ic = (n) => `<svg class="pi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[n] ?? ""}</svg>`;
@@ -61,11 +72,32 @@ const dateLongue = (d = new Date()) => { const s = d.toLocaleDateString("fr-FR",
 
 const PAPIERS = [["seyes", "Seyès"], ["carreaux", "Petits carreaux"], ["blanc", "Blanc"]];
 const TAILLES_PAGE = [["Petite", 0.75], ["Normale", 1], ["Grande", 1.35], ["Très grande", 1.75]];
-const TAILLES_SEL = [["Petite", "0.75em"], ["Normale", "1em"], ["Grande", "1.35em"], ["Très grande", "1.75em"]];
+// v0.253 : taille du texte en points, comme dans un traitement de texte. 14 = la taille normale de la page.
+const POINTS = [8, 10, 11, 12, 13, 14, 16, 18, 20, 24, 28, 32, 40, 48, 60, 72], PT_BASE = 14;
+const emDe = (pt) => Math.round((pt / PT_BASE) * 1000) / 1000 + "em";
+// v0.253 : plus d'écritures (polices livrées avec l'app, css/polices.css, ou du système). La cursive reste Marelle (règles Dumont).
+const ECRITURES = [...POLICES,
+  ["baton", "Bâton", '"Marelle Baton", "Andika", sans-serif'],
+  ["manuscrite", "Manuscrite", '"Patrick Hand", "Andika", sans-serif'],
+  ["lisible", "Très lisible", '"Atkinson Hyperlegible", sans-serif'],
+  ["lexend", "Lexend", '"Lexend", sans-serif'],
+  ["dys", "OpenDyslexic", '"OpenDyslexic", sans-serif'],
+  ["comic", "Comic", '"Comic Neue", sans-serif'],
+  ["ronde", "Ronde", '"Fredoka", sans-serif'],
+  ["playpen", "Feutre", '"Playpen Sans", sans-serif'],
+  ["lato", "Lato", '"Lato", sans-serif'],
+  ["arial", "Arial", "Arial, sans-serif"],
+  ["verdana", "Verdana", "Verdana, sans-serif"],
+  ["times", "Times", '"Times New Roman", Times, serif'],
+];
+const BASE_ECR = new Set(POLICES.map((p) => p[0]));
+const INSTRUMENTS = [["regle", "ruler", "Règle"], ["equerre", "triangle-right", "Équerre"], ["rapporteur", "rapporteur", "Rapporteur"], ["compas", "drafting-compass", "Compas"]];
+const CLE_ZOOM = "bagaschool-cahier-zoom";
+const ZOOM_MIN = 0.5, ZOOM_MAX = 3;
 const COULEURS_TEXTE = [["#1d3a8a", "Bleu"], ["#d0342c", "Rouge"], ["#1f8a4c", "Vert"], ["#1f2a44", "Noir"], ["#f29a12", "Orange"], ["#8a3fd1", "Violet"]];
 const EPAISSEURS = ["Fin", "Moyen", "Épais", "Très épais"];
 const FORMES = [["trait", "ruler", "Trait à la règle"], ["ellipse", "circle", "Entourer"], ["rect", "square", "Encadrer"], ["fleche", "arrow-up-right", "Flèche"]];
-const OUTILS = [["texte", "type", "Texte"], ["stylo", "pencil", "Stylo"], ["surligneur", "highlighter", "Surligneur"], ["forme", "shapes", "Formes"], ["gomme", "eraser", "Gomme"], ["propre", "wand-sparkles", "Au propre"]];
+const OUTILS = [["texte", "type", "Texte"], ["stylo", "pencil", "Stylo"], ["surligneur", "highlighter", "Surligneur"], ["forme", "shapes", "Formes"], ["gomme", "eraser", "Gomme"], ["propre", "wand-sparkles", "Au propre"], ["deplacer", "move", "Déplacer"]];
 const CLE_BARRE = "bagaschool-cahier-barre";
 const REF = 1000; // largeur de la page en unités (comme encre.js)
 
@@ -121,7 +153,9 @@ export function cahier(el, ctx) {
     p.blocs = b;
   };
   if (!pages.length) pages.push(vierge());
-  const R = { outil: "texte", forme: "trait", couleur: COULEURS[1][0], surligneur: SURLIGNEURS[0][0], ep: 1, couleurTexte: COULEURS_TEXTE[0][0] };
+  const R = { outil: "texte", forme: "trait", couleur: COULEURS[1][0], surligneur: SURLIGNEURS[0][0], ep: 1, couleurTexte: COULEURS_TEXTE[0][0], pt: PT_BASE, surligne: SURLIGNEURS[0][0] };
+  let zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, +localStorage.getItem(CLE_ZOOM) || 1));
+  let instruments = null, instEtat = null, calc = null, calcPos = null;
   let i = 0, timer = null, plage = null, panneau = null, derniere = null, bas = localStorage.getItem(CLE_BARRE) === "bas";
   let encre = null, manuscrit = null, ro = null, attente = null, propositions = null;
   const zonesVues = new Map(); // id -> { el, encre }
@@ -132,8 +166,10 @@ export function cahier(el, ctx) {
 
   // ----- menu -----
   const bouton = (attrs, icone, libelle, extra = "") => `<button ${attrs} class="ch-b ${extra}" title="${esc(libelle)}" aria-label="${esc(libelle)}">${icone}<span>${esc(libelle)}</span></button>`;
-  const ff = (k) => POLICES.find((p) => p[0] === k)?.[2] ?? POLICES[0][2];
-  const nomEcriture = (k) => POLICES.find((p) => p[0] === k)?.[1] ?? "Cursive";
+  const ff = (k) => ECRITURES.find((p) => p[0] === k)?.[2] ?? POLICES[0][2];
+  const nomEcriture = (k) => ECRITURES.find((p) => p[0] === k)?.[1] ?? "Cursive";
+  const ptCourant = () => blocActif?.pt ?? (blocActif ? PT_BASE : R.pt);
+  const ALIGN_IC = { left: "text-align-start", center: "text-align-center", right: "text-align-end" };
   const menuHTML = () => {
     const p = P(), texte = R.outil === "texte", encreOutil = ["stylo", "surligneur", "forme", "propre"].includes(R.outil);
     const pastille = R.outil === "surligneur" ? R.surligneur : texte ? R.couleurTexte : R.couleur;
@@ -147,25 +183,30 @@ export function cahier(el, ctx) {
       </div>
       <div class="ch-groupe" aria-label="${texte ? "Mise en forme du texte" : "Réglages du trait"}">
         ${texte ? `
-          <button data-p="ecriture" class="ch-b ch-large" title="Écriture" aria-label="Écriture"><b style="font-family:${ff(p.ecriture)}">${esc(nomEcriture(p.ecriture))}</b><span>Écriture ${ic("chevron-down")}</span></button>
-          ${bouton(`data-p="taille"`, ic("a-arrow-up"), "Taille")}
+          <button data-p="ecriture" class="ch-b ch-large" title="Écriture" aria-label="Écriture"><b style="font-family:${esc(ff(p.ecriture))}">${esc(nomEcriture(p.ecriture))}</b><span>Écriture ${ic("chevron-down")}</span></button>
+          <button data-p="taille" class="ch-b" title="Taille du texte" aria-label="Taille du texte"><b class="ch-pt">${ptCourant()}</b><span>Taille</span></button>
           ${bouton(`data-cmd="bold"`, ic("bold"), "Gras")}
           ${bouton(`data-cmd="underline"`, ic("underline"), "Souligner")}
           ${bouton(`data-cmd="strikeThrough"`, ic("strikethrough"), "Barrer")}
-          ${bouton(`data-cmd="hiliteColor" data-v="#ffe873"`, ic("highlighter"), "Surligner")}
+          ${bouton(`data-p="surligner"`, `<i class="ch-hl" style="--hl:${R.surligne}">${ic("highlighter")}</i>`, "Surligner")}
           ${bouton(`data-p="couleur"`, `<i class="ch-dot" style="background:${pastille}"></i>`, "Couleur")}
+          ${bouton(`data-p="aligner" ${blocActif ? "" : "disabled"}`, ic(ALIGN_IC[blocActif?.align || "left"]), "Aligner")}
           ${bouton(`data-cmd="removeFormat"`, ic("remove-formatting"), "Effacer forme")}`
         : `
           ${bouton(`data-p="couleur"`, `<i class="ch-dot" style="background:${pastille}"></i>`, "Couleur")}
           ${encreOutil ? bouton(`data-p="epaisseur"`, `<i class="ch-ep" style="height:${3 + R.ep * 3}px"></i>`, "Épaisseur") : ""}`}
       </div>
       <div class="ch-groupe" aria-label="Insérer">
-        ${bouton(`data-a="date"`, ic("calendar"), "Date", p.blocs?.some((b) => b.role === "date") ? "on" : "")}
-        ${bouton(`data-a="zone"`, ic("image-plus"), "Zone de dessin")}
+        ${bouton(`data-p="inserer"`, ic("square-plus"), "Insérer", calc || instruments?.actifs().length ? "on" : "")}
       </div>
       <span class="ch-grow"></span>
       <div class="ch-groupe" aria-label="Page">
         ${bouton(`data-p="papier"`, `<i class="ch-pap pap-${p.papier}"></i>`, PAPIERS.find((x) => x[0] === p.papier)?.[1] ?? "Papier")}
+        <span class="ch-zoom">
+          <button data-a="zoom-moins" class="ch-b ch-fl" title="Rétrécir la page" aria-label="Rétrécir la page" ${zoom <= ZOOM_MIN ? "disabled" : ""}>${ic("zoom-out")}</button>
+          <button data-a="zoom-reset" class="ch-b ch-zoom-val" title="Taille réelle" aria-label="Revenir à 100 %"><b>${Math.round(zoom * 100)} %</b><span>Zoom</span></button>
+          <button data-a="zoom-plus" class="ch-b ch-fl" title="Agrandir la page" aria-label="Agrandir la page" ${zoom >= ZOOM_MAX ? "disabled" : ""}>${ic("zoom-in")}</button>
+        </span>
         <button data-a="prec" class="ch-b ch-fl" aria-label="Page précédente" ${i ? "" : "disabled"}>${ic("chevron-left")}</button>
         <span class="ch-num">Page<b>${i + 1} / ${pages.length}</b></span>
         <button data-a="suiv" class="ch-b ch-fl" aria-label="Page suivante" ${i < pages.length - 1 ? "" : "disabled"}>${ic("chevron-right")}</button>
@@ -177,14 +218,23 @@ export function cahier(el, ctx) {
   const panneauHTML = (type) => {
     const p = P(), sel = selectionTexte();
     if (type === "formes") return `<div class="ch-p-titre">Formes</div>${FORMES.map(([k, icone, nom]) => `<button class="ch-ligne ${R.forme === k ? "on" : ""}" data-forme="${k}">${ic(icone)}${nom}</button>`).join("")}`;
-    if (type === "ecriture") return `<div class="ch-p-titre">${sel ? "Écriture du texte sélectionné" : "Écriture de la page"}</div>${POLICES.map(([k, nom, f]) => `<button class="ch-ligne ${!sel && p.ecriture === k ? "on" : ""}" data-ecr="${k}" style="font-family:${f}">${nom}</button>`).join("")}`;
-    if (type === "taille") return `<div class="ch-p-titre">${sel ? "Taille du texte sélectionné" : "Taille de l'écriture de la page"}</div>${TAILLES_PAGE.map(([nom], k) => `<button class="ch-ligne ${!sel && (p.taille ?? 1) === k ? "on" : ""}" data-taille="${k}"><b style="font-size:${14 + k * 5}px">A</b>${nom}</button>`).join("")}`;
+    if (type === "ecriture") return `<div class="ch-p-titre">${sel ? "Écriture du texte sélectionné" : "Écriture de la page"}</div><div class="ch-col2">${ECRITURES.map(([k, nom, f]) => `<button class="ch-ligne ${!sel && p.ecriture === k ? "on" : ""}" data-ecr="${k}" style="font-family:${esc(f)}">${nom}</button>`).join("")}</div>`;
+    if (type === "taille") { const cur = sel ? null : ptCourant(); return `<div class="ch-p-titre">${sel ? "Taille du texte sélectionné" : blocActif ? "Taille de ce texte" : "Taille du prochain texte"}</div><div class="ch-grille ch-pts">${POINTS.map((n) => `<button class="ch-c ${n === cur ? "on" : ""}" data-pt="${n}">${n}</button>`).join("")}</div>`; }
+    if (type === "surligner") return `<div class="ch-p-titre">Surligner</div><div class="ch-grille">${SURLIGNEURS.map(([c, n]) => `<button class="ch-c ${c === R.surligne ? "on" : ""}" data-hl="${c}" aria-label="${n}" title="${n}"><i class="ch-dot" style="background:${c}"></i></button>`).join("")}</div><button class="ch-ligne" data-hl="transparent">${ic("x")}Enlever le surlignage</button>`;
+    if (type === "aligner") return `<div class="ch-p-titre">Aligner ce texte</div>${[["left", "À gauche"], ["center", "Au centre"], ["right", "À droite"]].map(([k, nom]) => `<button class="ch-ligne ${(blocActif?.align || "left") === k ? "on" : ""}" data-align="${k}">${ic(ALIGN_IC[k])}${nom}</button>`).join("")}`;
+    if (type === "inserer") return `<div class="ch-p-titre">Insérer</div>
+      <button class="ch-ligne ${p.blocs?.some((b) => b.role === "date") ? "on" : ""}" data-ins="date">${ic("calendar")}Date</button>
+      <button class="ch-ligne" data-ins="zone">${ic("image-plus")}Zone de dessin</button>
+      <button class="ch-ligne ${calc ? "on" : ""}" data-ins="calc">${ic("calculator")}Calculatrice</button>
+      <div class="ch-p-titre">Instruments</div>
+      ${INSTRUMENTS.map(([k, icone, nom]) => `<button class="ch-ligne ${instruments?.actifs().includes(k) ? "on" : ""}" data-ins="${k}">${ic(icone)}${nom}</button>`).join("")}`;
     if (type === "couleur") {
       const hl = R.outil === "surligneur", liste = hl ? SURLIGNEURS : R.outil === "texte" ? COULEURS_TEXTE : COULEURS, cur = hl ? R.surligneur : R.outil === "texte" ? R.couleurTexte : R.couleur;
       return `<div class="ch-p-titre">${R.outil === "texte" ? (sel ? "Couleur du texte sélectionné" : "Couleur du texte") : "Couleur du trait"}</div><div class="ch-grille">${liste.map(([c, n]) => `<button class="ch-c ${c === cur ? "on" : ""}" data-c="${c}" aria-label="${n}" title="${n}"><i class="ch-dot" style="background:${c}"></i></button>`).join("")}</div>`;
     }
     if (type === "epaisseur") return `<div class="ch-p-titre">Épaisseur</div>${EPAISSEURS.map((nom, k) => `<button class="ch-ligne ${R.ep === k ? "on" : ""}" data-ep="${k}"><i class="ch-ep" style="height:${3 + k * 3}px"></i>${nom}</button>`).join("")}`;
-    if (type === "papier") return `<div class="ch-p-titre">Papier</div>${PAPIERS.map(([k, nom]) => `<button class="ch-ligne ${p.papier === k ? "on" : ""}" data-pap="${k}"><i class="ch-pap pap-${k}"></i>${nom}</button>`).join("")}`;
+    if (type === "papier") return `<div class="ch-p-titre">Papier</div>${PAPIERS.map(([k, nom]) => `<button class="ch-ligne ${p.papier === k ? "on" : ""}" data-pap="${k}"><i class="ch-pap pap-${k}"></i>${nom}</button>`).join("")}
+      <div class="ch-p-titre">Taille des lignes</div>${TAILLES_PAGE.map(([nom], k) => `<button class="ch-ligne ${(p.taille ?? 1) === k ? "on" : ""}" data-lignes="${k}"><b style="font-size:${14 + k * 5}px">A</b>${nom}</button>`).join("")}`;
     if (type === "page") return `<div class="ch-p-titre">Effacer</div>
       <button class="ch-ligne" data-a="vider-stylo">${ic("eraser")}Tout le stylet de la page</button>
       <button class="ch-ligne" data-a="vider-zones">${ic("x")}Les zones de dessin</button>
@@ -223,21 +273,15 @@ export function cahier(el, ctx) {
   // ----- page -----
   const render = () => {
     finir();
-    const p = P(), k = TAILLES_PAGE[p.taille ?? 1]?.[1] ?? 1;
+    const p = P();
     p.zones ??= []; migrer(p);
+    const ecr = BASE_ECR.has(p.ecriture) ? p.ecriture : "plus";
     el.innerHTML = `
       <div class="ch ${bas ? "bas" : ""}" data-outil="${R.outil}">
         <div class="ch-menu" role="toolbar" aria-label="Cahier">${menuHTML()}</div>
         <div class="ch-feuille">
-          <div class="cahier pap-${p.papier} ecr-${p.ecriture}" id="pg" style="--k:${k}">
+          <div class="cahier pap-${p.papier} ecr-${ecr}" id="pg" style="--k:${kPage() * zoom};--z:${zoom};width:${zoom * 100}%;--ff:${esc(ff(p.ecriture))}">
             <div class="ch-blocs"></div>
-            <div class="ch-bloc-outils" hidden>
-              <span class="ch-bo-poignee" title="Déplacer le texte" aria-label="Déplacer le texte">${ic("move")}</span>
-              <button data-align="left" title="Aligner à gauche" aria-label="Aligner à gauche">${ic("text-align-start")}</button>
-              <button data-align="center" title="Centrer" aria-label="Centrer">${ic("text-align-center")}</button>
-              <button data-align="right" title="Aligner à droite" aria-label="Aligner à droite">${ic("text-align-end")}</button>
-              <button data-bo="suppr" title="Supprimer ce texte" aria-label="Supprimer ce texte">${ic("trash-2")}</button>
-            </div>
             ${p.dessin ? `<img class="cahier-dessin" src="${esc(p.dessin)}" alt="">` : ""}
             <div class="cahier-encre rc-board"></div>
             <div class="ch-zones"></div>
@@ -254,24 +298,28 @@ export function cahier(el, ctx) {
     derniere = encre;
     for (const z of p.zones) creerZone(z);
     for (const b of p.blocs) creerBloc(b);
-    initOutilsBloc();
+    instruments = creerInstruments(pg, { u: () => pg.offsetWidth / REF, cm: () => 60 * kPage() * zoom, encre: () => encre, stylo: () => R.outil === "stylo" });
+    instruments.charger(instEtat);
+    if (calc) { calc = null; ouvrirCalc(); }
     ro = new ResizeObserver(() => { placerZones(); placerBlocs(); serrer(); }); ro.observe(pg);
     appliquerOutil();
   };
   const finir = () => {
     ro?.disconnect(); ro = null; clearTimeout(attente); propositions?.remove(); propositions = null;
     encre?.detruire(); manuscrit?.detruire(); encre = manuscrit = null;
+    if (instruments) { instEtat = instruments.etat(); instruments.detruire(); instruments = null; }
+    if (calc) { calcPos = { left: calc.el.style.left, top: calc.el.style.top }; calc.detruire(); }
     zonesVues.forEach((z) => z.encre.detruire()); zonesVues.clear();
     fermerPanneau();
   };
   const appliquerOutil = () => {
     const ch = el.querySelector(".ch"); ch.dataset.outil = R.outil;
-    const encreActive = !["texte", "propre"].includes(R.outil);
+    const encreActive = !["texte", "propre", "deplacer"].includes(R.outil);
     const reg = { outil: R.outil === "propre" ? "stylo" : R.outil, forme: R.forme, couleur: R.couleur, surligneur: R.surligneur, ep: R.ep };
     for (const e of toutesEncres()) { if (encreActive) e.regler(reg); e.activer(encreActive); }
     manuscrit.activer(R.outil === "propre");
     el.querySelectorAll("#pg [data-bloc]").forEach((n) => { n.contentEditable = R.outil === "texte" ? "true" : "false"; });
-    if (R.outil !== "texte") desactiverBloc();
+    if (R.outil !== "texte") { desactiverBloc(); if (editable(getSelection().anchorNode)) getSelection().removeAllRanges(); }
     if (R.outil !== "propre") { clearTimeout(attente); propositions?.remove(); propositions = null; }
     majMenu();
   };
@@ -298,6 +346,7 @@ export function cahier(el, ctx) {
       e.detruire(); box.remove(); zonesVues.delete(z.id); P().zones = P().zones.filter((x) => x !== z); if (derniere === e) derniere = encre; sauver(); majAnnuler();
     });
     glisserZone(box.querySelector(".ch-zone-poignee"), z, "deplacer");
+    glisserZone(box, z, "deplacer", () => R.outil === "deplacer");
     glisserZone(box.querySelector(".ch-zone-redim"), z, "taille");
     return e;
   };
@@ -307,10 +356,10 @@ export function cahier(el, ctx) {
     Object.assign(v.el.style, { left: z.x * u + "px", top: z.y * u + "px", width: z.w * u + "px", height: z.h * u + "px" });
   };
   const placerZones = () => P().zones?.forEach(placerZone);
-  const glisserZone = (poignee, z, mode) => {
+  const glisserZone = (poignee, z, mode, garde) => {
     let g = null;
     poignee.addEventListener("pointerdown", (ev) => {
-      if (ev.target.closest("button")) return;
+      if (ev.target.closest("button") || (garde && !garde())) return;
       ev.preventDefault(); ev.stopPropagation();
       try { poignee.setPointerCapture(ev.pointerId); } catch {}
       g = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, z: { ...z } };
@@ -331,7 +380,7 @@ export function cahier(el, ctx) {
     const f = el.querySelector(".ch-feuille"), u = unite();
     const z = { id: uid(), x: 560, y: Math.round((f.scrollTop + 80) / u), w: 380, h: 280, encre: null };
     P().zones.push(z); creerZone(z); sauver();
-    if (["texte", "propre", "gomme"].includes(R.outil)) R.outil = "stylo";
+    if (["texte", "propre", "gomme", "deplacer"].includes(R.outil)) R.outil = "stylo";
     appliquerOutil();
   };
 
@@ -353,29 +402,38 @@ export function cahier(el, ctx) {
   const enregistrerChamp = (n) => {
     const p = P(), b = p.blocs.find((x) => x.id === n.dataset.bloc); if (!b) return;
     b.html = nettoyerHTML(n.innerHTML);
-    majTexte(); sauver(); ajusterHauteur(); placerOutilsBloc();
+    majTexte(); sauver(); ajusterHauteur();
   };
 
   // ----- blocs de texte posés sur la page -----
   // Position : x en unités de page (largeur 1000), « ligne » = numéro de ligne du cahier (le texte reste sur les lignes).
-  const hLigne = () => 48 * (TAILLES_PAGE[P().taille ?? 1]?.[1] ?? 1);
+  const kPage = () => TAILLES_PAGE[P().taille ?? 1]?.[1] ?? 1;
+  const hLigne = () => 48 * kPage() * zoom;
   let blocActif = null;
   const vueBloc = (id) => el.querySelector(`.ch-bloc[data-id="${id}"]`);
   const creerBloc = (b) => {
     const box = document.createElement("div");
     box.className = `ch-bloc ${b.role ? "ch-" + b.role : ""}`; box.dataset.id = b.id;
-    box.innerHTML = `<div class="ch-bloc-txt" data-bloc="${b.id}" contenteditable="${R.outil === "texte"}" spellcheck="false">${nettoyerHTML(b.html)}</div><span class="ch-bloc-larg" title="Élargir ou rétrécir"></span>`;
+    box.innerHTML = `<div class="ch-bloc-txt" data-bloc="${b.id}" contenteditable="${R.outil === "texte"}" spellcheck="false">${nettoyerHTML(b.html)}</div><span class="ch-bloc-larg" title="Élargir ou rétrécir"></span><button class="ch-bloc-x" data-bloc-x="${b.id}" title="Supprimer ce texte" aria-label="Supprimer ce texte">${ic("x")}</button>`;
     el.querySelector(".ch-blocs").appendChild(box);
     placerBloc(b);
     glisserBloc(box.querySelector(".ch-bloc-larg"), b, "largeur");
+    glisserBloc(box, b, "deplacer", (ev) => R.outil === "deplacer" && !ev.target.closest(".ch-bloc-larg, .ch-bloc-x"));
     return box;
   };
   const placerBloc = (b) => {
     const v = vueBloc(b.id); if (!v) return;
-    const u = unite(), L = hLigne();
-    Object.assign(v.style, { left: b.x * u + "px", top: (b.ligne + 1) * L + "px", width: b.w * u + "px", textAlign: b.align || "left" });
+    const u = unite(), L = hLigne(), em = (b.pt ?? PT_BASE) / PT_BASE, n = Math.max(1, Math.ceil(em / 1.6 - 0.001));
+    // Aligné à gauche, le bloc s'arrête à la fin du texte : on peut toucher juste à droite pour écrire ailleurs.
+    const gauche = (b.align || "left") === "left";
+    // Un texte en grande taille prend plusieurs lignes du cahier ; sa ligne de base reste sur la ligne touchée
+    // (dans une ligne normale, l'écriture se pose à 72 % de la hauteur).
+    Object.assign(v.style, { left: b.x * u + "px", top: ((b.ligne + 1) + 0.72 - n / 2 - 0.22 * em) * L + "px", width: gauche ? "" : b.w * u + "px", maxWidth: b.w * u + "px", textAlign: b.align || "left" });
+    const t = v.firstElementChild;
+    if (b.pt && b.pt !== PT_BASE) t.style.setProperty("--pt", b.pt / PT_BASE); else t.style.removeProperty("--pt");
+    t.style.lineHeight = t.style.minHeight = n > 1 ? `calc(var(--l) * ${n})` : "";
   };
-  const placerBlocs = () => { P().blocs?.forEach(placerBloc); ajusterHauteur(); placerOutilsBloc(); };
+  const placerBlocs = () => { P().blocs?.forEach(placerBloc); ajusterHauteur(); };
   // La page s'allonge si des textes ou des zones descendent plus bas que l'écran.
   const ajusterHauteur = () => {
     const pg = el.querySelector("#pg"); if (!pg) return;
@@ -383,21 +441,11 @@ export function cahier(el, ctx) {
     pg.querySelectorAll(".ch-bloc, .ch-zone").forEach((n) => { bas = Math.max(bas, n.offsetTop + n.offsetHeight); });
     pg.style.minHeight = `max(100%, ${Math.round(bas + hLigne() * 3)}px)`;
   };
-  const outilsBloc = () => el.querySelector(".ch-bloc-outils");
-  const placerOutilsBloc = () => {
-    const o = outilsBloc(), v = blocActif && vueBloc(blocActif.id); if (!o) return;
-    if (!v || R.outil !== "texte") { o.hidden = true; return; }
-    o.hidden = false;
-    const h = o.offsetHeight || 46;
-    o.style.left = Math.max(0, Math.min(v.offsetLeft, el.querySelector("#pg").clientWidth - o.offsetWidth)) + "px";
-    o.style.top = (v.offsetTop - h - 6 >= 0 ? v.offsetTop - h - 6 : v.offsetTop + v.offsetHeight + 6) + "px";
-    o.querySelectorAll("[data-align]").forEach((x) => x.classList.toggle("on", (blocActif.align || "left") === x.dataset.align));
-  };
   const activerBloc = (b) => {
     const avant = blocActif;
     if (avant && avant.id !== b?.id) { el.querySelectorAll(".ch-bloc.actif").forEach((n) => n.classList.remove("actif")); if (!(vueBloc(avant.id)?.innerText ?? "").trim()) { blocActif = null; supprimerBloc(avant); } }
     blocActif = b; if (b) vueBloc(b.id)?.classList.add("actif");
-    placerOutilsBloc();
+    if (avant?.id !== b?.id) majMenu(); // taille et alignement du texte touché
   };
   const desactiverBloc = () => {
     const b = blocActif; activerBloc(null);
@@ -410,17 +458,17 @@ export function cahier(el, ctx) {
     majTexte(); sauver(); ajusterHauteur(); majMenu();
   };
   const nouveauBloc = (x, ligne, html = "", extra = {}) => {
-    const p = P(), b = { id: uid(), x: Math.round(Math.max(0, Math.min(REF - 120, x))), ligne: Math.max(0, ligne), w: 0, align: "left", html, ...extra };
+    const p = P(), b = { id: uid(), x: Math.round(Math.max(0, Math.min(REF - 120, x))), ligne: Math.max(0, ligne), w: 0, align: "left", html, ...(R.pt !== PT_BASE && !extra.role ? { pt: R.pt } : {}), ...extra };
     b.w = extra.w ?? Math.max(200, REF - b.x - 15);
     if (b.x + b.w > REF) b.x = REF - b.w;
     p.blocs.push(b); creerBloc(b); majTexte(); sauver(); ajusterHauteur();
     return b;
   };
   const focaliserFin = (n) => { n.focus({ preventScroll: true }); const r = document.createRange(); r.selectNodeContents(n); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r); };
-  const glisserBloc = (poignee, bRef, mode) => {
+  const glisserBloc = (poignee, bRef, mode, garde) => {
     let g = null;
     poignee.addEventListener("pointerdown", (ev) => {
-      const b = typeof bRef === "function" ? bRef() : bRef; if (!b) return;
+      const b = typeof bRef === "function" ? bRef() : bRef; if (!b || (garde && !garde(ev))) return;
       ev.preventDefault(); ev.stopPropagation();
       try { poignee.setPointerCapture(ev.pointerId); } catch {}
       g = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, b, o: { ...b } };
@@ -429,27 +477,21 @@ export function cahier(el, ctx) {
     poignee.addEventListener("pointermove", (ev) => {
       if (!g || ev.pointerId !== g.id) return;
       const u = unite(), dx = (ev.clientX - g.x) / u, b = g.b;
-      if (mode === "deplacer") { b.x = Math.round(Math.max(0, Math.min(REF - b.w, g.o.x + dx))); b.ligne = Math.max(0, g.o.ligne + Math.round((ev.clientY - g.y) / hLigne())); }
+      if (mode === "deplacer") {
+        // aligné à gauche, le bloc fait la largeur de son texte : c'est elle qui compte pour ne pas sortir de la page
+        const gauche = (b.align || "left") === "left", larg = gauche ? (vueBloc(b.id)?.getBoundingClientRect().width ?? 0) / u : b.w;
+        b.x = Math.round(Math.max(0, Math.min(REF - Math.min(larg, REF), g.o.x + dx)));
+        if (gauche) b.w = Math.round(Math.max(120, Math.min(g.o.w, REF - b.x - 15)));
+        b.ligne = Math.max(0, g.o.ligne + Math.round((ev.clientY - g.y) / hLigne()));
+      }
       else b.w = Math.round(Math.max(120, Math.min(REF - b.x, g.o.w + dx)));
-      placerBloc(b); placerOutilsBloc();
+      placerBloc(b);
     });
     const lacher = (ev) => { if (!g || ev.pointerId !== g.id) return; vueBloc(g.b.id)?.classList.remove("bouge"); g = null; sauver(); ajusterHauteur(); };
     for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) poignee.addEventListener(t, lacher);
   };
-  const initOutilsBloc = () => {
-    const o = outilsBloc();
-    glisserBloc(o.querySelector(".ch-bo-poignee"), () => blocActif, "deplacer");
-    o.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) e.preventDefault(); });
-    o.addEventListener("click", (e) => {
-      const t = e.target.closest("button"); if (!t || !blocActif) return;
-      if (t.dataset.align) { blocActif.align = t.dataset.align; placerBloc(blocActif); placerOutilsBloc(); sauver(); }
-      if (t.dataset.bo === "suppr") supprimerBloc(blocActif);
-    });
-  };
-
   const appliquer = (cmd, v) => {
     const champ = restaurer(); if (!champ) return;
-    if (cmd === "hiliteColor" && /255, 232, 115|ffe873/i.test(document.queryCommandValue("hiliteColor"))) v = "transparent"; // re-toucher enlève le surlignage
     document.execCommand(cmd, false, v ?? null);
     enregistrerChamp(champ);
   };
@@ -536,6 +578,57 @@ export function cahier(el, ctx) {
   };
 
 
+  // La date n'est plus imposée : Insérer > Date l'ajoute (date du jour) ou la retire.
+  const basculerDate = () => {
+    const d = P().blocs.find((b) => b.role === "date");
+    if (d) supprimerBloc(d); else { nouveauBloc(480, 0, esc(dateLongue()), { role: "date", w: 500, align: "right" }); if (R.outil !== "texte") { R.outil = "texte"; appliquerOutil(); } }
+    majMenu();
+  };
+
+  // ----- calculatrice -----
+  const ouvrirCalc = () => {
+    const ch = el.querySelector(".ch"); if (!ch || calc) return;
+    calc = creerCalculatrice(ch, { ic, fermer: () => { fermerCalc(); majMenu(); } });
+    if (calcPos) Object.assign(calc.el.style, calcPos);
+  };
+  const fermerCalc = () => { if (!calc) return; calcPos = { left: calc.el.style.left, top: calc.el.style.top }; calc.detruire(); calc = null; };
+
+  // ----- zoom de la page (boutons, Ctrl + molette, deux doigts) -----
+  // La page entière grandit : largeur, lignes, texte, encre et instruments ensemble. Gardé sur cet appareil.
+  const PALIERS = [0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+  const zoomer = (z, cx, cy) => {
+    z = Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z)) * 100) / 100;
+    const f = el.querySelector(".ch-feuille"), pg = el.querySelector("#pg"); if (!f || !pg || z === zoom) return;
+    const rf = f.getBoundingClientRect(), zf = zoomDe(f);
+    const ax = cx != null ? (cx - rf.left) / zf : f.clientWidth / 2, ay = cy != null ? (cy - rf.top) / zf : f.clientHeight / 2;
+    const px = (f.scrollLeft + ax - pg.offsetLeft) / zoom, py = (f.scrollTop + ay - pg.offsetTop) / zoom; // point fixe, à zoom 1
+    zoom = z; try { localStorage.setItem(CLE_ZOOM, String(z)); } catch {}
+    pg.style.setProperty("--k", kPage() * zoom); pg.style.setProperty("--z", zoom); pg.style.width = zoom * 100 + "%";
+    placerZones(); placerBlocs(); instruments?.maj();
+    f.scrollLeft = px * zoom + pg.offsetLeft - ax; f.scrollTop = py * zoom + pg.offsetTop - ay;
+    const v = el.querySelector(".ch-zoom-val b"); if (v) v.textContent = Math.round(zoom * 100) + " %";
+    el.querySelector("[data-a=zoom-moins]")?.toggleAttribute("disabled", zoom <= ZOOM_MIN);
+    el.querySelector("[data-a=zoom-plus]")?.toggleAttribute("disabled", zoom >= ZOOM_MAX);
+  };
+  let pince = null;
+  el.addEventListener("touchstart", (e) => {
+    if (e.touches.length !== 2 || !e.target.closest?.(".ch-feuille")) return;
+    const [a, b] = e.touches;
+    pince = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1, z: zoom };
+    toutesEncres().forEach((x) => x.interrompre()); manuscrit?.interrompre(); appuiPage = null; // pas de trait ni de texte
+  }, { passive: true });
+  el.addEventListener("touchmove", (e) => {
+    if (!pince || e.touches.length !== 2) return;
+    if (e.cancelable) e.preventDefault();
+    const [a, b] = e.touches;
+    zoomer((pince.z * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)) / pince.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+  }, { passive: false });
+  el.addEventListener("touchend", (e) => { if (e.touches.length < 2) pince = null; });
+  el.addEventListener("wheel", (e) => {
+    if (!e.ctrlKey || !e.target.closest?.(".ch-feuille")) return;
+    e.preventDefault(); zoomer(zoom * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY);
+  }, { passive: false });
+
   // ----- événements -----
   el.addEventListener("pointerdown", (e) => {
     // Les boutons du menu gardent la sélection du texte (sinon « Gras » n'aurait plus rien à mettre en gras).
@@ -545,6 +638,7 @@ export function cahier(el, ctx) {
   el.addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b || !el.contains(b)) return;
     const d = b.dataset, p = P();
+    if (d.blocX) { const x = P().blocs.find((v) => v.id === d.blocX); if (x) supprimerBloc(x); return; }
     if (d.props === "mot") { const x = +propositions.dataset.x, y = +propositions.dataset.y, yb = +propositions.dataset.yb; propositions.remove(); propositions = null; manuscrit.charger(null); insererReconnu(d.t, x, y, yb); return; }
     if (d.props === "google-oui" || d.props === "google-non") { accordEcritureGoogle(d.props === "google-oui"); propositions?.remove(); propositions = null; if (d.props === "google-oui") lancerReconnaissance(); else manuscrit.charger(null); return; }
     if (d.props === "effacer") { propositions?.remove(); propositions = null; manuscrit.charger(null); return; }
@@ -555,7 +649,29 @@ export function cahier(el, ctx) {
     if (d.cmd) return appliquer(d.cmd, d.v);
     if (d.forme) { R.forme = d.forme; R.outil = "forme"; fermerPanneau(); appliquerOutil(); return; }
     if (d.ecr) { if (selectionTexte()) ecritureSelection(d.ecr); else { p.ecriture = d.ecr; sauver(); render(); } fermerPanneau(); return; }
-    if (d.taille) { if (selectionTexte()) tailleSelection(TAILLES_SEL[+d.taille][1]); else { p.taille = +d.taille; sauver(); render(); } fermerPanneau(); return; }
+    if (d.pt) {
+      const n = +d.pt; fermerPanneau();
+      if (selectionTexte()) tailleSelection(emDe(n));
+      else if (blocActif) { if (n === PT_BASE) delete blocActif.pt; else blocActif.pt = n; placerBloc(blocActif); ajusterHauteur(); sauver(); }
+      R.pt = n; majMenu(); return;
+    }
+    if (d.lignes) { p.taille = +d.lignes; sauver(); render(); return; }
+    if (d.hl) {
+      fermerPanneau();
+      if (d.hl !== "transparent") R.surligne = d.hl;
+      // sans sélection : tout le texte touché
+      if (!selectionTexte() && blocActif) { const n = el.querySelector(`[data-bloc="${blocActif.id}"]`); if (n) { const r = document.createRange(); r.selectNodeContents(n); plage = r; } }
+      appliquer("hiliteColor", d.hl); majMenu(); return;
+    }
+    if (d.align) { fermerPanneau(); if (blocActif) { blocActif.align = d.align; if (!blocActif.w) blocActif.w = REF - blocActif.x - 15; placerBloc(blocActif); sauver(); } majMenu(); return; }
+    if (d.ins) {
+      fermerPanneau();
+      if (d.ins === "zone") return ajouterZone();
+      if (d.ins === "date") return basculerDate();
+      if (d.ins === "calc") { if (calc) fermerCalc(); else ouvrirCalc(); majMenu(); return; }
+      const f = el.querySelector(".ch-feuille"), pg = el.querySelector("#pg");
+      instruments.basculer(d.ins, { x: f.scrollLeft - pg.offsetLeft, y: f.scrollTop }); majMenu(); return;
+    }
     if (d.c) {
       if (R.outil === "surligneur") R.surligneur = d.c;
       else if (R.outil === "texte") { R.couleurTexte = d.c; if (selectionTexte()) appliquer("foreColor", d.c); }
@@ -565,13 +681,9 @@ export function cahier(el, ctx) {
     if (d.ep) { R.ep = +d.ep; fermerPanneau(); appliquerOutil(); return; }
     if (d.pap) { p.papier = d.pap; sauver(); render(); return; }
     const a = d.a;
-    if (a === "zone") return ajouterZone();
-    // La date n'est plus imposée : le bouton Date l'ajoute (date du jour si elle était vide) ou la retire.
-    if (a === "date") {
-      const d = p.blocs.find((b) => b.role === "date");
-      if (d) supprimerBloc(d); else { nouveauBloc(480, 0, esc(dateLongue()), { role: "date", w: 500, align: "right" }); if (R.outil !== "texte") { R.outil = "texte"; appliquerOutil(); } }
-      majMenu(); return;
-    }
+    if (a === "zoom-moins") return zoomer(PALIERS.slice().reverse().find((v) => v < zoom - 0.01) ?? ZOOM_MIN);
+    if (a === "zoom-plus") return zoomer(PALIERS.find((v) => v > zoom + 0.01) ?? ZOOM_MAX);
+    if (a === "zoom-reset") return zoomer(1);
     if (a === "prec" && i > 0) { i--; render(); }
     if (a === "suiv" && i < pages.length - 1) { i++; render(); }
     if (a === "nouvelle") { pages.push(vierge(p)); i = pages.length - 1; sauver(); render(); }
@@ -600,7 +712,9 @@ export function cahier(el, ctx) {
     const pg = el.querySelector("#pg"), r = pg.getBoundingClientRect(), u = unite(), L = hLigne();
     const ligne = Math.max(0, Math.floor((e.clientY - r.top) / L) - 1);
     const b = nouveauBloc((e.clientX - r.left) / u - 4, ligne);
-    requestAnimationFrame(() => { const n = el.querySelector(`[data-bloc="${b.id}"]`); if (n) { focaliserFin(n); activerBloc(b); } });
+    // tout de suite : les premières lettres tapées ne doivent pas se perdre
+    const go = () => { const n = el.querySelector(`[data-bloc="${b.id}"]`); if (n && document.activeElement !== n) { focaliserFin(n); activerBloc(b); } };
+    go(); requestAnimationFrame(go);
   });
   const clavier = (e) => {
     if (!el.isConnected || e.target.closest?.("[contenteditable=true], input, textarea")) return;

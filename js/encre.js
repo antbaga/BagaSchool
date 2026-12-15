@@ -10,7 +10,7 @@
 import { picto } from "./pictos.js";
 
 export const COULEURS = [["#1f2a44", "Noir"], ["#2448b8", "Bleu"], ["#d0342c", "Rouge"], ["#1f8a4c", "Vert"], ["#f29a12", "Orange"], ["#8a3fd1", "Violet"], ["#ffffff", "Blanc"]];
-export const SURLIGNEURS = [["#ffe14d", "Jaune"], ["#7ee08a", "Vert"], ["#ff9ec7", "Rose"], ["#7cc8ff", "Bleu"], ["#ffb35c", "Orange"]];
+export const SURLIGNEURS = [["#ffe14d", "Jaune"], ["#7ee08a", "Vert"], ["#ff9ec7", "Rose"], ["#7cc8ff", "Bleu"], ["#ffb35c", "Orange"], ["#d6b8ff", "Violet"]];
 const EPAISSEURS = [["Fin", 2.5], ["Moyen", 4.5], ["Épais", 8], ["Très épais", 14]];
 export const POLICES = [
   ["cursive", "Cursive", '"Marelle", cursive'],
@@ -28,7 +28,7 @@ const escE = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", 
 // HTML tapé : on ne garde que la mise en forme utile (gras, souligné, barré, couleur, surligné).
 const BALISES = new Set(["B", "STRONG", "I", "EM", "U", "S", "STRIKE", "SPAN", "FONT", "BR", "DIV", "P"]);
 const STYLES = ["color", "background-color", "font-weight", "font-style", "text-decoration-line", "text-decoration"];
-const FAMILLES = ["Marelle", "Playwrite FR Trad", "Andika", "Nunito"]; // Playwrite : textes écrits avant la v0.108
+const FAMILLES = ["Marelle", "Playwrite FR Trad", "Andika", "Nunito", "Patrick Hand", "Atkinson Hyperlegible", "Lexend", "OpenDyslexic", "Comic Neue", "Fredoka", "Playpen Sans", "Lato", "Arial", "Verdana", "Times New Roman"]; // Playwrite : textes écrits avant la v0.108
 export function nettoyerHTML(html) {
   const tpl = document.createElement("template"); tpl.innerHTML = String(html ?? "");
   const propre = (n) => {
@@ -286,6 +286,10 @@ export function creerEncre(hote, { onChange, ecouterClavier = true } = {}) {
       placerTextes(); ecouteurs.forEach((f) => f());
     },
     annuler, retablir,
+    // v0.253 : instruments du cahier (règle, équerre, compas) : un trait ajouté avec la couleur et l'épaisseur du stylo.
+    ajouterTrace(o) { ajouter({ c: reg.couleur, w: EPAISSEURS[reg.ep][1], ...o }); },
+    // v0.253 : deux doigts = zoom ; le trait commencé par le premier doigt est abandonné.
+    interrompre() { encours = null; gv.clearRect(0, 0, vive.width, vive.height); },
     vider() { if (!objets.length) return; histo.push({ del: objets }); objets = []; refaire = []; redessiner(); changer(); },
     peutAnnuler: () => histo.length > 0, peutRetablir: () => refaire.length > 0, vide: () => !objets.length,
     donnees: () => ({ v: 1, o: objets.map((o) => ({ ...o })) }),
