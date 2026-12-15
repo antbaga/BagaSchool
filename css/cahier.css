@@ -1,5 +1,5 @@
 /* ===== Cahier au tableau (js/cahier.js) : page pleine hauteur, menu complet ===== */
-.ch{flex:1 1 auto;min-height:0;height:100%;display:flex;flex-direction:column;gap:8px}
+.ch{position:relative;flex:1 1 auto;min-height:0;height:100%;display:flex;flex-direction:column;gap:8px}
 .ch.bas{flex-direction:column-reverse}
 
 /* Menu : icône + libellé sous l'icône, groupes séparés, lisible au TBI */
@@ -39,12 +39,12 @@
 .ch-c .ch-dot{width:30px;height:30px}
 
 /* Feuille : remplit toute la hauteur restante, défile à l'intérieur si le texte dépasse */
-.ch-feuille{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;border-radius:10px}
-.ch .cahier{flex:1 0 auto;min-height:100%;display:flex;flex-direction:column}
+.ch-feuille{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;border-radius:10px;touch-action:pan-x pan-y}
+.ch .cahier{flex:1 0 auto;min-height:100%;display:flex;flex-direction:column;margin:0 auto;max-width:none}
 .ch[data-outil=texte] .cahier{cursor:text}
 .ch:not([data-outil=texte]) .cahier [contenteditable]{cursor:inherit}
 .ch .cahier-encre{pointer-events:none}
-.ch:not([data-outil=texte]):not([data-outil=propre]) .cahier-encre{pointer-events:auto}
+.ch:not([data-outil=texte]):not([data-outil=propre]):not([data-outil=deplacer]) .cahier-encre{pointer-events:auto}
 
 /* Zones de dessin */
 .ch-zones{position:absolute;inset:0;z-index:4;pointer-events:none}
@@ -83,18 +83,105 @@
 .ch-bloc-txt{outline:none;white-space:pre-wrap;overflow-wrap:break-word;min-height:var(--l);line-height:var(--l)}
 .ch-titre .ch-bloc-txt{color:#d0342c;text-decoration:underline;text-underline-offset:6px}
 .ch-date .ch-bloc-txt{color:#1d3a8a}
-.ch[data-outil=texte] .ch-bloc:hover{box-shadow:0 0 0 1px #b9b0e6aa}
-.ch-bloc.actif{box-shadow:0 0 0 2px #b9b0e6,0 0 0 6px #b9b0e633}
 .ch-bloc.bouge{box-shadow:0 0 0 2px var(--primary),0 10px 26px #3b335530;background:#ffffffb0}
-.ch-bloc-larg{display:none;position:absolute;top:50%;right:-9px;width:18px;height:40px;margin-top:-20px;border-radius:9px;background:var(--panel);box-shadow:0 0 0 2px #b9b0e6;cursor:ew-resize;touch-action:none}
+.ch-bloc-larg{display:none;position:absolute;top:50%;right:-24px;width:18px;height:40px;margin-top:-20px;border-radius:9px;background:var(--panel);box-shadow:0 0 0 2px #b9b0e6;cursor:ew-resize;touch-action:none}
 .ch-bloc-larg::after{content:"";position:absolute;left:7px;top:12px;width:4px;height:16px;border-left:1.5px solid #8b80cf;border-right:1.5px solid #8b80cf}
-.ch[data-outil=texte] .ch-bloc.actif .ch-bloc-larg{display:block}
-.ch:not([data-outil=texte]) .ch-bloc{pointer-events:none}
-.ch-bloc-outils{position:absolute;z-index:7;display:flex;align-items:center;gap:2px;background:var(--panel);border-radius:12px;box-shadow:0 6px 22px #3b335540;padding:3px}
-.ch-bloc-outils[hidden]{display:none}
-.ch-bloc-outils button,.ch-bo-poignee{display:flex;align-items:center;justify-content:center;width:44px;height:44px;min-height:0;padding:0;border-radius:10px;background:transparent;color:var(--ink)}
-.ch-bloc-outils button:hover{background:var(--doux)}
-.ch-bloc-outils button.on{background:var(--primary-soft);box-shadow:inset 0 0 0 2px var(--primary);color:#4b3fc0}
-.ch-bo-poignee{cursor:grab;touch-action:none;color:var(--muted);border-right:1px solid var(--line);border-radius:10px 0 0 10px}
-.ch-bloc.bouge~.ch-bloc-outils .ch-bo-poignee,.ch-bo-poignee:active{cursor:grabbing}
-.ch-bloc-outils .pi{width:22px;height:22px}
+
+/* v0.253 : rien autour du texte en écrivant. L'outil Déplacer montre les poignées. */
+.ch-bloc-txt{min-width:4px}
+.ch:not([data-outil=texte]):not([data-outil=deplacer]) .ch-bloc{pointer-events:none}
+.ch[data-outil=deplacer] .ch-bloc{cursor:move;touch-action:none;box-shadow:0 0 0 1.5px #8b80cf99;background:#ffffff60}
+.ch[data-outil=deplacer] .ch-bloc .ch-bloc-txt{cursor:move;-webkit-user-select:none;user-select:none}
+.ch[data-outil=deplacer] .ch-bloc-larg{display:block}
+.ch-bloc-x{display:none;position:absolute;top:-14px;right:-14px;width:30px;height:30px;min-height:0;padding:0;border-radius:50%;background:var(--panel);box-shadow:0 0 0 2px #b9b0e6,0 3px 10px #3b335530;color:#c2364a;align-items:center;justify-content:center}
+.ch-bloc-x .pi{width:16px;height:16px}
+.ch[data-outil=deplacer] .ch-bloc-x{display:flex}
+/* Zones de dessin : un simple cadre blanc ; barre, suppression et poignée seulement avec Déplacer */
+.ch:not([data-outil=deplacer]) .ch-zone-barre,.ch:not([data-outil=deplacer]) .ch-zone-redim{display:none}
+.ch:not([data-outil=deplacer]) .ch-zone{box-shadow:0 0 0 1px #cfc9ee}
+.ch:not([data-outil=deplacer]) .ch-zone-dessin{border-radius:10px}
+.ch[data-outil=deplacer] .ch-zone{cursor:move;touch-action:none}
+.ch[data-outil=deplacer] .ch-zone-redim{width:40px;height:40px}
+.ch[data-outil=deplacer] .ch-zone-barre{height:42px}
+.ch[data-outil=deplacer] .ch-zone-x{width:42px;height:42px}
+
+/* Marge et carreaux suivent le zoom de la page */
+.ch .cahier.pap-seyes{background-image:linear-gradient(90deg,transparent calc(79px * var(--z,1)),#f3a7b6 calc(79px * var(--z,1)),#f3a7b6 calc(81px * var(--z,1)),transparent calc(81px * var(--z,1))),linear-gradient(#9fb0ea 1.5px,transparent 1.5px),linear-gradient(#dfe4f8 1px,transparent 1px)}
+.ch .cahier.pap-carreaux{background-size:calc(24px * var(--z,1)) calc(24px * var(--z,1));background-position:0 calc(var(--b) - 24px * var(--z,1))}
+.ch .cahier.ecr-plus [contenteditable]{font-family:var(--ff)}
+/* taille du texte en points : --pt = points / 14, sur la taille de base de l'écriture */
+.ch .cahier{--fsb:calc(22px * var(--k))}
+.ch .cahier.ecr-script,.ch .cahier.ecr-capitales{--fsb:calc(27px * var(--k))}
+.ch .cahier.ecr-arrondie{--fsb:calc(26px * var(--k))}
+.ch .cahier.ecr-plus{--fsb:calc(25px * var(--k))}
+.ch .cahier .ch-bloc .ch-bloc-txt{font-size:calc(var(--fsb) * var(--pt,1))}
+
+/* Menu : taille en points, surligneur, zoom */
+.ch-b b.ch-pt{font-size:20px;line-height:24px;height:24px;font-weight:900}
+.ch-hl{display:inline-flex;border-radius:4px;background:linear-gradient(transparent 60%,var(--hl) 60%)}
+.ch-hl .pi{width:24px;height:24px}
+.ch-zoom{display:flex;align-items:stretch}
+.ch-b.ch-zoom-val{min-width:58px}
+.ch-b.ch-zoom-val b{font-size:15px;line-height:24px;height:24px}
+.ch-col2{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+.ch-panneau[data-type=ecriture]{min-width:360px}
+.ch-pts .ch-c{font-size:18px;font-weight:800}
+
+/* Instruments de géométrie posés sur la page */
+.ch-inst{position:absolute;inset:0;z-index:9;pointer-events:none;overflow:visible}
+.ch-inst svg{position:absolute;left:0;top:0;overflow:visible}
+.ch-inst [data-bouge],.ch-inst [data-tourne],.ch-inst [data-cmp]{pointer-events:auto;touch-action:none}
+.ch-inst .ci-corps{fill:#f4f1ffcc;stroke:#6b5fd0;stroke-width:1.5;cursor:move}
+.ch-inst .ci-grad{stroke:#3b3355;stroke-width:1;pointer-events:none}
+.ch-inst .ci-num,.ch-inst .ci-num2{fill:#3b3355;font-weight:800;text-anchor:middle;pointer-events:none;font-family:Nunito,sans-serif}
+.ch-inst .ci-num2{fill:#8b80cf}
+.ch-inst .ci-angle{fill:none;stroke:#6b5fd0;stroke-width:1.5;pointer-events:none}
+.ch-inst .ci-centre{fill:#d0342c;pointer-events:none}
+.ch-inst .ci-rot{fill:#6b5fd0;stroke:#fff;stroke-width:3;cursor:grab}
+.ch-inst .ci-jambe{stroke:#6b5fd0;stroke-width:6;stroke-linecap:round;pointer-events:none}
+.ch-inst .ci-tete{fill:#6b5fd0;stroke:#fff;stroke-width:3;cursor:grab}
+.ch-inst .ci-pointe{fill:#3b3355;stroke:#fff;stroke-width:3;cursor:move}
+.ch-inst .ci-mine{fill:#f29a12;stroke:#fff;stroke-width:3;cursor:ew-resize}
+.ch-inst .ci-ecart{fill:#3b3355;font-weight:900;text-anchor:middle;pointer-events:none;font-family:Nunito,sans-serif;paint-order:stroke;stroke:#fff;stroke-width:4px}
+.ch-inst .ci-vif{stroke:#2448b8;stroke-width:3;fill:none;stroke-linecap:round;opacity:.8}
+
+/* Calculatrice */
+.ch-calc{position:absolute;z-index:25;width:280px;background:var(--panel);border-radius:18px;box-shadow:0 14px 40px #3b335545;padding:8px;display:flex;flex-direction:column;gap:8px;outline:none}
+.ch-calc-barre{display:flex;align-items:center;height:30px;cursor:grab;touch-action:none;color:var(--muted);user-select:none;-webkit-user-select:none}
+.ch-calc-poignee{flex:1;display:flex;align-items:center;padding-left:6px}
+.ch-calc-poignee .pi{width:20px;height:20px}
+.ch-calc-x{width:34px;height:34px;min-height:0;padding:0;border-radius:10px;background:transparent;display:flex;align-items:center;justify-content:center}
+.ch-calc-x .pi{width:18px;height:18px}
+.ch-calc-ecran{background:#1f2a44;color:#fff;border-radius:12px;padding:8px 12px;text-align:right;min-height:70px;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden}
+.ch-calc-expr{font-size:15px;opacity:.7;min-height:18px;white-space:nowrap}
+.ch-calc-res{font-size:32px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ch-calc-touches{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.ch-calc-touches button{min-height:52px;padding:0;border-radius:12px;background:var(--doux);font-size:24px;font-weight:800;color:var(--ink);touch-action:manipulation}
+.ch-calc-touches button.op{background:var(--primary-soft);color:#4b3fc0}
+.ch-calc-touches button.egal{background:var(--primary);color:#fff;grid-row:span 2}
+.ch-calc-touches button.vider,.ch-calc-touches button.retour{color:#c2364a}
+.ch-calc-touches button.zero{grid-column:span 2}
+.ch-calc-touches .pi{width:26px;height:26px}
+
+/* Téléphone ou petite zone : icônes seules (le nom reste en infobulle), boutons plus petits, tout se range sur 2 ou 3 lignes */
+@container outil (max-width:700px){
+  .ch-menu,.ch-menu.serre{gap:0;padding:4px;border-radius:14px}
+  .ch-groupe,.ch-menu.serre .ch-groupe{display:contents}
+  .ch-b,.ch-menu.serre .ch-b{min-width:40px;min-height:40px;padding:2px;border-radius:10px}
+  .ch-b>span{display:none}
+  .ch-b .pi{width:22px;height:22px}
+  .ch-b.ch-large,.ch-menu.serre .ch-b.ch-large{min-width:0;padding:2px 6px}
+  .ch-b.ch-large b{font-size:17px}
+  .ch-b b.ch-pt{font-size:17px}
+  .ch-b.ch-zoom-val,.ch-menu.serre .ch-b.ch-zoom-val{min-width:46px}
+  .ch-b.ch-zoom-val b{font-size:13px}
+  .ch-b.ch-fl,.ch-menu.serre .ch-b.ch-fl{min-width:30px}
+  .ch-num{font-size:0}
+  .ch-num b{font-size:14px}
+  .ch-grow{display:none}
+  .ch-dot{width:22px;height:22px}
+  .ch-panneau{min-width:200px;max-width:calc(100% - 8px)}
+  .ch-panneau[data-type=ecriture]{min-width:0}
+  .ch-calc{width:250px}
+  .ch-calc-touches button{min-height:44px;font-size:21px}
+}
