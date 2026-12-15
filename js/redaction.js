@@ -148,7 +148,7 @@ const enLigne = (s) => esc(s)
   .replace(/(^|[\s(])_(?!\s)([^_]+?)_(?=[\s.,;:!?)]|$)/g, "$1<i>$2</i>")
   .replace(/~~(.+?)~~/g, "<s>$1</s>")
   .replace(/\^([^\s^]+)\^/g, "<sup>$1</sup>")
-  .replace(/^\[ \]\s*/, "☐ ").replace(/^\[x\]\s*/i, "☒ ")
+  .replace(/(^|\s)\[ \]\s*/g, "$1☐ ").replace(/^\[x\]\s*/i, "☒ ")
   .replace(/ ([!?;:»])/g, "\u202f$1").replace(/« /g, "«\u202f"); // espaces fines insécables du français
 function imageImagier(mot) {
   const cle = sansDeterminant(String(mot).trim().toLowerCase());
@@ -247,15 +247,20 @@ export function documentDepuisIA(a = {}) {
 
 // v0.257 : « Version tableau » d'un site (fonction preparer-site) : paysage, gros texte, [photo N] = images renvoyées
 // par la fonction (déjà réduites par l'app, en data:), une partie par page ([saut]).
-export function documentDepuisSite(a = {}, photos = {}) {
+// v0.263 : « Présenter aux élèves ». a = réponse de preparer-site ; cle = "contenu" (présentation, diapositives séparées
+// par [saut]) ou "fiche" (fiche élève, A4 portrait) ; niveau : taille du texte de la fiche. presentation = vrai : le
+// document s'ouvre en diaporama (js/presenter.js) dans Projeter un document et depuis le lien.
+const TAILLE_FICHE = { PS: 18, MS: 18, GS: 18, CP: 16, CE1: 16, CE2: 14, CM1: 14, CM2: 13 };
+export function documentDepuisSite(a = {}, photos = {}, { cle = "contenu", niveau = "" } = {}) {
+  const fiche = cle === "fiche";
   const titre = String(a.titre ?? "").trim().slice(0, 120) || "Site";
-  const md = String(a.contenu ?? "").slice(0, 40000).replace(/^[ \t]*\[photo (\d+)\][ \t]*$/gm, "@@PHOTO$1@@");
+  const md = String(a[cle] ?? "").slice(0, 40000).replace(/^[ \t]*\[photo (\d+)\][ \t]*$/gm, "@@PHOTO$1@@");
   let html = depuisMarkdown(md);
   if (!/<h[12]/.test(html)) html = `<h1 style="text-align:center">${esc(titre)}</h1>` + html;
-  html = html.replace(/<p>@@PHOTO(\d+)@@<\/p>/g, (_, n) => (/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(photos[n] ?? "") ? `<figure style="width:60%"><img src="${photos[n]}" alt=""></figure>` : ""))
+  html = html.replace(/<p>@@PHOTO(\d+)@@<\/p>/g, (_, n) => (/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(photos[n] ?? "") ? `<figure style="width:${fiche ? 45 : 60}%"><img src="${photos[n]}" alt=""></figure>` : ""))
     .replace(/@@PHOTO\d+@@/g, "");
-  const mise = { ...miseNeuve(), o: "paysage", taille: 20, interligne: "1.15" };
-  return { titre, html: nettoyer(html), mise };
+  const mise = fiche ? { ...miseNeuve(), o: "portrait", taille: TAILLE_FICHE[niveau] ?? 14, interligne: "1.5" } : { ...miseNeuve(), o: "paysage", taille: 20, interligne: "1.15" };
+  return { titre: fiche ? `${titre} (fiche élève)` : titre, html: nettoyer(html), mise, presentation: !fiche };
 }
 
 // ---------- impression : blocs pour la fenêtre d'impression commune ----------
@@ -315,11 +320,28 @@ export function viewRediger(el, id, ctx) {
     fin = monterEditeur(el, doc, {
       ...ctx,
       retour: `<a class="btn ghost small ico-tel" href="#/ressources" title="Mes documents">${picto("arrow-left")} Mes documents</a>`,
+      // v0.263 : une présentation (Présenter aux élèves) se lance en diaporama par-dessus l'éditeur.
+      fin: doc.presentation ? `<button type="button" class="primary small ico-tel rd-presenter" title="Montrer au tableau, une partie par écran">${picto("presentation")} Présenter</button>` : "",
       sauver: (d) => enregistrer(d),
       supprimer: async (d) => { await supprimer(d.id); location.hash = "#/ressources"; },
     });
+    el.querySelector(".rd-presenter")?.addEventListener("click", () => diaporama(doc));
   })();
-  return () => { fini = true; fin?.(); };
+  return () => { fini = true; fin?.(); document.querySelector(".pr-plein")?.remove(); };
+}
+// Diaporama plein écran par-dessus la page ; Échap ou la croix le ferme.
+async function diaporama(doc) {
+  const { presenter } = await import("./presenter.js");
+  document.querySelector(".pr-plein")?.remove();
+  const o = document.createElement("div"); o.className = "pr-plein"; document.body.append(o);
+  let finP = null;
+  const fermer = () => { finP?.(); o.remove(); document.removeEventListener("keydown", esc2); if (document.fullscreenElement) document.exitFullscreen?.().catch?.(() => {}); };
+  const esc2 = (e) => { if (e.key === "Escape") fermer(); };
+  finP = presenter(o, doc, { fin: `<button type="button" class="dc-btn" data-a="fermer" aria-label="Fermer" title="Fermer (Échap)">${picto("x")}</button>` });
+  o.querySelector('[data-a="fermer"]').onclick = fermer;
+  document.addEventListener("keydown", esc2);
+  try { await o.requestFullscreen?.(); } catch {}
+  o.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && o.isConnected) fermer(); });
 }
 
 // ---------- l'éditeur ----------

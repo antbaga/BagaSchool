@@ -9,7 +9,7 @@ const S = "/tmp/shots"; fs.mkdirSync(S, { recursive: true });
 let ok = 0; const t = async (nom, f) => { await f(); ok++; console.log("ok -", nom); };
 const b = await chromium.launch(); const errs = [];
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAEAAAAAoCAIAAADBrGu+AAAAS0lEQVR4nO3PQQ3AIADAQEANcpCNrIngcVnSU9DOe/b4s6UDXjWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgfYb+AZD+QWAKAAAAAElFTkSuQmCC", "base64");
-const commandes = [];
+const commandes = [], corpsRecus = [];
 const prep = async (vp, mobile = false) => {
   const ctx = await b.newContext({ viewport: vp, deviceScaleFactor: 1, isMobile: mobile, hasTouch: mobile });
   await ctx.route(/supabase\.co\/auth/, (r) => r.abort());
@@ -17,7 +17,10 @@ const prep = async (vp, mobile = false) => {
   await ctx.route(/supabase\.co\/functions\/v1\/preparer-site/, async (r) => {
     const corps = r.request().postDataJSON();
     assert.equal(corps.url, "https://exemple-classe.fr/volcans");
-    await r.fulfill({ json: { titre: "Les volcans", contenu: "# Les volcans\n\n## Qu'est-ce qu'un volcan ?\n\nUn volcan est une **montagne** qui crache de la lave.\n\n[photo 2]\n\n[saut]\n\n## Les parties\n\n- le cratère\n- la cheminée\n- la chambre magmatique", photos: [{ n: 2, type: "image/png", alt: "volcan", data: PNG.toString("base64") }], source: corps.url, cout: 2, credits: { restant: 98 } } });
+    corpsRecus.push(corps);
+    const contenu = corps.sortie === "fiche" ? "" : "# Les volcans\n\n[photo 2]\n\n[saut]\n\n## Qu'est-ce qu'un volcan ?\n\nUn volcan est une **montagne** qui crache de la lave.\n\n[saut]\n\n## Les parties\n\n- le cratère\n- la cheminée\n- la chambre magmatique\n\n[saut]\n\n## À retenir\n\n- La lave sort par le cratère.";
+    const fiche = corps.sortie === "tableau" ? "" : "[prenom]\n\n# Les volcans\n\n## Qu'est-ce qu'un volcan ?\n\n**Complète.**\n\nUn volcan est une ………… qui crache de la …………\n\n## Les parties\n\n**Vrai ou faux ?**\n\n[ ] Vrai [ ] Faux : la lave sort par le cratère.\n\n**Pourquoi un volcan est-il dangereux ?**\n\n[lignes 2]";
+    await r.fulfill({ json: { titre: "Les volcans", contenu, fiche, niveau: corps.niveau, sortie: corps.sortie, photos: [{ n: 2, type: "image/png", alt: "volcan", data: PNG.toString("base64") }], source: corps.url, cout: 2, credits: { restant: 98 } } });
   });
   await ctx.route(/youtube-nocookie\.com\/embed\//, (r) => r.fulfill({ contentType: "text/html", body: `<html><body style="margin:0;background:#200;color:#fff;font:20px sans-serif;display:grid;place-items:center;height:100vh">LECTEUR ${new URL(r.request().url()).pathname.split("/").pop()}<script>addEventListener("message",(e)=>{parent.postMessage(JSON.stringify({echo:e.data}),"*")})</script></body></html>` }));
   await ctx.route(/i\.ytimg\.com/, (r) => r.fulfill({ contentType: "image/png", body: PNG }));
@@ -83,26 +86,66 @@ try {
     assert.ok(r.width > 900, "le lecteur occupe la largeur : " + r.width);
     await p.screenshot({ path: `${S}/lien-youtube.png` });
   });
-  await t("ouvrir le site : cadre + Ouvrir le site + Version tableau (Turing simulé) → document paysage avec photo", async () => {
+  await t("ouvrir le site, Présenter aux élèves (Turing simulé) : niveau, présentation en diaporama + fiche élève", async () => {
     await p.goto("http://localhost:8765/index.html#/ressources"); await p.waitForSelector(".rs-carte");
     await p.click(".rs-carte:has-text('exemple-classe.fr') a.rs-nom"); await p.waitForSelector("iframe.dc-site");
     assert.equal(await p.getAttribute("iframe.dc-site", "src"), "https://exemple-classe.fr/volcans");
     assert.equal(await p.frameLocator("iframe.dc-site").locator("h1").textContent(), "Site de classe");
     await p.waitForTimeout(900); await p.screenshot({ path: `${S}/lien-site.png` });
-    if (!(await p.$("[data-a=preparer]"))) { console.log("  (Version tableau désactivée : VERSION_TABLEAU = false)"); return; }
-    await p.click("[data-a=preparer]");
-    await p.waitForFunction(() => location.hash.startsWith("#/rediger/") || document.querySelector(".sc-toast"), null, { timeout: 8000 });
-    assert.ok((await p.evaluate(() => location.hash)).startsWith("#/rediger/"), await p.evaluate(() => document.querySelector(".sc-toast")?.textContent));
-    await p.waitForTimeout(800);
-    const d = await p.evaluate(async () => { const n = await import("./js/numeriser.js"); return (await n.lister()).find((x) => x.type === "redaction"); });
-    assert.equal(d.titre, "Les volcans"); assert.equal(d.mise.o, "paysage"); assert.equal(d.mise.taille, 20);
-    assert.deepEqual(d.cats, ["projeter"]); assert.equal(d.source, "https://exemple-classe.fr/volcans");
-    assert.match(d.html, /<img src="data:image\/jpeg;base64,/); assert.match(d.html, /sc-saut/); assert.match(d.html, /<b>montagne<\/b>/);
-    const lien = await p.evaluate(async (id) => (await import("./js/ressources.js")).lire(id), d.lienId);
-    assert.equal(lien.prepare, d.id);
-    await p.screenshot({ path: `${S}/site-version-tableau.png` });
+    if (!(await p.$("[data-a=preparer]"))) { console.log("  (Présenter aux élèves désactivé : VERSION_TABLEAU = false)"); return; }
+    assert.match(await p.textContent("[data-a=preparer]"), /Présenter aux élèves/);
+    await p.click("[data-a=preparer]"); await p.waitForSelector(".pe-form");
+    await p.click(".pe-niv [data-niv=CE1]"); await p.click(".pe-sortie [data-sortie=deux]");
+    await p.screenshot({ path: `${S}/presenter-fenetre.png` });
+    await p.click("[data-preparer]");
+    await p.waitForSelector(".pr-diapo", { timeout: 8000 }).catch(async () => assert.fail(await p.evaluate(() => document.querySelector(".sc-toast")?.textContent)));
+    assert.deepEqual({ niveau: corpsRecus.at(-1).niveau, sortie: corpsRecus.at(-1).sortie }, { niveau: "CE1", sortie: "deux" });
+    await p.waitForTimeout(600);
+    // Diaporama en place : 4 diapositives, la première = titre + photo, flèches, le texte tient dans la diapositive.
+    assert.equal(await p.textContent(".dc-num"), "1 / 4");
+    assert.ok(await p.$(".pr-diapo img"));
+    const cadre = await p.$eval(".pr-cadre", (n) => n.getBoundingClientRect());
+    assert.ok(cadre.width > 900 && Math.abs(cadre.width / cadre.height - 16 / 9) < 0.02, `${cadre.width}x${cadre.height}`);
+    await p.screenshot({ path: `${S}/presenter-diapo1.png` });
+    await p.keyboard.press("ArrowRight");
+    assert.equal(await p.textContent(".dc-num"), "2 / 4");
+    assert.match(await p.textContent(".pr-diapo h2"), /volcan/);
+    const deb = await p.$eval(".pr-diapo", (n) => n.scrollHeight - n.clientHeight);
+    assert.ok(deb <= 1, "la diapositive déborde de " + deb);
+    await p.screenshot({ path: `${S}/presenter-diapo2.png` });
+    const docs = await p.evaluate(async () => { const n = await import("./js/numeriser.js"); return (await n.lister()).filter((x) => x.type === "redaction"); });
+    const pr = docs.find((x) => x.presentation), fi = docs.find((x) => !x.presentation);
+    assert.equal(pr.titre, "Les volcans"); assert.equal(pr.mise.o, "paysage"); assert.deepEqual(pr.cats, ["projeter"]); assert.equal(pr.niveau, "CE1");
+    assert.match(pr.html, /<img src="data:image\/jpeg;base64,/); assert.match(pr.html, /sc-saut/); assert.match(pr.html, /<b>montagne<\/b>/);
+    assert.equal(fi.titre, "Les volcans (fiche élève)"); assert.equal(fi.mise.o, "portrait"); assert.equal(fi.mise.taille, 16); assert.deepEqual(fi.cats, []);
+    assert.match(fi.html, /Prénom/); assert.match(fi.html, /☐ Vrai ☐ Faux/); assert.match(fi.html, /sc-ligne/);
+    const lien = await p.evaluate(async (id) => (await import("./js/ressources.js")).lire(id), pr.lienId);
+    assert.equal(lien.prepare, pr.id); assert.equal(lien.fiche, fi.id); assert.equal(lien.niveauPrepare, "CE1");
+    // « Le site » revient au site ; un second clic propose ce qui est déjà préparé.
+    await p.click("[data-a=site]"); await p.waitForSelector("iframe.dc-site");
+    await p.click("[data-a=preparer]"); await p.waitForSelector(".pe-deja");
+    assert.equal(await p.getAttribute(".pe-niv .on", "data-niv"), "CE1");
+    await p.screenshot({ path: `${S}/presenter-deja.png` });
+    await p.click(`.pe-deja [data-ouvrir="${fi.id}"]`);
+    await p.waitForFunction((id) => location.hash === `#/rediger/${id}`, fi.id);
+    await p.waitForSelector(".rd-texte"); await p.waitForTimeout(500);
+    assert.equal(await p.$(".rd-presenter"), null, "pas de bouton Présenter sur une fiche");
+    await p.screenshot({ path: `${S}/presenter-fiche.png` });
+    // L'éditeur de la présentation a « Présenter » : diaporama plein écran, Échap le ferme.
+    await p.goto(`http://localhost:8765/index.html#/rediger/${pr.id}`); await p.waitForSelector(".rd-presenter");
+    await p.click(".rd-presenter"); await p.waitForSelector(".pr-plein .pr-diapo");
+    await p.waitForTimeout(400); await p.screenshot({ path: `${S}/presenter-plein.png` });
+    await p.keyboard.press("Escape"); await p.waitForFunction(() => !document.querySelector(".pr-plein"));
   });
-  await t("Projeter un document : liens dans la liste, Lien ajoute, Version tableau listée", async () => {
+  await t("Projeter un document : la présentation s'ouvre en diaporama", async () => {
+    await p.goto("http://localhost:8765/index.html#/outils/documents"); await p.waitForSelector(".dc-grille");
+    if (!(await p.$(".dc-carte:has-text('Les volcans')"))) return;
+    await p.click(".dc-carte:has-text('Les volcans'):not(:has-text('fiche'))"); await p.waitForSelector(".pr-diapo");
+    assert.equal(await p.textContent(".dc-num"), "1 / 4");
+    await p.screenshot({ path: `${S}/presenter-outil.png` });
+    await p.click("[data-a=liste]"); await p.waitForSelector(".dc-grille");
+  });
+  await t("Projeter un document : liens dans la liste, Lien ajoute, présentation listée", async () => {
     await p.goto("http://localhost:8765/index.html#/outils/documents"); await p.waitForSelector(".dc-grille");
     const genres = await p.$$eval(".dc-vig", (l) => l.map((n) => n.dataset.genre));
     assert.ok(genres.includes("youtube") && genres.includes("site"), genres.join());

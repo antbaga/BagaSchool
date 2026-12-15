@@ -27,11 +27,11 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>Les volcan
 <img src="/img/volcan.png" alt="Coupe d'un volcan" width="600"><img src="/pixel.gif" width="1" height="1">
 <h2>Les parties</h2><ul><li>Le cratère</li><li>La cheminée</li></ul><p>${"Texte utile. ".repeat(40)}</p>
 <div class="cookie"><button>Accepter les cookies</button></div></main><footer>Mentions légales</footer></body></html>`;
-let vuParGemini = "", reponseGemini = null;
+let vuParGemini = "", reponseGemini = null, envoiGemini = null;
 globalThis.fetch = async (u, o = {}) => {
   const url = String(u);
   if (url.startsWith("https://generativelanguage.googleapis.com/")) {
-    vuParGemini = JSON.parse(o.body).contents[0].parts[0].text;
+    envoiGemini = JSON.parse(o.body); vuParGemini = envoiGemini.contents[0].parts[0].text;
     return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(reponseGemini) }] } }], usageMetadata: { promptTokenCount: 3000, candidatesTokenCount: 800 } }), { status: 200 });
   }
   if (url === "https://site-classe.fr/volcans") return new Response(PAGE, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
@@ -63,7 +63,7 @@ await t("extraction : cœur de la page, sans menus, scripts, logo ni pixel ; ent
   assert.deepEqual(x.photos.map((p) => p.src), ["https://site-classe.fr/img/volcan.png"]);
 });
 await t("page complète : texte envoyé à Gemini, photo renvoyée en base64, crédits et journal notés", async () => {
-  reponseGemini = { titre: "Les volcans", contenu: "# Les volcans\n\nUn volcan crache de la lave.\n\n[photo 1]\n\n[saut]\n\n## Les parties\n\n- le cratère", photos: [1, 7] };
+  reponseGemini = { titre: "Les volcans", presentation: "# Les volcans\n\nUn volcan crache de la lave.\n\n[photo 1]\n\n[saut]\n\n## Les parties\n\n- le cratère", photos: [1, 7] };
   ecrit.length = 0;
   const { s, j } = await appel({ url: "https://site-classe.fr/ancien" });
   assert.equal(s, 200, JSON.stringify(j));
@@ -80,7 +80,34 @@ await t("redirection vers une adresse locale refusée ; page vide (contenu par p
   assert.equal(r.j.erreur, "site_vide"); assert.equal(vuParGemini, "");
 });
 await t("réponse vide de Gemini : site_vide", async () => {
-  reponseGemini = { titre: "", contenu: "", photos: [] };
+  reponseGemini = { titre: "", presentation: "", photos: [] };
   assert.equal((await appel({ url: "https://site-classe.fr/volcans" })).j.erreur, "site_vide");
+});
+await t("v0.263 niveau + les deux : consignes au niveau, schéma presentation + fiche, photo de la fiche gardée", async () => {
+  reponseGemini = { titre: "Les volcans", presentation: "# Les volcans\n\n[saut]\n\n## Le cratère", fiche: "[prenom]\n\n# Les volcans\n\n[photo 1]\n\n[lignes 2]", photos: [] };
+  const { s, j } = await appel({ url: "https://site-classe.fr/volcans", niveau: "CP", sortie: "deux" });
+  assert.equal(s, 200, JSON.stringify(j));
+  const consignes = envoiGemini.systemInstruction.parts[0].text;
+  assert.match(consignes, /CP \(6-7 ans\)/); assert.match(consignes, /PRÉSENTATION AU TABLEAU/); assert.match(consignes, /FICHE ÉLÈVE/); assert.match(consignes, /accompagne la présentation/);
+  assert.deepEqual(envoiGemini.generationConfig.responseSchema.required, ["titre", "presentation", "fiche"]);
+  assert.equal(j.contenu, reponseGemini.presentation); assert.equal(j.fiche, reponseGemini.fiche); assert.equal(j.niveau, "CP"); assert.equal(j.sortie, "deux");
+  assert.equal(j.photos.length, 1, "la photo citée dans la fiche est envoyée");
+});
+await t("fiche seule : pas de présentation demandée ; niveau inconnu ignoré ; fiche vide = site_vide", async () => {
+  reponseGemini = { titre: "Les volcans", fiche: "# Les volcans\n\nComplète." };
+  const { s, j } = await appel({ url: "https://site-classe.fr/volcans", niveau: "6e", sortie: "fiche" });
+  assert.equal(s, 200, JSON.stringify(j));
+  const consignes = envoiGemini.systemInstruction.parts[0].text;
+  assert.doesNotMatch(consignes, /PRÉSENTATION AU TABLEAU/); assert.doesNotMatch(consignes, /Niveau des élèves/); assert.match(consignes, /d'après la page/);
+  assert.deepEqual(envoiGemini.generationConfig.responseSchema.required, ["titre", "fiche"]);
+  assert.equal(j.contenu, ""); assert.equal(j.fiche, "# Les volcans\n\nComplète."); assert.equal(j.niveau, "");
+  reponseGemini = { titre: "x", fiche: "" };
+  assert.equal((await appel({ url: "https://site-classe.fr/volcans", sortie: "fiche" })).j.erreur, "site_vide");
+});
+await t("ancienne app (sans niveau ni sortie) : présentation seule, comme avant", async () => {
+  reponseGemini = { titre: "Les volcans", presentation: "# Les volcans" };
+  const { j } = await appel({ url: "https://site-classe.fr/volcans" });
+  assert.equal(j.contenu, "# Les volcans"); assert.equal(j.sortie, "tableau");
+  assert.deepEqual(envoiGemini.generationConfig.responseSchema.required, ["titre", "presentation"]);
 });
 console.log(`\n${ok} tests ok`);
