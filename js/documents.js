@@ -381,6 +381,7 @@ function monterDocuments(el, ctx = {}, { mode = "" } = {}) {
     if (files.length === 1 && premier) ouvrir(premier); else liste();
   });
 
-  liste();
+  // v0.262 : ouvert par Turing (ou un tableau réglé) sur un document précis
+  if (ctx?.depart?.document) ouvrir(String(ctx.depart.document)); else liste();
   return () => { fini = true; liberer(); };
 }

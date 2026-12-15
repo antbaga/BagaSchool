@@ -708,6 +708,7 @@ export function monterAssistant(ctx, opts) {
     await Promise.race([Promise.all(jointes.map((p) => p.lu)), arrete]).catch(() => {}); // lecture des photos terminée avant l'envoi
     for (const p of jointes) if (texteSeul(p)) delete p.data;
     const { masquer, demasquer } = masqueur(ctx.prenoms());
+    await ctx.avantContexte?.(); // v0.262 : listes lues en asynchrone (Mes documents)
     const pg = page(), cx = ctx.contexte(pg.fiche);
     // Les pièces jointes encore en mémoire sont renvoyées à chaque tour (l'IA ne garde rien) ; les plus anciennes sautent si c'est trop lourd.
     let poids = 0;
