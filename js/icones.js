@@ -25,7 +25,7 @@ const GEN_LOGOS = new Set(["prenom", "etiquettes-mots", "alphabet", "imagier", "
   // v0.252
   "coloriages"]);
 // Outils sans logo propre pour l'instant : logo de l'outil le plus proche.
-const ICO_OUTIL = {};
+const ICO_OUTIL = { "pause-active": "fete", "pause-musicale": "graphisme" }; // v0.257, en attendant des logos propres
 export function appliquerIcones(outils, generateurs) {
   for (const o of outils) o.icone = ico(ICO_OUTIL[o.id] ?? o.id);
   for (const g of generateurs) g.icone = ico(GEN_LOGOS.has(g.id) ? `gen-${g.id}` : ICO_GEN[g.id] ?? g.id);

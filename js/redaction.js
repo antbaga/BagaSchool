@@ -245,6 +245,19 @@ export function documentDepuisIA(a = {}) {
   return { titre, html: nettoyer(html), mise };
 }
 
+// v0.257 : « Version tableau » d'un site (fonction preparer-site) : paysage, gros texte, [photo N] = images renvoyées
+// par la fonction (déjà réduites par l'app, en data:), une partie par page ([saut]).
+export function documentDepuisSite(a = {}, photos = {}) {
+  const titre = String(a.titre ?? "").trim().slice(0, 120) || "Site";
+  const md = String(a.contenu ?? "").slice(0, 40000).replace(/^[ \t]*\[photo (\d+)\][ \t]*$/gm, "@@PHOTO$1@@");
+  let html = depuisMarkdown(md);
+  if (!/<h[12]/.test(html)) html = `<h1 style="text-align:center">${esc(titre)}</h1>` + html;
+  html = html.replace(/<p>@@PHOTO(\d+)@@<\/p>/g, (_, n) => (/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(photos[n] ?? "") ? `<figure style="width:60%"><img src="${photos[n]}" alt=""></figure>` : ""))
+    .replace(/@@PHOTO\d+@@/g, "");
+  const mise = { ...miseNeuve(), o: "paysage", taille: 20, interligne: "1.15" };
+  return { titre, html: nettoyer(html), mise };
+}
+
 // ---------- impression : blocs pour la fenêtre d'impression commune ----------
 // Chaque bloc de premier niveau devient un bloc de feuille ; listes et cadres peuvent être coupés entre deux feuilles
 // (ep-coupe), les tableaux aussi (gérés par la fenêtre) ; un saut de page fait commencer le bloc suivant sur une feuille neuve.

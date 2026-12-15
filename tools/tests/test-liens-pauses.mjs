@@ -1,0 +1,182 @@
+// v0.259 : liens dans Mes documents (YouTube, site), outils Pause active et Pause musicale active, Version tableau d'un site.
+// Serveur statique sur localhost:8765 à la racine du dépôt. YouTube, le site et la fonction preparer-site sont simulés
+// (routes Playwright) : ni la vraie lecture YouTube ni la vraie fonction (Gemini) ne sont testées ici. Captures dans /tmp/shots.
+import { createRequire } from "node:module";
+const { chromium } = createRequire("/home/user/bagaschool/")("playwright");
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const S = "/tmp/shots"; fs.mkdirSync(S, { recursive: true });
+let ok = 0; const t = async (nom, f) => { await f(); ok++; console.log("ok -", nom); };
+const b = await chromium.launch(); const errs = [];
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAEAAAAAoCAIAAADBrGu+AAAAS0lEQVR4nO3PQQ3AIADAQEANcpCNrIngcVnSU9DOe/b4s6UDXjWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgfYb+AZD+QWAKAAAAAElFTkSuQmCC", "base64");
+const commandes = [];
+const prep = async (vp, mobile = false) => {
+  const ctx = await b.newContext({ viewport: vp, deviceScaleFactor: 1, isMobile: mobile, hasTouch: mobile });
+  await ctx.route(/supabase\.co\/auth/, (r) => r.abort());
+  await ctx.route(/supabase\.co\/rest/, (r) => r.fulfill({ json: /rpc\/ia_mon_acces/.test(r.request().url()) ? true : [] }));
+  await ctx.route(/supabase\.co\/functions\/v1\/preparer-site/, async (r) => {
+    const corps = r.request().postDataJSON();
+    assert.equal(corps.url, "https://exemple-classe.fr/volcans");
+    await r.fulfill({ json: { titre: "Les volcans", contenu: "# Les volcans\n\n## Qu'est-ce qu'un volcan ?\n\nUn volcan est une **montagne** qui crache de la lave.\n\n[photo 2]\n\n[saut]\n\n## Les parties\n\n- le cratère\n- la cheminée\n- la chambre magmatique", photos: [{ n: 2, type: "image/png", alt: "volcan", data: PNG.toString("base64") }], source: corps.url, cout: 2, credits: { restant: 98 } } });
+  });
+  await ctx.route(/youtube-nocookie\.com\/embed\//, (r) => r.fulfill({ contentType: "text/html", body: `<html><body style="margin:0;background:#200;color:#fff;font:20px sans-serif;display:grid;place-items:center;height:100vh">LECTEUR ${new URL(r.request().url()).pathname.split("/").pop()}<script>addEventListener("message",(e)=>{parent.postMessage(JSON.stringify({echo:e.data}),"*")})</script></body></html>` }));
+  await ctx.route(/i\.ytimg\.com/, (r) => r.fulfill({ contentType: "image/png", body: PNG }));
+  await ctx.route(/www\.youtube\.com\/oembed/, (r) => r.fulfill({ json: { title: "Danse des animaux" }, headers: { "access-control-allow-origin": "*" } }));
+  await ctx.route(/exemple-classe\.fr/, (r) => r.fulfill({ contentType: "text/html", body: "<h1>Site de classe</h1><p>Les volcans</p>" }));
+  const p = await ctx.newPage(); p.on("pageerror", (e) => errs.push(e.message)); p.on("console", (m) => { if (m.type() === "error" && !/ERR_FAILED|net::|WebSocket/.test(m.text())) console.log("console:", m.text()); });
+  await p.exposeFunction("noterCommande", (c) => commandes.push(c));
+  await p.addInitScript(() => addEventListener("message", (e) => { try { const d = JSON.parse(e.data); if (d.echo) window.noterCommande(d.echo); } catch {} }));
+  await p.goto("http://localhost:8765/index.html#/accueil"); await p.waitForTimeout(800);
+  await p.evaluate(async () => {
+    const db = await new Promise((ok) => { const r = indexedDB.open("bagaschool", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => ok(r.result); });
+    const put = (k, v) => new Promise((ok) => { const tx = db.transaction("kv", "readwrite"); tx.objectStore("kv").put(v, k); tx.oncomplete = ok; });
+    await put("reglages", { niveaux: ["CE1"], jours: ["Lundi", "Mardi", "Jeudi", "Vendredi"], _onboard: true, onboardingFait: true, _introVue: true });
+    localStorage.setItem("bagaschool-vu-version", "9.999");
+    // Session et accès à Turing simulés (rien ne part vers Supabase : les routes répondent à sa place).
+    localStorage.setItem("bagaschool-ia-acces", "1"); localStorage.setItem("bagaschool-ia-accord", "1");
+    const exp = Math.floor(Date.now() / 1000) + 36000;
+    localStorage.setItem("bagaschool-auth", JSON.stringify({ access_token: "x.eyJzdWIiOiJ1In0.x", token_type: "bearer", expires_in: 36000, expires_at: exp, refresh_token: "r", user: { id: "u", email: "prof@test.fr", aud: "authenticated", role: "authenticated" } }));
+  });
+  await p.reload(); await p.waitForTimeout(600);
+  return { ctx, p };
+};
+try {
+  const { ctx, p } = await prep({ width: 1600, height: 1000 });
+  await t("unités : idYoutube, debutYoutube, adresseWeb, genre", async () => {
+    const r = await p.evaluate(async () => {
+      const res = await import("./js/ressources.js");
+      return {
+        ids: ["https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1m30s", "https://youtu.be/dQw4w9WgXcQ?t=42", "https://youtube.com/shorts/abcDEF12345", "https://m.youtube.com/embed/dQw4w9WgXcQ", "https://vimeo.com/123", "pas une adresse"].map(res.idYoutube),
+        debuts: ["https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1m30s", "https://youtu.be/dQw4w9WgXcQ?t=42", "https://youtu.be/dQw4w9WgXcQ"].map(res.debutYoutube),
+        adresses: ["youtube.com/watch?v=dQw4w9WgXcQ", " https://lumni.fr/video/x ", "Regarde https://exemple.fr/a?b=1 ici", "bonjour", "javascript:alert(1)", "ftp://x.fr"].map(res.adresseWeb),
+        genres: [{ lien: "https://youtu.be/dQw4w9WgXcQ" }, { lien: "https://lumni.fr" }, { type: "video/mp4", nom: "a.mp4" }].map(res.genre),
+      };
+    });
+    assert.deepEqual(r.ids, ["dQw4w9WgXcQ", "dQw4w9WgXcQ", "abcDEF12345", "dQw4w9WgXcQ", "", ""]);
+    assert.deepEqual(r.debuts, [90, 42, 0]);
+    assert.deepEqual(r.adresses, ["https://youtube.com/watch?v=dQw4w9WgXcQ", "https://lumni.fr/video/x", "https://exemple.fr/a?b=1", "", "", ""]);
+    assert.deepEqual(r.genres, ["youtube", "site", "video"]);
+  });
+  await t("Mes documents : Ajouter un lien YouTube (nom trouvé) et un site, vignette et ligne", async () => {
+    await p.goto("http://localhost:8765/index.html#/ressources"); await p.waitForSelector("#rsLien");
+    await p.click("#rsLien"); await p.fill("#rsLienForm [name=url]", "pas une adresse"); await p.click("#rsLienForm .primary");
+    assert.equal(await p.textContent("#rsLienForm .err"), "Ce n'est pas une adresse web.");
+    await p.fill("#rsLienForm [name=url]", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"); await p.click("#rsLienForm .primary");
+    await p.waitForSelector(".rs-carte .rs-vig-yt");
+    await p.click("#rsLien"); await p.fill("#rsLienForm [name=url]", "exemple-classe.fr/volcans"); await p.click("#rsLienForm .primary");
+    await p.waitForFunction(() => document.querySelectorAll(".rs-carte[data-id]").length === 2);
+    const cartes = await p.$$eval(".rs-carte[data-id]", (l) => l.map((n) => n.innerText.replace(/\s+/g, " ").trim()));
+    assert.ok(cartes.some((c) => c.includes("Danse des animaux") && c.includes("YouTube")), cartes.join(" / "));
+    assert.ok(cartes.some((c) => c.includes("exemple-classe.fr")), cartes.join(" / "));
+    await p.screenshot({ path: `${S}/liens-mes-documents.png` });
+  });
+  await t("coller une adresse sur la page l'ajoute", async () => {
+    await p.evaluate(() => { const dt = new DataTransfer(); dt.setData("text/plain", "https://youtu.be/abcDEF12345"); document.querySelector("#app").dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true })); });
+    await p.waitForFunction(() => document.querySelectorAll(".rs-carte[data-id]").length === 3);
+  });
+  await t("ouvrir le lien YouTube : lecteur youtube-nocookie en 16/9", async () => {
+    await p.locator(".rs-carte:has-text('Danse des animaux') a.rs-nom").nth(1).click(); await p.waitForSelector(".dc-yt-cadre");
+    const src = await p.getAttribute(".dc-yt-cadre", "src");
+    assert.match(src, /^https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ\?/);
+    const r = await p.$eval(".dc-page.dc-yt", (n) => n.getBoundingClientRect());
+    assert.ok(Math.abs(r.width / r.height - 16 / 9) < 0.02, `${r.width}x${r.height}`);
+    await p.screenshot({ path: `${S}/lien-youtube.png` });
+  });
+  await t("ouvrir le site : cadre + Ouvrir le site + Version tableau (Turing simulé) → document paysage avec photo", async () => {
+    await p.goto("http://localhost:8765/index.html#/ressources"); await p.waitForSelector(".rs-carte");
+    await p.click(".rs-carte:has-text('exemple-classe.fr') a.rs-nom"); await p.waitForSelector("iframe.dc-site");
+    assert.equal(await p.getAttribute("iframe.dc-site", "src"), "https://exemple-classe.fr/volcans");
+    assert.equal(await p.frameLocator("iframe.dc-site").locator("h1").textContent(), "Site de classe");
+    await p.waitForTimeout(900); await p.screenshot({ path: `${S}/lien-site.png` });
+    await p.click("[data-a=preparer]");
+    await p.waitForFunction(() => location.hash.startsWith("#/rediger/") || document.querySelector(".sc-toast"), null, { timeout: 8000 });
+    assert.ok((await p.evaluate(() => location.hash)).startsWith("#/rediger/"), await p.evaluate(() => document.querySelector(".sc-toast")?.textContent));
+    await p.waitForTimeout(800);
+    const d = await p.evaluate(async () => { const n = await import("./js/numeriser.js"); return (await n.lister()).find((x) => x.type === "redaction"); });
+    assert.equal(d.titre, "Les volcans"); assert.equal(d.mise.o, "paysage"); assert.equal(d.mise.taille, 20);
+    assert.deepEqual(d.cats, ["projeter"]); assert.equal(d.source, "https://exemple-classe.fr/volcans");
+    assert.match(d.html, /<img src="data:image\/jpeg;base64,/); assert.match(d.html, /sc-saut/); assert.match(d.html, /<b>montagne<\/b>/);
+    const lien = await p.evaluate(async (id) => (await import("./js/ressources.js")).lire(id), d.lienId);
+    assert.equal(lien.prepare, d.id);
+    await p.screenshot({ path: `${S}/site-version-tableau.png` });
+  });
+  await t("Projeter un document : liens dans la liste, Lien ajoute, Version tableau listée", async () => {
+    await p.goto("http://localhost:8765/index.html#/outils/documents"); await p.waitForSelector(".dc-grille");
+    const genres = await p.$$eval(".dc-vig", (l) => l.map((n) => n.dataset.genre));
+    assert.ok(genres.includes("youtube") && genres.includes("site"), genres.join());
+    assert.ok(await p.$(".dc-carte:has-text('Les volcans')"));
+    await p.click("[data-lien]"); await p.waitForSelector(".dc-lien-pop");
+    await p.screenshot({ path: `${S}/projeter-lien.png` });
+    await p.click(".dc-lien-pop [data-x]");
+  });
+  await t("Pause active : seulement les vidéos, Lien YouTube refuse un site, Au hasard ouvre une vidéo", async () => {
+    await p.goto("http://localhost:8765/index.html#/outils/pause-active"); await p.waitForSelector(".dc-pause");
+    const genres = await p.$$eval(".dc-vig", (l) => l.map((n) => n.dataset.genre));
+    assert.deepEqual([...new Set(genres)], ["youtube"]);
+    await p.click("[data-lien]"); await p.fill(".dc-lien-pop [name=url]", "https://exemple-classe.fr"); await p.click(".dc-lien-pop .primary");
+    assert.equal(await p.textContent(".dc-lien-pop .err"), "Ce n'est pas un lien de vidéo YouTube.");
+    await p.fill(".dc-lien-pop [name=url]", "https://www.youtube.com/watch?v=PauseVid123"); await p.fill(".dc-lien-pop [name=nom]", "Gym du matin"); await p.click(".dc-lien-pop .primary");
+    await p.waitForSelector(".dc-yt-cadre");
+    const f = await p.evaluate(async () => (await (await import("./js/ressources.js")).lister()).find((x) => x.nom === "Gym du matin"));
+    assert.equal(f.dossier, "Pauses actives");
+    await p.click("[data-a=liste]"); await p.waitForSelector("[data-hasard]");
+    await p.screenshot({ path: `${S}/pause-active-liste.png` });
+    await p.click("[data-hasard]"); await p.waitForSelector(".dc-yt-cadre");
+    await p.click("#fs"); await p.waitForTimeout(700);
+    await p.screenshot({ path: `${S}/pause-active-plein-ecran.png` });
+    await p.evaluate(() => document.exitFullscreen?.()); await p.waitForTimeout(300);
+  });
+  await t("Pause musicale : point qui avance, forme suivante, musique YouTube pilotée (playVideo / pauseVideo)", async () => {
+    await p.goto("http://localhost:8765/index.html#/outils/pause-musicale"); await p.waitForSelector(".pm-svg");
+    const nom1 = await p.textContent(".pm-nom");
+    await p.click("[data-choisir]"); await p.waitForSelector(".pm-choix");
+    await p.screenshot({ path: `${S}/pause-musicale-choix.png` });
+    await p.locator(".pm-choix [data-mus]:has-text('Danse des animaux')").first().click();
+    await p.waitForSelector(".pm-lecteur iframe"); await p.waitForTimeout(700);
+    assert.match(await p.getAttribute(".pm-lecteur iframe", "src"), /enablejsapi=1/);
+    const pos0 = await p.$eval(".pm-point", (c) => [c.getAttribute("cx"), c.getAttribute("cy")].join());
+    await p.click("[data-jouer]"); await p.waitForTimeout(900);
+    const pos1 = await p.$eval(".pm-point", (c) => [c.getAttribute("cx"), c.getAttribute("cy")].join());
+    assert.notEqual(pos0, pos1, "le point avance");
+    assert.match(await p.textContent("[data-jouer]"), /Pause/);
+    await p.screenshot({ path: `${S}/pause-musicale.png` });
+    await p.click("[data-jouer]"); await p.waitForTimeout(400);
+    assert.ok(commandes.some((c) => /playVideo/.test(c)), commandes.join(" | ")); assert.ok(commandes.some((c) => /pauseVideo/.test(c)));
+    await p.click("[data-suivante]");
+    assert.notEqual(await p.textContent(".pm-nom"), nom1);
+    // Le lecteur YouTube annonce « en lecture » : les formes repartent.
+    await p.evaluate(() => { const f = document.querySelector(".pm-lecteur iframe"); window.dispatchEvent(new MessageEvent("message", { data: JSON.stringify({ event: "onStateChange", info: 1 }), source: f.contentWindow })); });
+    assert.match(await p.textContent("[data-jouer]"), /Pause/);
+    await p.click("#fs"); await p.waitForTimeout(800);
+    await p.screenshot({ path: `${S}/pause-musicale-plein-ecran.png` });
+    await p.evaluate(() => document.exitFullscreen?.());
+  });
+  await t("toutes les formes ont une longueur et tiennent dans le cadre", async () => {
+    const r = await p.evaluate(async () => {
+      const { FORMES } = await import("./js/pause-musicale.js");
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); document.body.append(svg);
+      return FORMES.map((f) => { const pa = document.createElementNS("http://www.w3.org/2000/svg", "path"); pa.setAttribute("d", f.d); svg.append(pa); const bb = pa.getBBox(); return { id: f.id, L: pa.getTotalLength(), x0: bb.x, y0: bb.y, x1: bb.x + bb.width, y1: bb.y + bb.height }; });
+    });
+    for (const f of r) { assert.ok(f.L > 300, f.id); assert.ok(f.x0 >= 20 && f.y0 >= 20 && f.x1 <= 980 && f.y1 <= 580, JSON.stringify(f)); }
+    // planche des formes, pour relecture
+    await p.evaluate(async () => {
+      const { FORMES } = await import("./js/pause-musicale.js");
+      document.body.innerHTML = `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:10px;background:#fff">${FORMES.map((f) => `<div style="text-align:center;font:700 18px sans-serif"><svg viewBox="0 0 1000 600" style="width:100%;background:#f3f0ff;border-radius:10px"><path d="${f.d}" fill="none" stroke="#7a6cf0" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/></svg>${f.nom}</div>`).join("")}</div>`;
+    });
+    await p.screenshot({ path: `${S}/pause-musicale-formes.png`, fullPage: true });
+  });
+  await ctx.close();
+  // Téléphone
+  const tel = await prep({ width: 390, height: 844 }, true);
+  await t("téléphone : Mes documents (bouton Lien) et Pause musicale", async () => {
+    await tel.p.goto("http://localhost:8765/index.html#/ressources"); await tel.p.waitForSelector("#rsLien");
+    await tel.p.screenshot({ path: `${S}/tel-mes-documents.png` });
+    await tel.p.goto("http://localhost:8765/index.html#/outils/pause-musicale"); await tel.p.waitForSelector(".pm-svg");
+    await tel.p.screenshot({ path: `${S}/tel-pause-musicale.png` });
+    const larg = await tel.p.evaluate(() => document.documentElement.scrollWidth);
+    assert.ok(larg <= 392, "pas de débordement horizontal " + larg);
+  });
+  await tel.ctx.close();
+  assert.deepEqual(errs, []);
+  console.log(`\n${ok} tests ok`);
+} finally { await b.close(); }
