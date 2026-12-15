@@ -86,7 +86,7 @@ export function extraire(html: string, base: URL, max = 30000, maxPhotos = 25) {
     let x = b.replace(/<script\b[\s\S]*?<\/script>/gi, "").replace(/\son\w+\s*=\s*("[^"]*"|'[^']*')/gi, "");
     if (!/\sxmlns=/.test(tete)) x = x.replace(/<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
     if (!attr(tete, "width") && vb[2]) x = x.replace(/<svg\b/i, `<svg width="${vb[2]}" height="${vb[3]}"`);
-    svgs.push(x); return `<img src="@@SVG${svgs.length - 1}@@" alt="${(/<title>([\s\S]*?)<\/title>/i.exec(b)?.[1] ?? "").replace(/<[^>]+>|"/g, "").trim().slice(0, 120)}">`;
+    svgs.push(x); return `<img src="@@SVG${svgs.length - 1}@@" alt="${((/<title>([\s\S]*?)<\/title>/i.exec(b)?.[1] ?? "") || ("schéma " + [...b.matchAll(/<text\b[^>]*>([^<]{1,30})<\/text>/gi)].map((m) => m[1].trim()).filter(Boolean).slice(0, 12).join(", ")).trim()).replace(/<[^>]+>|"/g, "").trim().slice(0, 120)}">`;
   });
   h = h.replace(/<(script|style|noscript|iframe|template|form|select|button|canvas|video|audio|object)\b[\s\S]*?<\/\1>/gi, " ");
   // v0.269 : a<sup>2</sup> → a² (sinon « a2 + b2 = c2 » une fois les balises retirées).
@@ -205,9 +205,10 @@ function consignes(niveau: string, sortie: string, o: Options = lireOptions({}))
 
 // v0.269 : texte renvoyé par Gemini → Markdown propre. Entités HTML décodées, exposants écrits « a^2 » corrigés, et
 // repères collés sur une seule ligne remis sur leurs lignes ([saut], titres, cases, lignes d'écriture, listes).
-export function propre(t: unknown) {
+export function propre(t: unknown, ligne = false) {
   let s = entites(String(t ?? "")).replace(/\r\n?/g, "\n").replace(/\\n/g, "\n")
     .replace(/([A-Za-z0-9)])\^(\d)/g, (_, a, d) => a + "⁰¹²³⁴⁵⁶⁷⁸⁹"[+d]).trim();
+  if (ligne) return s.replace(/\s+/g, " ");
   if (!s.includes("\n") && /\[saut\]/.test(s)) s = s.replace(/[ \t]*\[saut\][ \t]*/g, "\n\n").replace(/\n\n(?=## )/g, "\n\n[saut]\n\n");
   s = s.replace(/[ \t]*\[saut\][ \t]*/g, "\n\n[saut]\n\n");
   if (s.split("\n").length < 4 && s.length > 120) {
@@ -219,8 +220,8 @@ export function propre(t: unknown) {
 export function assembler(ecrans: unknown) {
   if (!Array.isArray(ecrans)) return "";
   const parts = ecrans.filter((e) => e && typeof e === "object").map((e: { titre?: unknown; lignes?: unknown; photo?: unknown }, i) => {
-    const titre = propre(e.titre).replace(/^#+\s*/, "").replace(/\s+/g, " ");
-    const lignes = (Array.isArray(e.lignes) ? e.lignes : [e.lignes]).map((l) => propre(l)).filter(Boolean);
+    const titre = propre(e.titre, true).replace(/^#+\s*/, "");
+    const lignes = (Array.isArray(e.lignes) ? e.lignes : [e.lignes]).map((l) => propre(l, true)).filter(Boolean);
     const photo = Number(e.photo) > 0 ? `[photo ${Math.round(Number(e.photo))}]` : "";
     const corps = lignes.map((l, k) => (/^(- |\d+[.)] |\|)/.test(l) && /^(- |\d+[.)] |\|)/.test(lignes[k + 1] ?? "") ? l + "\n" : l + "\n\n")).join("").trim();
     return [titre ? `${i ? "##" : "#"} ${titre}` : "", i ? corps : "", photo, i ? "" : corps].filter(Boolean).join("\n\n");
