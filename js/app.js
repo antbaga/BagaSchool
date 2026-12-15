@@ -90,7 +90,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer, espionner as numEspionner, remettre as numRemettre } from "./numeriser.js";
 
-export const VERSION = "0.259";
+export const VERSION = "0.260";
 
 // ---------- état ----------
 let state = {};
@@ -4326,6 +4326,7 @@ function dossierInspection(date) { ouvrirInspection(depsInspection(), date); }
 // { v: "0.xxx", ico: nom d'un picto, texte, lien? }. La plus récente en haut.
 // La version vue est gardée par appareil (localStorage). Première installation : rien n'est montré.
 const NOUVEAUTES = [
+  { v: "0.260", ico: "wand-sparkles", lien: "#/ressources", texte: "Un site trop chargé ? Ouvre-le depuis Mes documents et touche « Version tableau » : Turing le refait pour la projection, en gros et sans menus." },
   { v: "0.259", ico: "link", lien: "#/ressources", texte: "Mes documents : ajoute un lien (vidéo YouTube, site). Il s'ouvre au tableau comme un document." },
   { v: "0.259", ico: "monitor-play", lien: "#/outils/pause-active", texte: "Nouvel outil Pause active : une vidéo pour bouger, YouTube ou fichier, en grand au tableau." },
   { v: "0.259", ico: "music", lien: "#/outils/pause-musicale", texte: "Nouvel outil Pause musicale active : les élèves reproduisent en musique la forme qui se dessine au tableau." },
@@ -8706,7 +8707,7 @@ async function reduireImage(type, data) {
   } catch { return ""; }
 }
 // Bouton « Version tableau » montré seulement quand la fonction preparer-site est en ligne.
-const VERSION_TABLEAU = false;
+const VERSION_TABLEAU = true;
 async function preparerSite(f, bouton, ouvrir = (id) => { location.hash = `#/rediger/${id}`; }) {
   if (f.prepare && (await numLire(f.prepare).catch(() => null))) return ouvrir(f.prepare);
   if (!iaVisible()) return toast(compte.configure() ? ERREURS_SITE.acces : "Turing n'est pas disponible sur cette installation.");
