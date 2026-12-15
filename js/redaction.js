@@ -148,7 +148,7 @@ const enLigne = (s) => esc(s)
   .replace(/(^|[\s(])_(?!\s)([^_]+?)_(?=[\s.,;:!?)]|$)/g, "$1<i>$2</i>")
   .replace(/~~(.+?)~~/g, "<s>$1</s>")
   .replace(/\^([^\s^]+)\^/g, "<sup>$1</sup>")
-  .replace(/(^|\s)\[ \]\s*/g, "$1☐ ").replace(/^\[x\]\s*/i, "☒ ")
+  .replace(/(^|\s)\[ \]\s*/g, "$1☐ ").replace(/(^|\s)\[x\]\s*/gi, "$1☒ ")
   .replace(/ ([!?;:»])/g, "\u202f$1").replace(/« /g, "«\u202f"); // espaces fines insécables du français
 function imageImagier(mot) {
   const cle = sansDeterminant(String(mot).trim().toLowerCase());
@@ -252,7 +252,7 @@ export function documentDepuisIA(a = {}) {
 // document s'ouvre en diaporama (js/presenter.js) dans Projeter un document et depuis le lien.
 const TAILLE_FICHE = { PS: 18, MS: 18, GS: 18, CP: 16, CE1: 16, CE2: 14, CM1: 14, CM2: 13 };
 export function documentDepuisSite(a = {}, photos = {}, { cle = "contenu", niveau = "" } = {}) {
-  const fiche = cle === "fiche";
+  const fiche = cle !== "contenu"; // fiche élève ou corrigé : A4 portrait
   const titre = String(a.titre ?? "").trim().slice(0, 120) || "Site";
   const md = String(a[cle] ?? "").slice(0, 40000).replace(/^[ \t]*\[photo (\d+)\][ \t]*$/gm, "@@PHOTO$1@@");
   let html = depuisMarkdown(md);
@@ -260,7 +260,7 @@ export function documentDepuisSite(a = {}, photos = {}, { cle = "contenu", nivea
   html = html.replace(/<p>@@PHOTO(\d+)@@<\/p>/g, (_, n) => (/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(photos[n] ?? "") ? `<figure style="width:${fiche ? 45 : 60}%"><img src="${photos[n]}" alt=""></figure>` : ""))
     .replace(/@@PHOTO\d+@@/g, "");
   const mise = fiche ? { ...miseNeuve(), o: "portrait", taille: TAILLE_FICHE[niveau] ?? 14, interligne: "1.5" } : { ...miseNeuve(), o: "paysage", taille: 20, interligne: "1.15" };
-  return { titre: fiche ? `${titre} (fiche élève)` : titre, html: nettoyer(html), mise, presentation: !fiche };
+  return { titre: cle === "corrige" ? `${titre} (corrigé)` : fiche ? `${titre} (fiche élève)` : titre, html: nettoyer(html), mise, presentation: !fiche };
 }
 
 // v0.264 : copie hors ligne d'un site (preparer-site, mode "copie") : texte de la page (titres #, listes -, repères

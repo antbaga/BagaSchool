@@ -82,7 +82,7 @@ import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.j
 import { viewCarnetEleve, viewCarnetClasse, imprimerCarnet } from "./carnet-mat.js";
 import { viewAteliers, viewAteliersVide, nouveauxAteliers, ateliersDuCreneau, continuerRotation, texteLigne, fairTourner, colonnes as colonnesAteliers } from "./ateliers.js";
 import { viewEditer } from "./editer.js";
-import { presenter } from "./presenter.js";
+import { presenter, diapositives } from "./presenter.js";
 import { viewRediger, nouveauDoc, estRedaction, blocsImpression, styleFeuille, miseDe, documentDepuisIA, documentDepuisSite, htmlCopieSite, apercuFeuille, monterEditeur, texteDe } from "./redaction.js";
 import { viewMessages, viewInviter, boiteReception } from "./messagerie.js";
 import { exempleComplet, DOCUMENTS_EXEMPLE } from "./demo.js";
@@ -93,7 +93,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer, espionner as numEspionner, remettre as numRemettre } from "./numeriser.js";
 
-export const VERSION = "0.265";
+export const VERSION = "0.266";
 
 // ---------- état ----------
 let state = {};
@@ -4332,6 +4332,7 @@ function dossierInspection(date) { ouvrirInspection(depsInspection(), date); }
 // { v: "0.xxx", ico: nom d'un picto, texte, lien? }. La plus récente en haut.
 // La version vue est gardée par appareil (localStorage). Première installation : rien n'est montré.
 const NOUVEAUTES = [
+  { v: "0.266", ico: "layers", lien: "#/ressources", texte: "« Présenter aux élèves » › « Les deux » : règle la présentation et la fiche (exercices, longueur, corrigé), range-les dans un dossier, puis ouvre-les depuis l'écran « C'est prêt »." },
   { v: "0.265", ico: "archive", lien: "#/ressources", texte: "Un site ajouté à Mes documents est gardé sur l'appareil : il s'affiche même sans internet (bouton « Copie hors ligne »). Réglable dans Mes préférences." },
   { v: "0.264", ico: "layout-dashboard", lien: "#/montableau", texte: "Mon tableau garde les documents ouverts dans chaque zone : quand tu rouvres le tableau, ils sont déjà affichés." },
   { v: "0.263", ico: "presentation", lien: "#/ressources", texte: "Un site dans Mes documents ? « Présenter aux élèves » : choisis le niveau, et Turing en fait une présentation pour le tableau, une fiche élève à imprimer, ou les deux." },
@@ -8749,60 +8750,153 @@ const VERSION_TABLEAU = true;
 const CLE_PRESENTER = "bagaschool-presenter";
 async function preparerSite(f, bouton, ouvrir = (id) => { location.hash = `#/rediger/${id}`; }) {
   const lireDoc = async (id) => (id ? await numLire(id).catch(() => null) : null);
-  const [dejaP, dejaF] = await Promise.all([lireDoc(f.prepare), lireDoc(f.fiche)]);
+  const [dejaP, dejaF, dejaC] = await Promise.all([lireDoc(f.prepare), lireDoc(f.fiche), lireDoc(f.corrige)]);
   const memo = (() => { try { return JSON.parse(localStorage.getItem(CLE_PRESENTER) || "{}"); } catch { return {}; } })();
   let niveau = f.niveauPrepare || (NIVEAUX.includes(memo.niveau) && niveauxClasse().length !== 1 ? memo.niveau : "") || niveauxClasse()[0] || "CE2";
   let sortie = ["tableau", "fiche", "deux"].includes(memo.sortie) ? memo.sortie : "tableau";
+  // v0.266 : réglages de « Les deux » (Kiara, 2026-12-15, maquettes validées) : gardés d'une fois sur l'autre, sauf le dossier.
+  const o = { ecrans: 8, retenir: true, exercices: ["trous", "vraifaux", "questions", "legender"], pages: 1, lien: "parties", numeros: true, corrige: false, ...(memo.options ?? {}), dossier: memo.options?.dossier ?? true, nomDossier: (f.nom || "").slice(0, 60) };
   const SORTIES = [["tableau", "presentation", "Au tableau", "Présentation"], ["fiche", "printer", "Fiche élève", "À imprimer"], ["deux", "layers", "Les deux", "La fiche suit la présentation"]];
-  openModal(`<h2>Présenter aux élèves${aide("Turing reprend la page au niveau de tes élèves : une présentation pour le tableau (une idée par écran, gros texte), une fiche à imprimer qui la suit, ou les deux. Le résultat est rangé dans Mes documents et se modifie comme un document.", "Présenter aux élèves")}</h2>
+  const EXOS = [["trous", "Texte à trous"], ["vraifaux", "Vrai ou faux"], ["questions", "Questions"], ["choix", "Choix multiples"], ["legender", "Légender une image"]];
+  const etapes = (n) => `<div class="pe-etapes">${["Niveau", "Réglages", "Prêt"].map((x, i) => `<span class="${i + 1 === n ? "on" : ""}">${i + 1}. ${x}</span>`).join("")}</div>`;
+  const seg = (k, liste, v) => `<div class="seg" role="group" data-o="${k}">${liste.map(([x, l]) => `<button type="button" data-v="${x}" class="${String(x) === String(v) ? "on" : ""}" aria-pressed="${String(x) === String(v)}">${l}</button>`).join("")}</div>`;
+  const sw = (k, t) => `<label class="switch"><input type="checkbox" data-o="${k}" ${o[k] ? "checked" : ""}><span class="switch-ui"></span>${t}</label>`;
+  const memoriser = () => { const { nomDossier, ...reste } = o; localStorage.setItem(CLE_PRESENTER, JSON.stringify({ niveau, sortie, options: reste })); };
+  let m = null;
+  const jeton = Math.random().toString(36).slice(2), marque = `<i hidden data-pe="${jeton}"></i>`;
+  const ecran1 = () => `${marque}<h2>Présenter aux élèves${aide("Turing reprend la page au niveau de tes élèves : une présentation pour le tableau (une idée par écran, gros texte), une fiche à imprimer qui la suit, ou les deux. Le résultat est rangé dans Mes documents et se modifie comme un document.", "Présenter aux élèves")}</h2>
+    ${sortie === "deux" ? etapes(1) : ""}
     <div class="pe-form">
-      ${dejaP || dejaF ? `<div class="pe-deja"><span>Déjà préparé${f.niveauPrepare ? ` (${esc(f.niveauPrepare)})` : ""} :</span><span class="colle">${dejaP ? `<button type="button" class="btn small" data-ouvrir="${esc(dejaP.id)}">${picto("presentation")} Présentation</button>` : ""}${dejaF ? `<button type="button" class="btn small" data-ouvrir="${esc(dejaF.id)}">${picto("printer")} Fiche élève</button>` : ""}</span></div>` : ""}
+      ${dejaP || dejaF ? `<div class="pe-deja"><span>Déjà préparé${f.niveauPrepare ? ` (${esc(f.niveauPrepare)})` : ""} :</span><span class="colle">${dejaP ? `<button type="button" class="btn small" data-ouvrir="${esc(dejaP.id)}">${picto("presentation")} Présentation</button>` : ""}${dejaF ? `<button type="button" class="btn small" data-ouvrir="${esc(dejaF.id)}">${picto("printer")} Fiche élève</button>` : ""}${dejaC ? `<button type="button" class="btn small" data-ouvrir="${esc(dejaC.id)}">${picto("key-round")} Corrigé</button>` : ""}</span></div>` : ""}
       <h3>Niveau des élèves</h3>
       <div class="seg pe-niv" role="group" aria-label="Niveau des élèves">${NIVEAUX.map((n) => `<button type="button" data-niv="${n}" class="${n === niveau ? "on" : ""}" aria-pressed="${n === niveau}">${n}</button>`).join("")}</div>
       <h3>Créer</h3>
       <div class="seg pe-sortie" role="group" aria-label="Ce que Turing crée">${SORTIES.map(([k, ic, nom, sous]) => `<button type="button" data-sortie="${k}" class="${k === sortie ? "on" : ""}" aria-pressed="${k === sortie}">${picto(ic)}<b>${nom}</b><small>${sous}</small></button>`).join("")}</div>
-      <div class="form-actions"><button type="button" class="primary" data-preparer>${picto("wand-sparkles")} ${dejaP || dejaF ? "Refaire" : "Préparer"}</button></div>
-    </div>`, (m) => {
-    m.classList.add("pe-modal");
-    // Sur .pe-form et non sur la fenêtre : la fenêtre est réutilisée, un écouteur posé dessus resterait.
-    m.querySelector(".pe-form").addEventListener("click", (e) => {
-      const n = e.target.closest("[data-niv]"), so = e.target.closest("[data-sortie]"), o = e.target.closest("[data-ouvrir]");
-      if (n) { niveau = n.dataset.niv; m.querySelectorAll("[data-niv]").forEach((b) => { b.classList.toggle("on", b === n); b.setAttribute("aria-pressed", b === n); }); }
-      if (so) { sortie = so.dataset.sortie; m.querySelectorAll("[data-sortie]").forEach((b) => { b.classList.toggle("on", b === so); b.setAttribute("aria-pressed", b === so); }); }
-      if (o) { const d = o.dataset.ouvrir === dejaP?.id ? dejaP : dejaF; closeModal(); ouvrir(d.id, d); }
-      if (e.target.closest("[data-preparer]")) { localStorage.setItem(CLE_PRESENTER, JSON.stringify({ niveau, sortie })); closeModal(); lancerPreparation(f, bouton, ouvrir, niveau, sortie); }
+      <div class="form-actions">${sortie === "deux" ? `<button type="button" class="primary" data-suivant>Suivant ${picto("arrow-right")}</button>` : `<button type="button" class="primary" data-preparer>${picto("wand-sparkles")} ${dejaP || dejaF ? "Refaire" : "Préparer"}</button>`}</div>
+    </div>`;
+  const ecran2 = () => `${marque}<h2>Présenter aux élèves</h2>${etapes(2)}
+    <div class="pe-form">
+      <div class="pe-bloc"><h3>${picto("presentation")} Présentation au tableau</h3>
+        <div class="pe-ligne"><b>Longueur</b>${seg("ecrans", [[5, "Courte · 5 écrans"], [8, "Normale · 8"], [12, "Détaillée · 12"]], o.ecrans)}</div>
+        ${sw("retenir", "Écran « À retenir » à la fin")}</div>
+      <div class="pe-lien">${picto("arrow-down")}<span>La fiche reprend les parties de la présentation</span></div>
+      <div class="pe-bloc"><h3>${picto("printer")} Fiche élève</h3>
+        <div class="pe-ligne"><b>Exercices</b><div class="pe-chips" role="group" aria-label="Exercices">${EXOS.map(([k, l]) => `<button type="button" data-exo="${k}" class="${o.exercices.includes(k) ? "on" : ""}" aria-pressed="${o.exercices.includes(k)}">${l}</button>`).join("")}</div></div>
+        <div class="pe-ligne"><b>Longueur</b>${seg("pages", [[1, "1 page"], [2, "2 pages"]], o.pages)}</div>
+        <div class="pe-ligne"><b>Lien avec l'écran</b>${seg("lien", [["parties", "Une partie par écran"], ["bilan", "Bilan à la fin"]], o.lien)}</div>
+        ${sw("numeros", "Numéro de l'écran à côté de chaque exercice")}
+        ${sw("corrige", "Corrigé (document à part)")}</div>
+      <div class="pe-bloc"><h3>${picto("folder-open")} Rangement</h3>
+        ${sw("dossier", "Mettre les deux dans un dossier")}
+        <div class="pe-ligne pe-nom"${o.dossier ? "" : " hidden"}><b>Nom du dossier</b><input data-nom value="${esc(o.nomDossier)}" maxlength="60" aria-label="Nom du dossier"></div></div>
+      <p class="err pe-err" hidden></p>
+      <div class="form-actions"><button type="button" class="ghost" data-retour>${picto("arrow-left")} Retour</button><button type="button" class="primary" data-preparer>${picto("wand-sparkles")} Préparer</button></div>
+    </div>`;
+  // Vrai si la fenêtre montre encore cet assistant (elle a pu être fermée, ou prise par une autre fenêtre).
+  const afficher = (html) => { if (!m || modal.hidden || !m.querySelector(`[data-pe="${jeton}"]`)) return false; m.innerHTML = html; m.classList.add("pe-modal"); return true; };
+  // Écran « C'est prêt » : chaque document, où le retrouver, et ce qu'on peut en faire.
+  const ecran3 = (r) => {
+    const ligne = (x, ic, sous, act) => `<div class="pe-doc">${picto(ic)}<div><b>${esc(x.titre)}</b><small>${sous}</small><span class="pe-ou">${picto("folder-open")} ${esc(r.ou)}</span></div><span class="colle">${act}</span></div>`;
+    const modif = (x) => `<button type="button" class="btn small" data-modifier="${esc(x.id)}">${picto("square-pen")} Modifier</button>`;
+    const n = r.xp ? diapositives(r.xp.html).length : 0;
+    return `${marque}<h2>C'est prêt</h2>${etapes(3)}<div class="pe-form">
+      ${r.xp ? ligne(r.xp, "presentation", `Présentation au tableau · ${n} écran${n > 1 ? "s" : ""}`, `<button type="button" class="btn primary small" data-presenter="${esc(r.xp.id)}">${picto("presentation")} Présenter</button>${modif(r.xp)}`) : ""}
+      ${r.xf ? ligne(r.xf, "printer", `Fiche à imprimer${r.xp ? (o.lien === "bilan" ? " · bilan de la présentation" : ` · suit les ${n} écrans`) : ""}`, `<button type="button" class="btn primary small" data-imprimer="${esc(r.xf.id)}">${picto("printer")} Imprimer</button>${modif(r.xf)}`) : ""}
+      ${r.xc ? ligne(r.xc, "key-round", "Corrigé de la fiche", `<button type="button" class="btn primary small" data-imprimer="${esc(r.xc.id)}">${picto("printer")} Imprimer</button>${modif(r.xc)}`) : ""}
+      <p class="hint">Tu les retrouves aussi depuis le site : « Présenter aux élèves » propose de les rouvrir.${r.cout ? ` ${r.cout} crédit${r.cout > 1 ? "s" : ""} utilisé${r.cout > 1 ? "s" : ""}.` : ""}</p>
+      <div class="form-actions"><button type="button" class="ghost" data-close>Fermer</button></div></div>`;
+  };
+  const lancer = async () => {
+    memoriser();
+    if (sortie !== "deux") { closeModal(); return lancerPreparation(f, bouton, ouvrir, niveau, sortie); }
+    const reglages = { ...o, nomDossier: o.nomDossier.trim() || f.nom || "Présentation" };
+    const attente = `${marque}<h2>Présenter aux élèves</h2>${etapes(3)}<div class="pe-form pe-attente"><span class="pe-roue" aria-hidden="true"></span><p><b>Turing prépare la présentation et la fiche…</b><br>Cela prend souvent moins d'une minute. Tu peux fermer cette fenêtre : les documents seront rangés dans Mes documents.</p></div>`;
+    // L'accord pour Turing (une seule fois) prend la fenêtre : on la rouvre ensuite sur l'attente.
+    if (localStorage.getItem("bagaschool-ia-accord") !== "1") {
+      closeModal();
+      if (!(await demanderAccord(openModal, closeModal))) return;
+      monter(attente);
+    } else afficher(attente);
+    lancerPreparation(f, bouton, ouvrir, niveau, sortie, reglages, {
+      pret: (r) => { if (!afficher(ecran3(r))) { toast(`Présentation et fiche élève prêtes, dans ${r.ou}.`); } },
+      erreur: (t) => { if (afficher(ecran2())) { const e = m.querySelector(".pe-err"); e.textContent = t; e.hidden = false; } else toast(t); },
     });
+  };
+  const monter = (html) => openModal(html, (x) => {
+    m = x; m.classList.add("pe-modal");
+    // Un seul écouteur, posé sur la fenêtre et retiré quand elle se ferme (la fenêtre est réutilisée par l'app).
+    const clic = async (e) => {
+      if (!m.querySelector(`[data-pe="${jeton}"]`)) return;
+      const n = e.target.closest("[data-niv]"), so = e.target.closest("[data-sortie]"), ov = e.target.closest("[data-ouvrir]");
+      const sg = e.target.closest("[data-o] [data-v]"), ex = e.target.closest("[data-exo]");
+      if (n) { niveau = n.dataset.niv; m.querySelectorAll("[data-niv]").forEach((b) => { b.classList.toggle("on", b === n); b.setAttribute("aria-pressed", b === n); }); }
+      if (so) { sortie = so.dataset.sortie; afficher(ecran1()); }
+      if (sg) { const k = sg.parentElement.dataset.o; o[k] = typeof o[k] === "number" ? +sg.dataset.v : sg.dataset.v; sg.parentElement.querySelectorAll("[data-v]").forEach((b) => { b.classList.toggle("on", b === sg); b.setAttribute("aria-pressed", b === sg); }); }
+      if (ex) { const k = ex.dataset.exo, on = !o.exercices.includes(k); if (!on && o.exercices.length === 1) return; o.exercices = on ? [...o.exercices, k] : o.exercices.filter((y) => y !== k); ex.classList.toggle("on", on); ex.setAttribute("aria-pressed", on); }
+      if (ov) { const d = [dejaP, dejaF, dejaC].find((y) => y?.id === ov.dataset.ouvrir); closeModal(); if (d) ouvrir(d.id, d); }
+      if (e.target.closest("[data-suivant]")) afficher(ecran2());
+      if (e.target.closest("[data-retour]")) afficher(ecran1());
+      if (e.target.closest("[data-preparer]")) lancer();
+      const pr = e.target.closest("[data-presenter]"), im = e.target.closest("[data-imprimer]"), mo = e.target.closest("[data-modifier]");
+      if (pr) { const d = await numLire(pr.dataset.presenter).catch(() => null); closeModal(); if (d) ouvrir(d.id, d); }
+      if (im) { const d = await numLire(im.dataset.imprimer).catch(() => null); if (d) imprimerRedaction(d); }
+      if (mo) { closeModal(); location.hash = `#/rediger/${mo.dataset.modifier}`; }
+    };
+    const change = (e) => {
+      if (!m.querySelector(`[data-pe="${jeton}"]`)) return;
+      const c = e.target.closest("input[data-o]"); if (c) { o[c.dataset.o] = c.checked; if (c.dataset.o === "dossier") { const l = m.querySelector(".pe-nom"); if (l) l.hidden = !c.checked; } }
+      const t = e.target.closest("[data-nom]"); if (t) o.nomDossier = t.value;
+    };
+    m.addEventListener("click", clic); m.addEventListener("change", change); m.addEventListener("input", change);
+    onModalClose = () => { x.removeEventListener("click", clic); x.removeEventListener("change", change); x.removeEventListener("input", change); };
   });
+  monter(ecran1());
 }
-async function lancerPreparation(f, bouton, ouvrir, niveau, sortie) {
-  if (!iaVisible()) return toast(compte.configure() ? ERREURS_SITE.acces : "Turing n'est pas disponible sur cette installation.");
-  if (!navigator.onLine) return toast(ERREURS_SITE.reseau);
-  if (!(await compte.session().catch(() => null))) return toast(ERREURS_SITE.session);
-  if (!(await demanderAccord(openModal, closeModal))) return;
+// reglages (« Les deux » guidé, v0.266) : options envoyées à Turing + dossier commun ; suivi : { pret(r), erreur(texte) }
+// remplace les messages et l'ouverture automatique (l'écran « C'est prêt » s'en charge).
+async function lancerPreparation(f, bouton, ouvrir, niveau, sortie, reglages = null, suivi = null) {
+  const echec = (t) => (suivi ? suivi.erreur(t) : toast(t));
+  if (!iaVisible()) return echec(compte.configure() ? ERREURS_SITE.acces : "Turing n'est pas disponible sur cette installation.");
+  if (!navigator.onLine) return echec(ERREURS_SITE.reseau);
+  if (!(await compte.session().catch(() => null))) return echec(ERREURS_SITE.session);
+  if (!(await demanderAccord(openModal, closeModal))) return suivi?.erreur("Il faut accepter l'envoi de la page à Turing pour continuer.");
   const avant = bouton?.innerHTML;
   if (bouton) { bouton.disabled = true; bouton.classList.add("dc-attente"); bouton.innerHTML = `${picto("wand-sparkles")}<span>Turing prépare…</span>`; }
   const finir = () => { if (bouton?.isConnected) { bouton.disabled = false; bouton.classList.remove("dc-attente"); bouton.innerHTML = avant; } };
   let data = null;
   try {
     const c = await compte.client();
-    const r = await c.functions.invoke("preparer-site", { body: { url: f.lien, niveau, sortie } });
+    const { dossier, nomDossier, ...options } = reglages ?? {};
+    const r = await c.functions.invoke("preparer-site", { body: { url: f.lien, niveau, sortie, ...(reglages ? { options } : {}) } });
     data = r.error ? await r.error.context?.json?.().catch(() => null) ?? { erreur: "ia_erreur" } : r.data;
   } catch { data = { erreur: navigator.onLine ? "ia_erreur" : "reseau" }; }
-  const veutP = sortie !== "fiche", veutF = sortie !== "tableau";
-  if ((veutP && !data?.contenu) || (veutF && !data?.fiche)) { finir(); return toast(ERREURS_SITE[data?.erreur] ?? "Turing n'a pas pu préparer la page. Réessaie dans un moment."); }
+  const veutP = sortie !== "fiche", veutF = sortie !== "tableau", veutC = veutF && !!reglages?.corrige;
+  if ((veutP && !data?.contenu) || (veutF && !data?.fiche)) { finir(); return echec(ERREURS_SITE[data?.erreur] ?? "Turing n'a pas pu préparer la page. Réessaie dans un moment."); }
   const photos = {};
   for (const p of data.photos ?? []) { const u = await reduireImage(p.type, p.data); if (u) photos[p.n] = u; }
+  // Rangement : à côté du lien, ou dans un dossier commun (créé dans le dossier du lien, ou repris s'il existe déjà).
+  let dos = { id: f.dossierId || "", nom: f.dossier || "" };
+  if (reglages?.dossier) {
+    const tous = await res.listerDossiers().catch(() => []);
+    dos = tous.find((d) => d.nom === reglages.nomDossier && (d.parent || "") === (f.dossierId || "")) ?? await res.creerDossier(reglages.nomDossier, f.dossierId || "");
+  }
   const creer = async (cle, cats) => {
     const d = documentDepuisSite(data, photos, { cle, niveau });
-    const x = nouveauDoc({ titre: d.titre, html: d.html, mise: d.mise, cats, dossierId: f.dossierId || "", dossier: f.dossier || "" });
+    const x = nouveauDoc({ titre: d.titre, html: d.html, mise: d.mise, cats, dossierId: dos.id, dossier: dos.nom });
     x.source = f.lien; x.lienId = f.id; x.niveau = niveau; if (d.presentation) x.presentation = true;
     await numEnregistrer(x); return x;
   };
   const xp = veutP ? await creer("contenu", ["projeter"]) : null, xf = veutF ? await creer("fiche", []) : null;
+  const xc = veutC && data.corrige ? await creer("corrige", ["prive"]) : null;
   const g = await res.lire(f.id).catch(() => null);
-  for (const o of [g, f]) { if (!o) continue; if (xp) o.prepare = xp.id; if (xf) o.fiche = xf.id; o.niveauPrepare = niveau; }
+  for (const y of [g, f]) { if (!y) continue; if (xp) y.prepare = xp.id; if (xf) y.fiche = xf.id; y.corrige = xc?.id; y.niveauPrepare = niveau; }
   if (g) await res.enregistrer(g);
   finir();
+  if (suivi) {
+    const tous = await res.listerDossiers().catch(() => []);
+    const ou = ["Mes documents", ...res.chemin(tous, dos.id).map((d) => d.nom)].join(" › ");
+    return suivi.pret({ xp, xf, xc, ou, cout: data.cout || 0 });
+  }
   const cout = data.cout ? ` (${data.cout} crédit${data.cout > 1 ? "s" : ""})` : "";
   toast(xp && xf ? `Présentation et fiche élève prêtes${cout}. La fiche est dans Mes documents, à côté du lien.` : xp ? `Présentation prête${cout}. Tu peux la modifier dans Mes documents.` : `Fiche élève prête${cout}.`);
   const montrer = xp ?? xf; ouvrir(montrer.id, montrer);
