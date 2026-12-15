@@ -1,4 +1,4 @@
-// BagaSchool v0.257 : « Version tableau » d'un site web enregistré dans Mes documents.
+// BagaSchool v0.259 : « Version tableau » d'un site web enregistré dans Mes documents.
 // La prof donne l'adresse d'une page ; la fonction :
 //  1. vérifie la session, l'accès à Turing et les crédits du mois (mêmes règles et mêmes tables que la fonction « assistant ») ;
 //  2. télécharge la page (http ou https publics seulement, 3 redirections au plus, 3 Mo au plus) et en tire le texte et les images ;
@@ -92,7 +92,7 @@ export function extraire(html: string, base: URL) {
     .replace(/<li\b[^>]*>/gi, "\n- ").replace(/<(td|th)\b[^>]*>/gi, " | ").replace(/<\/tr>/gi, "\n")
     .replace(/<br\s*\/?>/gi, "\n").replace(/<\/?(p|div|section|ul|ol|table|tr|blockquote|figure|figcaption|dd|dt|header)\b[^>]*>/gi, "\n")
     .replace(/<[^>]+>/g, ""))
-    .replace(/[ \t ]+/g, " ").replace(/ *\n */g, "\n").replace(/^[|\s-]*$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
+    .replace(/[ \t\u00a0]+/g, " ").replace(/ *\n */g, "\n").replace(/^[|\s-]*$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
   return { titre, texte: texte.slice(0, 30000), photos };
 }
 function decoder(octets: Uint8Array, type: string) {
