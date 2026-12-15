@@ -110,6 +110,21 @@ await t("ancienne app (sans niveau ni sortie) : présentation seule, comme avant
   assert.equal(j.contenu, "# Les volcans"); assert.equal(j.sortie, "tableau");
   assert.deepEqual(envoiGemini.generationConfig.responseSchema.required, ["titre", "presentation"]);
 });
+await t("v0.266 options de « Les deux » : écrans, exercices choisis, bilan, numéros d'écran, corrigé", async () => {
+  reponseGemini = { titre: "Les volcans", presentation: "# Les volcans", fiche: "[prenom]\n\n# Les volcans", corrige: "# Corrigé : Les volcans" };
+  const { s, j } = await appel({ url: "https://site-classe.fr/volcans", niveau: "CM1", sortie: "deux", options: { ecrans: 5, retenir: false, exercices: ["trous", "pirate"], pages: 1, lien: "bilan", numeros: true, corrige: true } });
+  assert.equal(s, 200, JSON.stringify(j));
+  const c = envoiGemini.systemInstruction.parts[0].text;
+  assert.match(c, /5 écrans environ/); assert.match(c, /Pas d'écran de résumé/); assert.match(c, /texte à trous/); assert.doesNotMatch(c, /vrai ou faux/);
+  assert.match(c, /fiche bilan/); assert.match(c, /\(écran 3\)/); assert.match(c, /Une page au plus/); assert.match(c, /CORRIGÉ/);
+  assert.deepEqual(envoiGemini.generationConfig.responseSchema.required, ["titre", "presentation", "fiche"]);
+  assert.ok(envoiGemini.generationConfig.responseSchema.properties.corrige);
+  assert.equal(j.corrige, "# Corrigé : Les volcans");
+  // Sans options : comme avant (pas de corrigé, tous les exercices, À retenir).
+  await appel({ url: "https://site-classe.fr/volcans", niveau: "CM1", sortie: "deux" });
+  const c2 = envoiGemini.systemInstruction.parts[0].text;
+  assert.doesNotMatch(c2, /CORRIGÉ/); assert.match(c2, /vrai ou faux/); assert.match(c2, /À retenir/);
+});
 await t("v0.264 copie hors ligne : sans accès Turing ni Gemini ni crédit, texte entier et images", async () => {
   admin = false; vuParGemini = ""; ecrit.length = 0;
   const { s, j } = await appel({ url: "https://site-classe.fr/volcans", mode: "copie" });
