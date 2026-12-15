@@ -89,7 +89,7 @@ await t("v0.263 niveau + les deux : consignes au niveau, schéma presentation + 
   assert.equal(s, 200, JSON.stringify(j));
   const consignes = envoiGemini.systemInstruction.parts[0].text;
   assert.match(consignes, /CP \(6-7 ans\)/); assert.match(consignes, /PRÉSENTATION AU TABLEAU/); assert.match(consignes, /FICHE ÉLÈVE/); assert.match(consignes, /accompagne la présentation/);
-  assert.deepEqual(envoiGemini.generationConfig.responseSchema.required, ["titre", "presentation", "fiche"]);
+  assert.deepEqual(envoiGemini.generationConfig.responseSchema.required, ["titre", "ecrans", "fiche"]);
   assert.equal(j.contenu, reponseGemini.presentation); assert.equal(j.fiche, reponseGemini.fiche); assert.equal(j.niveau, "CP"); assert.equal(j.sortie, "deux");
   assert.equal(j.photos.length, 1, "la photo citée dans la fiche est envoyée");
 });
@@ -108,16 +108,16 @@ await t("ancienne app (sans niveau ni sortie) : présentation seule, comme avant
   reponseGemini = { titre: "Les volcans", presentation: "# Les volcans" };
   const { j } = await appel({ url: "https://site-classe.fr/volcans" });
   assert.equal(j.contenu, "# Les volcans"); assert.equal(j.sortie, "tableau");
-  assert.deepEqual(envoiGemini.generationConfig.responseSchema.required, ["titre", "presentation"]);
+  assert.deepEqual(envoiGemini.generationConfig.responseSchema.required, ["titre", "ecrans"]);
 });
 await t("v0.266 options de « Les deux » : écrans, exercices choisis, bilan, numéros d'écran, corrigé", async () => {
   reponseGemini = { titre: "Les volcans", presentation: "# Les volcans", fiche: "[prenom]\n\n# Les volcans", corrige: "# Corrigé : Les volcans" };
   const { s, j } = await appel({ url: "https://site-classe.fr/volcans", niveau: "CM1", sortie: "deux", options: { ecrans: 5, retenir: false, exercices: ["trous", "pirate"], pages: 1, lien: "bilan", numeros: true, corrige: true } });
   assert.equal(s, 200, JSON.stringify(j));
   const c = envoiGemini.systemInstruction.parts[0].text;
-  assert.match(c, /5 écrans environ/); assert.match(c, /Pas d'écran de résumé/); assert.match(c, /texte à trous/); assert.doesNotMatch(c, /vrai ou faux/);
+  assert.match(c, /5 écrans \(couverture comprise\)/); assert.equal(envoiGemini.generationConfig.responseSchema.properties.ecrans.minItems, 4); assert.match(c, /Pas d'écran de résumé/); assert.match(c, /texte à trous/); assert.doesNotMatch(c, /vrai ou faux/);
   assert.match(c, /fiche bilan/); assert.match(c, /\(écran 3\)/); assert.match(c, /Une page au plus/); assert.match(c, /CORRIGÉ/);
-  assert.deepEqual(envoiGemini.generationConfig.responseSchema.required, ["titre", "presentation", "fiche"]);
+  assert.deepEqual(envoiGemini.generationConfig.responseSchema.required, ["titre", "ecrans", "fiche"]);
   assert.ok(envoiGemini.generationConfig.responseSchema.properties.corrige);
   assert.equal(j.corrige, "# Corrigé : Les volcans");
   // Sans options : comme avant (pas de corrigé, tous les exercices, À retenir).
@@ -135,5 +135,31 @@ await t("v0.264 copie hors ligne : sans accès Turing ni Gemini ni crédit, text
   assert.equal(vuParGemini, ""); assert.ok(!ecrit.some(([tb]) => tb === "ia_credits" || tb === "ia_journal"));
   assert.equal((await appel({ url: "https://site-classe.fr/volcans", mode: "copie" }, "faux")).s, 401);
   assert.equal((await appel({ url: "https://site-classe.fr/vide", mode: "copie" })).j.erreur, "site_vide");
+});
+await t("v0.269 test réel Pythagore : écrans structurés assemblés, [saut] collés, entités, exposants, SVG et <sup>", async () => {
+  // Forme réelle reçue par Kiara : tout sur une ligne, « [saut] » utilisé comme retour à la ligne, titre avec entités.
+  const brut = "# Le théorème de Pythagore[saut]## Qu'est-ce que le théorème ?[saut]C'est une règle.[saut]- c est le plus grand côté.[saut]- a et b sont les autres côtés.";
+  const p = mod.propre(brut);
+  assert.equal(p, "# Le théorème de Pythagore\n\n[saut]\n\n## Qu'est-ce que le théorème ?\n\nC'est une règle.\n\n- c est le plus grand côté.\n\n- a et b sont les autres côtés.");
+  assert.equal(mod.propre("Le th&eacute;or&egrave;me : a^2 + b^2 = c^2"), "Le théorème : a² + b² = c²");
+  assert.equal(mod.propre("[prenom] # Les volcans ## Partie 1 **Complète.** Un volcan est une ………… . [lignes 2] ## Partie 2 texte texte texte texte texte texte texte texte texte texte texte texte texte texte texte texte texte"),
+    "[prenom]\n\n# Les volcans\n\n## Partie 1\n**Complète.** Un volcan est une ………… .\n[lignes 2]\n\n## Partie 2 texte texte texte texte texte texte texte texte texte texte texte texte texte texte texte texte texte");
+  const md = mod.assembler([{ titre: "Le th&eacute;or&egrave;me de Pythagore", lignes: [], photo: 2 }, { titre: "## Les côtés", lignes: ["Dans un triangle rectangle :", "- **c** est l'hypoténuse", "- a et b sont les autres côtés"], photo: 0 }, { titre: "Un exemple", lignes: ["a = 3 et b = 4", "c² = 9 + 16 = 25, donc c = 5"], photo: 1 }]);
+  assert.equal(md, "# Le théorème de Pythagore\n\n[photo 2]\n\n[saut]\n\n## Les côtés\n\nDans un triangle rectangle :\n\n- **c** est l'hypoténuse\n- a et b sont les autres côtés\n\n[saut]\n\n## Un exemple\n\na = 3 et b = 4\n\nc² = 9 + 16 = 25, donc c = 5\n\n[photo 1]");
+  // Réponse complète : la présentation vient de "ecrans", la photo choisie est renvoyée.
+  reponseGemini = { titre: "Le th&eacute;or&egrave;me", ecrans: [{ titre: "Les volcans", lignes: [], photo: 1 }, { titre: "Le cratère", lignes: ["Un trou."], photo: 0 }], fiche: "[prenom]\n\n# Les volcans\n\na2 b^2", photos: [] };
+  const { s, j } = await appel({ url: "https://site-classe.fr/volcans", niveau: "CE2", sortie: "deux" });
+  assert.equal(s, 200, JSON.stringify(j));
+  assert.equal(j.titre, "Le théorème"); assert.match(j.contenu, /^# Les volcans\n\n\[photo 1\]\n\n\[saut\]\n\n## Le cratère/); assert.equal(j.photos.length, 1);
+  assert.match(j.fiche, /b²/);
+  assert.equal(envoiGemini.generationConfig.thinkingConfig.thinkingLevel, "medium");
+  // Extraction : a<sup>2</sup> → a², schéma SVG en ligne gardé comme image, petite icône SVG ignorée.
+  const svg = '<svg viewBox="0 0 300 200"><title>Triangle rectangle</title><line x1="0" y1="0" x2="10" y2="10"/><line x1="0" y1="0" x2="10" y2="10"/><text>c</text><script>alert(1)</script></svg>';
+  const x = mod.extraire(`<html><body><main><h1>Pythagore</h1><p>a<sup>2</sup> + b<sup>2</sup> = c<sup>2</sup> et H<sub>2</sub>O</p>${svg}<svg width="16" height="16"><path d="M0"/></svg><img src="/f.svg" alt="carrés" width="300"><p>${"Texte. ".repeat(80)}</p></main></body></html>`, new URL("https://site.fr/p"));
+  assert.match(x.texte, /a² \+ b² = c² et H₂O/);
+  assert.equal(x.photos.length, 2); assert.match(x.texte, /\[photo 1 : Triangle rectangle\]/);
+  const dec = Buffer.from(x.photos[0].src.split(",")[1], "base64").toString();
+  assert.match(dec, /xmlns="http:\/\/www.w3.org\/2000\/svg"/); assert.match(dec, /width="300"/); assert.doesNotMatch(dec, /script/);
+  assert.equal(x.photos[1].src, "https://site.fr/f.svg");
 });
 console.log(`\n${ok} tests ok`);

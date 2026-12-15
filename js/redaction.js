@@ -256,10 +256,17 @@ export function documentDepuisIA(a = {}) {
 const TAILLE_FICHE = { PS: 18, MS: 18, GS: 18, CP: 16, CE1: 16, CE2: 14, CM1: 14, CM2: 13 };
 export function documentDepuisSite(a = {}, photos = {}, { cle = "contenu", niveau = "" } = {}) {
   const fiche = cle !== "contenu"; // fiche élève ou corrigé : A4 portrait
-  const titre = String(a.titre ?? "").trim().slice(0, 120) || "Site";
+  // v0.269 : entités HTML décodées (« th&eacute;or&egrave;me » vu dans un vrai test) ; « [saut] » collé au texte remis
+  // sur sa ligne ; le titre du document = le titre « # » du document (en français), sinon celui renvoyé par Turing.
+  const decoder = (t) => { const x = document.createElement("textarea"); x.innerHTML = String(t ?? ""); return x.value; };
+  // Texte sur une seule ligne où « [saut] » sert de retour à la ligne : retours à la ligne, et un écran par titre « ## ».
+  let brut = decoder(String(a[cle] ?? "").slice(0, 40000));
+  if (!brut.includes("\n") && /\[saut\]/.test(brut)) brut = brut.replace(/[ \t]*\[saut\][ \t]*/g, "\n\n").replace(/\n\n(?=## )/g, "\n\n[saut]\n\n");
+  brut = brut.replace(/[ \t]*\[saut\][ \t]*/g, "\n\n[saut]\n\n");
+  const titre = (/^#[ \t]+(.+)$/m.exec(brut)?.[1].replace(/^Corrigé\s*:\s*|\s*\(corrigé\)$/gi, "") || decoder(a.titre)).replace(/[*_]/g, "").replace(/\s+/g, " ").trim().slice(0, 120) || "Site";
   // v0.267 : un repère [photo N] mis dans une liste (« - [photo 5] ») ou avec sa légende devient un bloc à part ;
   // un repère resté au milieu d'une phrase, ou dont la photo n'a pas pu être récupérée, disparaît.
-  const md = String(a[cle] ?? "").slice(0, 40000)
+  const md = brut
     .replace(/^[ \t]*(?:[-*+•][ \t]+|\d+[.)][ \t]+)?\[photo (\d+)[^\]\n]*\][ \t]*$/gm, "\n@@PHOTO$1@@\n")
     .replace(/[ \t]*\[photo \d+[^\]\n]*\]/g, "")
     .replace(/^[ \t]*(?:[-*+•]|\d+[.)])[ \t]*$/gm, "");

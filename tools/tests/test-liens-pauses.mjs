@@ -20,9 +20,9 @@ const prep = async (vp, mobile = false) => {
     corpsRecus.push(corps);
     if (corps.mode === "copie") return r.fulfill({ json: { titre: "Les volcans", texte: "# Les volcans\n\nUn volcan est une montagne.\n\n[photo 1 : Coupe d'un volcan]\n\n## Les parties\n\n- le cratère\n- la cheminée", photos: [{ n: 1, type: "image/png", alt: "Coupe", data: PNG.toString("base64") }], source: corps.url } });
     const contenu = corps.sortie === "fiche" ? "" : "# Les volcans\n\n[photo 2]\n\n[saut]\n\n## Qu'est-ce qu'un volcan ?\n\nUn volcan est une **montagne** qui crache de la lave.\n\n[saut]\n\n## Les parties\n\n- le cratère\n- la cheminée\n- la chambre magmatique\n\n[saut]\n\n## À retenir\n\n- La lave sort par le cratère.";
-    const fiche = corps.sortie === "tableau" ? "" : "[prenom]\n\n# Les volcans\n\n## Qu'est-ce qu'un volcan ?\n\n**Complète.**\n\nUn volcan est une ………… qui crache de la …………\n\n## Les parties\n\n**Vrai ou faux ?**\n\n[ ] Vrai [ ] Faux : la lave sort par le cratère.\n\n**Pourquoi un volcan est-il dangereux ?**\n\n[lignes 2]";
+    const fiche = corps.sortie === "tableau" ? "" : "[prenom]\n\n# Les volcans\n\n## Qu'est-ce qu'un volcan ?\n\n**Complète.**\n\nUn volcan est une ………… qui crache de la …………\n\n## Les parties\n\n[photo 3]\n\n**Vrai ou faux ?**\n\n[ ] Vrai [ ] Faux : la lave sort par le cratère.\n\n**Pourquoi un volcan est-il dangereux ?**\n\n[lignes 2]";
     const corrige = corps.options?.corrige ? "# Les volcans (corrigé)\n\nUn volcan est une **montagne** qui crache de la **lave**.\n\n[x] Vrai [ ] Faux : la lave sort par le cratère." : "";
-    await r.fulfill({ json: { titre: "Les volcans", contenu, fiche, corrige, niveau: corps.niveau, sortie: corps.sortie, photos: [{ n: 2, type: "image/png", alt: "volcan", data: PNG.toString("base64") }], source: corps.url, cout: 2, credits: { restant: 98 } } });
+    await r.fulfill({ json: { titre: "Les volcans", contenu, fiche, corrige, niveau: corps.niveau, sortie: corps.sortie, photos: [{ n: 2, type: "image/png", alt: "volcan", data: PNG.toString("base64") }, { n: 3, type: "image/svg+xml", alt: "schéma", data: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200" width="300" height="200"><polygon points="10,190 290,190 10,10" fill="none" stroke="red"/></svg>').toString("base64") }], source: corps.url, cout: 2, credits: { restant: 98 } } });
   });
   await ctx.route(/youtube-nocookie\.com\/embed\//, (r) => r.fulfill({ contentType: "text/html", body: `<html><body style="margin:0;background:#200;color:#fff;font:20px sans-serif;display:grid;place-items:center;height:100vh">LECTEUR ${new URL(r.request().url()).pathname.split("/").pop()}<script>addEventListener("message",(e)=>{parent.postMessage(JSON.stringify({echo:e.data}),"*")})</script></body></html>` }));
   await ctx.route(/i\.ytimg\.com/, (r) => r.fulfill({ contentType: "image/png", body: PNG }));
@@ -77,6 +77,13 @@ try {
     await p.waitForFunction(async () => (await (await import("./js/ressources.js")).lister()).some((f) => f.copie?.html), null, { timeout: 8000 });
     assert.equal(corpsRecus.filter((c) => c.mode === "copie").length, 1);
     await p.screenshot({ path: `${S}/liens-mes-documents.png` });
+  });
+  await t("v0.269 documentDepuisSite : [saut] collés, entités, titre pris dans le document", async () => {
+    const r = await p.evaluate(async () => { const m = await import("./js/redaction.js");
+      return m.documentDepuisSite({ titre: "The Pythagorean Theorem", contenu: "# Le th&eacute;or&egrave;me de Pythagore[saut]## Les côtés[saut]- c est le plus grand côté." }, {}); });
+    assert.equal(r.titre, "Le théorème de Pythagore");
+    assert.equal((r.html.match(/sc-saut/g) ?? []).length, 1, r.html);
+    assert.match(r.html, /<h2[^>]*>Les côtés<\/h2>/); assert.doesNotMatch(r.html, /\[saut\]|##|&amp;eacute/);
   });
   await t("coller une adresse sur la page l'ajoute", async () => {
     await p.evaluate(() => { const dt = new DataTransfer(); dt.setData("text/plain", "https://youtu.be/abcDEF12345"); document.querySelector("#app").dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true })); });
@@ -143,6 +150,7 @@ try {
     assert.equal(pr.titre, "Les volcans"); assert.equal(pr.mise.o, "paysage"); assert.deepEqual(pr.cats, ["projeter"]); assert.equal(pr.niveau, "CE1");
     assert.match(pr.html, /<img src="data:image\/jpeg;base64,/); assert.match(pr.html, /sc-saut/); assert.match(pr.html, /<b>montagne<\/b>/);
     assert.equal(fi.titre, "Les volcans (fiche élève)"); assert.equal(fi.mise.o, "portrait"); assert.equal(fi.mise.taille, 16); assert.deepEqual(fi.cats, []);
+    assert.match(fi.html, /<img src="data:image\/jpeg;base64,/, "schéma SVG converti en image");
     assert.match(fi.html, /Prénom/); assert.match(fi.html, /☐ Vrai ☐ Faux/); assert.match(fi.html, /sc-ligne/);
     assert.ok(co, "corrigé créé"); assert.deepEqual(co.cats, ["prive"]); assert.match(co.html, /☒ Vrai|☑ Vrai/);
     for (const x of [pr, fi, co]) assert.equal(x.dossierId, dos.id, x.titre + " rangé dans le dossier");
