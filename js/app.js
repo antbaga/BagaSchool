@@ -93,7 +93,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer, espionner as numEspionner, remettre as numRemettre } from "./numeriser.js";
 
-export const VERSION = "0.267";
+export const VERSION = "0.268";
 
 // ---------- état ----------
 let state = {};
@@ -4332,6 +4332,7 @@ function dossierInspection(date) { ouvrirInspection(depsInspection(), date); }
 // { v: "0.xxx", ico: nom d'un picto, texte, lien? }. La plus récente en haut.
 // La version vue est gardée par appareil (localStorage). Première installation : rien n'est montré.
 const NOUVEAUTES = [
+  { v: "0.268", ico: "maximize", lien: "#/ressources", texte: "Les vidéos (fichiers et YouTube) ont leurs propres boutons de lecture. En plein écran, tu gardes la barre avec Écrire et les outils de classe (chrono, minuteur…)." },
   { v: "0.267", ico: "presentation", lien: "#/ressources", texte: "Un document s'affiche de trois façons : Impression (pages A4), Libre (une page continue) ou Présentation (une diapositive à la fois, avec les vignettes). Tu modifies le texte directement dans chacune." },
   { v: "0.266", ico: "layers", lien: "#/ressources", texte: "« Présenter aux élèves » › « Les deux » : règle la présentation et la fiche (exercices, longueur, corrigé), range-les dans un dossier, puis ouvre-les depuis l'écran « C'est prêt »." },
   { v: "0.265", ico: "archive", lien: "#/ressources", texte: "Un site ajouté à Mes documents est gardé sur l'appareil : il s'affiche même sans internet (bouton « Copie hors ligne »). Réglable dans Mes préférences." },
@@ -8940,10 +8941,9 @@ async function viewRessource(id) {
   setTitle(f.nom);
   const g = res.genre(f), url = f.blob ? URL.createObjectURL(f.blob) : "";
   // PDF et images : la visionneuse de l'outil Projeter un document (pages, encre attachée à chaque page). v0.257 : liens aussi.
-  const visio = g === "pdf" || g === "image" || g === "youtube" || g === "site";
+  const visio = g === "pdf" || g === "image" || g === "youtube" || g === "site" || g === "video"; // v0.268 : vidéo = lecteur js/cinema.js
   const ouvrirAilleurs = `<a class="btn ghost" href="${url}" download="${esc(f.nom)}" target="_blank" rel="noopener">Ouvrir avec une autre application</a>`;
   const contenu = visio ? ""
-    : g === "video" ? `<video class="rs-img" src="${url}" controls playsinline></video>`
     : g === "audio" ? `<div class="tool-center"><span class="rs-ico big">${picto("music")}</span><audio src="${url}" controls></audio></div>`
     : `<div class="tool-center rs-autre"><span class="rs-ico big">${res.ICONES[g]}</span><p>${g === "diapo" ? "Le navigateur ne peut pas afficher un diaporama PowerPoint ou Keynote. Pour le projeter ici, enregistre-le en PDF (Fichier > Exporter > PDF) et ajoute le PDF. Tu peux aussi l'ouvrir avec ton logiciel :" : "Ce type de fichier ne s'affiche pas dans le navigateur. Tu peux l'ouvrir avec ton logiciel :"}</p>${ouvrirAilleurs}</div>`;
   app.innerHTML = `
