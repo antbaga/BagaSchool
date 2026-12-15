@@ -114,7 +114,6 @@ const NIVEAUX: Record<string, string> = {
   CM1: "CM1 (9-10 ans) : phrases simples, vocabulaire du sujet gardé et expliqué, 6 lignes au plus par diapositive.",
   CM2: "CM2 (10-11 ans) : phrases claires, vocabulaire précis du sujet gardé et expliqué, 7 lignes au plus par diapositive.",
 };
-const MATERNELLE = new Set(["PS", "MS", "GS"]);
 
 const COMMUN = `Tu es Turing, l'assistant de BagaSchool, une app pour les enseignants d'école primaire. La prof veut présenter une page web à sa classe.
 On te donne le texte de la page (menus et scripts déjà retirés, parfois imparfaitement) et des repères [photo N : description] là où il y avait des images.
