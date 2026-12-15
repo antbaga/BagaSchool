@@ -178,9 +178,18 @@ export function viewMonTableau(app, ctx) {
     demonter(z); viderCorps(z);
     const o = outil(z.o);
     if (!o) { z.corps.classList.add("mt-vide"); z.corps.innerHTML = choixVide(); return; }
-    try { z.fin = ctx.monter(z.corps, o, z.dep?.v) || null; }
+    try { z.fin = ctx.monter(z.corps, o, z.dep?.v, (v, dit) => retenir(z, v, dit)) || null; }
     catch (e) { console.warn(e); z.corps.innerHTML = `<p class="hint">Cet outil ne s'ouvre pas dans une zone pour l'instant (${esc(e.message)}).</p>`; }
     z.finAjuste = ajusterZone(z.el, z.corps);
+  };
+  // v0.264 : l'outil retient ce qu'il montre (ex. le document ouvert) dans le tableau, rouvert avec lui.
+  // La zone n'est pas remontée : on met sa clé à jour en même temps que f.dep.
+  const retenir = (z, v, dit) => {
+    const id = [...zones].find(([, x]) => x === z)?.[0], f = id && trouver(tab().racine, id)?.n;
+    if (!f || f.o !== z.o) return;
+    if (v) f.dep = { o: f.o, v, dit: dit || "" }; else delete f.dep;
+    z.dep = depDe(f); z.cleDep = z.dep ? JSON.stringify(z.dep.v) : "";
+    sauver();
   };
   // Taille de l'outil de cette zone (v0.82) : f.e, de 0,1 à 2 ; absent = 100 %.
   const poserEchelle = (z, e) => { if (e && e !== 1) z.corps.style.setProperty("--mt-echelle", e); else z.corps.style.removeProperty("--mt-echelle"); };

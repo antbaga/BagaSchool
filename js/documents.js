@@ -275,6 +275,9 @@ const VIDEOS = new Set(["video", "youtube"]);
 function monterDocuments(el, ctx = {}, { mode = "" } = {}) {
   const pause = mode === "pause", cleDernier = pause ? CLE_DERNIER + "-pause" : CLE_DERNIER;
   let fin = null, onglet = "projeter", urls = [], fini = false;
+  // v0.264 : dans Mon tableau, le document ouvert est gardé avec le tableau (ctx.retenir) et rouvert avec lui.
+  let retenu = ctx?.depart?.document ? JSON.stringify(ctx.depart) : "";
+  const retenir = (v, dit) => { const k = v ? JSON.stringify(v) : ""; if (fini || k === retenu) return; retenu = k; ctx?.retenir?.(v, dit); };
   const liberer = () => { fin?.(); fin = null; urls.forEach((u) => URL.revokeObjectURL(u)); urls = []; };
   const garde = (f) => res.projetable(f) && (pause ? VIDEOS.has(res.genre(f)) : AFFICHABLES.has(res.genre(f)));
 
@@ -285,6 +288,7 @@ function monterDocuments(el, ctx = {}, { mode = "" } = {}) {
     if (fini) return;
     if (!d || !res.projetable(d)) return liste();
     liberer();
+    retenir({ document: id }, `Document « ${d.titre || "Sans titre"} »`);
     // v0.263 : une présentation préparée par Turing s'affiche en diaporama.
     if (d.presentation) { const { presenter } = await import("./presenter.js"); if (fini) return; fin = presenter(el, d, { retour: liste }); return; }
     el.innerHTML = `<div class="dc-num"><div class="dc-num-tete"><button type="button" class="ghost" data-retour aria-label="Retour à la liste">${picto("arrow-left")}</button><b>${escD(d.titre || "Sans titre")}</b></div>
@@ -298,12 +302,15 @@ function monterDocuments(el, ctx = {}, { mode = "" } = {}) {
     if (!f || !garde(f)) { localStorage.removeItem(cleDernier); return liste(); }
     liberer();
     localStorage.setItem(cleDernier, JSON.stringify({ id, page }));
-    fin = visionneuse(el, f, { retour: liste, page, surPage: (p) => localStorage.setItem(cleDernier, JSON.stringify({ id, page: p })),
+    const dit = `Document « ${f.nom} »`;
+    retenir({ document: id, ...(page > 1 ? { page } : {}) }, dit);
+    fin = visionneuse(el, f, { retour: liste, page, surPage: (p) => { localStorage.setItem(cleDernier, JSON.stringify({ id, page: p })); retenir({ document: id, ...(p > 1 ? { page: p } : {}) }, dit); },
       preparer: ctx?.preparerSite ? (doc, bouton) => ctx.preparerSite(doc, bouton, (idNum) => ouvrirNum(idNum)) : null });
   };
 
   const liste = async () => {
     liberer();
+    retenir(null);
     let tous = [];
     try {
       tous = (await res.lister()).filter(garde);
@@ -385,6 +392,6 @@ function monterDocuments(el, ctx = {}, { mode = "" } = {}) {
   });
 
   // v0.262 : ouvert par Turing (ou un tableau réglé) sur un document précis
-  if (ctx?.depart?.document) ouvrir(String(ctx.depart.document)); else liste();
+  if (ctx?.depart?.document) ouvrir(String(ctx.depart.document), Number(ctx.depart.page) || 1); else liste();
   return () => { fini = true; liberer(); };
 }
