@@ -12,6 +12,7 @@
 import * as res from "./ressources.js";
 import { creerEncre, barreEncre } from "./encre.js";
 import { picto } from "./pictos.js";
+import { lecteurVideo } from "./cinema.js";
 
 const escD = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uidD = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -20,11 +21,13 @@ const AFFICHABLES = new Set(["pdf", "image", "video", "audio", "youtube", "site"
 
 // Lecteur YouTube : domaine youtube-nocookie (pas de cookie avant la lecture). api : pilotable par postMessage
 // (commandeYoutube), pour lancer la musique avec la Pause musicale.
-export function lecteurYoutube(f, { api = false } = {}) {
+// v0.266 : nosControles (lecteur js/cinema.js) : controls=0 (paramètre documenté), nos boutons pilotent le lecteur par l'API.
+export function lecteurYoutube(f, { api = false, nosControles = false } = {}) {
   const id = res.idYoutube(f.lien), t = res.debutYoutube(f.lien);
   const q = new URLSearchParams({ rel: "0", playsinline: "1" });
   if (t) q.set("start", String(t));
-  if (api) { q.set("enablejsapi", "1"); q.set("origin", location.origin); }
+  if (api || nosControles) { q.set("enablejsapi", "1"); q.set("origin", location.origin); }
+  if (nosControles) { q.set("controls", "0"); q.set("fs", "0"); }
   return `<iframe class="dc-yt-cadre" src="https://www.youtube-nocookie.com/embed/${id}?${q}" title="${escD(f.nom)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
 }
 export const commandeYoutube = (iframe, func, args = []) => { try { iframe?.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args }), "*"); } catch { /* cadre pas prêt */ } };
@@ -105,6 +108,7 @@ export function visionneuse(hote, f, { retour = null, page: page0 = 1, surPage =
   const g = res.genre(f), encrable = g === "pdf" || g === "image";
   let fini = false, pdf = null, nb = 1, page = page0, url = null, encre = null, barre = null, ecrire = true;
   let annot = {}, minuterieSauve = 0, minuterieRendu = 0, rendu = null, natW = 0, natH = 0;
+  let finLecteur = null; // vidéo (fichier ou YouTube) : js/cinema.js
   let surCopie = false, copieEnCours = false; // site : copie hors ligne affichée, copie en cours
   hote.innerHTML = `
     <div class="dc">
@@ -243,15 +247,19 @@ export function visionneuse(hote, f, { retour = null, page: page0 = 1, surPage =
       const v = (await pdf.getPage(page)).getViewport({ scale: 1 });
       if (fini) return;
       natW = v.width; natH = v.height; majPages(); placer(); dessinerPdf(); installerEncre();
-    } else if (g === "video" || g === "audio") {
+    } else if (g === "video") {
+      // v0.266 : lecteur maison (js/cinema.js) : plein écran avec Écrire et les outils de classe.
+      url = URL.createObjectURL(f.blob);
+      feuille.remove(); message(""); scene.classList.add("dc-cine");
+      finLecteur = lecteurVideo(scene, { url, nom: f.nom });
+    } else if (g === "audio") {
       url = URL.createObjectURL(f.blob);
       feuille.remove(); message("");
-      scene.insertAdjacentHTML("afterbegin", g === "video" ? `<video class="dc-video" src="${url}" controls playsinline></video>` : `<div class="dc-audio"><span class="rs-ico big">${picto("music")}</span><audio src="${url}" controls></audio></div>`);
+      scene.insertAdjacentHTML("afterbegin", `<div class="dc-audio"><span class="rs-ico big">${picto("music")}</span><audio src="${url}" controls></audio></div>`);
     } else if (g === "youtube") {
-      natW = 1600; natH = 900; feuille.classList.add("dc-yt");
-      feuille.innerHTML = lecteurYoutube(f);
+      feuille.remove(); scene.classList.add("dc-cine");
+      finLecteur = lecteurVideo(scene, { youtube: lecteurYoutube(f, { nosControles: true }) });
       message(navigator.onLine ? "" : "Pas de connexion internet : la vidéo ne peut pas se charger.");
-      placer();
     } else if (g === "site") {
       feuille.remove();
       // v0.264 : sans connexion, la copie hors ligne s'affiche à la place du site.
@@ -300,7 +308,7 @@ export function visionneuse(hote, f, { retour = null, page: page0 = 1, surPage =
     fini = true;
     if (encre) { const d = encre.donnees(); if (d.o.length) annot[page] = d; else delete annot[page]; clearTimeout(minuterieSauve); res.ecrireAnnotations(f.id, annot).catch(() => {}); }
     clearTimeout(minuterieRendu); ro.disconnect(); document.removeEventListener("keydown", clavier);
-    rendu?.cancel?.(); barre?.detruire(); encre?.detruire(); pdf?.destroy();
+    rendu?.cancel?.(); barre?.detruire(); encre?.detruire(); pdf?.destroy(); finLecteur?.();
     if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 }

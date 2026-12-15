@@ -237,10 +237,23 @@ export const OUTILS_BARRE = [
 let calque = null, menu = null, ancre = { right: innerWidth - 8, bottom: 70 }, ctxCourant = () => ({ presents: () => [], absents: 0 }), zHaut = 1;
 const fenetres = new Map(); // id -> { win, fin }
 
+// v0.266 : limite(win) -> { l, t, r, b } (zone où les fenêtres doivent rester ; js/cinema.js : à côté d'une vidéo YouTube,
+// jamais par-dessus le lecteur). null = tout l'écran.
+let limite = null;
 const borner = (win, x, y) => {
-  const w = win.offsetWidth, h = win.offsetHeight;
-  return [Math.max(4, Math.min(innerWidth - w - 4, x)), Math.max(4, Math.min(innerHeight - h - 4, y))]; // toujours entière à l'écran
+  const w = win.offsetWidth, h = win.offsetHeight, z = limite?.(win) ?? { l: 0, t: 0, r: innerWidth, b: innerHeight };
+  return [Math.max(z.l + 4, Math.min(z.r - w - 4, x)), Math.max(z.t + 4, Math.min(z.b - h - 4, y))]; // toujours entière dans la zone
 };
+export const limiterFenetres = (f) => { limite = f; replacerFenetres(); };
+export const replacerFenetres = () => fenetres.forEach(({ win }) => placer(win, win.offsetLeft, win.offsetTop));
+export const nbFenetres = () => fenetres.size;
+// Le calque des fenêtres suit un élément mis en plein écran (seul ce qui est dedans reste visible). Renvoie le retour en arrière.
+export function attacherCalque(el) {
+  if (!calque) return () => {};
+  const avant = calque.parentNode; el.appendChild(calque);
+  return () => { if (calque.parentNode === el) (avant?.isConnected ? avant : document.body).appendChild(calque); };
+}
+export const menuBarre = (depuis) => { if (menu) basculerMenu(depuis); };
 const placer = (win, x, y) => { [x, y] = borner(win, x, y); win.style.left = x + "px"; win.style.top = y + "px"; return [x, y]; };
 const devant = (win) => { win.style.zIndex = ++zHaut; };
 
@@ -309,6 +322,7 @@ function glisser(poignee, win, mode) {
 
 // ---------- vignette + menu ----------
 function majMenu() {
+  document.dispatchEvent(new CustomEvent("qt-fenetres"));
   menu?.querySelectorAll("[data-o]").forEach((b) => b.classList.toggle("on", fenetres.has(b.dataset.o)));
   document.querySelectorAll(".qt-lanceur").forEach((b) => b.classList.toggle("actif", fenetres.size > 0));
 }

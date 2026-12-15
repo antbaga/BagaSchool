@@ -8845,10 +8845,9 @@ async function viewRessource(id) {
   setTitle(f.nom);
   const g = res.genre(f), url = f.blob ? URL.createObjectURL(f.blob) : "";
   // PDF et images : la visionneuse de l'outil Projeter un document (pages, encre attachée à chaque page). v0.257 : liens aussi.
-  const visio = g === "pdf" || g === "image" || g === "youtube" || g === "site";
+  const visio = g === "pdf" || g === "image" || g === "youtube" || g === "site" || g === "video"; // v0.266 : vidéo = lecteur js/cinema.js
   const ouvrirAilleurs = `<a class="btn ghost" href="${url}" download="${esc(f.nom)}" target="_blank" rel="noopener">Ouvrir avec une autre application</a>`;
   const contenu = visio ? ""
-    : g === "video" ? `<video class="rs-img" src="${url}" controls playsinline></video>`
     : g === "audio" ? `<div class="tool-center"><span class="rs-ico big">${picto("music")}</span><audio src="${url}" controls></audio></div>`
     : `<div class="tool-center rs-autre"><span class="rs-ico big">${res.ICONES[g]}</span><p>${g === "diapo" ? "Le navigateur ne peut pas afficher un diaporama PowerPoint ou Keynote. Pour le projeter ici, enregistre-le en PDF (Fichier > Exporter > PDF) et ajoute le PDF. Tu peux aussi l'ouvrir avec ton logiciel :" : "Ce type de fichier ne s'affiche pas dans le navigateur. Tu peux l'ouvrir avec ton logiciel :"}</p>${ouvrirAilleurs}</div>`;
   app.innerHTML = `

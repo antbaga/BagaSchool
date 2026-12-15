@@ -1,0 +1,56 @@
+/* ===== Lecteur vidéo (js/cinema.js, v0.266) : fichier et YouTube, dans la page et en plein écran ===== */
+.dc-scene.dc-cine{background:#000}
+.dc-cine .dc-msg{z-index:3;color:#fff;pointer-events:none}
+.cn{position:absolute;inset:0;display:flex;flex-direction:column;background:#000;color:#fff}
+.cn-zone{flex:1 1 0;min-height:0;display:flex;position:relative}
+.cn-ecran{flex:1 1 0;min-width:0;position:relative;display:grid;place-items:center;overflow:hidden}
+.cn-cadre{position:relative;width:100%;height:100%;background:#000}
+.cn-cadre iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+.cn-video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;background:#000}
+.cn-msg{position:absolute;inset:0;display:grid;place-items:center;margin:0;text-align:center;padding:20px}
+/* YouTube : colonne à côté de la vidéo (page pour écrire, fenêtres des outils en plein écran) */
+.cn-cote{flex:0 0 clamp(240px,34%,620px);position:relative;display:flex;flex-direction:column;gap:8px;padding:8px;background:#1d1a26}
+.cn-cote[hidden]{display:none}
+.cn-page{flex:1;min-height:0;position:relative;background:#fff;border-radius:12px;overflow:hidden}
+.cn-cote .cn-encre-barre{order:-1;align-self:center;max-width:100%}
+/* Fichier : la barre d'encre flotte à gauche, par-dessus l'image */
+.cn-fichier .cn-encre-barre{position:absolute;left:10px;top:50%;transform:translateY(-50%);z-index:4}
+.cn-encre-barre[hidden]{display:none}
+/* Barre de lecture */
+.cn-barre{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#17141f;color:#fff;flex-wrap:nowrap;transition:opacity .25s}
+.cn-b{min-width:44px;min-height:44px;border-radius:12px;display:inline-grid;place-items:center;background:#ffffff14;color:#fff;padding:0 8px}
+.cn-b:hover{background:#ffffff2a}
+.cn-b.on{background:var(--primary);box-shadow:none}
+.cn-b .pi{width:22px;height:22px}
+.cn-b[hidden]{display:none}
+.cn-barre .colle{display:inline-flex;gap:0;flex:none;flex-wrap:nowrap}
+.cn-barre .colle>.cn-b{border-radius:0}
+.cn-barre .colle>.cn-b:first-child{border-radius:12px 0 0 12px}
+.cn-barre .colle>:last-child{border-radius:0 12px 12px 0}
+.cn-barre .colle>:only-child{border-radius:12px}
+.cn-barre .colle>.cn-b+.cn-b{box-shadow:inset 1px 0 #ffffff1f}
+.cn-t{font-weight:800;font-variant-numeric:tabular-nums;font-size:14px;min-width:3.2em;text-align:center;opacity:.9}
+.cn-temps,.cn-vol{-webkit-appearance:none;appearance:none;height:28px;background:transparent;cursor:pointer;margin:0;--p:0%;border:0;outline:0;box-shadow:none;padding:0;min-height:0;border-radius:0}
+.cn-temps:focus-visible,.cn-vol:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.cn-temps{flex:1;min-width:60px}
+.cn-barre .cn-vol{width:90px;padding:0 10px;background:#ffffff14;border-radius:0 12px 12px 0;height:44px}
+.cn-temps::-webkit-slider-runnable-track,.cn-vol::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--primary) var(--p),#ffffff40 var(--p))}
+.cn-temps::-moz-range-track,.cn-vol::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--primary) var(--p),#ffffff40 var(--p))}
+.cn-temps::-webkit-slider-thumb,.cn-vol::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;margin-top:-6px;box-shadow:0 1px 4px #0006}
+.cn-temps::-moz-range-thumb,.cn-vol::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:#fff}
+@media (max-width:640px){.cn-vol,.cn-t-fin,.cn-barre [data-a=moins],.cn-barre [data-a=plus]{display:none}.cn-barre [data-a=lire]{border-radius:12px}.cn-barre [data-a=son]{border-radius:12px}.cn-barre{gap:5px;padding:5px 6px}.cn-b{min-width:40px;min-height:40px;padding:0 5px}}
+/* Plein écran : tout le lecteur (vidéo + barre + fenêtres des outils) ; sur iPhone, couvre la page */
+.cn.cn-plein{position:fixed;inset:0;z-index:1000;border-radius:0}
+.cn.cn-plein:fullscreen{width:100%;height:100%}
+body.cn-ouvert{overflow:hidden}
+/* Fichier en plein écran : la barre flotte sur l'image, en bas, et se cache pendant la lecture */
+.cn-fichier.cn-plein .cn-barre{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:min(1100px,calc(100% - 32px));border-radius:18px;background:#17141fd9;backdrop-filter:blur(8px);box-shadow:0 8px 30px #0008;z-index:5}
+.cn-fichier.cn-plein.cache .cn-barre{opacity:0;pointer-events:none}
+.cn-fichier.cn-plein.cache{cursor:none}
+/* YouTube en plein écran : la barre reste sous la vidéo (rien par-dessus le lecteur YouTube) */
+.cn-yt.cn-plein .cn-barre{padding:8px 14px}
+.cn-plein .cn-b{min-width:52px;min-height:52px}
+.cn-plein .cn-vol{height:52px}
+.cn-plein .cn-t{font-size:16px}
+/* Les fenêtres des outils de classe (js/barre.js) suivent le lecteur en plein écran */
+.cn-plein>.qt-calque{z-index:6}
