@@ -113,3 +113,33 @@ body.rd-ajuste-on .modal-backdrop{z-index:80}
   .rd-feuille{border-radius:2px}
 }
 @media print{.rd-ed{display:none!important}}
+
+/* ---------- v0.263 : diaporama d'un document (js/presenter.js, « Présenter aux élèves ») ---------- */
+.pr-scene{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.pr-cadre{position:relative;overflow:hidden;background:#fff;border-radius:10px;box-shadow:0 2px 14px rgba(0,0,0,.18);flex:none}
+.pr-diapo.rd-doc{position:absolute;left:0;top:0;width:1600px;height:900px;box-sizing:border-box;padding:60px 96px;overflow:hidden;transform-origin:0 0;
+  font-size:var(--pr-t,52px);line-height:1.3;display:flex;flex-direction:column;justify-content:safe center}
+.pr-diapo.rd-doc.rd-doc h1{font-size:1.6em;text-align:center;margin:0 0 .4em}
+.pr-diapo.rd-doc.rd-doc h2{font-size:1.25em;margin:0 0 .45em;color:#3b2e86}
+.pr-diapo.rd-doc.rd-doc p{margin:0 0 .45em}
+.pr-diapo.rd-doc.rd-doc figure{width:auto!important;max-width:100%;margin:.2em auto .4em}
+.pr-diapo.rd-doc.rd-doc figure img{width:auto;max-width:100%;height:calc(var(--pr-t,52px) * 8);object-fit:contain;margin:0 auto;border-radius:8px}
+a.dc-btn{text-decoration:none}
+.pr-diapo.pr-titre{text-align:center}
+.pr-diapo.pr-titre.rd-doc h1{font-size:2em}
+.pr-cote{position:absolute;top:calc(50% - 44px);width:44px;height:88px;border:0;border-radius:12px;background:rgba(255,255,255,.75);color:#333;display:grid;place-items:center;cursor:pointer;opacity:.55}
+.pr-cote:hover{opacity:1}
+.pr-cote:disabled{visibility:hidden}
+.pr-cote.pr-g{left:6px}.pr-cote.pr-d{right:6px}
+.pr-cote svg{width:30px;height:30px}
+/* Fenêtre « Présenter aux élèves » */
+.pe-form{display:grid;gap:14px;min-width:min(520px,86vw)}
+.pe-form h3{margin:0;font-size:1rem}
+.pe-niv,.pe-sortie{display:flex;flex-wrap:wrap}
+.pe-sortie button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 14px;flex:1;min-width:120px;text-align:center}
+.pe-sortie button svg{width:26px;height:26px}
+.pe-sortie small{font-weight:500;opacity:.75;font-size:.78rem}
+.pe-deja{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px;border-radius:10px;background:var(--fond-2,#f4f2fb)}
+.pr-plein{position:fixed;inset:0;z-index:300;background:#1d1b26;display:flex;flex-direction:column;padding:8px}
+.pr-plein>.dc{flex:1;min-height:0}
+.pr-plein .dc-haut{color:#fff}

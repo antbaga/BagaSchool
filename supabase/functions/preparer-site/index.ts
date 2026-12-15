@@ -1,9 +1,11 @@
-// BagaSchool v0.260 : « Version tableau » d'un site web enregistré dans Mes documents.
+// BagaSchool v0.263 : « Présenter aux élèves » un site web enregistré dans Mes documents (v0.260 : « Version tableau »).
 // La prof donne l'adresse d'une page ; la fonction :
 //  1. vérifie la session, l'accès à Turing et les crédits du mois (mêmes règles et mêmes tables que la fonction « assistant ») ;
 //  2. télécharge la page (http ou https publics seulement, 3 redirections au plus, 3 Mo au plus) et en tire le texte et les images ;
-//  3. demande à Gemini de la refaire pour la projection (titre, parties courtes, gros texte, sans menus ni publicités),
-//     en Markdown simple (celui de l'éditeur de documents de l'app), avec [photo N] pour les images à garder ;
+//  3. demande à Gemini de la refaire pour la classe, au niveau des élèves (corps.niveau : PS … CM2) : une présentation
+//     pour le tableau (diapositives courtes séparées par [saut]) et/ou une fiche élève à imprimer qui l'accompagne
+//     (corps.sortie : "tableau", "fiche" ou "deux"), en Markdown simple (celui de l'éditeur de documents de l'app),
+//     avec [photo N] pour les images à garder. Sans niveau ni sortie (app v0.260-0.262) : présentation seule, comme avant ;
 //  4. télécharge ces images (6 au plus) et les renvoie en base64, avec le document. Rien n'est gardé ici.
 // Secrets : GEMINI_API_KEY, IA_MODELE, IA_OUVERT, IA_QUOTA, IA_PRIX_*, IA_DOLLARS_CREDIT (voir la fonction « assistant »).
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -101,17 +103,47 @@ function decoder(octets: Uint8Array, type: string) {
   try { return new TextDecoder(cs).decode(octets); } catch { return new TextDecoder().decode(octets); }
 }
 
-const CONSIGNES = `Tu es Turing, l'assistant de BagaSchool, une app pour les enseignants d'école primaire. La prof veut projeter une page web au tableau (TBI) devant sa classe.
+// Ce que les élèves de chaque niveau peuvent lire : longueur des phrases, vocabulaire, quantité de texte.
+const NIVEAUX: Record<string, string> = {
+  PS: "petite section de maternelle (3-4 ans) : les élèves ne lisent pas. Très peu de mots par diapositive (un titre et une phrase très simple, que la prof lit à voix haute), surtout des images.",
+  MS: "moyenne section de maternelle (4-5 ans) : les élèves ne lisent pas. Un titre et une ou deux phrases très simples par diapositive, que la prof lit à voix haute, et des images.",
+  GS: "grande section de maternelle (5-6 ans) : les élèves reconnaissent quelques mots. Un titre et deux phrases très simples par diapositive, mots courants, et des images.",
+  CP: "CP (6-7 ans), lecteurs débutants : phrases très courtes (5 à 8 mots), mots simples et courants, 3 phrases au plus par diapositive.",
+  CE1: "CE1 (7-8 ans) : phrases courtes (10 mots environ), vocabulaire simple, un mot difficile est expliqué, 4 lignes au plus par diapositive.",
+  CE2: "CE2 (8-9 ans) : phrases courtes, vocabulaire courant, mots du sujet expliqués simplement, 5 lignes au plus par diapositive.",
+  CM1: "CM1 (9-10 ans) : phrases simples, vocabulaire du sujet gardé et expliqué, 6 lignes au plus par diapositive.",
+  CM2: "CM2 (10-11 ans) : phrases claires, vocabulaire précis du sujet gardé et expliqué, 7 lignes au plus par diapositive.",
+};
+const MATERNELLE = new Set(["PS", "MS", "GS"]);
+
+const COMMUN = `Tu es Turing, l'assistant de BagaSchool, une app pour les enseignants d'école primaire. La prof veut présenter une page web à sa classe.
 On te donne le texte de la page (menus et scripts déjà retirés, parfois imparfaitement) et des repères [photo N : description] là où il y avait des images.
-Refais la page pour la projection, en Markdown simple :
-- « # » pour le titre, « ## » pour chaque partie, phrases courtes, listes « - » quand c'est une énumération, **gras** pour les mots importants.
-- Garde le contenu utile à la classe, fidèlement : tu peux raccourcir, réorganiser, découper, mais n'invente rien et ne change pas le sens. Garde la langue de la page (une page en anglais reste en anglais).
+Règles générales :
+- Garde le contenu utile à la classe, fidèlement : tu peux simplifier, raccourcir, réorganiser, découper, mais n'invente aucun fait et ne change pas le sens. Garde la langue de la page (une page en anglais reste en anglais).
 - Retire tout ce qui ne sert pas en classe : menus, publicités, cookies, inscription, liens de partage, commentaires, mentions légales, « lire aussi ».
-- Une partie tient sur un écran : 6 à 10 lignes au plus. Mets « [saut] » seul sur une ligne entre deux parties, pour qu'elles s'affichent une par une.
-- Images utiles (schéma, carte, photo du sujet) : écris « [photo N] » seul sur une ligne à l'endroit voulu, avec le numéro du repère. Six au plus. Pas de logos ni de bannières.
-- Pas de tableau de plus de 4 colonnes. Pas de liens.
-- Ne reproduis pas les paroles complètes d'une chanson encore protégée : le titre et une ou deux lignes suffisent.
-Réponds en JSON : {"titre": "titre court", "contenu": "le Markdown", "photos": [numéros gardés, dans l'ordre]}. Si la page n'a pas de contenu utilisable (page vide, connexion demandée, erreur), réponds {"titre": "", "contenu": "", "photos": []}.`;
+- Markdown simple : « # » pour le titre, « ## » pour un titre de partie, listes « - », **gras** pour les mots importants. Pas de liens. Pas de tableau de plus de 4 colonnes.
+- Ne reproduis pas les paroles complètes d'une chanson encore protégée : le titre et une ou deux lignes suffisent.`;
+
+const PRESENTATION = `PRÉSENTATION AU TABLEAU (champ "presentation") : des diapositives projetées sur le tableau de la classe, lues de loin.
+- Mets « [saut] » seul sur une ligne entre deux diapositives. La première diapositive : le titre « # » et, si elle est utile, une image.
+- Chaque diapositive commence par « ## » (titre court) et ne traite qu'une idée. Respecte le nombre de lignes du niveau : une diapositive trop longue sera illisible.
+- Images utiles (schéma, carte, photo du sujet) : « [photo N] » seul sur une ligne, avec le numéro du repère, dans la diapositive qu'elle illustre. Six au plus. Pas de logos ni de bannières.
+- 4 à 12 diapositives selon la richesse de la page. Termine par une diapositive « ## À retenir » (2 à 4 points courts).`;
+
+const FICHE = (avecPresentation: boolean) => `FICHE ÉLÈVE À IMPRIMER (champ "fiche") : une feuille A4 que chaque élève remplit${avecPresentation ? ", qui accompagne la présentation : mêmes parties dans le même ordre, mêmes mots, les réponses se trouvent dans la présentation" : " d'après la page"}.
+- Commence par « [prenom] » seul sur une ligne, puis le titre « # ».
+- Pour chaque partie : « ## » titre, puis des exercices adaptés au niveau : texte à trous (mots manquants remplacés par « ………… », avec une liste des mots à placer), questions avec « [lignes 2] » seul sur une ligne pour écrire la réponse, vrai ou faux (une ligne par affirmation commençant par « [ ] Vrai [ ] Faux : »), questions à choix (une ligne « [ ] » par réponse), légender une image (« [photo N] » puis la liste des légendes à placer).
+- Consigne en gras avant chaque exercice, courte, au niveau des élèves. En maternelle : consignes que la prof lit (« Entoure », « Colorie », « Relie »), presque pas de texte à lire, des images.
+- Une ou deux pages au plus. Pas de corrigé sur la fiche.`;
+
+function consignes(niveau: string, sortie: string) {
+  const n = NIVEAUX[niveau];
+  const avecP = sortie !== "fiche", avecF = sortie !== "tableau";
+  const parts = [COMMUN, n ? `Niveau des élèves : ${n} Adapte le vocabulaire, la longueur des phrases et la quantité de texte à ce niveau.` : "", avecP ? PRESENTATION : "", avecF ? FICHE(avecP) : ""];
+  const champs = [avecP ? `"presentation": "le Markdown de la présentation"` : "", avecF ? `"fiche": "le Markdown de la fiche élève"` : ""].filter(Boolean).join(", ");
+  parts.push(`Réponds en JSON : {"titre": "titre court", ${champs}, "photos": [numéros gardés, dans l'ordre]}. Si la page n'a pas de contenu utilisable (page vide, connexion demandée, erreur), réponds avec des champs vides.`);
+  return parts.filter(Boolean).join("\n\n");
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -128,10 +160,13 @@ Deno.serve(async (req) => {
   if (!a && !acces && env("IA_OUVERT") !== "1") return rep({ erreur: "acces" }, 403);
   const illimite = !!a || !!acces?.illimite;
 
-  let corps: { url?: string } = {};
+  let corps: { url?: string; niveau?: string; sortie?: string } = {};
   try { corps = await req.json(); } catch { /* corps vide */ }
   const adresse = adressePublique(corps.url ?? "");
   if (!adresse) return rep({ erreur: "adresse" }, 400);
+  const niveau = NIVEAUX[String(corps.niveau ?? "")] ? String(corps.niveau) : "";
+  const voulu = ["tableau", "fiche", "deux"].includes(String(corps.sortie)) ? String(corps.sortie) : "tableau";
+  const avecP = voulu !== "fiche", avecF = voulu !== "tableau";
 
   const { data: c, error: ec } = await admin.from("ia_credits").select("mois, utilises, quota").eq("user_id", uid).maybeSingle();
   if (ec) { console.error("ia_credits", ec.code, ec.message); return rep({ erreur: "base_non_prete" }, 503); }
@@ -156,10 +191,11 @@ Deno.serve(async (req) => {
     r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modele)}:generateContent`, {
       method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": cle },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: CONSIGNES }] },
+        systemInstruction: { parts: [{ text: consignes(niveau, voulu) }] },
         contents: [{ role: "user", parts: [{ text: `Adresse : ${page.url.href}\nTitre de la page : ${titre}\n\nTexte de la page :\n${texte}` }] }],
-        generationConfig: { maxOutputTokens: 12000, responseMimeType: "application/json", thinkingConfig: { thinkingLevel: "low" },
-          responseSchema: { type: "object", properties: { titre: { type: "string" }, contenu: { type: "string" }, photos: { type: "array", items: { type: "integer" } } }, required: ["titre", "contenu"] } },
+        generationConfig: { maxOutputTokens: avecP && avecF ? 20000 : 12000, responseMimeType: "application/json", thinkingConfig: { thinkingLevel: "low" },
+          responseSchema: { type: "object", properties: { titre: { type: "string" }, ...(avecP ? { presentation: { type: "string" } } : {}), ...(avecF ? { fiche: { type: "string" } } : {}), photos: { type: "array", items: { type: "integer" } } },
+            required: ["titre", ...(avecP ? ["presentation"] : []), ...(avecF ? ["fiche"] : [])] } },
       }),
     });
   } catch { return rep({ erreur: "ia_injoignable" }, 502); }
@@ -174,14 +210,15 @@ Deno.serve(async (req) => {
   const { error: ej } = await admin.from("ia_journal").insert({ ...ligne, cout_usd: Math.round(dollarsPour(entree, sortie, cache) * 1e6) / 1e6 });
   if (ej) await admin.from("ia_journal").insert(ligne);
 
-  let sortieIA: { titre?: string; contenu?: string; photos?: number[] } = {};
+  let sortieIA: { titre?: string; presentation?: string; fiche?: string; photos?: number[] } = {};
   const brut = (g?.candidates?.[0]?.content?.parts ?? []).filter((p: { text?: string; thought?: boolean }) => p.text && !p.thought).map((p: { text: string }) => p.text).join("");
   try { sortieIA = JSON.parse(brut); } catch { console.error("json illisible", brut.slice(0, 200)); }
-  const contenu = String(sortieIA.contenu ?? "").trim();
-  if (!contenu) return rep({ erreur: "site_vide", cout, credits: solde() }, 422);
+  const contenu = avecP ? String(sortieIA.presentation ?? "").trim().slice(0, 40000) : "";
+  const fiche = avecF ? String(sortieIA.fiche ?? "").trim().slice(0, 40000) : "";
+  if ((avecP && !contenu) || (avecF && !fiche)) return rep({ erreur: "site_vide", cout, credits: solde() }, 422);
 
   // Images gardées par Turing (celles citées dans le texte), 6 au plus, 1,5 Mo chacune, 5 Mo en tout.
-  const voulues = [...new Set([...(Array.isArray(sortieIA.photos) ? sortieIA.photos : []), ...[...contenu.matchAll(/\[photo (\d+)\]/g)].map((m) => +m[1])])]
+  const voulues = [...new Set([...(Array.isArray(sortieIA.photos) ? sortieIA.photos : []), ...[...`${contenu}\n${fiche}`.matchAll(/\[photo (\d+)\]/g)].map((m) => +m[1])])]
     .filter((n) => photos.some((p) => p.n === n)).slice(0, 6);
   let total = 0;
   const images = (await Promise.all(voulues.map(async (n) => {
@@ -192,5 +229,6 @@ Deno.serve(async (req) => {
     return { n, type: im.type.split(";")[0], alt: p.alt, data: btoa(bin) };
   }))).filter((x) => x && (total += x.data.length) <= 6_800_000);
 
-  return rep({ titre: String(sortieIA.titre ?? "").trim().slice(0, 120) || titre, contenu: contenu.slice(0, 40000), photos: images, source: page.url.href, cout, credits: solde() });
+  // contenu = la présentation (nom gardé pour l'app v0.260-0.262), fiche = la fiche élève.
+  return rep({ titre: String(sortieIA.titre ?? "").trim().slice(0, 120) || titre, contenu, fiche, niveau, sortie: voulu, photos: images, source: page.url.href, cout, credits: solde() });
 });

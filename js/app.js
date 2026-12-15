@@ -82,6 +82,7 @@ import { estChiffre, chiffrerSauvegarde, dechiffrerSauvegarde } from "./coffre.j
 import { viewCarnetEleve, viewCarnetClasse, imprimerCarnet } from "./carnet-mat.js";
 import { viewAteliers, viewAteliersVide, nouveauxAteliers, ateliersDuCreneau, continuerRotation, texteLigne, fairTourner, colonnes as colonnesAteliers } from "./ateliers.js";
 import { viewEditer } from "./editer.js";
+import { presenter } from "./presenter.js";
 import { viewRediger, nouveauDoc, estRedaction, blocsImpression, styleFeuille, miseDe, documentDepuisIA, documentDepuisSite, apercuFeuille, monterEditeur, texteDe } from "./redaction.js";
 import { viewMessages, viewInviter, boiteReception } from "./messagerie.js";
 import { exempleComplet, DOCUMENTS_EXEMPLE } from "./demo.js";
@@ -92,7 +93,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer, espionner as numEspionner, remettre as numRemettre } from "./numeriser.js";
 
-export const VERSION = "0.262";
+export const VERSION = "0.263";
 
 // ---------- état ----------
 let state = {};
@@ -4328,8 +4329,8 @@ function dossierInspection(date) { ouvrirInspection(depsInspection(), date); }
 // { v: "0.xxx", ico: nom d'un picto, texte, lien? }. La plus récente en haut.
 // La version vue est gardée par appareil (localStorage). Première installation : rien n'est montré.
 const NOUVEAUTES = [
+  { v: "0.263", ico: "presentation", lien: "#/ressources", texte: "Un site dans Mes documents ? « Présenter aux élèves » : choisis le niveau, et Turing en fait une présentation pour le tableau, une fiche élève à imprimer, ou les deux." },
   { v: "0.262", ico: "sparkles", lien: "#/montableau", texte: "Turing retrouve tes documents par leur nom (vidéo, lien, PDF, image) et les affiche sur Mon tableau ou dans Projeter un document." },
-  { v: "0.260", ico: "wand-sparkles", lien: "#/ressources", texte: "Un site trop chargé ? Ouvre-le depuis Mes documents et touche « Version tableau » : Turing le refait pour la projection, en gros et sans menus." },
   { v: "0.259", ico: "link", lien: "#/ressources", texte: "Mes documents : ajoute un lien (vidéo YouTube, site). Il s'ouvre au tableau comme un document." },
   { v: "0.259", ico: "monitor-play", lien: "#/outils/pause-active", texte: "Nouvel outil Pause active : une vidéo pour bouger, YouTube ou fichier, en grand au tableau." },
   { v: "0.259", ico: "music", lien: "#/outils/pause-musicale", texte: "Nouvel outil Pause musicale active : les élèves reproduisent en musique la forme qui se dessine au tableau." },
@@ -8544,7 +8545,7 @@ async function viewRessources() {
     catch (e) { alert(`Le lien n'a pas pu être enregistré (${e?.message || e}).`); return; }
     viewRessources();
   };
-  $("#rsLien").onclick = () => openModal(`<h2>Ajouter un lien${aide(`Une vidéo YouTube ou un site s'ouvre au tableau comme un document.${VERSION_TABLEAU ? " Pour un site, « Version tableau » demande à Turing de le refaire pour la projection." : ""}`, "Les liens")}</h2><form id="rsLienForm" class="rs-lien">${champsLien()}
+  $("#rsLien").onclick = () => openModal(`<h2>Ajouter un lien${aide(`Une vidéo YouTube ou un site s'ouvre au tableau comme un document.${VERSION_TABLEAU ? " Pour un site, « Présenter aux élèves » demande à Turing une présentation pour le tableau et une fiche élève, au niveau de ta classe." : ""}`, "Les liens")}</h2><form id="rsLienForm" class="rs-lien">${champsLien()}
       <div class="actions"><button type="button" data-close class="ghost">Annuler</button><button class="primary">Ajouter</button></div></form>`,
     (m) => brancherLien(m.querySelector("#rsLienForm"), { ok: (l) => { closeModal(true); ajouterLien(l); } }));
   // Coller une adresse sur la page (Ctrl+V) l'ajoute aussi.
@@ -8715,7 +8716,7 @@ function deplacerRessource(docs, dossiers, apres) {
     };
   });
 }
-// ---------- v0.257 : « Version tableau » d'un site (fonction Supabase preparer-site) ----------
+// ---------- v0.257 : « Version tableau » d'un site (fonction Supabase preparer-site), v0.263 « Présenter aux élèves » ----------
 // Turing refait la page pour la projection ; le résultat est un document (éditeur de documents) rangé à côté du lien,
 // en « À projeter ». Un second clic ouvre ce document tant qu'il existe. ouvrir(id) : où l'afficher (outil ou page).
 const ERREURS_SITE = { adresse: "Cette adresse ne peut pas être lue.", site_injoignable: "Le site ne répond pas.", site_refuse: "Le site refuse d'être lu par Turing.",
@@ -8731,35 +8732,72 @@ async function reduireImage(type, data) {
     return c.toDataURL("image/jpeg", 0.85);
   } catch { return ""; }
 }
-// Bouton « Version tableau » montré seulement quand la fonction preparer-site est en ligne.
+// Bouton « Présenter aux élèves » montré seulement quand la fonction preparer-site est en ligne.
 const VERSION_TABLEAU = true;
+// v0.263 : « Présenter aux élèves » (Kiara, 2026-12-15) : une fenêtre demande le niveau des élèves et ce qu'il faut créer :
+// une présentation pour le tableau (diaporama, js/presenter.js), une fiche élève à imprimer, ou les deux (la fiche suit
+// la présentation). Les documents créés sont rangés à côté du lien ; le lien garde leurs numéros (prepare, fiche).
+// ouvrir(id, doc) : montre le document créé (diaporama pour une présentation) là où la prof se trouve.
+const CLE_PRESENTER = "bagaschool-presenter";
 async function preparerSite(f, bouton, ouvrir = (id) => { location.hash = `#/rediger/${id}`; }) {
-  if (f.prepare && (await numLire(f.prepare).catch(() => null))) return ouvrir(f.prepare);
+  const lireDoc = async (id) => (id ? await numLire(id).catch(() => null) : null);
+  const [dejaP, dejaF] = await Promise.all([lireDoc(f.prepare), lireDoc(f.fiche)]);
+  const memo = (() => { try { return JSON.parse(localStorage.getItem(CLE_PRESENTER) || "{}"); } catch { return {}; } })();
+  let niveau = f.niveauPrepare || (NIVEAUX.includes(memo.niveau) && niveauxClasse().length !== 1 ? memo.niveau : "") || niveauxClasse()[0] || "CE2";
+  let sortie = ["tableau", "fiche", "deux"].includes(memo.sortie) ? memo.sortie : "tableau";
+  const SORTIES = [["tableau", "presentation", "Au tableau", "Présentation"], ["fiche", "printer", "Fiche élève", "À imprimer"], ["deux", "layers", "Les deux", "La fiche suit la présentation"]];
+  openModal(`<h2>Présenter aux élèves${aide("Turing reprend la page au niveau de tes élèves : une présentation pour le tableau (une idée par écran, gros texte), une fiche à imprimer qui la suit, ou les deux. Le résultat est rangé dans Mes documents et se modifie comme un document.", "Présenter aux élèves")}</h2>
+    <div class="pe-form">
+      ${dejaP || dejaF ? `<div class="pe-deja"><span>Déjà préparé${f.niveauPrepare ? ` (${esc(f.niveauPrepare)})` : ""} :</span><span class="colle">${dejaP ? `<button type="button" class="btn small" data-ouvrir="${esc(dejaP.id)}">${picto("presentation")} Présentation</button>` : ""}${dejaF ? `<button type="button" class="btn small" data-ouvrir="${esc(dejaF.id)}">${picto("printer")} Fiche élève</button>` : ""}</span></div>` : ""}
+      <h3>Niveau des élèves</h3>
+      <div class="seg pe-niv" role="group" aria-label="Niveau des élèves">${NIVEAUX.map((n) => `<button type="button" data-niv="${n}" class="${n === niveau ? "on" : ""}" aria-pressed="${n === niveau}">${n}</button>`).join("")}</div>
+      <h3>Créer</h3>
+      <div class="seg pe-sortie" role="group" aria-label="Ce que Turing crée">${SORTIES.map(([k, ic, nom, sous]) => `<button type="button" data-sortie="${k}" class="${k === sortie ? "on" : ""}" aria-pressed="${k === sortie}">${picto(ic)}<b>${nom}</b><small>${sous}</small></button>`).join("")}</div>
+      <div class="form-actions"><button type="button" class="primary" data-preparer>${picto("wand-sparkles")} ${dejaP || dejaF ? "Refaire" : "Préparer"}</button></div>
+    </div>`, (m) => {
+    m.classList.add("pe-modal");
+    // Sur .pe-form et non sur la fenêtre : la fenêtre est réutilisée, un écouteur posé dessus resterait.
+    m.querySelector(".pe-form").addEventListener("click", (e) => {
+      const n = e.target.closest("[data-niv]"), so = e.target.closest("[data-sortie]"), o = e.target.closest("[data-ouvrir]");
+      if (n) { niveau = n.dataset.niv; m.querySelectorAll("[data-niv]").forEach((b) => { b.classList.toggle("on", b === n); b.setAttribute("aria-pressed", b === n); }); }
+      if (so) { sortie = so.dataset.sortie; m.querySelectorAll("[data-sortie]").forEach((b) => { b.classList.toggle("on", b === so); b.setAttribute("aria-pressed", b === so); }); }
+      if (o) { const d = o.dataset.ouvrir === dejaP?.id ? dejaP : dejaF; closeModal(); ouvrir(d.id, d); }
+      if (e.target.closest("[data-preparer]")) { localStorage.setItem(CLE_PRESENTER, JSON.stringify({ niveau, sortie })); closeModal(); lancerPreparation(f, bouton, ouvrir, niveau, sortie); }
+    });
+  });
+}
+async function lancerPreparation(f, bouton, ouvrir, niveau, sortie) {
   if (!iaVisible()) return toast(compte.configure() ? ERREURS_SITE.acces : "Turing n'est pas disponible sur cette installation.");
   if (!navigator.onLine) return toast(ERREURS_SITE.reseau);
   if (!(await compte.session().catch(() => null))) return toast(ERREURS_SITE.session);
   if (!(await demanderAccord(openModal, closeModal))) return;
   const avant = bouton?.innerHTML;
-  if (bouton) { bouton.disabled = true; bouton.classList.add("dc-attente"); bouton.innerHTML = `${picto("wand-sparkles")}<span>Turing refait la page…</span>`; }
+  if (bouton) { bouton.disabled = true; bouton.classList.add("dc-attente"); bouton.innerHTML = `${picto("wand-sparkles")}<span>Turing prépare…</span>`; }
   const finir = () => { if (bouton?.isConnected) { bouton.disabled = false; bouton.classList.remove("dc-attente"); bouton.innerHTML = avant; } };
   let data = null;
   try {
     const c = await compte.client();
-    const r = await c.functions.invoke("preparer-site", { body: { url: f.lien } });
+    const r = await c.functions.invoke("preparer-site", { body: { url: f.lien, niveau, sortie } });
     data = r.error ? await r.error.context?.json?.().catch(() => null) ?? { erreur: "ia_erreur" } : r.data;
   } catch { data = { erreur: navigator.onLine ? "ia_erreur" : "reseau" }; }
-  if (!data?.contenu) { finir(); return toast(ERREURS_SITE[data?.erreur] ?? "Turing n'a pas pu préparer la page. Réessaie dans un moment."); }
+  const veutP = sortie !== "fiche", veutF = sortie !== "tableau";
+  if ((veutP && !data?.contenu) || (veutF && !data?.fiche)) { finir(); return toast(ERREURS_SITE[data?.erreur] ?? "Turing n'a pas pu préparer la page. Réessaie dans un moment."); }
   const photos = {};
   for (const p of data.photos ?? []) { const u = await reduireImage(p.type, p.data); if (u) photos[p.n] = u; }
-  const d = documentDepuisSite(data, photos);
-  const x = nouveauDoc({ titre: d.titre, html: d.html, mise: d.mise, cats: ["projeter"], dossierId: f.dossierId || "", dossier: f.dossier || "" });
-  x.source = f.lien; x.lienId = f.id;
-  await numEnregistrer(x);
+  const creer = async (cle, cats) => {
+    const d = documentDepuisSite(data, photos, { cle, niveau });
+    const x = nouveauDoc({ titre: d.titre, html: d.html, mise: d.mise, cats, dossierId: f.dossierId || "", dossier: f.dossier || "" });
+    x.source = f.lien; x.lienId = f.id; x.niveau = niveau; if (d.presentation) x.presentation = true;
+    await numEnregistrer(x); return x;
+  };
+  const xp = veutP ? await creer("contenu", ["projeter"]) : null, xf = veutF ? await creer("fiche", []) : null;
   const g = await res.lire(f.id).catch(() => null);
-  if (g) { g.prepare = x.id; await res.enregistrer(g); }
-  f.prepare = x.id; finir();
-  toast(`Version tableau prête${data.cout ? ` (${data.cout} crédit${data.cout > 1 ? "s" : ""})` : ""}. Tu peux la modifier comme un document.`);
-  ouvrir(x.id);
+  for (const o of [g, f]) { if (!o) continue; if (xp) o.prepare = xp.id; if (xf) o.fiche = xf.id; o.niveauPrepare = niveau; }
+  if (g) await res.enregistrer(g);
+  finir();
+  const cout = data.cout ? ` (${data.cout} crédit${data.cout > 1 ? "s" : ""})` : "";
+  toast(xp && xf ? `Présentation et fiche élève prêtes${cout}. La fiche est dans Mes documents, à côté du lien.` : xp ? `Présentation prête${cout}. Tu peux la modifier dans Mes documents.` : `Fiche élève prête${cout}.`);
+  const montrer = xp ?? xf; ouvrir(montrer.id, montrer);
 }
 async function viewRessource(id) {
   const f = await res.lire(id).catch(() => null);
@@ -8785,7 +8823,17 @@ async function viewRessource(id) {
       </header>
       <div class="board-body rs-corps ${visio ? "rs-visio" : ""}" id="tool">${contenu}</div>
     </section>`;
-  const finVisio = visio ? visionneuse($("#tool"), f, VERSION_TABLEAU ? { preparer: (doc, b) => preparerSite(doc, b) } : {}) : null;
+  // v0.263 : « Présenter aux élèves » montre la présentation créée en diaporama, à la place du site ; « Le site » y revient.
+  let finVisio = null;
+  const montrerSite = () => { finVisio?.(); finVisio = visionneuse($("#tool"), f, VERSION_TABLEAU ? { preparer: (doc, b) => preparerSite(doc, b, ouvrirCree) } : {}); };
+  const ouvrirCree = async (idDoc, d) => {
+    d ??= await numLire(idDoc).catch(() => null);
+    if (!d?.presentation || !$("#tool")) { location.hash = `#/rediger/${idDoc}`; return; }
+    finVisio?.();
+    finVisio = presenter($("#tool"), d, { fin: `<span class="colle"><button type="button" class="dc-btn" data-a="site" title="Revenir au site">${picto("globe")}<span>Le site</span></button><a class="dc-btn" href="#/rediger/${esc(d.id)}" title="Modifier la présentation">${picto("square-pen")}<span>Modifier</span></a>${f.fiche ? `<a class="dc-btn" href="#/rediger/${esc(f.fiche)}" title="Ouvrir la fiche élève pour l'imprimer">${picto("printer")}<span>Fiche élève</span></a>` : ""}</span>` });
+    $("#tool").querySelector('[data-a="site"]').onclick = montrerSite;
+  };
+  if (visio) montrerSite();
   const finAnnot = visio ? null : installerAnnotation($("#board"));
   const finTap = tapFiable($("#board")), finBarre = installerBarre($("#board"), ctxBarre);
   // Catégories du document ouvert : mêmes logos que sur sa miniature.
@@ -8794,7 +8842,7 @@ async function viewRessource(id) {
     const box = t.closest("[data-cats]"), g2 = await basculerCat(f.id, t.dataset.cat); if (g2) box.outerHTML = rsCats(g2, "rs-cats-tete");
   });
   $("#fs").onclick = () => { const b = $("#board"); if (document.fullscreenElement) document.exitFullscreen?.(); else { try { (b.requestFullscreen || b.webkitRequestFullscreen)?.call(b)?.catch?.(() => {}); } catch {} } };
-  toolCleanup = () => { finBarre(); finAnnot?.(); finVisio?.(); finTap(); if (url) setTimeout(() => URL.revokeObjectURL(url), 1000); };
+  toolCleanup = () => { finBarre(); finAnnot?.(); finVisio?.(); finVisio = null; finTap(); if (url) setTimeout(() => URL.revokeObjectURL(url), 1000); };
 }
 
 // ---------- partager ma journée (js/partage.js) ----------

@@ -7,7 +7,7 @@
 //   Une encre par page, gardée sur l'appareil avec le fichier (ressources.js, store annotations).
 // - Pages : boutons ‹ ›, flèches du clavier, Page précédente / suivante (télécommandes de présentation).
 // v0.257 : les liens de Mes documents s'ouvrent aussi : vidéo YouTube (lecteur youtube-nocookie, au format 16/9)
-// et site web (dans un cadre ; beaucoup de sites refusent d'y être affichés : boutons « Ouvrir le site » et « Version tableau »,
+// et site web (dans un cadre ; beaucoup de sites refusent d'y être affichés : boutons « Ouvrir le site » et « Présenter aux élèves »,
 // une copie refaite par Turing pour la projection, enregistrée comme document). Outil « Pause active » : même liste, vidéos seulement.
 import * as res from "./ressources.js";
 import { creerEncre, barreEncre } from "./encre.js";
@@ -98,7 +98,8 @@ export async function vignettePdf(f) {
 // ---------- la visionneuse : un document, page par page, avec l'encre ----------
 // hote : élément vide qui reçoit tout. opts.retour : bouton « Documents » (outil) ; opts.page : page de départ.
 // Renvoie une fonction de nettoyage.
-// opts.preparer(f) (site web) : « Version tableau », la copie du site refaite par Turing pour la projection.
+// opts.preparer(f) (site web) : « Présenter aux élèves » (v0.263, avant « Version tableau ») : Turing reprend le site
+// au niveau des élèves, en présentation pour le tableau et/ou en fiche élève.
 export function visionneuse(hote, f, { retour = null, page: page0 = 1, surPage = null, preparer = null } = {}) {
   const g = res.genre(f), encrable = g === "pdf" || g === "image";
   let fini = false, pdf = null, nb = 1, page = page0, url = null, encre = null, barre = null, ecrire = true;
@@ -110,7 +111,7 @@ export function visionneuse(hote, f, { retour = null, page: page0 = 1, surPage =
         <b class="dc-nom" title="${escD(f.nom)}">${escD(f.nom)}</b>
         <span class="dc-pages" hidden><button class="dc-btn" data-a="prec" aria-label="Page précédente" title="Page précédente">${picto("chevron-left")}</button><span class="dc-num"></span><button class="dc-btn" data-a="suiv" aria-label="Page suivante" title="Page suivante">${picto("chevron-right")}</button></span>
         ${g === "site" ? `<a class="dc-btn" href="${escD(f.lien)}" target="_blank" rel="noopener noreferrer" title="Ouvrir le site dans un nouvel onglet">${picto("external-link")}<span>Ouvrir le site</span></a>` : ""}
-        ${g === "site" && preparer ? `<button class="dc-btn dc-preparer" data-a="preparer" title="${f.prepare ? "Ouvrir la version refaite pour le tableau" : "Turing refait la page pour la projeter : gros texte, l'essentiel, sans menus ni publicités"}">${picto("wand-sparkles")}<span>Version tableau</span></button>` : ""}
+        ${g === "site" && preparer ? `<button class="dc-btn dc-preparer" data-a="preparer" title="Turing reprend la page au niveau de tes élèves : présentation pour le tableau, fiche à imprimer, ou les deux">${picto("presentation")}<span>Présenter aux élèves</span></button>` : ""}
         ${encrable ? `<button class="dc-btn dc-ecrire on" data-a="ecrire" aria-label="Écrire sur le document" title="Écrire et dessiner sur le document">${picto("pencil")}<span>Écrire</span></button>` : ""}
       </div>
       <div class="dc-outils"></div>
@@ -267,7 +268,7 @@ export function visionneuse(hote, f, { retour = null, page: page0 = 1, surPage =
 // ---------- l'outil : choisir un document, puis le projeter ----------
 // opts.mode "pause" (outil Pause active, v0.257) : seulement les vidéos (fichiers et liens YouTube), toutes catégories
 // sauf Privé ; ce qu'on ajoute d'ici va dans le dossier « Pauses actives » de Mes documents.
-// ctx.preparerSite (app.js) : « Version tableau » d'un site.
+// ctx.preparerSite (app.js) : « Présenter aux élèves » d'un site.
 export const projeterDocument = (el, ctx) => monterDocuments(el, ctx, {});
 export const pauseActive = (el, ctx) => monterDocuments(el, ctx, { mode: "pause" });
 const VIDEOS = new Set(["video", "youtube"]);
@@ -284,6 +285,8 @@ function monterDocuments(el, ctx = {}, { mode = "" } = {}) {
     if (fini) return;
     if (!d || !res.projetable(d)) return liste();
     liberer();
+    // v0.263 : une présentation préparée par Turing s'affiche en diaporama.
+    if (d.presentation) { const { presenter } = await import("./presenter.js"); if (fini) return; fin = presenter(el, d, { retour: liste }); return; }
     el.innerHTML = `<div class="dc-num"><div class="dc-num-tete"><button type="button" class="ghost" data-retour aria-label="Retour à la liste">${picto("arrow-left")}</button><b>${escD(d.titre || "Sans titre")}</b></div>
       <div class="dc-num-corps"><div class="sc-feuille"><div class="sc-doc" style="${num.styleDoc(d)}">${d.html || ""}</div></div></div></div>`;
     el.querySelector("[data-retour]").onclick = () => liste();
