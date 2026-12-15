@@ -86,7 +86,7 @@ import { creerActionsIA } from "./ia-actions.js";
 import { afficherReferentiel, basculerTout, toutEstOuvert, grouper } from "./referentiel.js";
 import { viewNumeriser, numeriserFichiers, texteDePhoto, viserDossier, lister as numLister, lire as numLire, enregistrer as numEnregistrer, supprimer as numSupprimer, toutSupprimer as numerisationsToutSupprimer, espionner as numEspionner, remettre as numRemettre } from "./numeriser.js";
 
-export const VERSION = "0.255";
+export const VERSION = "0.256";
 
 // ---------- état ----------
 let state = {};
@@ -4163,8 +4163,11 @@ function viewAccueil() {
         </div>
         ${recent.length ? `<h4>Dernières fiches</h4>${recent.map((f) => `<a class="item" href="#/fiches/${f.id}">${esc(f.titre)}<span class="hint">${esc(f.discipline)}</span></a>`).join("")}` : ""}
       </section>
-    </div>`;
+    </div>
+    ${carteNouveautes()}`;
   brancherDemarrage();
+  $("#nvVu", app)?.addEventListener("click", () => { nouveautesVues(); $(".tb-nouveautes", app)?.remove(); });
+  $("#nvTout", app)?.addEventListener("click", (e) => { $(".tb-nouveautes", app).classList.add("tout"); e.currentTarget.remove(); });
   $(".tb-classes", app)?.addEventListener("click", (e) => { const b = e.target.closest("[data-tbcl]"); if (b && b.dataset.tbcl !== classeActive().id) choisirClasse(b.dataset.tbcl); });
   documentsDuJour(localISO(now), slots);
   $("#bsOuvrir")?.addEventListener("click", () => bilanSoir(localISO(now)));
@@ -4314,6 +4317,59 @@ const depsInspection = () => ({ state, save, esc, picto, openModal, closeModal, 
   },
 });
 function dossierInspection(date) { ouvrirInspection(depsInspection(), date); }
+// v0.256 (Kiara 2026-12-15) : en bas du tableau de bord, ce qui a changé depuis la dernière visite de la prof.
+// Une ligne par nouveauté, écrite pour les profs (court, sans numéro de version). À compléter à chaque version :
+// { v: "0.xxx", ico: nom d'un picto, texte, lien? }. La plus récente en haut.
+// La version vue est gardée par appareil (localStorage). Première installation : rien n'est montré.
+const NOUVEAUTES = [
+  { v: "0.255", ico: "notebook", lien: "#/outils/cahier", texte: "Cahier au tableau : touche la page pour écrire, zoom, taille en points, et dans Insérer une calculatrice, une règle, une équerre, un rapporteur et un compas." },
+  { v: "0.254", ico: "calendar-range", lien: "#/edt", texte: "Emploi du temps : un changement de l'emploi du temps type vaut aussi pour les semaines à venir. La vue Détaillé se modifie directement." },
+  { v: "0.254", ico: "users", lien: "#/edt", texte: "Ateliers : un seul passage par créneau." },
+  { v: "0.253", ico: "layout-dashboard", texte: "Aujourd'hui s'appelle Tableau de bord. Le choix de la classe et les documents du jour sont sur la page." },
+  { v: "0.253", ico: "circle-check", lien: "#/appel", texte: "Appel : motif d'absence, absence justifiée, décharges, et un bilan du mois." },
+  { v: "0.253", ico: "square-pen", lien: "#/fiches", texte: "Fiche de prép : l'en-tête suit l'ordre officiel (domaine, sous-domaine, objectif du programme, objectif spécifique, critères de réussite)." },
+  { v: "0.253", ico: "search", lien: "#/outils/rituels", texte: "Enquête grammaticale : des consignes par niveau, à choisir ou à écrire." },
+  { v: "0.253", ico: "puzzle", lien: "#/outils/groupes", texte: "Groupes : hétérogènes, homogènes d'après les évaluations, ou par niveau." },
+  { v: "0.253", ico: "gauge", lien: "#/outils/voix", texte: "Niveaux de voix : une vue en jauge." },
+  { v: "0.253", ico: "folder", lien: "#/devoirs", texte: "Devoirs : le support (cahier, classeur, trieur, porte-vues) et sa couleur." },
+  { v: "0.253", ico: "brain", lien: "#/outils/revisions", texte: "Révisions flash : les paquets sont rangés par matière." },
+  { v: "0.252", ico: "palette", lien: "#/imprimer/coloriages", texte: "À imprimer : des coloriages, de la PS au CP." },
+  { v: "0.251", ico: "list-checks", lien: "#/outils/rituels", texte: "Mes rituels : ta liste de rituels pour chaque jour, lancée d'un clic depuis le tableau de bord." },
+  { v: "0.251", ico: "calendar-days", lien: "#/outils/avent", texte: "Calendrier de l'avent : une activité collective par jour, selon le niveau." },
+  { v: "0.251", ico: "clipboard-list", lien: "#/carnet", texte: "Carnet de suivi (maternelle) : rempli par période, de P1 à P5." },
+  { v: "0.249", ico: "layout-grid", lien: "#/plan", texte: "Plan de classe : place le tableau et les tables, assieds les élèves, fais l'appel, forme des groupes ou tire au sort." },
+  { v: "0.248", ico: "undo-2", texte: "Retour en arrière partout : Ctrl+Z ou les flèches en haut de l'écran. Le nombre de retours se règle dans Mes préférences." },
+];
+const CLE_NOUV = "bagaschool-version-vue", CLE_NOUV_DEPUIS = "bagaschool-nouveautes-depuis";
+const cmpVersion = (a, b) => { const A = String(a).split(".").map(Number), B = String(b).split(".").map(Number);
+  for (let i = 0; i < Math.max(A.length, B.length); i++) { const d = (A[i] ?? 0) - (B[i] ?? 0); if (d) return d; } return 0; };
+// Au démarrage : sur un appareil déjà utilisé avant cette fonction, on part de la v0.247 (pour montrer les dernières
+// nouveautés) ; sur une installation neuve, de la version actuelle (rien à montrer).
+function initNouveautes() {
+  if (localStorage.getItem(CLE_NOUV)) return;
+  const dejaUtilise = state.reglages?._introVue || state.edt?.length || state.eleves?.length || state.fiches?.length || Object.keys(state.journal ?? {}).length;
+  localStorage.setItem(CLE_NOUV, dejaUtilise ? "0.247" : VERSION);
+}
+function nouveautesAVoir() {
+  const vu = localStorage.getItem(CLE_NOUV); if (!vu) return [];
+  const L = NOUVEAUTES.filter((n) => cmpVersion(n.v, vu) > 0 && cmpVersion(n.v, VERSION) <= 0);
+  if (!L.length) return [];
+  // sans clic sur « Vu », la liste part seule 14 jours après sa première apparition
+  const depuis = localStorage.getItem(CLE_NOUV_DEPUIS), t = isoLocal(new Date());
+  if (!depuis) localStorage.setItem(CLE_NOUV_DEPUIS, t);
+  else if (depuis <= addDays(t, -14)) { nouveautesVues(); return []; }
+  return L;
+}
+function nouveautesVues() { localStorage.setItem(CLE_NOUV, VERSION); localStorage.removeItem(CLE_NOUV_DEPUIS); }
+function carteNouveautes() {
+  const L = nouveautesAVoir(); if (!L.length) return "";
+  const N = 6, ligne = (n, i) => { const [tete, ...reste] = n.texte.split(" : "), c = `<span class="tb-nv-ico">${picto(n.ico)}</span><span>${reste.length ? `<b>${esc(tete)}</b> : ${esc(reste.join(" : "))}` : esc(n.texte)}</span>`;
+    return n.lien ? `<a class="tb-nv${i >= N ? " tb-nv-plus" : ""}" href="${esc(n.lien)}">${c}</a>` : `<div class="tb-nv${i >= N ? " tb-nv-plus" : ""}">${c}</div>`; };
+  return `<section class="panel tb-nouveautes no-print"><div class="panel-head"><h3>Nouveautés</h3><button type="button" class="ghost ia-rq-x" id="nvVu" title="Vu, masquer" aria-label="Vu, masquer">${picto("x")}</button></div>
+    <p class="hint">Depuis ta dernière visite.</p>
+    <div class="tb-nv-liste">${L.map(ligne).join("")}</div>
+    ${L.length > N ? `<button type="button" class="link tb-nv-tout" id="nvTout">Voir les ${L.length - N} autres</button>` : ""}</section>`;
+}
 function carteRemarques() {
   if (localStorage.getItem(CLE_REMARQUES) === isoLocal(new Date())) return "";
   const L = remarquesIA(); if (!L.length) return "";
@@ -9690,6 +9746,7 @@ new MutationObserver(() => $("#menuBtn").setAttribute("aria-expanded", String(do
 (async () => {
   state = await db.loadAll();
   rebuildComp();
+  initNouveautes();
   await initHistorique().catch((e) => console.warn(e));
   await initBackup().catch(() => {});
   initSync({
